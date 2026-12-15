@@ -1,57 +1,105 @@
-// The coast is drawn in a fixed coordinate system so its landmarks line up with the lobby.
+// The island is a seven-hex diorama. Each tile's origin is its top centre.
 (() => {
-  const range = (n, fn) => Array.from({length:n}, (_,i)=>fn(i)).join('');
-  const pine = (x,y,s,c) => `<path fill="${c}" transform="translate(${x} ${y}) scale(${s})" d="M0 -100L-14 -64L-8 -66L-22 -37L-14 -40L-30 -8L-4 -13L-4 0H4V-11L28 -7L13 -42L21 -38L8 -67L13 -64Z"/>`;
-  const ridge = (x,y,n,step,h,c) => range(n,i=>pine(x+i*step,y+h(i),.24+.35*(1+Math.sin(i*47)),c));
-  document.getElementById('coast').innerHTML = `
-  <svg viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
-  <defs>
-    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#7ecdcf"/><stop offset=".8" stop-color="#fff1c8"/><stop offset="1" stop-color="#ffce95"/></linearGradient>
-    <linearGradient id="water" x2=".1" y2="1"><stop stop-color="#7bd5cb"/><stop offset=".5" stop-color="#178f99"/><stop offset="1" stop-color="#07536b"/></linearGradient>
-    <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#627b70"/><stop offset="1" stop-color="#123d4c"/></linearGradient>
-    <filter id="paper"><feTurbulence baseFrequency=".49" numOctaves="3" stitchTiles="stitch"/></filter>
-  </defs>
-  <path fill="url(#sky)" d="M0 0H1440V540H0Z"/>
-  <circle cx="615" cy="440" r="102" fill="#fff8ce"/>
-  <g fill="#fff9db" opacity=".73" class="cloud">
-  <path d="M-100 321Q40 313 65 284Q106 242 151 298Q215 296 222 326L394 333H-100M480 117L630 105Q691 35 747 98Q800 73 839 117ZM338 404L580 396L826 404Z"/>
-  </g>
-  <path fill="#83b9b2" d="M0 370L187 471L306 428L427 479L508 462L615 512L762 425L795 430L917 301L1195 431L1440 273V540H0"/>
-  <path fill="#478e91" d="M0 350L79 401L147 419L282 523H0M624 532L760 484L817 482L883 426L1048 504L1440 357V540Z"/>
-  <path fill="url(#water)" d="M0 528H1440V900H0Z"/>
-  <g class="ripples">${range(165,i=>`<rect x="${i*347%1440}" y="${529+i*67%371}" width="${8+i*37%100}" height="${1+i%3}" rx="2" fill="#cff8df" opacity=".27"/>`)}
-  ${range(26,i=>`<path stroke="#fff4bb" stroke-width="${2+i%4}" opacity=".65" d="M${551+Math.sin(i*34)*45} ${530+i*6}h${55+i*19%99}"/>`)}</g>
-  <path fill="#134f59" d="M0 420L157 487L243 579L366 621H0Z"/>
-  ${ridge(0,443,27,9,i=>i*5,'#134f59')}
-  <path fill="#b5e4c5" d="M0 680L326 664L580 681L640 696L490 707L573 720L273 749L0 745Z"/>
-  <path fill="url(#stone)" d="M0 600L210 553L346 508L447 535L478 576L536 600L552 654L597 672L577 694L390 709L320 734L0 726Z"/>
-  <path fill="#d89864" d="M378 546L450 550L472 589L498 604L465 613L455 648L427 593L401 588L395 672Z M513 608L539 614L551 657L576 666L529 676Z"/>
-  <path fill="#234652" d="M0 650L215 578L284 599L318 699L329 601L361 579L399 705L251 748H0Z"/>
-  <path fill="#83a745" d="M0 617L262 518L351 489L450 524L485 573L537 602L483 596L369 550L278 593L201 578L0 671Z"/>
-  <path fill="#f6cb72" d="M361 506Q483 531 403 539Q382 546 531 599L481 592Q339 544 392 535Q448 532 351 510Z"/>
-  ${ridge(86,582,29,8,i=>-i*2.36,'#145454')}
-  <g transform="translate(354 510)">
-  <path fill="#fff3d2" d="M-32 0L-18 -122H18L32 0Z"/>
-  <path fill="#d85536" d="M-23 -81L-20 -108H20L23 -81ZM-29 -27L-26 -55H26L29 -27Z"/>
-  <path fill="#192f42" opacity=".25" d="M-32 0L-18 -122H5L-7 0Z"/>
-  <path fill="#143849" d="M-25 -116H25V-124H19V-150L0 -164L-19 -150V-124H-25ZM-6 0V-19H6V0ZM-3 -62V-73H4V-62Z"/>
-  <path fill="#ffcf61" d="M-14 -128V-146H14V-128Z"/>
-  <path stroke="#173e44" stroke-width="3" d="M0 -159V-185"/>
-  <path fill="#e25a33" d="M1 -185L38 -176L1 -170Z"/>
-  </g>
-  ${ridge(0,714,27,12,i=>-i*4,'#073d42')}
-  <g class="boat" transform="translate(713 636)" stroke="#162f3e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-    <path fill="none" stroke="#e9fffb" stroke-width="2.5" opacity=".6" d="M-52 10Q-70 13 -92 11M-48 15Q-62 19 -78 18M44 9Q56 12 66 10"/>
-    <path fill="#9a6232" d="M-46 -4H48Q42 14 26 16H-30Q-42 12 -46 -4Z"/><path fill="none" stroke="#6e4720" stroke-width="2" d="M-40 4H42"/>
-    <path fill="none" d="M0 -6V-92"/>
-    <path fill="#fff2cf" d="M-30 -80Q0 -85 30 -80Q37 -52 30 -18Q0 -13 -30 -18Q-37 -52 -30 -80Z"/>
-    <path fill="none" stroke-width="3" d="M-34 -82H34M-32 -16H32"/>
-    <path fill="#ef8250" stroke="none" d="M-31 -58Q0 -62 31 -58V-44Q0 -48 -31 -44Z"/>
-    <path fill="#ef8250" stroke-width="2.5" d="M0 -92L24 -86 0 -80Z"/></g>
-  <path stroke="#184054" stroke-width="4" fill="none" stroke-linecap="round" d="M494 365q14 -4 23 8q6 -15 20 -16M544 327q10 -3 18 5q5 -11 16 -12M570 362q10 -2 15 5q3 -9 15 -10"/>
-  <path fill="#082e38" d="M0 666L364 814L517 900H0M1440 604L1030 863L740 900H1440"/>
-  ${ridge(0,731,29,15,i=>i*6,'#082e38')}${ridge(999,911,31,16,i=>-i*8,'#082e38')}
-  ${pine(53,766,3.75,'#082e38')}${pine(156,791,2.5,'#082e38')}${pine(1375,729,3.9,'#082e38')}
-  <path filter="url(#paper)" opacity=".105" d="M0 0H1440V900H0Z"/>
+  const coast = document.getElementById('coast');
+  const repeat = (n, draw) => Array.from({length:n}, (_,i)=>draw(i)).join('');
+  const use = (id,x,y,s=1) => `<use href="#home-${id}" transform="translate(${x} ${y}) scale(${s})"/>`;
+  const tile = (x,y,top,art) => `
+    <g transform="translate(${x} ${y})">
+      <path fill="#ae774f" d="M-108 -39H108V70L0 109 -108 70Z"/>
+      <path fill="#764d40" d="M0 78L108 39V70L0 109Z"/>
+      <path fill="#fad481" d="M-108 29H108V48L0 87 -108 48Z"/>
+      <path fill="${top}" stroke="#fff6b6" stroke-opacity=".55" stroke-width="2" d="M0 -78L108 -39V39L0 78 -108 39V-39Z"/>
+      ${art}
+    </g>`;
+  const ridge = (base,fill) => `<path fill="${fill}" d="M-120 ${base}
+    ${repeat(20,i=>`l48 -${35+Math.round(29*Math.sin(i*7))} 48 ${35+Math.round(29*Math.sin(i*7))}`)}v100H-120Z"/>`;
+
+  coast.innerHTML = `<svg viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="home-sky" x2="0" y2="1"><stop stop-color="#91dbdf"/><stop offset="1" stop-color="#ffedc0"/></linearGradient>
+      <linearGradient id="home-sea" x2="0" y2="1"><stop stop-color="#7edbd2"/><stop offset=".55" stop-color="#239fa7"/><stop offset="1" stop-color="#08617a"/></linearGradient>
+      <g id="home-cloud" fill="#fffdef">
+        <path d="M-90 0Q-85 -20 -53 -18C-50 -53 -10 -61 8 -29Q40 -40 52 -13Q82 -16 92 0Z"/>
+        <path d="M-60 8H63L32 12H-72Z"/>
+      </g>
+      <g id="home-pine">
+        <ellipse cx="11" rx="25" ry="7" fill="#124b49" opacity=".3"/>
+        <path fill="#70452c" d="M-4 0V-24H4V0Z"/>
+        <path fill="#207253" d="M0 -84L-17 -48H-10L-24 -29H-16L-30 -10L0 -4 30 -10 16 -29H24L10 -48H17Z"/>
+        <path fill="#104c47" d="M0 -84V-4L30 -10 16 -29H24L10 -48H17Z"/>
+        <path fill="#70b761" d="M0 -84L-17 -48 -6 -51Z"/>
+      </g>
+      <g id="home-peak">
+        <path fill="#84959e" d="M-77 -7L0 -125 78 -7 13 9Z"/>
+        <path fill="#445878" d="M0 -125L13 9 78 -7Z"/>
+        <path fill="#5f738a" d="M-55 0L-18 -64 -7 -48 13 9Z"/>
+        <path fill="#fffbee" d="M-35 -71L0 -125 33 -75 13 -82 6 -65 -9 -85 -23 -74 -25 -83Z"/>
+      </g>
+      <g id="home-sheep">
+        <ellipse rx="25" ry="6" fill="#55873f"/>
+        <path stroke="#433e39" stroke-width="5" d="M-12 0V-14M9 0V-14"/>
+        <path fill="#fffcdf" d="M-17 -8Q-33 -20 -19 -26Q-16 -37 -6 -32Q5 -42 12 -31Q27 -30 20 -14Q18 -3 7 -6Q-5 0 -17 -8"/>
+        <path fill="#37474a" d="M10 -22Q19 -31 31 -23L25 -19Q30 -5 19 -6Q11 -6 12 -18L5 -21Z"/>
+        <circle cx="21" cy="-18" r="2" fill="white"/>
+      </g>
+      <g id="home-tower">
+        <path fill="#ffefc3" d="M-23 0V-78H23V0L0 6Z"/>
+        <path fill="#bc8263" d="M5 5V-78H23V0Z"/>
+        <path fill="#935746" d="M-23 -66L23 -60V-78H-23Z"/>
+        <path fill="#e25332" d="M-33 -72L0 -137 33 -72 0 -66Z"/>
+        <path fill="#9d3434" d="M0 -137V-66L33 -72Z"/>
+        <path stroke="#ffab52" stroke-width="4" d="M-32 -72L0 -66 33 -72"/>
+        <path fill="#273f52" d="M-12 -30V-47Q-7 -57 -2 -47V-30Z"/>
+        <path stroke="#daaa7e" stroke-width="4" d="M-23 -17H-10M-5 -12H5"/>
+      </g>
+      <g id="home-wheat">
+        <path stroke="#96512c" stroke-width="3" d="M0 0V-31"/>
+        <path fill="#fff18a" d="M0 -18Q-10 -30 0 -41Q10 -30 0 -18M0 -10Q-13 -12 -12 -26Q0 -22 0 -10Q0 -22 12 -26Q13 -12 0 -10"/>
+      </g>
+    </defs>
+    <path fill="url(#home-sky)" d="M0 0H1440V510H0Z"/>
+    <circle fill="#fff9cb" cx="580" cy="381" r="75"/>
+    <g class="home-far" opacity=".7">${use('cloud',72,235,1.2)}${use('cloud',682,160,.8)}${use('cloud',1120,278,1.6)}</g>
+    <g class="home-near" opacity=".86">${use('cloud',178,355,.68)}${use('cloud',696,369,.5)}${use('cloud',1360,360)}</g>
+    ${ridge(471,'#a5c8b5')}${ridge(505,'#639f94')}
+    <path fill="url(#home-sea)" d="M0 493H1440V900H0Z"/>
+    <g class="home-glint" stroke="#defff2" stroke-linecap="round" stroke-width="4" opacity=".55">
+      ${repeat(82,i=>`<path d="M${i*283%1440} ${499+i*71%396}h${10+i*17%48}"/>`)}
+    </g>
+    <g transform="translate(396 603)">
+      <path fill="#096378" opacity=".65" stroke="#befff0" stroke-width="8" d="M-332 -8L-222 -47V-126L-108 -168 0 -129 108 -168 222 -126V-47L332 -8V80L222 120V197L108 239 0 200 -108 239 -222 197V120L-332 80Z"/>
+      ${tile(-108,-117,'#85977d',use('peak',-39,7,.85)+use('peak',18,18,1.19)+use('peak',-44,38,.56))}
+      ${tile(108,-117,'#eba45b',`
+        <path fill="#bf5033" d="M-76 20L-48 -63 7 -77 45 -56 76 20 14 43Z"/>
+        <path fill="#893739" d="M-3 -43L45 -56 76 20 14 43Z"/>
+        <path fill="#ff9960" d="M-48 -63L7 -77 45 -56 -3 -43Z"/>
+        <path fill="none" stroke="#f78142" stroke-width="9" d="M-59 -27L2 -8 58 -25M-68 1L9 22 69 2"/>`)}
+      ${tile(-216,0,'#68af56',[-59,0,48,-30,77,-76,18].map((x,i)=>use('pine',x,-32+i*13,.8+i%3*.25)).join(''))}
+      ${tile(216,0,'#f6ca70',`
+        <path fill="#df9145" d="M-97 6Q-35 -64 0 -42L95 14Q46 4 6 21Z"/>
+        <path fill="#fff1a3" d="M-97 6Q-35 -64 0 -42Q-30 -44 -32 7Z"/>
+        <path fill="#edab4b" d="M-78 28Q16 -20 72 30Q5 20 -7 48Z"/>
+        <path fill="#fff1a3" d="M-78 28Q-29 4 0 13L-7 48Z"/>`)}
+      ${tile(0,0,'#86bd4f',`
+        <path fill="#62843c" d="M-115 9L-81 -96 67 -108 116 7 0 53Z"/>
+        <path fill="#3c6945" d="M67 -108L116 7 0 53 48 -72Z"/>
+        <path fill="#b5d95e" d="M-115 9L-81 -96 -8 -87 -63 13Z"/>
+        <path fill="#ffe5a0" d="M-15 -66Q-64 -19 -15 0T-24 65L17 71Q74 17 7 -9T8 -62Z"/>
+        <path fill="#f6cf92" d="M-65 -81V-153H65V-81L0 -61Z"/>
+        ${use('tower',0,-112,1.08)}
+        <path stroke="#674645" stroke-width="4" d="M0 -258V-299"/>
+        <path class="home-flag" fill="#c43b2d" d="M2 -298Q20 -308 42 -295L73 -296 52 -284 66 -272Q38 -266 2 -276Z"/>
+        <path fill="#ffedbe" d="M-68 -125H-42V-139H-24V-125H-10V-139H10V-125H24V-139H42V-125H68V-65L0 -48 -68 -65Z"/>
+        <path fill="#a66c57" d="M-65 -114H65V-107H-65Z"/>
+        <path fill="#573c39" stroke="#d49c62" stroke-width="6" d="M-19 -53V-78Q0 -108 19 -78V-53L0 -48Z"/>
+        ${use('tower',-61,-65,.88)}${use('tower',61,-65,.88)}
+        ${use('pine',-91,5,.6)}${use('pine',82,14,.74)}${use('pine',103,13,.5)}`)}
+      ${tile(-108,117,'#a9cf56',use('sheep',-52,5,.89)+use('sheep',31,-12,.74)+use('sheep',16,40,1.13))}
+      ${tile(108,117,'#edaf32',repeat(5,i=>`<path fill="#cf802c" d="M${-97+i*34} ${5+i*12}l40 -45 17 6 -40 45Z"/>`)+
+        repeat(15,i=>use('wheat',-86+i%5*34+Math.floor(i/5)*14,12+i%5*12-Math.floor(i/5)*21,.82)))}
+    </g>
   </svg>`;
+  const pause = () => coast.classList.toggle('paused',document.hidden);
+  document.addEventListener('visibilitychange',pause);
+  pause();
 })();
