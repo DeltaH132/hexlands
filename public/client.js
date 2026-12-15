@@ -713,7 +713,7 @@
     else if (build) h=action('cancelBuild','Cancel placement','');
     else if (V.phase==='main' && myTurn() && !V.trade) {
       const pd=V.pending;
-      if (!pd) h=V.rolled?action('endTurn','End turn'):soloRoll()?'':action('roll','⚄  Roll dice');
+      if (!pd) h=V.rolled?action('endTurn','End turn'):action('roll','⚄  Roll dice');
       else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
       else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">Steal from ${esc(V.players[c].name)}</button>`).join('');
     }
