@@ -7,14 +7,30 @@ const {pathToFileURL}=require('node:url');
 const engine=require('../shared/engine.js');
 
 // Match the server's module path in a temporary ES module package, including on Node 18.
-test('3D miniatures use finite geometry and never write to game state',async t=>{
+async function loadScene(t){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hexlands-3d-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   fs.cpSync(path.join(__dirname,'../public/board3d'),dir,{recursive:true});
   fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
   fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
   const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
-  const {pieces}=await import(pathToFileURL(path.join(dir,'scene.js')));
+  return {terrain,...await import(pathToFileURL(path.join(dir,'scene.js')))};
+}
+
+test('3D drag up increases tilt and pans up while right still orbits and pans left',async t=>{
+  const {cameraDrag}=await loadScene(t);
+  for(const sign of [-1,1]){
+    const x=20*sign,y=-10*sign;
+    const orbit=cameraDrag(x,y,1,false);
+    assert.equal(orbit.tilt,.06*sign);
+    assert.equal(orbit.yaw,-.14*sign);
+    assert.deepEqual(cameraDrag(x,y,2,false),{dx:-x,dy:y,yaw:0,tilt:0});
+    assert.deepEqual(cameraDrag(x,y,2,true),orbit);
+  }
+});
+
+test('3D miniatures use finite geometry and never write to game state',async t=>{
+  const {terrain,pieces}=await loadScene(t);
   function validate(mesh){
     const {position,color,normal}=mesh.geometry.attributes;
     assert.ok(position.count>3);

@@ -43,7 +43,7 @@ export function sync(v){
   view=v;
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=round1')]).then(([,module])=>{
+    loading=Promise.all([styled,import('./scene.js?v=drag2')]).then(([,module])=>{
       scene=module.create(canvas,svg,fail);
       loading=null;
       sync(view);
@@ -87,7 +87,7 @@ wrap.addEventListener('pointermove',e=>{
   if(!blocked&&Math.hypot(x,y)<6)return;
   if(!blocked)wrap.setPointerCapture(e.pointerId);
   blocked=true;
-  scene.drag(-x,-y,e.shiftKey);
+  scene.drag(x,y,e.shiftKey);
   drag.x=e.clientX;drag.y=e.clientY;
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture'])

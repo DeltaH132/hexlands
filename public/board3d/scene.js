@@ -3,6 +3,12 @@ import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
 import {Model, building, vessel, figure, merchant, pennant} from './models.js';
 
+// Screen deltas are positive to the right and down.
+export function cameraDrag(x,y,zoom,orbit){
+  if(zoom>1&&!orbit)return {dx:-x,dy:y,yaw:0,tilt:0};
+  return {dx:0,dy:0,yaw:-x*.007,tilt:-y*.006};
+}
+
 export function pieces(v){
   const pieces=new Map(), {vertices,edges,hexes}=v.board;
   const color=i=>v.players[i].color;
@@ -202,8 +208,9 @@ export function create(canvas,svg,fail){
   }
   return {sync,layout,adjust,reset(){reset();layout()},
     drag(x,y,orbit){
-      if(zoom>1&&!orbit){dx+=x;dy+=y}
-      else{yaw+=x*.007;tilt=G.MathUtils.clamp(tilt-y*.006,0,.94)}
+      const delta=cameraDrag(x,y,zoom,orbit);
+      dx+=delta.dx;dy+=delta.dy;yaw+=delta.yaw;
+      tilt=G.MathUtils.clamp(tilt+delta.tilt,0,.94);
       layout();
     },
     stop(){active=false;cancelAnimationFrame(frame);frame=0}
