@@ -1084,6 +1084,7 @@
       h += window.ShipArt.harbour(pt, B.vertices[a], B.vertices[b], stamp);
     });
     // tiles
+    const terrainVariants=window.BoardLand.variants(B.hexes);
     B.hexes.forEach((hx, i) => {
       if(hx.res==='sea')return;
       if(hx.res==='gold') h+=`<polygon points="${hexPoints(hx.x,hx.y,.98)}" fill="#efb53d"/>`;
@@ -1091,7 +1092,7 @@
       // Optional tile art (art/cards/tile-<terrain>), cropped to the hexagon, replaces the landscape.
       const tileArt=window.CardFace?.art('tile-'+hx.res);
       if(tileArt) h+=`<clipPath id="tclip${i}"><polygon points="${hexPoints(hx.x,hx.y,.985)}"/></clipPath><image href="${tileArt}" x="${hx.x-.86}" y="${hx.y-.985}" width="1.72" height="1.97" preserveAspectRatio="xMidYMid slice" clip-path="url(#tclip${i})"/>`;
-      else h += window.BoardLand.tile(hx);
+      else h += window.BoardLand.tile(hx,terrainVariants.get(hx));
       if (hx.num) {
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';

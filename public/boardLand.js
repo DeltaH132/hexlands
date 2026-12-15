@@ -37,36 +37,114 @@
     path('#fff0b1','M-63 8Q-28 8 -7 -11Q19 -30 60 9Q21 -20 -1 -6Q-22 9 -63 8Z');
   const scrub=path('#91572c','M-3 12L-15 -5L-5 1L-8 -14L1 0L8 -16L7 1L17 -5L4 12Z');
   const rows=repeat(5,i=>at(path('#cb8c23','M-15 0L15 -12V-8L-15 4Z'),0,i*9));
+  const oak=ground+path('#673e29','M-4 -10H4V18H-4Z')+
+    path('#1e5938','M-22 -9L-13 -25L4 -30L21 -16L23 0L9 10H-12L-22 2Z')+
+    path('#659e41','M-22 -9L-13 -25L4 -30L16 -20L6 -4L-12 1Z');
+  const cabin=ground+path('#ce9251','M-18 -5H18V17H-18Z')+
+    path('#633524','M-25 -4L-10 -21H10L25 -4ZM-5 17V3H5V17Z')+
+    path('#ee8846','M-25 -4L-10 -21H10L-4 -4Z');
+  const logs=repeat(3,i=>at(path('#6f4124','M-13 -5H13V5H-13Z')+
+    '<circle cx="-13" r="5" fill="#efbb75"/>',i*3,i*-10));
+  const hay=ground+path('#b16a22','M-24 16L-17 -9L-4 -24H5L17 -9L24 16Z')+
+    path('#fff2a3','M-24 12L-17 -9L-4 -24H5L-3 -7L-7 12Z')+
+    path('#e79924','M-7 12L-3 -7L5 -24L13 -6L16 12Z');
+  const scarecrow=path('#78432b','M-3 -15H3V21H-3ZM-24 -6H24V-2H-24Z')+
+    path('#ae492d','M-17 -8H17V0H8L12 11H-12L-8 0H-17Z')+
+    path('#fff1ac','M-7 -19H7V-8H-7Z')+path('#78432b','M-14 -21H-7V-28H7V-21H14V-17H-14Z');
+  const kiln=path('#853322','M-21 16V2L-8 -12V-27H8V-12L21 2V16Z')+
+    path('#ffac63','M-21 2L-8 -12H8L-4 2ZM-11 -29H11V-24H-11Z')+
+    path('#421e22','M-9 16V9Q0 -6 9 9V16Z')+path('#ffbb31','M-5 16L0 6L5 16Z');
+  const pit=path('#923c2c','M-27 0L-9 -13H16L27 1L9 13H-16Z')+
+    path('#ffab65','M-27 0L-16 13H9L27 1L7 6H-12ZM-17 -4L-6 -10H12L-4 -6Z');
+  const vein=rock+path('#e2f6fa','M-12 6L-3 -6L2 -3L10 -7L3 2L-2 0Z');
+  const flip=art=>`<g transform="scale(-1 1)">${art}</g>`;
+
+  // Each layout keeps the central disc free. Small accents disappear on phones.
+  const forest=(top,left,right,base)=>at(fir,-34,-41,.86)+at(right,31,-44,.82)+at(top,0,-55,1.07)+
+    at(left,-58,-7,.84)+at(right,58,5,.93)+at(base,-17,61,.6)+at(left,15,65,.68)+
+    fine(at(fir,57,-28,.55)+at(left,-53,28,.61)+at(right,39,40,.54));
+  const meadow=(top,left,right,base)=>at(top,-19,-51,.9)+at(flock,23,-47,.84)+
+    at(left,-57,6,.72)+at(right,57,-5,.71)+at(base,0,60,.91)+
+    fine(at(flock,47,32,.51)+at(fence,-50,30,.55));
+  const field=(top,left,right,base)=>at(left,-58,-17)+at(right,58,-13)+
+    at(rows,-33,-49,.69)+at(flip(rows),33,-49,.69)+at(base,0,62,.65)+
+    at(top,0,-55)+fine(at(rows,-27,49,.45)+at(rows,27,49,.45));
+  const range=(front,side,base,offset)=>at(summit,-33,-36,.77)+at(summit,28,-42,.91)+
+    at(summit,offset,-51,1.18)+at(front,offset,-45,.95)+at(side,-56,10,.93)+
+    at(rock,56,22,.89)+at(base,3,66,.73)+fine(at(rock,-25,51,.63)+at(side,58,-1,.54)+at(rock,-45,33,.49));
+  const quarry=(top,left,right,base)=>at(ridge,-31,-40,.84)+at(ridge,34,-39,.76)+
+    at(top,0,-52,1.15)+at(left,-56,10,.74)+at(right,57,6,.84)+at(base,1,62,.84)+
+    fine(at(bricks,-30,49,.53)+at(ridge,46,33,.48));
+  const sands=(x,accent,extra)=>at(dune,x,-47,.91)+at(dune,-x,-17,.83)+
+    at(dune,x,21,.93)+at(dune,-x,52,.73)+at(accent,-29,-35,.64)+
+    at(extra,49,2,.81)+at(scrub,-19,60,.57)+fine(at(scrub,28,-39,.39));
   const scenes={
-    wood:at(fir,-34,-41,.86)+at(fir,29,-46,.82)+at(fir,0,-55,1.07)+
-      at(fir,-58,-7,.84)+at(fir,58,5,.93)+at(fir,-18,57,.76)+at(fir,11,64,.81)+
-      fine(at(fir,57,-28,.55)+at(fir,-53,28,.61)+at(fir,39,40,.54)),
-    sheep:at(fence,-22,-54,.88)+at(flock,24,-50,.86)+at(flock,-17,-44,.8)+
-      at(fence,56,6,.7)+at(flock,-57,8,.69)+at(fence,-4,59,.93)+
-      fine(at(flock,50,33,.51)+at(fence,-51,32,.55)),
-    wheat:at(rows,-58,-21)+at(rows,58,-11)+at(rows,-33,-49,.69)+at(rows,33,-49,.69)+
-      at(rows,0,57,.67)+at(mill,0,-55,1.02)+fine(at(rows,-27,49,.45)+at(rows,27,49,.45)),
-    ore:at(summit,-33,-36,.77)+at(summit,28,-42,.91)+at(summit,-6,-51,1.18)+
-      at(mine,-3,-45,.95)+at(rock,-56,10,.93)+at(rock,56,22,.89)+at(rock,3,61,1)+
-      fine(at(rock,-25,51,.63)+at(rock,58,-1,.54)+at(rock,-45,33,.49)),
-    brick:at(ridge,-31,-40,.84)+at(ridge,1,-53,1.27)+at(ridge,34,-39,.76)+
-      at(bricks,5,-45,.93)+at(ridge,-56,10,.69)+at(bricks,57,6,.87)+
-      at(ridge,1,55,1)+fine(at(bricks,-21,55,.59)+at(ridge,46,33,.48)),
-    gold:at(summit,24,-42,.9)+at(summit,-15,-49,1.15)+at(gold,-4,-42,1.21)+
-      at(gold,57,9,.84)+at(gold,-58,13,.85)+at(gold,0,61,1.14)+fine(at(rock,38,42,.5)),
-    desert:at(dune,-10,-47,.91)+at(dune,25,-17,.83)+at(dune,-15,21,.93)+at(dune,12,52,.73)+
-      at(scrub,-29,-35,.64)+at(scrub,49,2,.81)+at(scrub,-19,60,.57)+fine(at(scrub,28,-39,.39))
+    wood:{hut:forest(cabin,fir,oak,logs),pines:forest(fir,fir,fir,fir),
+      grove:forest(oak,oak,fir,oak),logging:forest(fir,oak,oak,logs)},
+    sheep:{fold:meadow(cabin,flock,fence,fence),pair:meadow(flip(flock),flock,fence,fence),
+      grazing:meadow(fence,flip(flock),flock,flock),paddock:meadow(flock,fence,fence,flip(flock))},
+    wheat:{windmill:field(mill,rows,rows,rows),stack:field(hay,flip(rows),rows,fence),
+      guard:field(scarecrow,rows,flip(rows),hay),harvest:field(at(hay,-10,0,.82)+at(hay,11,6,.69),flip(rows),flip(rows),rows)},
+    ore:{mine:range(mine,rock,rock,-4),peaks:range('',rock,summit,6),
+      seam:range(vein,vein,rock,-8),crags:range(rock,summit,vein,3)},
+    brick:{kiln:quarry(kiln,ridge,bricks,ridge),clay:quarry(ridge,pit,ridge,pit),
+      stacks:quarry(ridge,bricks,bricks,bricks),dig:quarry(pit,ridge,bricks,ridge)},
+    gold:{nuggets:range(gold,gold,gold,-4),lode:range(vein,gold,gold,6),rush:range(gold,rock,vein,-7)},
+    desert:{dry:sands(-10,scrub,scrub),stones:sands(18,rock,rock),brush:sands(0,rock,scrub)}
   };
   const bevel=path('#ffffff55','M-82 47V-47L0 -95L82 -47V-41L0 -88L-76 -43V43Z')+
     path('#132e3638','M-82 47L0 95L82 47V-47L76 -43V43L0 87L-76 43Z');
   const hill=path('#233a401a','M-78 8Q-30 -12 0 15T78 8V43L0 88L-78 43Z');
+  const landmarks={wheat:'windmill',wood:'hut',sheep:'fold',ore:'mine',brick:'kiln'};
+  function hash(str){
+    let n=2166136261;
+    for(const ch of str)n=Math.imul(n^ch.charCodeAt(0),16777619);
+    return n>>>0;
+  }
+  function variants(hexes){
+    const sorted=hexes.slice().sort((a,b)=>a.q-b.q||a.r-b.r);
+    const seed=hash(sorted.map(h=>[h.q,h.r,h.res].join(',')).join('|'));
+    const result=new Map();
+    for(const [res,art] of Object.entries(scenes)){
+      const group=sorted.filter(h=>h.res===res);
+      if(!group.length)continue;
+      const landmark=landmarks[res];
+      const start=hash(seed+res);
+      if(landmark)result.set(group.splice(start%group.length,1)[0],landmark);
+      const names=Object.keys(art).filter(name=>name!==landmark);
+      const counts=names.map(()=>0);
+      const placed=new Map();
+      for(const hex of group){
+        const {q,r}=hex;
+        // Only these three neighbours precede us in axial order.
+        const busy=[placed.get([q-1,r].join()),placed.get([q-1,r+1].join()),placed.get([q,r-1].join())];
+        const first=hash([start,q,r].join())%names.length;
+        let pick;
+        for(let i=0;i<names.length;i++){
+          const j=(first+i)%names.length;
+          if(!busy.includes(j)&&(pick===undefined||counts[j]<counts[pick]))pick=j;
+        }
+        if(pick===undefined){
+          // A crowded cluster can exhaust all three choices. Axial stripes
+          // give a proper three-colouring for the entire cluster in one pass.
+          for(const h of group)result.set(h,names[((h.q-h.r+start)%3+3)%3]);
+          break;
+        }
+        placed.set([q,r].join(),pick);
+        result.set(hex,names[pick]);
+        counts[pick]++;
+      }
+    }
+    return result;
+  }
   root.BoardLand={
-    defs:Object.entries(scenes).map(([key,art])=>`<g id="land-${key}">${hill+art}</g>`).join('')+
+    variants,
+    defs:Object.entries(scenes).map(([key,arts])=>Object.entries(arts).map(([name,art])=>
+      `<g id="land-${key}-${name}">${hill+art}</g>`).join('')).join('')+
       `<g id="land-bevel" transform="scale(.01)">${bevel}</g>`,
-    // Alternate neighbouring layouts without flipping the light on the bevel.
-    tile:({res,x,y,q,r})=>{
+    tile:({res,x,y,q,r},variant)=>{
       const mirror=(q-r)%2 ? ' scale(-1 1)' : '';
-      return `<g transform="translate(${x} ${y})" pointer-events="none"><use href="#land-${res}" transform="scale(.01)${mirror}"/><use href="#land-bevel"/></g>`;
+      return `<g transform="translate(${x} ${y})" pointer-events="none"><use href="#land-${res}-${variant}" transform="scale(.01)${mirror}"/><use href="#land-bevel"/></g>`;
     }
   };
 })(window);
