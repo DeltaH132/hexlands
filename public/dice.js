@@ -27,7 +27,7 @@ window.TableDice = (() => {
         })),{duration:900+i*130,easing:'ease-out'}).finished;
       });
       await Promise.all(animations);
-      await stage.querySelector('strong').animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.28},{opacity:1}],{duration:460}).finished;
+      await stage.querySelector('strong').animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.1},{opacity:1}],{duration:1850}).finished;
       if(battle) {
         stage.replaceChildren();
         const panel=document.createElement('div');
