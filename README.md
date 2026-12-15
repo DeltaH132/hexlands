@@ -1,7 +1,13 @@
 # Hexlands
 
-A 2-player hex island game: settle, trade, build. First to 10 points wins.
+Hexlands supports 2–4 players in Classic (10 VP), Cities & Knights (13 VP), and Seafarers (12 or 13 VP depending on the map).
 Play online (share a 4-letter room code) or pass-and-play on one device.
+
+Choose the player count before creating a room. The game starts when the last seat fills. Players can offer a trade to one person or the whole table. A group offer stays open until someone accepts, all recipients decline, someone counters, or the sender withdraws. A counteroffer goes to the previous sender.
+
+The optional dice stack starts with all 36 ordered pairs and reshuffles after 18 draws. Open Chat & dice to see roll totals and resets. Victory point cards are private until needed to win on your turn.
+
+Run `node --test` to check the shared engine.
 
 ## Run locally
     npm install
@@ -14,7 +20,7 @@ Play online (share a 4-letter room code) or pass-and-play on one device.
    - Build command: `npm install`
    - Start command: `npm start`
    (Or use New + > Blueprint, and Render reads `render.yaml`.)
-3. Open the URL, create a game, and send your opponent the invite link.
+3. Open the URL, create a game, and send each player the invite link.
 
 Notes
 - It has to be a Web Service, not a Static Site, because online games run on the server over WebSockets.
