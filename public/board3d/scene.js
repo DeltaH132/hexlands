@@ -5,7 +5,7 @@ import {Model, building, vessel, figure, merchant, pennant} from './models.js';
 
 // Screen deltas are positive to the right and down.
 export function cameraDrag(x,y,zoom,orbit){
-  if(zoom>1&&!orbit)return {dx:-x,dy:y,yaw:0,tilt:0};
+  if(zoom>1&&!orbit)return {dx:x,dy:y,yaw:0,tilt:0};
   return {dx:0,dy:0,yaw:-x*.007,tilt:-y*.006};
 }
 

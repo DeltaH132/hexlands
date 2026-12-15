@@ -8,7 +8,7 @@ only support the fallback unless it also supplies /board3d/three.js.
 
 - Choose **2D** or **3D** during play. The button names the view you can switch to.
   The preference is local to each browser. Without WebGL 2 the SVG remains playable.
-- Drag left or right to orbit in the opposite direction, or up to tilt toward the side. Scroll or press + and − to zoom. Drag while zoomed to pan opposite the horizontal drag and with the vertical drag.
+- Drag left or right to orbit in the opposite direction, or up to tilt toward the side. Scroll or press + and − to zoom. When zoomed in, the board follows your mouse or finger as you drag.
   Shift-drag orbits while zoomed. Press ⟲ to refit the table.
 - New pieces settle into place and moving ships and game figures travel between spaces.
   Reduced motion skips those transitions.

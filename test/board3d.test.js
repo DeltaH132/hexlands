@@ -17,14 +17,14 @@ async function loadScene(t){
   return {terrain,...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
-test('3D drag up increases tilt and pans up while right still orbits and pans left',async t=>{
+test('3D pan follows both drag axes while normal and Shift orbit invert yaw and tilt',async t=>{
   const {cameraDrag}=await loadScene(t);
   for(const sign of [-1,1]){
     const x=20*sign,y=-10*sign;
     const orbit=cameraDrag(x,y,1,false);
     assert.equal(orbit.tilt,.06*sign);
     assert.equal(orbit.yaw,-.14*sign);
-    assert.deepEqual(cameraDrag(x,y,2,false),{dx:-x,dy:y,yaw:0,tilt:0});
+    assert.deepEqual(cameraDrag(x,y,2,false),{dx:x,dy:y,yaw:0,tilt:0});
     assert.deepEqual(cameraDrag(x,y,2,true),orbit);
   }
 });
