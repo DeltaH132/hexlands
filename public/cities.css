@@ -1,0 +1,101 @@
+.edition{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 12px;margin:0 0 16px}
+.edition select{width:100%;background:#e4f3e9;color:var(--ink);border:1px solid #afcbbc;border-radius:10px;font-size:14px;font-weight:700;padding:10px}
+.edition small{grid-column:2;color:var(--muted)}
+.expansion .options,.expansion .after{grid-template-columns:repeat(4,minmax(0,1fr))}
+.expansion #market{width:min(560px,96vw)}
+.expansion .option .resource{display:inline-block;margin:0 4px 0 0;width:23px;height:23px}
+.expansion .option strong{margin-top:2px}
+.expansion .option button{padding:4px 0}
+.expansion .option .minus{padding:0}
+.expansion .stepgrid{margin-top:8px}
+#game.expanded #hand{--card:clamp(44px,min(5vw,9dvh),82px)}
+.expanded .card{margin-inline:calc(var(--card)*-.065)}
+.card.paper{--sky:#c8eadd;--hill:#5eb69a;--ink-card:#205844}
+.card.coin{--sky:#b4ccec;--hill:#6a8fc8;--ink-card:#263b70}
+.card.cloth{--sky:#edd6fa;--hill:#c698cb;--ink-card:#763a80}
+#game button#watch:not([hidden]){
+  position:absolute;top:calc(var(--edge) + 76px);left:var(--edge);
+  width:clamp(155px,21vw,262px);display:grid;grid-template-columns:auto auto;gap:6px;align-items:center;
+  background:#073549ed;border:1px solid #9ed8cc77;color:#fff6d9;
+  font-size:12px;padding:12px 15px;text-align:left;min-height:0
+}
+#strength{text-align:right;color:#9be7dc}
+#game button#watch.danger{border-color:#ffb278}
+.danger #strength{color:#ffbc87}
+.wake{grid-column:1/-1;grid-row:2;margin:4px 10px 0;height:20px;position:relative;background:linear-gradient(#b7dfd57d,#b7dfd57d) center/100% 2px no-repeat}
+.wake:before{content:'';position:absolute;inset:0 -7.14%;background:radial-gradient(circle,#efdfbb 2px,transparent 3px) 0 0/12.5% 100%}
+.wake i{position:absolute;left:var(--ship);translate:-50% -18%;width:28px;height:28px;border-radius:50%;background:#0d5663;border:1px solid #ffe1a5;padding:2px;transition:left .65s cubic-bezier(.17,.71,.23,1.24)}
+.wake svg{width:100%;animation:swell 2s ease-in-out alternate infinite}
+@keyframes swell{from{rotate:-8deg}to{rotate:8deg}}
+#throw:has(.symbol) .die:nth-child(2),#result:has(.symbol) .die:nth-child(2){color:#fff9e4;background:#c84036;border-color:#ffd5a6;box-shadow:0 3px #8b3225}
+.Science{--tone:#26785b}
+.Politics{--tone:#345f9d}
+.Trade{--tone:#ae6427}
+.Ship{--tone:#163f56}
+#throw .symbol,#result .symbol{display:block;background:var(--tone);color:#fff3cf;border-color:#ffedbf}
+.symbol svg{display:block;width:100%;height:100%}
+#throw .battle{background:#fff9e7;color:var(--ink);text-align:center;width:min(420px,90vw);padding:26px;border-radius:22px;box-shadow:0 6px #dbc399,0 15px 42px #012c3977;overflow-wrap:anywhere}
+.battle b{font:700 26px Georgia,serif}
+.battle p{color:var(--accent);font-weight:bold}
+#cityBtn{width:100%;background:#114b53;color:#ffebbf;margin-bottom:10px}
+#council{width:min(680px,96vw)}
+#councilBody p,.progress p{line-height:1.4;font-size:14px}
+.raidinfo{display:flex;flex-wrap:wrap;justify-content:space-between;background:#103e46;color:#fff3d3;padding:12px;border-radius:12px;margin-top:15px;gap:5px}
+.track,.progress{position:relative;background:#fff;border:1px solid var(--line);padding:12px;margin-top:9px;border-radius:14px}
+.track{border-left:5px solid var(--tone);padding-right:177px}
+.track small,.ck-actions small{display:block;color:var(--muted);font-size:12px;margin-top:4px;font-weight:400}
+#council .track p{margin:5px 0 0;font-size:13px}
+.track button{position:absolute;right:10px;top:50%;translate:0 -50%;font-size:13px;background:var(--tone);color:white}
+.track button:disabled{background:#eae9de;color:#536060;opacity:1}
+.levels{display:inline-flex;gap:3px;margin-left:8px}
+.levels i{width:12px;height:8px;background:#e7e5de;border-radius:2px}
+.levels .filled{background:var(--tone)}
+.ck-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.ck-actions button{flex:1 1 125px;background:#e1f2e9;font-size:14px;animation:rise .22s ease-out}
+#cards .ck-actions button{flex-basis:108px}
+#cards .progress{border-top:4px solid #d7aa47}
+.ordered.v-target{fill:#ffdf84;fill-opacity:.33;stroke:#fff;stroke-width:.065}
+.expanded #result{left:calc(100% + 2px)}
+@media(min-width:821px) and (max-width:1450px){
+  .expanded #result{position:static;width:max-content;margin:6px auto 0}
+  #game.expanded:has(#result:not(:empty)){--head:116px}
+  .expanded #dock:has(#devBtn:not([hidden])) #devBtn{position:absolute;right:0;bottom:calc(100% + 10px);white-space:nowrap}
+}
+@media(min-width:821px) and (max-width:1090px){
+  #game.expanded #hand{--card:min(4.8vw,8dvh)}
+  #game.expanded #dock button{font-size:13px;padding:8px}
+  #game button#watch:not([hidden]){font-size:10px;padding:9px}
+}
+@media(max-width:820px) and (min-height:521px){
+  #game.expanded,#game.expanded:has(#result:not(:empty)){--head:163px;--foot:clamp(130px,20dvh,185px)}
+  #game.expanded #hand{--card:min(12.9vw,8.8dvh)}
+  #game button#watch:not([hidden]){top:calc(var(--edge) + 99px);left:50%;translate:-50% 0;width:min(94vw,460px);display:flex;gap:6px;justify-content:space-between;padding:6px 11px;font-size:11px}
+  .wake{flex:1;margin:0 10px}
+  .expanded #result:not(:empty){position:absolute;top:calc(100% + 37px);left:50%;translate:-50% 0;padding:2px 7px;margin:0}
+  .expanded #result .die{width:19px;height:19px}
+  #game.expanded:has(#result:not(:empty)){--head:180px}
+  #game.expanded .toast{top:calc(var(--edge) + 137px);font-size:12px;padding:5px 10px}
+  .expanded .card{border-width:2px;border-radius:8px}
+  .expanded .card .lbl{font-size:clamp(8px,2.2vw,11px)}
+  #game.expanded #devBtn{font-size:0}
+  #game.expanded #devBtn:before{content:'✦ ' attr(data-count);font-size:13px}
+}
+@media(max-height:520px){
+  #game button#watch:not([hidden]){top:94px;font-size:10px;width:120px;display:block;padding:6px}
+  #watch span{display:block;text-align:center}
+  #game.expanded #hand{--card:min(5vw,10dvh)}
+  .expanded #result:not(:empty){position:absolute;left:calc(-24vw + 6px);top:39px}
+  #game.expanded #dock button{font-size:11px;padding:4px}
+}
+@media(max-width:540px){
+  .track{padding:9px}
+  .track button{position:static;translate:none;width:100%;margin-top:6px}
+  .expansion .option .resource{display:block;margin:auto}
+  .expansion #market{padding:13px}
+}
+@media(prefers-reduced-motion:reduce){.wake svg,.ck-actions button{animation:none}.wake i{transition:none}}
+.expanded #players .pstats span:first-child:after{content:' hand'}
+.expanded #players .pstats span:nth-child(2):after{content:' progress'}
+@media(max-width:1050px){
+  .expanded #players .pstats span:nth-child(-n+2):after{content:''}
+}

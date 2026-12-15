@@ -5,29 +5,45 @@ window.TableDice = (() => {
     return `<div class="die" role="img" aria-label="Rolled ${value}">${dots[value].map(i =>
       `<i style="grid-area:${Math.ceil(i/3)}/${(i-1)%3+1}"></i>`).join('')}</div>`;
   }
-  async function roll(stage, values) {
+  const eventFace=event=>`<div class="die symbol ${event}" role="img" aria-label="${event}" title="${event}">
+    <svg viewBox="0 0 40 40" fill="currentColor">${event==='Ship'?
+      '<path d="M18 1L5 24H18ZM21 7L35 24H21ZM1 26H39L32 35H9Z"/>':
+      '<path d="M4 5h5v5h5V5h5v9h2V5h5v5h5V5h5v12h-3v18h-9v-9a4 4 0 0 0-8 0v9H7V17H4Z"/>'}</svg></div>`;
+  async function roll(stage, values, event, battle) {
     const total = values[0]+values[1];
-    stage.innerHTML = values.map(face).join('')+`<strong>Rolled ${total}</strong>`;
+    stage.innerHTML = values.map(face).join('')+(event?eventFace(event):'')+`<strong>Rolled ${total}${event?' · '+event:''}</strong>`;
     stage.hidden = false;
     try {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const w = stage.clientWidth, h = stage.clientHeight;
       const animations = [...stage.querySelectorAll('.die')].map((die,i) => {
-        const sign = i ? 1 : -1;
+        const sign = event ? i-1 : i ? 1 : -1;
         // The dice take different paths, rebound and settle on their final faces.
         const points = [[0,.48,.36,840,.75],[.28,.18,-.22,520,1.25],
           [.51,.065,.09,285,.92],[.68,.04,-.075,138,1.1],
           [.83,.01,.02,48,.97],[.94,.008,-.012,9,1.02],[1,0,0,0,1]];
         return die.animate(points.map(([offset,x,y,angle,size])=>({
-          offset, transform:`translate(${sign*x*w}px,${y*h}px) rotate(${sign*angle}deg) scale(${size})`
+          offset, transform:`translate(${sign*x*w}px,${y*h}px) rotate(${(sign||1)*angle}deg) scale(${size})`
         })),{duration:900+i*130,easing:'ease-out'}).finished;
       });
       await Promise.all(animations);
-      await stage.querySelector('strong').animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.28},{opacity:1}],{duration:460}).finished;
+      await stage.querySelector('strong').animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.1},{opacity:1}],{duration:1850}).finished;
+      if(battle) {
+        stage.replaceChildren();
+        const panel=document.createElement('div');
+        panel.className='battle';
+        const heading=document.createElement('b');
+        heading.textContent=battle.won?'Coast defended':'Barbarians break through';
+        const line=document.createElement('p');
+        line.textContent=battle.defense+' defense · '+battle.attack+' attackers';
+        panel.append(heading,line,document.createTextNode(battle.detail));
+        stage.append(panel);
+        await panel.animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.15},{opacity:1,offset:.92},{opacity:0}],{duration:2100}).finished;
+      }
     } finally {
       stage.hidden=true;
       stage.replaceChildren();
     }
   }
-  return {roll,face};
+  return {roll,face,eventFace};
 })();

@@ -3,10 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hexlands — 2-Player Island Game</title>
+<title>Hexlands — 2–4 Player Island Game</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="table.css">
+<link rel="stylesheet" href="cities.css">
+<link rel="stylesheet" href="voyage.css">
+<link rel="stylesheet" href="extras.css">
+<link rel="stylesheet" href="party.css">
 </head>
 <body>
 
@@ -19,6 +23,12 @@
   <div class="lobby-card">
     <h2>Start a game</h2>
     <nav><button id="onlineTab" aria-pressed="true">Online</button><button id="localTab" aria-pressed="false">Pass &amp; play</button></nav>
+    <div class="edition"><label for="capacity">Players</label>
+      <select id="capacity"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select><label for="edition">Game mode</label>
+      <select id="edition"><option value="classic">Classic</option><option value="cities">Cities &amp; Knights</option><option value="sea">Seafarers</option></select>
+      <label for="chart" hidden>Map</label><select id="chart" hidden></select>
+      <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Stack · reset after 18</option></select>
+      <small id="editionHint">Settle and trade • 10 points</small></div>
     <label>Your name<input id="nameInput" maxlength="20" placeholder="Player 1"></label>
     <div id="onlinePane">
       <button id="createBtn" class="primary wide">Create room &nbsp; →</button>
@@ -30,6 +40,8 @@
     </div>
     <div id="localPane" class="hidden">
       <label>Second player<input id="p2Input" maxlength="20" placeholder="Player 2"></label>
+      <label>Third player<input id="p3Input" maxlength="20" placeholder="Player 3"></label>
+      <label>Fourth player<input id="p4Input" maxlength="20" placeholder="Player 4"></label>
       <button id="localBtn" class="primary wide">Play on this device &nbsp; →</button>
     </div>
     <p id="lobbyMsg" role="status" class="msg"></p>
@@ -53,11 +65,11 @@
 <!-- Waiting room -->
 <section id="waiting" class="screen hidden">
   <div class="lobby-card">
-    <h2>Waiting for opponent…</h2>
-    <p>Share this code:</p>
+    <h2 id="seatsFilled">Waiting for players…</h2><div id="roster"></div>
+    <p><span id="waitingMode"></span> · Share this code</p>
     <div id="roomCode" class="bigcode">----</div>
     <button id="copyLink">Copy invite link</button>
-    <p class="msg small">Keep this tab open. The game starts as soon as they join.</p>
+    <p class="msg small">Keep this tab open. The game starts when everyone joins.</p>
     <button id="leaveWait" class="ghost">Back</button>
   </div>
 </section>
@@ -67,16 +79,20 @@
   <div class="board-wrap">
     <svg id="board" viewBox="-5.3 -5.0 10.6 10.0" preserveAspectRatio="xMidYMid meet"></svg>
   </div>
-  <div id="players"></div>
+  <div id="players"></div><div id="awards" aria-live="polite"></div>
   <div class="turn">
     <div id="phase" class="eyebrow"></div>
     <div role="status" id="status"></div>
     <div id="result" class="dice"></div>
   </div>
+  <button id="watch" data-popup="council" hidden aria-label="Cities and knights overview">
+    <span id="approach"></span><span class="wake"><i><svg viewBox="0 0 40 40"><path fill="#fff4cd" d="M18 1L5 24H18ZM21 7L35 24H21Z"/><path fill="#ffbb58" d="M1 26H39L32 35H9Z"/></svg></i></span>
+    <span id="strength"></span></button>
   <div id="tools">
-    <button data-popup="journal" id="historyBtn" aria-label="Activity and chat" title="Activity and chat">Activity</button>
+    <button data-popup="journal" id="historyBtn" aria-label="Activity and chat" title="Activity and chat">Chat & dice</button>
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>
+  <div id="fleet"></div><div id="safety" role="status"></div>
   <div id="hand" aria-label="Your hand"></div>
   <div id="dock">
     <button data-popup="cards" id="devBtn" hidden>Cards</button>
@@ -87,36 +103,47 @@
   <div id="toast" role="status" class="toast hidden"></div>
 </section>
 <div id="throw" hidden aria-hidden="true"></div>
+<dialog id="council" aria-label="City council">
+  <div class="row"><h2 class="grow">City council</h2><button data-close aria-label="Close council">✕</button></div>
+  <div id="councilBody"></div>
+</dialog>
+<dialog id="eventBox" aria-labelledby="eventTitle">
+  <div class="row"><h2 id="eventTitle" class="grow"></h2><button data-close aria-label="Close event">✕</button></div>
+  <div class="ck-actions" id="eventChoices"></div>
+</dialog>
 <dialog id="workshop" aria-labelledby="buildTitle">
   <div class="row"><h2 id="buildTitle" class="grow">Build</h2><button data-close aria-label="Close build menu">✕</button></div>
-  <p id="builder"></p><div id="buildBox"></div>
+  <p id="builder"></p><button data-popup="council" id="cityBtn" hidden>Cities, knights &amp; walls →</button><div id="buildBox"></div>
 </dialog>
 <dialog id="cards" aria-label="Development cards">
-  <div class="row"><h2 class="grow">Development</h2><button data-close aria-label="Close cards">✕</button></div>
+  <div class="row"><h2 class="grow" id="deckName">Development</h2><button data-close aria-label="Close cards">✕</button></div>
   <div id="devBox"></div>
 </dialog>
 <dialog id="journal" aria-label="Activity and chat">
-  <div class="row"><h2 class="grow">Activity</h2><button data-close aria-label="Close activity">✕</button></div>
-  <div class="logbox">
+  <div class="row"><h2 class="grow">Table activity</h2><button data-close aria-label="Close activity">✕</button></div>
+  <div class="journalGrid"><div class="logbox">
+    <div id="reactionBar"></div>
     <div id="log"></div>
     <form id="chatForm" class="chat-row hidden">
       <input id="chatInput" maxlength="200" aria-label="Message" placeholder="Say something…" autocomplete="off">
       <button>Send</button>
     </form>
-  </div>
+  </div><aside id="diceStats"></aside></div>
 </dialog>
 <dialog id="tableMenu" aria-label="Game menu">
   <div class="row"><h2 class="grow">Hexlands</h2><button data-close aria-label="Close game menu">✕</button></div>
-  <p id="codeTag"></p><p>First to 10 points wins.</p>
-  <div id="scores"></div>
-  <button id="menuBtn" class="wide">Leave game</button>
+  <p id="codeTag"></p><p id="goal">First to 10 points wins.</p>
+  <div id="privateScore"></div><div id="scores"></div><label class="sound"><input id="sound" type="checkbox" checked> Victory sound</label>
+  <div id="scenario"></div><button id="menuBtn" class="wide">Leave game</button>
 </dialog>
 <dialog id="market" aria-label="Trade"></dialog>
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
+<script src="cities.js"></script>
 <script src="engine.js"></script>
 <script src="dice.js"></script>
+<script src="tableExtras.js"></script>
 <script src="client.js"></script>
 </body>
 </html>

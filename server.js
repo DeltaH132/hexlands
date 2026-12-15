@@ -1,4 +1,4 @@
-// Hexlands server: serves the web client and runs 2-player online rooms over WebSockets.
+// Hexlands server: serves the web client and runs 2–4 player online rooms over WebSockets.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -49,7 +49,7 @@ function broadcast(room) {
   room.touched = Date.now();
   room.sockets.forEach((ws, i) => {
     sendTo(ws, {
-      t: 'room', code: room.code, you: i,
+      t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,diceMode:room.diceMode, code: room.code, you: i,
       players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j] })),
       view: room.state ? E.view(room.state, i) : null,
       chat: room.chat.slice(-40),
@@ -64,20 +64,22 @@ function seat(ws, room, i) {
   }
   room.sockets[i] = ws;
   ws.room = room.code; ws.seat = i;
+  room.players.forEach((pl,seat)=>{if(pl.photo)sendTo(ws,{t:'portrait',seat,data:pl.photo});});
 }
 
 function startGame(room) {
-  room.state = E.createGame(room.players.map((p) => p.name), { first: room.games % 2 });
+  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,diceMode:room.diceMode, first: room.games % room.capacity });
   room.games++;
 }
 
+const reactions={hurry:'⏳ Hurry up!',happy:'😄',cry:'😭'};
 function handle(ws, m) {
   const room = ws.room ? rooms.get(ws.room) : null;
   switch (m.t) {
     case 'create': {
       const code = newCode();
       const token = crypto.randomBytes(12).toString('hex');
-      const r = { code, players: [{ name: clean(m.name) || 'Player 1', token }], sockets: [], state: null, chat: [], games: 0, touched: Date.now() };
+      const r = { code, capacity:[3,4].includes(m.capacity)?m.capacity:2, mode:['cities','sea'].includes(m.mode)?m.mode:'classic',map:Object.hasOwn(E.maps,m.map)?m.map:'horizon',diceMode:m.diceMode==='stack'?'stack':'random', players: [{ name: clean(m.name) || 'Player 1', token }], sockets: [], state: null, chat: [], games: 0, touched: Date.now() };
       rooms.set(code, r);
       seat(ws, r, 0);
       sendTo(ws, { t: 'joined', code, token, you: 0 });
@@ -94,13 +96,29 @@ function handle(ws, m) {
         return broadcast(r);
       }
       if (m.rejoinOnly) return sendTo(ws, { t: 'error', msg: 'Could not rejoin that game.', fatal: true });
-      if (r.players.length >= 2) return sendTo(ws, { t: 'error', msg: 'That game already has two players.', fatal: true });
+      if (r.players.length >= r.capacity) return sendTo(ws, { t: 'error', msg: 'That table is full.', fatal: true });
       const token = crypto.randomBytes(12).toString('hex');
-      r.players.push({ name: clean(m.name) || 'Player 2', token });
-      seat(ws, r, 1);
-      sendTo(ws, { t: 'joined', code, token, you: 1 });
-      startGame(r);
+      const index=r.players.length;
+      r.players.push({ name: clean(m.name) || 'Player '+(index+1), token });
+      seat(ws, r, index);
+      sendTo(ws, { t: 'joined', code, token, you: index });
+      if(r.players.length===r.capacity) startGame(r);
       return broadcast(r);
+    }
+    case 'portrait': {
+      if(!room || room.sockets[ws.seat]!==ws) return;
+      const data=m.data;
+      if(typeof data!=='string'||data.length>12000||(data&&!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(data)))return;
+      room.players[ws.seat].photo=data;
+      for(const socket of room.sockets)sendTo(socket,{t:'portrait',seat:ws.seat,data});
+      return;
+    }
+    case 'emote': {
+      if(!room?.state||room.sockets[ws.seat]!==ws||!Object.hasOwn(reactions,m.key)||typeof m.key!=='string')return;
+      if(Date.now()-(ws.lastEmote||0)<1200)return;
+      ws.lastEmote=Date.now();
+      for(const socket of room.sockets)sendTo(socket,{t:'emote',seat:ws.seat,key:m.key});
+      return;
     }
     case 'act': {
       if (!room || !room.state) return sendTo(ws, { t: 'error', msg: 'Game has not started yet.' });
@@ -111,14 +129,14 @@ function handle(ws, m) {
     case 'rematch': {
       if (!room || !room.state || room.state.phase !== 'over') return;
       startGame(room);
-      room.chat.push({ from: '', msg: `${room.players[ws.seat].name} started a rematch.` });
+      room.chat=[]; room.chat.push({ seq:0, from: '', msg: `${room.players[ws.seat].name} started a rematch.` });
       return broadcast(room);
     }
     case 'chat': {
       if (!room) return;
       const msg = clean(m.msg, 200);
       if (!msg) return;
-      room.chat.push({ from: room.players[ws.seat].name, seat: ws.seat, msg });
+      room.chat.push({ from: room.players[ws.seat].name, seat: ws.seat, seq:room.state?.seq||0, msg });
       if (room.chat.length > 100) room.chat.shift();
       return broadcast(room);
     }

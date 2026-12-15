@@ -1,0 +1,387 @@
+// Cities & Knights for two to four seats. Engine hooks are shared by Node and pass-and-play.
+function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalCities,publicVP}) {
+  const product={wood:'paper',sheep:'cloth',ore:'coin'};
+  const tracks={Science:'paper',Trade:'cloth',Politics:'coin'};
+  const lists={
+    Science:{Alchemy:2,Crane:2,Engineering:1,Invention:2,Irrigation:2,Medicine:2,Mining:2,'Road Building':2,Smithing:2,Printing:1},
+    Trade:{'Commercial Harbor':2,'Guild Dues':2,Merchant:6,'Merchant Fleet':2,'Trade Monopoly':2,'Resource Monopoly':4},
+    Politics:{Diplomacy:2,Encouragement:2,Espionage:3,Intrigue:2,Sabotage:2,Treason:2,Taxation:2,Constitution:1,Wedding:2}
+  };
+  const fields=Object.keys(tracks);
+  const fieldOf=card=>fields.find(k=>lists[k][card]);
+  const keys=o=>Object.keys(o).map(Number);
+  const seats=s=>s.players.map((_,i)=>(i+s.current)%s.players.length);
+  const cities=(s,p)=>keys(s.buildings).filter(v=>s.buildings[v].type==='city' && (p==null || s.buildings[v].owner===p));
+  const army=(s,p)=>keys(s.ck.units).filter(v=>s.ck.units[v].owner===p);
+  const power=(s,p)=>army(s,p).reduce((n,v)=>n+(s.ck.units[v].active?s.ck.units[v].rank:0),0);
+  const walls=(s,p)=>cities(s,p).filter(v=>s.buildings[v].wall).length;
+  const at=(s,v)=>s.buildings[v]||s.ck.units[v];
+  const hasRoad=(s,p,v)=>s.board.vertices[v].edges.some(e=>s.roads[e]===p);
+  const emptySites=(s,p)=>keys(s.board.vertices).filter(v=>!at(s,v)&&hasRoad(s,p,v));
+  const stock=(s,p,rank)=>army(s,p).filter(v=>s.ck.units[v].rank===rank).length<2;
+  const recruitCost={sheep:1,ore:1};
+  function init(s,rng) {
+    s.vpTarget=13;
+    s.devDeck=[];
+    s.ck={ship:0,raids:0,event:null,battle:null,units:{},decks:{},queue:[],fleet:[],merchant:null};
+    for(const k of fields) s.ck.decks[k]=shuffle(Object.entries(lists[k]).flatMap(([name,n])=>Array(n).fill(name)),rng);
+    for(const r of GOODS) s.bank[r]=12;
+    for(const pl of s.players) Object.assign(pl,{levels:{Science:0,Trade:0,Politics:0},defender:0,points:[]});
+  }
+  function bonus(s,p) {
+    return s.players[p].points.length+s.players[p].defender+
+      cities(s,p).filter(v=>s.buildings[v].metro).length*2+Number(s.ck.merchant?.p===p);
+  }
+  function discount(s,p,r) {
+    const m=s.ck.merchant;
+    return (m?.p===p && s.board.hexes[m.h].res===r) ||
+      (GOODS.includes(r)&&s.players[p].levels.Trade>=3) || (p===s.current && s.ck.fleet.includes(r));
+  }
+  function reachable(s,p,start,rank=0) {
+    const seen=new Set([start]), out=[];
+    for(const v of seen) for(const e of s.board.vertices[v].edges) {
+      if(s.roads[e]!==p) continue;
+      const u=s.board.edges[e].v.find(i=>i!==v);
+      if(seen.has(u)) continue;
+      const piece=at(s,u);
+      if(!piece || (piece.owner!==p && piece.rank<rank)) out.push(u);
+      if(!piece || piece.owner===p) seen.add(u);
+    }
+    return [...new Set(out)];
+  }
+  function draw(s,p,k) {
+    const pl=s.players[p],card=s.ck.decks[k].pop();
+    if(!card) return;
+    if(card==='Printing'||card==='Constitution') {
+      pl.points.push(card);
+      log(s,`${pl.name} reveals ${card} (+1 point).`);
+    } else {
+      pl.dev.push(card);
+      log(s,`${pl.name} draws a ${k} card.`,seats(s).filter(i=>i!==p));
+      log(s,`You drew ${card}.`,[p]);
+      if(p!==s.current && pl.dev.length>4) s.ck.queue.unshift({kind:'Return a progress card',p});
+    }
+  }
+  function raid(s) {
+    const ck=s.ck, strength=s.players.map((_,p)=>power(s,p)), attack=cities(s).length;
+    const defense=strength.reduce((a,b)=>a+b,0), won=defense>=attack;
+    ck.ship=0; ck.raids++;
+    const battle=ck.battle={attack,defense,won,round:ck.raids};
+    if(won) {
+      const leaders=seats(s).filter(i=>strength[i]===Math.max(...strength));
+      if(leaders.length>1) {
+        battle.detail=leaders.map(i=>s.players[i].name).join(' & ')+' tied · choose progress decks';
+        for(const p of leaders) ck.queue.push({kind:'Choose a progress deck',p});
+      } else {
+        const leader=s.players[leaders[0]];
+        leader.defender++;
+        battle.detail=leader.name+' earns a defense point';
+      }
+    } else {
+      const vulnerable=seats(s).filter(p=>cities(s,p).some(v=>!s.buildings[v].metro));
+      const low=Math.min(...vulnerable.map(p=>strength[p]));
+      const losers=vulnerable.filter(p=>strength[p]===low);
+      battle.detail=losers.length?losers.map(p=>s.players[p].name).join(' & ')+' · lose one city each':'All cities protected';
+      for(const p of losers) ck.queue.push({kind:'Choose a city to downgrade',p});
+    }
+    log(s,`Raid ${ck.raids} · ${defense} defense vs ${attack} attackers. ${battle.detail}.`);
+    for(const u of Object.values(ck.units)) u.active=false;
+  }
+  function roll(s,dice) {
+    const ck=s.ck;
+    s.dice=dice||dicePair(s);
+    s.rolled=true;
+    ck.event=['Ship','Ship','Ship',...fields][Math.floor(Math.random()*6)];
+    const total=s.dice[0]+s.dice[1];
+    log(s,`${s.players[s.current].name} rolled ${total}.`);
+    if(ck.event==='Ship') {
+      if(++ck.ship===7) raid(s);
+      else log(s,`Barbarian ship advances · ${7-ck.ship} steps left.`);
+    } else {
+      for(const p of seats(s)) {
+        const n=s.players[p].levels[ck.event];
+        if(n && s.dice[1]<=n+1) draw(s,p,ck.event);
+      }
+    }
+    ck.queue.push({kind:'produce',total});
+    advance(s);
+  }
+  // Finish event choices in turn order before resolving the production dice.
+  function advance(s) {
+    while(!s.pending && s.ck.queue.length) {
+      const task=s.ck.queue.shift();
+      if(task.kind==='produce') {
+        if(task.total===7) {
+          const discard={};
+          for(const p of seats(s)) {
+            const n=sumRes(s.players[p].res);
+            if(n>7+2*walls(s,p)) discard[p]=Math.floor(n/2);
+          }
+          if(keys(discard).length) s.pending={type:'discard',need:discard};
+          else if(s.ck.raids) s.pending={type:'robber'};
+          else log(s,'The bandit waits for the first raid.');
+        } else {
+          const produced=produce(s,task.total);
+          for(const p of seats(s)) if(s.players[p].levels.Science>=3 && !sumRes(produced[p]))
+            s.ck.queue.push({kind:'Aqueduct · take a resource',p});
+        }
+      } else {
+        s.pending={type:'choice',player:task.p,title:task.kind,task};
+        if(!options(s,task.p).length) s.pending=null;
+      }
+    }
+  }
+  function displace(s,v) {
+    const unit=s.ck.units[v];
+    delete s.ck.units[v];
+    s.ck.queue.push({kind:'Relocate your knight',p:unit.owner,v,unit});
+  }
+  // Generate legal, seat-specific choices. Only plain labels and targets leave the server.
+  function options(s,p) {
+    const ck=s.ck,pl=s.players[p],own=pl.res;
+    const rivals=seats(s).filter(i=>i!==p),q=s.pending?.task?.other??rivals[0];
+    const other=s.players[q],theirs=other.res;
+    const targetName=i=>rivals.length===1?'':' · '+s.players[i].name+' (#'+(i+1)+')';
+    const V=s.board.vertices, H=s.board.hexes, U=ck.units;
+    const choices=[];
+    function add(label,run,target=null,kind='v',detail='') {
+      choices.push({label,run,target,kind,detail,group,card});
+    }
+    let group='Event',card=null;
+    const moveCard=(from,to,r,n=1)=>{ from[r]-=n; to[r]+=n; };
+    const discard=c=>{pl.dev.splice(pl.dev.indexOf(c),1);ck.decks[fieldOf(c)].unshift(c);};
+    const order=s.pending?.task;
+    const actv=u=>{u.active=true;u.activated=s.turnNo;};
+    const promote=v=>{U[v].rank++;U[v].promoted=s.turnNo;};
+    const canPromote=v=>U[v].rank<3 && (U[v].rank===1||pl.levels.Politics>=3) &&
+      U[v].promoted!==s.turnNo && stock(s,p,U[v].rank+1);
+    const take=(from,to,kind,count,resources)=>{
+      for(const r of resources) if(from[r]) add(r,()=>{
+        moveCard(from,to,r);
+        if(count>1) ck.queue.unshift({...order,count:count-1});
+      },null,'v',from[r]+' available');
+    };
+    if(order) {
+      if(order.p!==p) return [];
+      const {kind,count,v,unit}=order;
+      switch(kind) {
+        case 'Choose a progress deck':
+          for(const k of fields) if(ck.decks[k].length) add(k,()=>draw(s,p,k));
+          break;
+        case 'Choose a city to downgrade':
+          for(const x of cities(s,p)) if(!s.buildings[x].metro) add('Downgrade city',()=>{
+            const fallen=pl.pieces.settlement===0;
+            s.buildings[x]={owner:p,type:'settlement',fallen};
+            if(!fallen) {pl.pieces.settlement--;pl.pieces.city++;}
+            log(s,pl.name+' lost a city and its defenses.');
+          },x);
+          break;
+        case 'Return a progress card':
+          for(const name of new Set(pl.dev)) add(name,()=>discard(name));
+          break;
+        case 'Aqueduct · take a resource': take(s.bank,own,kind,1,RES); break;
+        case 'Guild Dues · take a card': take(theirs,own,kind,count,ALL);break;
+        case 'Wedding · give a card': take(own,theirs,kind,count,ALL);break;
+        case 'Sabotage · discard a card': take(own,s.bank,kind,count,ALL);break;
+        case 'Harbor · next player':
+          for(const i of order.remaining)for(const r of RES)if(own[r])add('Offer '+r+targetName(i),()=>{
+            ck.queue.unshift({kind:'Harbor · choose a commodity',p:i,other:p,r},
+              {...order,remaining:order.remaining.filter(j=>j!==i)});
+          });
+          add('Done',()=>{});break;
+        case 'Harbor · choose a commodity':
+          for(const r of GOODS) if(own[r]) add(r,()=>{moveCard(own,theirs,r);moveCard(theirs,own,order.r);});
+          break;
+        case 'Espionage · take a progress card':
+          for(const c of new Set(other.dev)) add(c,()=>pl.dev.push(other.dev.splice(other.dev.indexOf(c),1)[0]));
+          add('Pass',()=>{});break;
+        case 'Relocate your knight':
+          for(const x of reachable(s,p,v)) add('Relocate',()=>{U[x]=unit;},x);
+          break;
+        case 'Treason · remove a knight':
+          for(const x of army(s,p)) add('Remove knight',()=>{
+            ck.queue.push({kind:'Treason · place a replacement',p:q,unit:U[x]}); delete U[x];
+          },x);
+          break;
+        case 'Treason · place a replacement':
+          for(let rank=1;rank<=unit.rank;rank++) if(stock(s,p,rank)) for(const x of emptySites(s,p))
+            add('Place rank '+rank,()=>{U[x]={owner:p,rank,active:unit.active,activated:s.turnNo};},x);
+          add('Pass',()=>{});break;
+        case 'Invention · swap with another number':
+          H.forEach((h,i)=>{if(i!==order.h && swappable(h)) add('Swap numbers',()=>{
+            [H[order.h].num,h.num]=[h.num,H[order.h].num];
+          },i,'h');}); break;
+        case 'Smithing · second promotion':
+          for(const x of army(s,p)) if(canPromote(x)) add('Promote',()=>promote(x),x);
+          add('Done',()=>{});break;
+      }
+      return choices;
+    }
+    if(s.phase!=='main'||s.current!==p||s.pending||s.trade) return [];
+    const ownCities=cities(s,p);
+    function wall(free) {
+      if(walls(s,p)>=3 || (!free && own.brick<2)) return;
+      for(const v of ownCities) if(!s.buildings[v].wall) add('Build wall',()=>{
+        if(!free) pay(s,p,{brick:2});s.buildings[v].wall=true;
+      },v,'v',free?'Free':'+2 safe cards · 2 brick');
+    }
+    function improve(free) {
+      if(!ownCities.length) return;
+      for(const k of fields) {
+        const n=pl.levels[k]+1,r=tracks[k],cost=n-Number(free);
+        if(n>5 || own[r]<cost) continue;
+        const old=cities(s).find(v=>s.buildings[v].metro===k);
+        const owns=old!=null && s.buildings[old].owner===p;
+        const vacant=ownCities.filter(v=>!s.buildings[v].metro);
+        if(n>=4 && !owns && !vacant.length) continue;
+        const gain=n>=4 && !owns && rivals.every(i=>n>s.players[i].levels[k]);
+        for(const v of gain?vacant:[null]) add(k+' · level '+n,()=>{
+          pay(s,p,{[r]:cost});pl.levels[k]=n;
+          if(gain) {if(old!=null) delete s.buildings[old].metro;s.buildings[v].metro=k;}
+        },v,'v',cost+' '+r+(gain?' · choose metropolis':''));
+      }
+    }
+    if(s.rolled) {
+      group='Cities';wall(false);improve(false);
+      group='Knights';
+      if(stock(s,p,1)&&hasRes(own,recruitCost)) for(const v of emptySites(s,p))
+        add('Recruit',()=>{pay(s,p,recruitCost);U[v]={owner:p,rank:1,active:false};},v,'v','1 sheep + 1 ore');
+      for(const v of army(s,p)) {
+        const u=U[v];
+        if(!u.active && own.wheat) add('Activate',()=>{pay(s,p,{wheat:1});actv(u);},v,'v','1 wheat');
+        if(canPromote(v)&&hasRes(own,recruitCost)) add('Promote',()=>{pay(s,p,recruitCost);promote(v);},v,'v','1 sheep + 1 ore');
+        if(!u.active || u.activated===s.turnNo) continue;
+        if(ck.raids && V[v].hexes.includes(s.robber)) add('Chase bandit',()=>{
+          u.active=false;s.pending={type:'robber'};
+        },v);
+        for(const x of reachable(s,p,v,u.rank)) {
+          const destination=U[x]?'Displace':'Move';
+          add(destination,()=>{
+            if(U[x]) displace(s,x);
+            delete U[v];u.active=false;U[x]=u;
+          },[v,x],'v','Choose knight, then destination');
+        }
+      }
+    }
+    group='Progress';
+    for(const name of new Set(pl.dev)) {
+      card=name;
+      if((name==='Alchemy')===s.rolled) continue;
+      switch(name) {
+        case 'Alchemy':
+          for(let red=1;red<=6;red++) for(let white=1;white<=6;white++)
+            add('Red '+red+' · White '+white,()=>roll(s,[white,red]),null,'v','Roll '+(red+white));
+          break;
+        case 'Crane': improve(true);break;
+        case 'Engineering': wall(true);break;
+        case 'Invention':
+          H.forEach((h,i)=>{if(swappable(h)) add('Pick first number',()=>ck.queue.push({kind:'Invention · swap with another number',h:i,p}),i,'h');});
+          break;
+        case 'Irrigation': case 'Mining': {
+          const r=name==='Mining'?'ore':'wheat';
+          const n=Math.min(s.bank[r],2*H.filter(h=>h.res===r&&h.verts.some(v=>s.buildings[v]?.owner===p)).length);
+          if(n) add('Collect '+n+' '+r,()=>moveCard(s.bank,own,r,n));
+          break;
+        }
+        case 'Medicine':
+          if(own.wheat && own.ore>=2) for(const v of legalCities(s,p)) if(pl.pieces.city || s.buildings[v].fallen)
+            add('Upgrade settlement',()=>{
+              pay(s,p,{wheat:1,ore:2});
+              if(!s.buildings[v].fallen){pl.pieces.city--;pl.pieces.settlement++;}
+              s.buildings[v]={type:'city',owner:p};
+            },v,'v','1 wheat + 2 ore');
+          break;
+        case 'Road Building':
+          if(pl.pieces.road && legalRoads(s,p).length) add('Place free roads',()=>{s.pending={type:'roadBuilding',left:2};});
+          break;
+        case 'Smithing':
+          for(const v of army(s,p)) if(canPromote(v)) add('Promote free',()=>{
+            promote(v);ck.queue.push({kind:'Smithing · second promotion',p});
+          },v);
+          break;
+        case 'Merchant':
+          H.forEach((h,i)=>{if(h.res!=='desert' && h.verts.some(v=>s.buildings[v]?.owner===p))
+            add('Place merchant',()=>{ck.merchant={p,h:i};},i,'h');});break;
+        case 'Merchant Fleet':
+          for(const r of ALL) add(r+' at 2:1',()=>ck.fleet.push(r));break;
+        case 'Trade Monopoly':case 'Resource Monopoly':
+          for(const r of name==='Trade Monopoly'?GOODS:RES) add(r,()=>{
+            for(const i of rivals){
+              const hand=s.players[i].res;
+              moveCard(hand,own,r,Math.min(hand[r],GOODS.includes(r)?1:2));
+            }
+          });break;
+        case 'Commercial Harbor':
+          for(const i of rivals)for(const r of RES)if(own[r])add('Offer '+r+targetName(i),()=>{
+            ck.queue.push({kind:'Harbor · choose a commodity',p:i,other:p,r});
+            if(rivals.length>1)ck.queue.push({kind:'Harbor · next player',p,remaining:rivals.filter(j=>j!==i)});
+          });break;
+        case 'Guild Dues':case 'Wedding':
+          for(const i of rivals.filter(i=>publicVP(s,i)>publicVP(s,p))){
+            if(name==='Wedding'){
+              add('Claim two cards',()=>rivals.filter(j=>publicVP(s,j)>publicVP(s,p)).forEach(j=>
+                ck.queue.push({kind:'Wedding · give a card',p:j,other:p,count:2})));
+              break;
+            }
+            add('Claim two cards'+targetName(i),()=>ck.queue.push({kind:'Guild Dues · take a card',p,other:i,count:2}));
+          }break;
+        case 'Diplomacy':
+          for(const e of keys(s.roads)) {
+            const owner=s.roads[e];
+            if(s.board.edges[e].v.some(v=>at(s,v)?.owner!==owner && !V[v].edges.some(t=>t!==e&&s.roads[t]===owner)))
+              add('Remove open road',()=>{
+                delete s.roads[e];s.players[owner].pieces.road++;
+                if(owner===p && legalRoads(s,p).length) s.pending={type:'roadBuilding',left:1};
+              },e,'e');
+          }break;
+        case 'Encouragement':
+          if(army(s,p).some(v=>!U[v].active)) add('Activate all',()=>army(s,p).forEach(v=>{if(!U[v].active) actv(U[v]);}));break;
+        case 'Espionage':
+          for(const i of rivals)if(s.players[i].dev.length)add('Inspect progress cards'+targetName(i),()=>ck.queue.push({kind:'Espionage · take a progress card',p,other:i}));break;
+        case 'Intrigue':
+          for(const i of rivals)for(const v of army(s,i)) if(hasRoad(s,p,v)) add('Displace knight',()=>displace(s,v),v);break;
+        case 'Sabotage':
+          {
+            const affected=rivals.filter(i=>publicVP(s,i)>=publicVP(s,p)&&sumRes(s.players[i].res)>1);
+            if(affected.length)add('Force discards',()=>affected.forEach(i=>ck.queue.push({
+              kind:'Sabotage · discard a card',p:i,count:Math.floor(sumRes(s.players[i].res)/2)})));
+          }break;
+        case 'Treason':
+          for(const i of rivals)if(army(s,i).length)add('Demand a knight'+targetName(i),()=>ck.queue.push({kind:'Treason · remove a knight',p:i,other:p}));break;
+        case 'Taxation':
+          if(ck.raids) add('Move bandit',()=>{s.pending={type:'robber'};});break;
+      }
+    }
+    card=null;
+    if(pl.dev.length>4) for(const name of new Set(pl.dev)) add('Return '+name,()=>discard(name));
+    return choices;
+  }
+  function swappable(h) {return [3,4,5,9,10,11].includes(h.num);}
+  function choose(s,p,a) {
+    const choice=Number.isInteger(a.id)&&options(s,p)[a.id];
+    need(choice,'Unavailable action');
+    if(s.pending?.type==='choice') s.pending=null;
+    const {card,label,group}=choice;
+    if(card) {
+      s.players[p].dev.splice(s.players[p].dev.indexOf(card),1);
+      s.ck.decks[fieldOf(card)].unshift(card);
+    }
+    if(group!=='Event') log(s,s.players[p].name+' · '+(card|| (label.startsWith('Return ')?'Returned a progress card':label)));
+    choice.run();
+    advance(s);
+  }
+  function decorate(s,v,p) {
+    delete v.ck.decks; delete v.ck.queue;
+    if(v.pending?.task) delete v.pending.task;
+    v.ck.choices=options(s,p).map(({run,...item},id)=>({...item,id}));
+    v.ck.attack=cities(s).length;
+    v.ck.sizes=fields.map(k=>s.ck.decks[k].length);
+    v.players.forEach((pl,i)=>{
+      pl.knights=power(s,i);pl.safe=7+2*walls(s,i);
+      pl.cities=cities(s,i).length;
+      pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
+    });
+  }
+  return {init,product,discount,bonus,choose,decorate,roll};
+}
+if(typeof module==='object' && module.exports) module.exports=createCities;
