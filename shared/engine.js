@@ -6,6 +6,9 @@
   'use strict';
 
   const RES = ['wood', 'brick', 'sheep', 'wheat', 'ore'];
+  const GOODS = ['paper','cloth','coin'];
+  const ALL = RES.concat(GOODS);
+  const types = s => s.ck ? ALL : RES;
   const COST = {
     road: { wood: 1, brick: 1 },
     settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
@@ -31,17 +34,17 @@
     }
     return a;
   }
-  const emptyRes = () => ({ wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 });
-  const sumRes = (r) => RES.reduce((t, k) => t + ((r && r[k]) || 0), 0);
-  const hasRes = (have, req) => RES.every((k) => (have[k] || 0) >= (req[k] || 0));
-  function addRes(a, b, sign = 1) { RES.forEach((k) => { a[k] = (a[k] || 0) + sign * (b[k] || 0); }); }
+  const emptyRes = () => Object.fromEntries(ALL.map(k => [k, 0]));
+  const sumRes = (r) => ALL.reduce((t, k) => t + ((r && r[k]) || 0), 0);
+  const hasRes = (have, req) => ALL.every((k) => (have[k] || 0) >= (req[k] || 0));
+  function addRes(a, b, sign = 1) { ALL.forEach((k) => { a[k] = (a[k] || 0) + sign * (b[k] || 0); }); }
   function cleanRes(r) {
     const o = emptyRes();
-    if (r && typeof r === 'object') RES.forEach((k) => { const n = Math.floor(Number(r[k]) || 0); o[k] = n > 0 ? n : 0; });
+    if (r && typeof r === 'object') ALL.forEach((k) => { const n = Math.floor(Number(r[k]) || 0); o[k] = n > 0 ? n : 0; });
     return o;
   }
   function fmtRes(r) {
-    return RES.filter((k) => r[k]).map((k) => `${r[k]} ${k}`).join(', ') || 'nothing';
+    return ALL.filter((k) => r[k]).map((k) => `${r[k]} ${k}`).join(', ') || 'nothing';
   }
 
   // ---------- board ----------
@@ -154,6 +157,7 @@
       largestArmy: null, longestRoad: null, winner: null,
       vpTarget: opts.vpTarget || 10, turnNo: 0, seq: 0, log: [],
     };
+    if (opts.mode === 'cities') cities.init(s,rng);
     log(s, `New game! ${s.players[order[0]].name} places first.`);
     return s;
   }
@@ -165,7 +169,7 @@
 
   // ---------- rules helpers ----------
   function vertexFree(s, v) {
-    if (s.buildings[v]) return false;
+    if (s.buildings[v] || s.ck?.units[v]) return false;
     return s.board.vertices[v].adj.every((u) => !s.buildings[u]);
   }
   function legalSettlements(s, p, setup) {
@@ -177,7 +181,8 @@
     return out;
   }
   function legalCities(s, p) {
-    return Object.keys(s.buildings).map(Number)
+    const fallen=Object.keys(s.buildings).filter(v=>s.buildings[v].owner===p && s.buildings[v].fallen);
+    return (fallen.length?fallen:Object.keys(s.buildings)).map(Number)
       .filter((v) => s.buildings[v].owner === p && s.buildings[v].type === 'settlement');
   }
   function legalRoads(s, p) {
@@ -188,14 +193,14 @@
     return s.board.edges.map((_, i) => i).filter((i) => {
       if (s.roads[i] !== undefined) return false;
       return s.board.edges[i].v.some((v) => {
-        const b = s.buildings[v];
+        const b = s.buildings[v] || s.ck?.units[v];
         if (b) return b.owner === p;
         return s.board.vertices[v].edges.some((e2) => e2 !== i && s.roads[e2] === p);
       });
     });
   }
   function tradeRatio(s, p, r) {
-    let best = 4;
+    let best = s.ck && cities.discount(s,p,r) ? 2 : 4;
     for (const k in s.buildings) {
       if (s.buildings[k].owner !== p) continue;
       const port = s.board.vertices[k].port;
@@ -210,7 +215,7 @@
     for (const k in s.buildings) { const b = s.buildings[k]; if (b.owner === p) vp += b.type === 'city' ? 2 : 1; }
     if (s.largestArmy === p) vp += 2;
     if (s.longestRoad === p) vp += 2;
-    return vp;
+    return vp + (s.ck ? cities.bonus(s,p) : 0);
   }
   function totalVP(s, p) {
     const pl = s.players[p];
@@ -222,7 +227,7 @@
     const used = new Set();
     function dfs(v, len) {
       if (len > best) best = len;
-      const b = s.buildings[v];
+      const b = s.buildings[v] || s.ck?.units[v];
       if (len > 0 && b && b.owner !== p) return; // road broken by opponent building
       for (const e of V[v].edges) {
         if (s.roads[e] !== p || used.has(e)) continue;
@@ -261,7 +266,7 @@
   function steal(s, p, t) {
     const vr = s.players[t].res;
     const pool = [];
-    RES.forEach((k) => { for (let i = 0; i < vr[k]; i++) pool.push(k); });
+    ALL.forEach((k) => { for (let i = 0; i < vr[k]; i++) pool.push(k); });
     if (!pool.length) return;
     const r = pool[Math.floor(Math.random() * pool.length)];
     vr[r]--; s.players[p].res[r]++;
@@ -277,10 +282,15 @@
       if (h.num !== roll || hi === s.robber) return;
       h.verts.forEach((v) => {
         const b = s.buildings[v];
-        if (b) owed[b.owner][h.res] += b.type === 'city' ? 2 : 1;
+        if (!b) return;
+        owed[b.owner][h.res]++;
+        if (b.type==='city') {
+          const second = s.ck && cities.product[h.res];
+          owed[b.owner][second || h.res]++;
+        }
       });
     });
-    RES.forEach((r) => {
+    types(s).forEach((r) => {
       const tot = owed.reduce((t, o) => t + o[r], 0);
       if (!tot) return;
       const who = owed.filter((o) => o[r] > 0).length;
@@ -300,6 +310,7 @@
     let any = false;
     owed.forEach((o, i) => { if (sumRes(o)) { any = true; log(s, `${s.players[i].name} gets ${fmtRes(o)}.`); } });
     if (!any) log(s, 'No one produces anything.');
+    return owed;
   }
 
   function checkWin(s) {
@@ -325,7 +336,18 @@
       need(['counterTrade','respondTrade','cancelTrade'].includes(a.type), 'Resolve the trade first');
       need(a.offerId === s.trade.id, 'This offer has changed');
     }
+    if (s.ck) {
+      need(!['buyDev','playDev'].includes(a.type),'Use progress cards');
+      if (s.pending?.type==='choice') need(a.type==='cities','Resolve the event first');
+      if (a.type==='endTurn') need(pl.dev.length<=4,'Play or return progress cards until you have four');
+    } else if (a.type==='offerTrade'||a.type==='counterTrade') {
+      need(GOODS.every(k=>!a.give?.[k] && !a.get?.[k]),'Classic uses resources only');
+    }
     switch (a.type) {
+      case 'cities':
+        need(s.ck && s.phase==='main' && !s.trade && a.seq===s.seq,'That choice expired');
+        cities.choose(s,p,a);
+        break;
       case 'setupSettlement': {
         need(s.phase === 'setup', 'Setup is over');
         const st = s.setup;
@@ -333,8 +355,9 @@
         need(st.need === 'settlement', 'Place your road first');
         const v = Number(a.v);
         need(legalSettlements(s, p, true).includes(v), "You can't build there");
-        s.buildings[v] = { owner: p, type: 'settlement' };
-        pl.pieces.settlement--;
+        const piece=s.ck && st.step>=s.players.length?'city':'settlement';
+        s.buildings[v] = {owner:p,type:piece};
+        pl.pieces[piece]--;
         st.lastV = v; st.need = 'road';
         if (st.step >= s.players.length) {
           const got = emptyRes();
@@ -343,7 +366,7 @@
             if (h.res !== 'desert' && s.bank[h.res] > 0) { got[h.res]++; s.bank[h.res]--; }
           });
           addRes(pl.res, got);
-          log(s, `${pl.name} placed a settlement and collects ${fmtRes(got)}.`);
+          log(s, `${pl.name} placed a ${piece} and collects ${fmtRes(got)}.`);
         } else log(s, `${pl.name} placed a settlement.`);
         break;
       }
@@ -368,6 +391,7 @@
         mainTurn();
         need(!s.rolled, 'You already rolled');
         need(!s.pending, 'Finish the current action first');
+        if (s.ck) { cities.roll(s); break; }
         const d = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
         s.dice = d; s.rolled = true;
         const t = d[0] + d[1];
@@ -392,7 +416,7 @@
         addRes(pl.res, r, -1); addRes(s.bank, r);
         delete s.pending.need[p];
         log(s, `${pl.name} discarded ${amt} cards.`);
-        if (!Object.keys(s.pending.need).length) s.pending = { type: 'robber' };
+        if (!Object.keys(s.pending.need).length) s.pending = s.ck && !s.ck.raids ? null : { type: 'robber' };
         break;
       }
       case 'moveRobber': {
@@ -455,13 +479,13 @@
       }
       case 'buildCity': {
         freeToBuild();
-        need(pl.pieces.city > 0, 'You have no cities left');
+        need(pl.pieces.city > 0 || s.buildings[v].fallen, 'You have no cities left');
         const v = Number(a.v);
         need(legalCities(s, p).includes(v), 'Upgrade one of your settlements');
         need(hasRes(pl.res, COST.city), 'Not enough resources');
         pay(s, p, COST.city);
+        if (!s.buildings[v].fallen) { pl.pieces.city--; pl.pieces.settlement++; }
         s.buildings[v] = { owner: p, type: 'city' };
-        pl.pieces.city--; pl.pieces.settlement++;
         log(s, `${pl.name} built a city.`);
         break;
       }
@@ -518,7 +542,7 @@
       }
       case 'bankTrade': {
         freeToBuild();
-        need(RES.includes(a.give) && RES.includes(a.get) && a.give !== a.get, 'Pick two different resources');
+        need(types(s).includes(a.give) && types(s).includes(a.get) && a.give !== a.get, 'Pick two different resources');
         const ratio = tradeRatio(s, p, a.give);
         need(pl.res[a.give] >= ratio, `You need ${ratio} ${a.give}`);
         need(s.bank[a.get] > 0, `The bank is out of ${a.get}`);
@@ -534,7 +558,7 @@
         else freeToBuild();
         const give = cleanRes(a.give), get = cleanRes(a.get);
         need(sumRes(give) > 0 && sumRes(get) > 0, 'Offer something and ask for something');
-        need(RES.every((k) => !(give[k] && get[k])), "Don't give and ask for the same resource");
+        need(ALL.every((k) => !(give[k] && get[k])), "Don't give and ask for the same resource");
         need(hasRes(pl.res, give), "You don't have those cards");
         s.trade = { id: s.seq+1, from: p, give, get, counter };
         log(s, `${pl.name} ${counter ? 'counters with' : 'offers'} ${fmtRes(give)} for ${fmtRes(get)}.`);
@@ -563,6 +587,7 @@
       }
       case 'endTurn': {
         freeToBuild();
+        if (s.ck) s.ck.fleet=[];
         pl.dev.push(...pl.newDev); pl.newDev = [];
         s.current = (s.current + 1) % s.players.length;
         s.rolled = false; s.devPlayed = false; s.trade = null; s.turnNo++;
@@ -573,7 +598,7 @@
         throw new RuleError('Unknown action');
     }
     updateLongestRoad(s);
-    checkWin(s);
+    if (s.pending?.type!=='choice') checkWin(s);
   }
 
   function act(s, p, a) {
@@ -588,6 +613,7 @@
       const k = Object.keys(s.pending.need).map(Number);
       if (k.length) return k.includes(s.current) ? s.current : k[0];
     }
+    if (s.pending?.type==='choice') return s.pending.player;
     if (s.trade) return (s.trade.from + 1) % s.players.length;
     return s.current;
   }
@@ -602,16 +628,20 @@
       pl.devCount = real.dev.length + real.newDev.length;
       if (i !== p && s.phase !== 'over') { pl.res = null; pl.dev = null; pl.newDev = null; }
       else pl.totalVP = totalVP(s, i);
-      pl.ratios = {}; RES.forEach((r) => { pl.ratios[r] = tradeRatio(s, i, r); });
+      pl.ratios = {}; types(s).forEach((r) => { pl.ratios[r] = tradeRatio(s, i, r); });
     });
+    if (s.ck) cities.decorate(s,v,p);
     v.devDeck = s.devDeck.length;
     v.log = s.log.filter((e) => !e.only || e.only.includes(p)).slice(-80).map((e) => e.msg);
     v.me = p;
     return v;
   }
 
+  const cities = (typeof module==='object' && module.exports ? require('../public/cities.js') : window.createCities)({
+    RES, GOODS, ALL, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalCities, publicVP
+  });
   return {
-    RES, COST, DEV_NAMES, COLORS,
+    RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
     createGame, act, view, actor,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
