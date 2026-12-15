@@ -47,10 +47,15 @@ test('the watchdog outlasts the longest dice animation',()=>{
   const client=fs.readFileSync(path.join(__dirname,'../public/client.js'),'utf8');
   assert.match(client,new RegExp('ROLL_WATCHDOG_MS\\|\\|'+RP.ROLL_WATCHDOG_MS+'\\b'),'client.js fallback matches');
 });
-test('the startup check names every game script the page loads',()=>{
+test('the early diagnostic covers every script and all assets use one release',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8');
-  const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]).filter(s=>s!=='island.js'&&s!=='client.js');
-  const check=html.slice(html.indexOf("addEventListener('load'"));
-  for(const s of scripts) assert.ok(check.includes("'"+s+"'"),s+' is checked at startup');
-  assert.ok(html.indexOf('rollPrompt.js')<html.indexOf('client.js'),'rollPrompt.js loads before client.js');
+  const check=html.slice(0,html.indexOf('<script src='));
+  const version=check.match(/const build='([^']+)'/)[1];
+  const assets=[...html.matchAll(/(?:src|href)="(\w+\.(?:js|css))([^"]*)"/g)];
+  assert.ok(assets.length>0);
+  for(const [,file,query] of assets){
+    assert.equal(query,'?v='+version,file);
+    if(file.endsWith('.js')) assert.ok(check.includes("'"+file+"'"),file);
+  }
+  assert.ok(html.indexOf('src="rollPrompt.js')<html.indexOf('src="client.js'));
 });

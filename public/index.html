@@ -3,20 +3,96 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// Install before the first external script. Keep only known filenames, line
+// numbers and error classes. Messages, URLs and stacks may contain game data.
+(function () {
+  const files=['island.js','cities.js','engine.js','gates.js','dice.js','rollPrompt.js','tableExtras.js','client.js'];
+  const build='pt2-1214b';
+  const $=id=>document.getElementById(id);
+  const failed=new Set();
+  let first='', loaded=false;
+  function asset(url) {
+    try {
+      const u=new URL(url,location.href);
+      const name=u.pathname.split('/').pop();
+      if(u.origin===location.origin && files.includes(name)) return name;
+    } catch {}
+    return '';
+  }
+  function display() {
+    const box=$('oops');
+    if(!box || !$('oopsText')) return;
+    const lines=[];
+    if(failed.size) lines.push('Could not load '+[...failed].join(', '));
+    if(first) lines.push(first);
+    if(boot.phase==='engine startup') lines.push('The game engine is unavailable. Open the game through its Node server.');
+    if(loaded && !failed.has('client.js') && !['ready','engine startup'].includes(boot.phase))
+      lines.push(boot.phase==='waiting'?'Client did not start (check for an older version)':'Client stopped during '+boot.phase);
+    if(!lines.length) return;
+    const text='Hexlands '+build+' · '+lines.join(' · ');
+    if($('oopsText').textContent===text) return;
+    $('oopsText').textContent=text;
+    box.classList.remove('hidden');
+    if ($('oopsReload')) $('oopsReload').onclick=()=>location.reload();
+    if ($('oopsClose')) $('oopsClose').onclick=()=>box.classList.add('hidden');
+    if ($('oopsCopy')) $('oopsCopy').onclick=async()=>{
+      try { await navigator.clipboard.writeText(text); $('oopsCopy').textContent='Copied'; }
+      catch {
+        const range=document.createRange();
+        range.selectNodeContents($('oopsText'));
+        const selection=getSelection();
+        selection.removeAllRanges(); selection.addRange(range);
+        $('oopsCopy').textContent='Copy selection';
+      }
+    };
+  }
+  function report(part,error,file,line) {
+    if(first) return;
+    const type=['TypeError','ReferenceError','RangeError','SyntaxError','DOMException','SecurityError','InvalidStateError'].includes(error?.name)?error.name:'Error';
+    if(!file) {
+      const frames=String(error?.stack||'').split('\n').slice(1);
+      for(const frame of frames) {
+        const match=frame.match(/(https?:\/\/[^\s()]+):(\d+):\d+\)?$/);
+        if(match && (file=asset(match[1]))) { line=Number(match[2]); break; }
+      }
+    }
+    first=part+' · '+type+' in '+(file||'client.js')+(Number.isInteger(line)&&line>0?':'+line:'');
+    display();
+  }
+  const boot=window.HexBoot={phase:'waiting',report};
+  addEventListener('error',event=>{
+    if(event.target instanceof HTMLScriptElement) {
+      const file=asset(event.target.src);
+      if(file) { failed.add(file); display(); }
+    } else {
+      const file=asset(event.filename);
+      if(file) report(boot.phase,event.error,file,event.lineno);
+    }
+  },true);
+  addEventListener('unhandledrejection',event=>{
+    if(event.reason instanceof Error) report('Async task',event.reason);
+  });
+  addEventListener('load',()=>{
+    loaded=true;
+    display();
+  });
+})();
+</script>
 <title>Hexlands — 2–4 Player Island Game</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="table.css">
-<link rel="stylesheet" href="cities.css">
-<link rel="stylesheet" href="voyage.css">
-<link rel="stylesheet" href="extras.css">
-<link rel="stylesheet" href="party.css">
-<link rel="stylesheet" href="gates.css">
+<link rel="stylesheet" href="style.css?v=pt2-1214b">
+<link rel="stylesheet" href="table.css?v=pt2-1214b">
+<link rel="stylesheet" href="cities.css?v=pt2-1214b">
+<link rel="stylesheet" href="voyage.css?v=pt2-1214b">
+<link rel="stylesheet" href="extras.css?v=pt2-1214b">
+<link rel="stylesheet" href="party.css?v=pt2-1214b">
+<link rel="stylesheet" href="gates.css?v=pt2-1214b">
 </head>
 <body>
 
 <div id="coast" aria-hidden="true"></div>
-<script src="island.js"></script>
+<script src="island.js?v=pt2-1214b"></script>
 <section id="lobby" class="screen">
   <header><div class="eyebrow">◆ &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; ◆</div>
     <h1>Hexlands</h1><p>Settle the coast. Trade. Build your island.</p>
@@ -147,31 +223,16 @@
 </dialog>
 <dialog id="market" aria-label="Trade"></dialog>
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
-<div id="kicked" class="modal hidden" role="alertdialog" aria-labelledby="kickedTitle"><div class="modal-card"><h2 id="kickedTitle">Playing somewhere else</h2><p>This seat was opened in another tab or on another device, so this tab stopped getting updates.</p><div class="row"><button id="kickedLeave">Leave</button><div class="grow"></div><button id="kickedBack" class="primary">Play here</button></div></div></div>
-<div id="oops" class="hidden" role="alert"><p><b>Part of the table failed to draw.</b> <span id="oopsText"></span></p><div class="row"><button id="oopsReload" class="primary">Reload</button><button id="oopsClose" aria-label="Dismiss">✕</button></div></div>
+<div id="kicked" class="modal hidden" role="alertdialog" aria-labelledby="kickedTitle"><div class="modal-card"><h2 id="kickedTitle">Playing somewhere else</h2><p>This seat was opened in another tab or on another device, so this tab stopped getting updates.</p><div class="row"><button id="kickedLeave">Leave</button><div class="grow"></div><button id="kickedBack" class="primary">Reconnect</button></div></div></div>
+<div id="oops" class="hidden" role="alert"><p><b>Something went wrong.</b> <span id="oopsText"></span></p><div class="row"><button id="oopsCopy">Copy</button><button id="oopsReload" class="primary">Reload</button><button id="oopsClose" aria-label="Dismiss">✕</button></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
-<script src="cities.js"></script>
-<script src="engine.js"></script>
-<script src="gates.js"></script>
-<script src="dice.js"></script>
-<script src="rollPrompt.js"></script>
-<script src="tableExtras.js"></script>
-<script src="client.js"></script>
-<script>
-// Names any game script this browser did not load or run (a blocker, an extension, a network
-// failure), so a half-drawn table explains itself instead of silently missing its controls.
-addEventListener('load',function(){
-  var need=[['engine.js','HexEngine'],['cities.js','createCities'],['gates.js','GateCards'],['dice.js','TableDice'],['tableExtras.js','TableExtras'],['rollPrompt.js','RollPrompt']];
-  var missing=need.filter(function(n){return typeof window[n[1]]==='undefined';}).map(function(n){return n[0];});
-  if(!document.getElementById('rollPrompt'))missing.push('client.js');
-  if(!missing.length)return;
-  var box=document.getElementById('oops'),text=document.getElementById('oopsText');
-  text.textContent='Missing scripts: '+missing.join(', ')+'. A browser extension or blocker may have stopped them.'+(text.textContent?' · '+text.textContent:'');
-  box.classList.remove('hidden');
-  document.getElementById('oopsReload').onclick=function(){location.reload();};
-  document.getElementById('oopsClose').onclick=function(){box.classList.add('hidden');};
-});
-</script>
+<script src="cities.js?v=pt2-1214b"></script>
+<script src="engine.js?v=pt2-1214b"></script>
+<script src="gates.js?v=pt2-1214b"></script>
+<script src="dice.js?v=pt2-1214b"></script>
+<script src="rollPrompt.js?v=pt2-1214b"></script>
+<script src="tableExtras.js?v=pt2-1214b"></script>
+<script src="client.js?v=pt2-1214b"></script>
 </body>
 </html>

@@ -1,7 +1,13 @@
 /* Hexlands web client */
 (() => {
   'use strict';
+  const boot=window.HexBoot;
+  if (boot) boot.phase='initialization';
   const E = window.HexEngine;
+  if (!E) {
+    if (boot) boot.phase='engine startup';
+    return;
+  }
   let RES = E.RES;
   const TILE = {
     wood: ['#68b688', '#318168'], brick: ['#f39f70', '#c55b42'], sheep: ['#bddd77', '#85b653'],
@@ -52,15 +58,20 @@
   let build = null;         // 'road' | 'settlement' | 'city'
   const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bankGive: 'wood', bankGet: 'brick', discard: E.emptyRes() };
 
-  const extras=window.TableExtras;
-  extras.init(store,key=>{
-    if(!V)return;
-    if(mode==='online'){
-      if(ws?.readyState===1)ws.send(JSON.stringify({t:'emote',key}));
-    }else extras.react(me,key,V.players[me].name);
+  // Portraits, reactions and statistics are optional, including on refresh.
+  const extras=window.TableExtras || {
+    local:[], remote:[], valid:()=>false, buttons:()=>'', metropolis:()=>'', react(){}, stats(){}
+  };
+  guard('profiles',()=>{
+    extras.init?.(store,key=>{
+      if(!V)return;
+      if(mode==='online'){
+        if(ws?.readyState===1)ws.send(JSON.stringify({t:'emote',key}));
+      }else extras.react(me,key,V.players[me].name);
+    });
+    $('reactionBar').innerHTML=extras.buttons();
   });
-  $('reactionBar').innerHTML=extras.buttons();
-  document.querySelectorAll('[data-res]').forEach(el=>{el.outerHTML=icon(el.dataset.res);});
+  guard('icons',()=>document.querySelectorAll('[data-res]').forEach(el=>{el.outerHTML=icon(el.dataset.res);}));
   // ---------- lobby ----------
   $('nameInput').value = store.get('hx-name') || '';
   const params = new URLSearchParams(location.search);
@@ -87,15 +98,18 @@
     <li>Gold produces your choice of resource. Earn ${m.bonus} bonus VP on your first settlement on each new island. Reach ${m.target} VP to win.</li>`;
   $('capacity').onchange=$('edition').onchange=$('chart').onchange=$('diceMode').onchange=()=>{
     const sea=settings().mode==='sea', m=E.maps[settings().map];
-    for(const i of [3,4])$('p'+i+'Input').closest('.profileRow').hidden=i>settings().capacity;
+    for(const i of [3,4]) {
+      const input=$('p'+i+'Input');
+      (input.closest('.profileRow')||input.parentElement).hidden=i>settings().capacity;
+    }
     const points=sea?m.target:cityMode()?13:10;
     $('chart').hidden=document.querySelector('label[for=chart]').hidden=!sea;
     document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:classicHelp;
-    $('rulebookBtn').hidden=!cityMode();
+    if ($('rulebookBtn')) $('rulebookBtn').hidden=!cityMode();
     $('editionHint').textContent=(sea?'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · 36 pairs, reshuffled halfway':'');
   };
-  $('capacity').onchange();
+  guard('lobby', $('capacity').onchange);
   const cardText={
     Alchemy:'Set both production dice before rolling. The event stays random.',
     Crane:'Save one commodity on an improvement.',Engineering:'Fortify a city for free.',
@@ -117,7 +131,7 @@
     Wedding:'If your rival leads, they give you two cards.'
   };
   // Improvement rules come from the engine module so the panel matches play.
-  const CR=window.createCities.rules;
+  const CR=window.createCities?.rules;
   let tracksTab='status';
   const pips=(n,cls='levels')=>`<span class="${cls}">${CR.book[0].levels.map(l=>`<i class="${l.level<=n?'filled':''}"></i>`).join('')}</span>`;
   function rulebookHTML() {
@@ -138,7 +152,7 @@
   // Small five-step meter used on the player cards: one row per track, filled up to the level.
   function trackMini(i) {
     const st=V.ck.status?.[i];
-    if(!st) return '';
+    if(!st || !CR) return '';
     return `<div class="tk" role="img" aria-label="${st.levels.map(t=>t.track+' level '+t.level).join(', ')}">${st.levels.map(t=>
       `<span class="${t.track}${tier(t.level)}${t.metropolis?' metro':''}"><b>${t.level}</b>${pips(t.level,'steps')}</span>`).join('')}</div>`;
   }
@@ -185,7 +199,7 @@
     document.querySelectorAll('[data-tracks]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tracks===tracksTab)));
     $('tracksBody').innerHTML=tracksTab==='status'&&live?statusHTML():rulebookHTML();
   }
-  $('tracksTabs').addEventListener('click',e=>{
+  $('tracksTabs')?.addEventListener('click',e=>{
     const b=e.target.closest('[data-tracks]');
     if(b){tracksTab=b.dataset.tracks;renderTracks();}
   });
@@ -285,7 +299,7 @@
     const actions=V.ck.choices.filter(c=>c.group==='Progress');
     $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · Play any number after rolling.</p>`+
       [...new Set(pl.dev)].map(name=>{
-        const list=actions.filter(c=>c.card===name), isNew=GateCards.freshFor(me).includes(name);
+        const list=actions.filter(c=>c.card===name), isNew=window.GateCards?.freshFor(me).includes(name);
         return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(name)} ×${pl.dev.filter(c=>c===name).length}</b>
           <p>${cardText[name]}</p><div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div></section>`;
       }).join('')+`<div class="ck-actions">${choiceButtons(actions.filter(c=>!c.card))}</div>`;
@@ -310,10 +324,12 @@
       <div class="ck-actions">${choiceButtons(allowed.filter(o=>o.group==='Knights'||o.label==='Build wall'))}</div>
       <p>Recruit or promote for 1 sheep and 1 ore. Activate for 1 wheat. Bright, glowing shields are active: they defend and can act next turn. Faded shields marked zz are inactive. A wall costs 2 brick.</p>
       <details class="rules"><summary>Expansion rules</summary><ul>${cityHelp}</ul></details>`;
-    renderMyTracks();
-    if($('tracks').open) renderTracks();
+    guard('improvements',()=>{
+      renderMyTracks();
+      if($('tracks').open) renderTracks();
+    });
     document.getElementById("devBtn").dataset.count=pl.devCount;
-    if(pl.devCount) progressView(pl);
+    if(pl.devCount) guard('progress cards',()=>progressView(pl));
     if(V.pending?.type==='choice'&&V.pending.player===me&&!selection) {
       $('actions').innerHTML='<button data-popup="eventBox" class="primary">Resolve</button>';
       $('eventTitle').textContent=V.pending.title;
@@ -417,11 +433,11 @@
   };
   $('leaveWait').onclick = leave;
   $('menuBtn').onclick = () => { if (confirm('Leave this game? (Online games can be rejoined with the code.)')) leave(); };
-  $('kickedBack').onclick = () => {
-    $('kicked').classList.add('hidden');
+  if ($('kickedBack')) $('kickedBack').onclick = () => {
+    $('kicked')?.classList.add('hidden');
     connect({ t: 'join', code: roomCode, token: store.get('hx-token-' + roomCode), rejoinOnly: true });
   };
-  $('kickedLeave').onclick = () => { $('kicked').classList.add('hidden'); leave(); };
+  if ($('kickedLeave')) $('kickedLeave').onclick = () => { $('kicked')?.classList.add('hidden'); leave(); };
   function lobbyMsg(m) { $('lobbyMsg').textContent = m; }
   function leave() {
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); ws = null; }
@@ -461,7 +477,7 @@
       }else if (m.t === 'joined') {
         ws.send(JSON.stringify({t:'portrait',data:extras.local[0]}));
         mode = 'online'; roomCode = m.code; me = m.you;
-        $('kicked').classList.add('hidden');
+        $('kicked')?.classList.add('hidden');
         store.set('hx-token-' + m.code, m.token);
         store.set('hx-active', m.code);
         history.replaceState(null, '', `?room=${m.code}`);
@@ -469,7 +485,7 @@
       } else if (m.t === 'room') {
         roomPlayers = m.players; chat = m.chat || []; me = m.you;
         if (!m.view) {
-          $('waitRulebook').hidden=m.mode!=='cities';
+          if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities';
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:m.mode==='cities'?'Cities & Knights':'Classic')+(m.diceMode==='stack'?' · Card stack':'');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           $('roster').textContent=m.players.map(p=>p.name+(p.online?'':' (offline)')).join(' · ');
@@ -487,7 +503,7 @@
       } else if (m.t === 'kicked') {
         // Another tab took this seat. Say so plainly instead of leaving a table that looks live.
         ws.onclose = null; lobbyMsg(m.msg);
-        closePopups(); $('kicked').classList.remove('hidden'); $('kickedBack').focus();
+        closePopups(); $('kicked')?.classList.remove('hidden'); $('kickedBack')?.focus();
       }
     };
     ws.onclose = () => {
@@ -496,12 +512,6 @@
       reconnectTimer = setTimeout(() => connect({ t: 'join', code: roomCode, token: store.get('hx-token-' + roomCode), rejoinOnly: true }), 1500);
     };
   }
-  // resume an online game after refresh
-  const active = store.get('hx-active');
-  if (active && store.get('hx-token-' + active) && (!params.get('room') || params.get('room').toUpperCase() === active)) {
-    connect({ t: 'join', code: active, token: store.get('hx-token-' + active), rejoinOnly: true });
-  }
-
   function send(action) {
     if (V?.trade) action.offerId = V.trade.id;
     if (mode === 'local') {
@@ -545,14 +555,9 @@
   // A drawing error must never cost the player their controls: each part of the table is drawn
   // through guard(), and a failure shows here (and in the console) instead of silently.
   function reportError(part,e) {
-    console.error('Hexlands: '+part+' failed to draw',e);
-    const line=part+': '+(e && e.message || e), text=$('oopsText');
-    if (!text.textContent.includes(line)) text.textContent=(text.textContent?text.textContent+' · ':'')+line;
-    $('oops').classList.remove('hidden');
+    try { boot?.report(part,e); } catch { /* Diagnostics must never interrupt rendering. */ }
   }
   function guard(part,fn) { try { fn(); } catch (e) { reportError(part,e); } }
-  $('oopsReload').onclick=()=>location.reload();
-  $('oopsClose').onclick=()=>$('oops').classList.add('hidden');
   function toast(msg) {
     const t = $('toast');
     t.textContent = msg; t.classList.remove('hidden');
@@ -775,7 +780,7 @@
     }).join('');
   }
 
-  const popups = ['journal','workshop','cards','tableMenu','council','eventBox','tracks'].map($);
+  const popups = ['journal','workshop','cards','tableMenu','council','eventBox','tracks'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
   document.addEventListener('click', e=>{
     const trigger=e.target.closest('[data-popup]');
@@ -827,7 +832,7 @@
     $('devBtn').innerHTML=V.ck?'Progress · '+myPl().devCount:
       crest('knight')+`<span class="cardLabel">Cards</span> ${myPl().devCount}<span class="troops">♞ ${myPl().knights}</span>`;
     guard('new cards',()=>{
-      const newCards=V.ck?GateCards.sync(me,myPl().dev).length:0;
+      const newCards=V.ck?window.GateCards?.sync(me,myPl().dev).length||0:0;
       $('devBtn').classList.toggle('fresh',!!newCards);
       if(newCards) $('devBtn').insertAdjacentHTML('beforeend',`<span class="newMark">${newCards} new</span>`);
       $('devBtn').setAttribute('aria-label',V.ck?'Progress cards, '+myPl().devCount+(newCards?', '+newCards+' new':''):'Development cards, '+myPl().devCount+' · Army, '+myPl().knights);
@@ -845,7 +850,7 @@
   // From rollPrompt.js, with the same value inline so a missing helper script can't strand a roll.
   const ROLL_WATCHDOG_MS=window.RollPrompt?.ROLL_WATCHDOG_MS||9000;
   function renderRollPrompt() {
-    const show=RollPrompt.shouldShow({view:V,me,build,rolling,rollAsked,passOpen:!$('pass').classList.contains('hidden')});
+    const show=!!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,passOpen:!$('pass').classList.contains('hidden')});
     // The dock keeps its Roll as a fallback; it steps back to a small secondary button while the prompt shows.
     const dockRoll=$('actions').querySelector('[data-a=roll]');
     if (dockRoll) { dockRoll.classList.toggle('primary',!show); dockRoll.classList.toggle('rollAlt',show); }
@@ -1156,7 +1161,7 @@
   }
   let lastLogLen = 0;
   function renderLog() {
-    extras.stats(V);
+    guard('statistics',()=>extras.stats(V));
     const el = $('log');
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
     const feed=V.events.map(e=>({...e,system:true}));
@@ -1168,7 +1173,7 @@
       const header=e.turn!==turn?`<h5>${e.turn?'Turn '+e.turn:'Setup'}</h5>`:'';
       turn=e.turn;
       const track=e.gate?.track||e.drew?.track;
-      if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${GateCards.icon}</i>${esc(e.msg)}</div>`;
+      if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${window.GateCards?.icon||''}</i>${esc(e.msg)}</div>`;
       return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${esc(e.msg)}</div>`;
     });
     el.innerHTML = lines.join('');
@@ -1213,7 +1218,7 @@
   let previousView=null, rolling=null, lastMessage=null;
   // Progress-card flights go to the Progress button, or to the player's card when it is hidden.
   const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat]};
-  $('cards').addEventListener('close',()=>{ if(V?.ck && GateCards.freshFor(me).length){ GateCards.clear(me); renderActions(); } });
+  $('cards').addEventListener('close',()=>{ if(V?.ck && window.GateCards?.freshFor(me).length){ GateCards.clear(me); renderActions(); } });
   function render() {
     if (!V || rolling) return;
     try { renderTable(); }
@@ -1240,7 +1245,7 @@
     $('game').classList.toggle('expanded',!!V.ck);
     document.body.classList.toggle('expansion',!!V.ck);
     $('watch').hidden=$('cityBtn').hidden=!V.ck;
-    if(!V.ck) $('myTracks').hidden=true;
+    if(!V.ck && $('myTracks')) $('myTracks').hidden=true;
     $('goal').textContent=(V.sea?E.maps[V.sea.map].name+' · ':V.ck?'Cities & Knights · ':'Classic · ')+'First to '+V.vpTarget+' points';
     $('scenario').innerHTML=V.sea?'<ul>'+seaHelp(E.maps[V.sea.map])+'</ul>':'';
     $('deckName').textContent=V.ck?'Progress cards':'Development';
@@ -1263,8 +1268,8 @@
         if (fresh) {
           // After render, so a first progress card can fly to the Progress button that just appeared.
           const start=snapshot.log.lastIndexOf(snapshot.players[snapshot.current].name+' rolled '+(snapshot.dice[0]+snapshot.dice[1])+'.');
-          const gains=snapshot.events.slice(start+1).filter(e=>!GateCards.covered(e)).map(e=>e.msg).join(' ');
-          const drew=GateCards.play(snapshot,gateUI);
+          const gains=snapshot.events.slice(start+1).filter(e=>!window.GateCards?.covered(e)).map(e=>e.msg).join(' ');
+          const drew=window.GateCards?.play(snapshot,gateUI);
           if (start>=0 && (drew||gains) && !snapshot.pending) toast([drew,gains].filter(Boolean).join(' · '));
           else if (drew) toast(drew);
           if (drew) render();
@@ -1282,13 +1287,13 @@
         $('status').textContent='Rolling…';
         const gate=V.events.find(e=>e.seq===V.seq&&e.gate)?.gate;
         TableDice.roll($('throw'),V.dice,V.ck?.event,prev.ck?.raids!==V.ck?.raids?V.ck?.battle:null,gate)
-          .catch(console.error).finally(()=>guard('dice',finish));
+          .catch(e=>reportError('dice',e)).finally(()=>guard('dice',finish));
       } catch (e) { reportError('dice',e); guard('dice',finish); }
       return;
     }
     if (prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
         V.phase!=='over' && prev.me===me && V.log.at(-1)!==prev.log.at(-1)) {
-      guard('log toast',()=>toast(V.ck&&GateCards.play(V,gateUI)||V.log.at(-1)));
+      guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
     }
     const message=chat.at(-1);
     if (mode==='online' && prev && message?.from && message.seat!==me &&
@@ -1444,4 +1449,11 @@
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (build||selection) { selection=null; build = null; render(); } }
   });
+
+  // Only let a restored room deliver views once every control and handler exists.
+  if (boot) boot.phase='ready';
+  const active = store.get('hx-active');
+  if (active && store.get('hx-token-' + active) && (!params.get('room') || params.get('room').toUpperCase() === active)) {
+    connect({ t: 'join', code: active, token: store.get('hx-token-' + active), rejoinOnly: true });
+  }
 })();
