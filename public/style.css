@@ -30,6 +30,7 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 .rules summary{cursor:pointer;font-weight:600}
 .rules ul{padding-left:18px;margin:8px 0 0}
 .rules li{margin:4px 0}
+.rules .resource{width:1.35em;height:1.35em;vertical-align:-.3em}
 .msg{color:var(--accent);min-height:1em;font-size:14px}
 .msg.small{color:var(--muted)}
 .bigcode{font-size:52px;font-weight:800;letter-spacing:10px;text-align:center;margin:8px 0 14px;color:var(--accent);font-family:ui-monospace,monospace}

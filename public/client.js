@@ -7,15 +7,19 @@
     wood: ['#68b688', '#318168'], brick: ['#f39f70', '#c55b42'], sheep: ['#bddd77', '#85b653'],
     wheat: ['#ffe088', '#e9ae37'], ore: ['#b9cbd9', '#8093aa'], desert: ['#dcc48e', '#c9ae74'],
   };
+  // Resource icon artwork. Design rule: every resource icon is flat, built only from
+  // filled shapes. No stroke, stroke-width, outline or text glyphs; separate parts with
+  // fills and shading instead. test/icons.test.js fails if a stroke creeps back in.
   const art = {
     wood: '<path fill="#814329" d="M21 27h6v19h-6z"/><path fill="#115849" d="M24 1L9 23h6L4 38h40L33 23h6Z"/><path fill="#359966" d="M24 1L9 23h6L4 38h20Z"/>',
-    brick: '<path fill="#943c2f" d="M3 21L28 9l17 8v13L20 42 3 34Z"/><path fill="#ffac71" d="M3 21L28 9l17 8L20 29Z"/><path fill="#db633e" d="M3 21l17 8v13L3 34Z"/><path stroke="#ac533b" stroke-width="4" stroke-linecap="round" d="M16 22l3 1m4-5 3 1m4-5 3 1"/>',
+    brick: '<path fill="#943c2f" d="M3 21L28 9l17 8v13L20 42 3 34Z"/><path fill="#ffac71" d="M3 21L28 9l17 8L20 29Z"/><path fill="#db633e" d="M3 21l17 8v13L3 34Z"/><path fill="#ac533b" d="M14.5 20.2l5.5 1.8-1 2.6-5.5-1.8Zm7-5 5.5 1.8-1 2.6-5.5-1.8Zm7-5 5.5 1.8-1 2.6-5.5-1.8Z"/>',
     wheat: '<g transform="rotate(34 24 24)"><path fill="#ae591c" d="M22 11h4v35h-4z"/><path fill="#e68b18" d="M24 15Q14 9 24 0Q34 9 24 15M25 24Q25 12 37 10Q37 22 25 24M25 34Q25 23 37 21Q37 32 25 34M25 43Q25 34 36 32Q36 42 25 43"/><path fill="#ffc431" d="M23 24Q11 22 11 10Q23 12 23 24M23 34Q11 32 11 21Q23 23 23 34M23 43Q12 42 12 32Q23 34 23 43"/><path fill="#ffe583" d="M24 0V15Q14 9 24 0M11 10Q23 12 23 24ZM11 21Q23 23 23 34Z"/></g>',
     ore: '<path fill="#465572" d="M2 34L10 15 27 6 41 17 46 33 26 42Z"/><path fill="#b6c6d3" d="M2 34L10 15 27 6 41 17 23 20Z"/><path fill="#7488a0" d="M2 34L23 20 26 42Z"/><path fill="#eef5f4" d="M10 15L27 6 23 20Z"/>',
     sheep: '<path fill="#34434a" d="M10 26h6v17h-6zm17 0h6v17h-6z"/><path fill="#ccd9d2" d="M3 21Q0 10 12 10Q19 0 28 9Q39 6 40 19Q42 34 31 34Q25 41 17 35Q6 38 3 29Q0 25 3 21"/><path fill="#fffdf1" d="M3 21Q0 10 12 10Q19 0 28 9Q39 6 40 19L30 27Q23 35 16 29Q7 34 3 28Q0 25 3 21"/><path fill="#263c42" d="M23 15Q29 15 32 18Q36 16 40 18Q43 15 48 15Q47 22 43 23Q43 35 36 35Q29 35 29 23Q25 22 23 15"/><circle cx="34" cy="24" r="1.8" fill="#fffdf1"/>',
-    paper:'<path fill="#fffae2" stroke="#587867" stroke-width="3" d="M10 5H40L36 43H5Z"/><path stroke="#418577" stroke-width="3" d="M16 15H33M15 22H32M14 29H29"/>',
-    coin:'<circle cx="24" cy="24" r="20" fill="#f4b138" stroke="#956327" stroke-width="3"/><circle cx="24" cy="24" r="15" fill="#ffe28b"/><path fill="#d89924" d="M24 10L34 24L24 38L14 24Z"/>',
-    cloth:'<path fill="#774682" d="M3 10L37 4L45 37L12 44Z"/><path fill="#b77dc8" d="M3 10L37 4L42 29L8 36Z"/><path stroke="#ffddaf" stroke-width="4" d="M8 29L40 22M7 23L39 16"/>',
+    paper:'<path fill="#d8cb98" d="M13 7H43L39 45H8Z"/><path fill="#fffae2" d="M10 4H40L36 42H5Z"/><path fill="#e6dcb0" d="M36 42H5l.6-5H36.5Z"/><path fill="#418577" d="M16 13.5h17v3H16zm-1 7h17v3H15zm-1 7h15v3H14z"/>',
+    coin:'<circle cx="24" cy="26" r="20" fill="#a8681f"/><circle cx="24" cy="23" r="20" fill="#f4b138"/><circle cx="24" cy="23" r="15" fill="#ffe28b"/><path fill="#d89924" d="M24 9L34 23L24 37L14 23Z"/><path fill="#ebb23a" d="M24 9L34 23H14Z"/>',
+    cloth:'<path fill="#774682" d="M3 10L37 4L45 37L12 44Z"/><path fill="#b77dc8" d="M3 10L37 4L42 29L8 36Z"/><path fill="#ffddaf" d="M8 27L40 20v4L8 31Zm-1-6 32-7v4L7 25Z"/>',
+    gold:'<path fill="#7a3f0a" d="M2 40L8 22 22 13 35 18 42 32 36 44H9Z"/><path fill="#ffdc5e" d="M2 40L8 22 22 13 35 18 19 27Z"/><path fill="#c47612" d="M2 40L19 27 21 44H9Z"/><path fill="#fff4c2" d="M8 22L22 13 19 27Z"/><path fill="#6a3507" d="M27 44L32 32 41 29 47 37 43 45Z"/><path fill="#f0b52e" d="M32 32L41 29 47 37 37 37Z"/><path fill="#fffbe6" d="M39 1l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/>',
     desert:'<path fill="#dc9142" d="M0 39L17 14 29 25 36 19 48 39Z"/>'
   };
   const icon = k => `<svg class="resource" role="img" aria-label="${k}" viewBox="0 0 48 48">${art[k]}</svg>`;
@@ -56,6 +60,7 @@
     }else extras.react(me,key,V.players[me].name);
   });
   $('reactionBar').innerHTML=extras.buttons();
+  document.querySelectorAll('[data-res]').forEach(el=>{el.outerHTML=icon(el.dataset.res);});
   // ---------- lobby ----------
   $('nameInput').value = store.get('hx-name') || '';
   const params = new URLSearchParams(location.search);
@@ -462,9 +467,9 @@
     // tiles
     B.hexes.forEach((hx, i) => {
       if(hx.res==='sea')return;
-      if(hx.res==='gold') h+=`<polygon points="${hexPoints(hx.x,hx.y,.98)}" fill="#efb53d"/><text x="${hx.x}" y="${hx.y-.44}" fill="#704015" font-weight="900" font-size=".25" text-anchor="middle">✦ GOLD</text>`;
+      if(hx.res==='gold') h+=`<polygon points="${hexPoints(hx.x,hx.y,.98)}" fill="#efb53d"/>`;
       else h += `<polygon class="hex"  points="${hexPoints(hx.x, hx.y, .985)}" fill="url(#g-${hx.res})"/>`;
-      if(hx.res!=='gold') h += terrain(hx.res,hx.x,hx.y);
+      h += terrain(hx.res,hx.x,hx.y);
       if (hx.num) {
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';
