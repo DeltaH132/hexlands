@@ -106,3 +106,49 @@
   #diceStats .stackInfo,#diceStats .diceNote{margin-top:7px;padding-top:6px;font-size:12px}
   .stackInfo small br{display:none}
 }
+/* Readable names beside the bigger portraits: names may wrap to two lines, and
+   narrow cards stack the VP target under the score and tighten the level meters. */
+#game #players .pname{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;hyphens:auto;line-height:1.15}
+#game #players .pname small{white-space:nowrap}
+@media(min-width:1001px){
+  #game:not(.party) #players .pcard:has(.tk){width:clamp(200px,24vw,345px)}
+  #game.party #players:has(.tk){grid-template-columns:repeat(2,minmax(0,min(25%,345px)))}
+}
+@media(min-width:821px) and (max-width:1340px) and (min-height:521px){
+  #game:not(.party) #players .pcard:has(.tk){width:clamp(200px,26vw,345px)}
+  #game.party #players:has(.tk){grid-template-columns:repeat(2,minmax(0,26%))}
+  #game #players .pcard:has(.tk) .avatar{width:48px;height:48px}
+  #game #players .pcard:has(.tk) .pvp{display:flex;flex-direction:column;align-items:center;line-height:1;padding:5px 7px}
+  #game #players .pcard:has(.tk) .pvp em{font-size:10px;margin-top:2px}
+  #game #players .pcard:has(.tk) .pvp .vpw{display:none}
+}
+@media(min-width:821px) and (max-width:1000px) and (min-height:521px){
+  #game #players .pcard:has(.tk) .avatar{width:40px;height:40px}
+}
+@media(max-width:820px),(max-height:520px){
+  #game #players .pvp{display:flex;flex-direction:column;align-items:center;line-height:1;padding:4px 6px}
+  #game #players .pvp em{font-size:9px;margin-top:1px}
+  #game #players .pvp .vpw{display:none}
+  #game #players .pcard:has(.tk) .tk .steps i{width:4px}
+  #game #players .pcard:has(.tk) .pstats{display:none}
+}
+@media(max-width:820px) and (min-height:521px){
+  #game #players .pcard{gap:4px;padding-inline:6px}
+  #game #players .pcard:has(.tk) .avatar{width:36px;height:36px;margin-block:-1px}
+  #game #players .pname{font-size:13px}
+}
+@media(max-width:410px) and (min-height:521px){
+  #game.party #players .pcard:has(.tk) .avatar{width:32px;height:32px}
+  #game.party #players .pname{font-size:12px;line-height:1.1}
+}
+@media(max-height:520px){
+  #game #players .pcard{gap:4px}
+  #game #players .pvp{font-size:15px}
+  #game #players .pvp em{font-size:8px}
+  #game.party #players .pvp{font-size:13px;padding:2px 5px}
+  #game.party #players .pname{-webkit-line-clamp:1;display:block;white-space:nowrap;text-overflow:ellipsis}
+}
+@media(max-width:370px) and (min-height:521px){
+  #game #players .pcard:has(.tk) .avatar,#game.party #players .pcard:has(.tk) .avatar{width:30px;height:30px}
+  #game #players .pcard:has(.tk) .tk .steps i{width:3px}
+}
