@@ -142,3 +142,123 @@ test('random dice track totals without stack resets',()=>{
   assert.equal(s.stats.resets,0);
   assert.equal(E.view(s,1).stackLeft,undefined);
 });
+
+test('only Island Chase combines the expansions, with mainland setup for two to four',()=>{
+  for(const [mode,map,target,sea,ck] of [
+    ['classic','chase',10,false,false],['cities','chase',13,false,true],
+    ['sea','horizon',12,true,false],['sea','isles',13,true,false],
+    ['sea','passage',12,true,false],['sea','chase',16,true,true]
+  ]){
+    const s=E.createGame(['A','B'],{mode,map});
+    assert.deepEqual([s.vpTarget,!!s.sea,!!s.ck],[target,sea,ck]);
+  }
+  for(const n of [2,3,4]){
+    const s=E.createGame(['A','B','C','D'].slice(0,n),{mode:'sea',map:'chase'});
+    assert.equal(s.board.ports.length,9);
+    assert.equal(s.board.hexes.filter(h=>h.res==='gold').length,2);
+    assert.equal(s.sea.pirate,null);
+    while(s.phase==='setup'){
+      const sites=E.legalSettlements(s,s.current,true);
+      assert.ok(sites.every(v=>s.board.vertices[v].hexes.some(i=>i<19)));
+      doMove(s,{type:'setupSettlement',v:sites[0]});
+      doMove(s,{type:'setupRoad',e:E.legalRoads(s,s.current)[0]});
+    }
+    for(const [p,pl] of s.players.entries()){
+      assert.deepEqual(pl.landings,[]);
+      assert.equal(E.publicVP(s,p),3);
+      assert.equal(pl.pieces.ship,15);
+    }
+  }
+});
+
+test('two players can claim Ember independently, and a second settlement after restore adds only one',()=>{
+  let s=table('sea','chase');
+  const gold=s.board.hexes.find(h=>h.island===1&&h.res==='gold');
+  s.rolled=true;
+  for(const [i,p] of [0,0,1].entries()){
+    s.current=p;
+    const v=gold.verts[2*i],e=gold.edges[2*i];
+    s.roads[e]=p;s.sea.ships[e]=0;
+    Object.assign(s.players[p].res,{wood:1,brick:1,wheat:1,sheep:1});
+    const before=E.publicVP(s,p);
+    doMove(s,{type:'buildSettlement',v});
+    assert.equal(E.publicVP(s,p)-before,i===1?1:3);
+    assert.deepEqual(s.players[p].landings,[1]);
+    s=E.upgrade(JSON.parse(JSON.stringify(s)));
+  }
+  assert.equal(s.log.filter(e=>e.msg.includes('settles Ember Isle +2')).length,2);
+  s.players[1].defender=15-E.publicVP(s,1);
+  assert.equal(E.publicVP(s,1),15);
+  Object.assign(s.players[1].res,{ore:3,wheat:2});
+  doMove(s,{type:'buildCity',v:gold.verts[4]});
+  assert.equal(s.winner,1);
+  assert.equal(E.publicVP(s,1),16);
+});
+
+test('gold gives basic resources only, resumes Aqueduct and survives a mid-pick save',()=>{
+  let s=table('sea','chase');
+  const h=s.board.hexes.find(h=>h.res==='gold');
+  s.buildings={[h.verts[0]]:{owner:0,type:'city'},[h.verts[2]]:{owner:0,type:'settlement'}};
+  for(const pl of s.players)pl.levels.Science=3;
+  s.stack=[[4,h.num-4]];
+  doMove(s,{type:'roll'});
+  assert.deepEqual(s.sea.gold,[3,0]);
+  assert.equal(E.act(s,0,{type:'gold',r:'paper'}).ok,false);
+  for(const r of ['wood','sheep','ore']){
+    s=E.upgrade(JSON.parse(JSON.stringify(s)));
+    doMove(s,{type:'gold',r});
+  }
+  assert.match(s.pending.title,/Aqueduct/);
+  assert.equal(E.actor(s),1);
+  assert.equal(s.ck.queue.length,0);
+});
+
+test('first raid counts overseas cities and knights and unlocks the pirate',t=>{
+  const s=table('sea','chase');
+  t.mock.method(Math,'random',()=>0);
+  s.stack=[[3,4],[3,4]];
+  doMove(s,{type:'roll'});
+  assert.equal(s.pending,null);
+  assert.equal(s.sea.pirate,null);
+  s.rolled=false;s.ck.ship=6;
+  const h=s.board.hexes.find(h=>h.island===1);
+  s.buildings[h.verts[0]]={owner:0,type:'city'};
+  s.ck.units[h.verts[2]]={owner:0,active:true,rank:3};
+  doMove(s,{type:'roll'});
+  assert.equal(s.ck.battle.attack,3);
+  assert.equal(s.ck.battle.defense,3);
+  assert.equal(s.players[0].defender,1);
+  assert.equal(s.board.hexes[s.sea.pirate].res,'sea');
+  const sea=s.board.hexes.findIndex((h,i)=>h.res==='sea'&&i!==s.sea.pirate);
+  doMove(s,{type:'moveRobber',h:sea});
+  assert.equal(s.sea.pirate,sea);
+});
+
+test('a knight pins its last ship and can chase only the adjacent pirate',()=>{
+  const s=table('sea','chase');
+  s.rolled=true;
+  const e=E.movable(s,0)[0],edge=s.board.edges[e];
+  const v=edge.v.find(x=>!s.buildings[x]);
+  s.ck.units[v]={owner:0,rank:1,active:true};
+  assert.ok(!E.movable(s,0).includes(e));
+  s.ck.raids=1;
+  s.sea.pirate=edge.hexes.find(i=>s.board.hexes[i].res==='sea');
+  const order=E.view(s,0).ck.choices.find(c=>c.label==='Chase pirate');
+  doMove(s,{type:'cities',seq:s.seq,id:order.id});
+  assert.equal(E.act(s,0,{type:'moveRobber',h:s.robber===0?1:0}).ok,false);
+  doMove(s,{type:'moveRobber',h:s.board.hexes.findIndex((h,i)=>h.res==='sea'&&i!==s.sea.pirate)});
+  assert.equal(s.ck.units[v].active,false);
+});
+
+test('Diplomacy returns a ship and requires a ship replacement',()=>{
+  const s=table('sea','chase');
+  s.rolled=true;s.players[0].dev=['Diplomacy'];
+  const order=E.view(s,0).ck.choices.find(c=>c.card==='Diplomacy'&&s.roads[c.target]===0);
+  doMove(s,{type:'cities',seq:s.seq,id:order.id});
+  assert.equal(s.sea.ships[order.target],undefined);
+  assert.equal(s.players[0].pieces.ship,14);
+  assert.equal(E.act(s,0,{type:'buildRoad',e:E.legalRoads(s,0)[0]}).ok,false);
+  doMove(s,{type:'buildRoad',ship:true,e:order.target});
+  assert.equal(s.players[0].pieces.ship,13);
+  assert.equal(s.pending,null);
+});

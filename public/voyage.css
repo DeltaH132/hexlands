@@ -127,3 +127,7 @@ body:has(#market[open]) #toast{display:none}
   #game .pvp{font-size:17px;padding:6px}
 }
 @media(max-height:520px){#game #devBtn .cardLabel{display:none}}
+
+/* Show the breakdown in the score menu without crowding the compact seat cards. */
+#players .islandScore{display:none}
+#scores .islandScore{display:block;color:#175953;font-weight:700}

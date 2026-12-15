@@ -53,15 +53,26 @@
   const maps={
     horizon:{name:'Far Horizon',target:12,bonus:2,clusters:[[[4,-3],[4,-2],[4,-1]],[[-4,1],[-4,2],[-4,3]]]},
     isles:{name:'Crown Isles',target:13,bonus:1,clusters:[[[0,-4],[1,-4]],[[4,-2],[4,-1]],[[-1,4],[0,4]],[[-4,2],[-4,1]]]},
-    passage:{name:'North Passage',target:12,bonus:2,clusters:[[[0,-4],[1,-4],[2,-4],[3,-4],[4,-4]],[[-4,4],[-3,4],[-2,4],[-1,4],[0,4]]]}
+    passage:{name:'North Passage',target:12,bonus:2,clusters:[[[0,-4],[1,-4],[2,-4],[3,-4],[4,-4]],[[-4,4],[-3,4],[-2,4],[-1,4],[0,4]]]},
+    chase:{
+      name:'Island Chase',cities:true,target:16,bonus:2,
+      names:['Ember Isle','Pine Cay','Gull Rock','Sunspire'],
+      clusters:[[[5,-2],[5,-3]],[[1,-4],[2,-4],[3,-4]],[[-1,4],[-2,4],[-3,4]],[[-5,2],[-5,3]]],
+      // Far gold coasts, nearer ordinary production. Each pair of opposite shores has equal odds.
+      goldIslands:[1,4],
+      numbers:[[5,10],[4,8,11],[10,6,3],[9,4]],
+      channel:[[4,-3],[4,-2],[4,-1],[-4,1],[-4,2],[-4,3]]
+    }
   };
   function ocean(coords,map) {
     const islands=new Map();
     map.clusters.forEach((group,i)=>group.forEach(point=>islands.set(String(point),i+1)));
-    for(let q=-4;q<=4;q++) for(let r=-4;r<=4;r++) {
+    const radius=map.channel?5:4;
+    for(let q=-radius;q<=radius;q++) for(let r=-radius;r<=radius;r++) {
       const d=Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
       if(d===3||islands.has(String([q,r]))) coords.push([q,r]);
     }
+    if(map.channel) coords.push(...map.channel);
     return islands;
   }
   function legalShips(s,p,skip=-1) {
@@ -69,15 +80,24 @@
     return s.board.edges.flatMap(({v,hexes},i)=>{
       if(s.roads[i]!=null||hexes.includes(s.sea.pirate)||!hexes.some(h=>s.board.hexes[h].res==='sea')) return [];
       if(s.phase==='setup') return v.includes(s.setup.lastV)?[i]:[];
-      return v.some(x=>s.buildings[x]?s.buildings[x].owner===p:
-        s.board.vertices[x].edges.some(e=>e!==skip&&s.roads[e]===p&&s.sea.ships[e]!=null))?[i]:[];
+      return v.some(x=>{
+        if(s.buildings[x]) return s.buildings[x].owner===p;
+        const knight=s.ck?.units[x];
+        if(knight && knight.owner!==p) return false;
+        return s.board.vertices[x].edges.some(e=>e!==skip&&s.roads[e]===p&&s.sea.ships[e]!=null);
+      })?[i]:[];
     });
+  }
+  function strandsKnight(s,p,e) {
+    return s.ck && s.board.edges[e].v.some(v=>s.ck.units[v]?.owner===p &&
+      !s.board.vertices[v].edges.some(j=>j!==e && s.roads[j]===p));
   }
   function movable(s,p) {
     if(!s.sea||s.sea.moved===s.turnNo) return [];
     return Object.keys(s.sea.ships).map(Number).filter(e=>{
       const edge=s.board.edges[e];
       return s.roads[e]===p && s.sea.ships[e]<s.turnNo && !edge.hexes.includes(s.sea.pirate) &&
+        !strandsKnight(s,p,e) &&
         edge.v.some(x=>s.buildings[x]?.owner!==p && !s.board.vertices[x].edges.some(j=>j!==e&&s.roads[j]===p&&s.sea.ships[j]!=null)) &&
         legalShips(s,p,e).length;
     });
@@ -170,6 +190,13 @@
       let j=0;
       hexes.slice(19).forEach(h=>{
         h.island=islands.get(String([h.q,h.r]))||0;
+        if(map.numbers && h.island) {
+          const group=h.island-1;
+          const index=map.clusters[group].findIndex(([q,r])=>q===h.q&&r===h.r);
+          h.num=map.numbers[group][index];
+          h.res=map.goldIslands.includes(h.island) && index===0?'gold':resources.pop();
+          return;
+        }
         h.res=h.island?(map.clusters[h.island-1][0].join()===String([h.q,h.r])?'gold':resources.pop()):'sea';
         if(h.island) h.num=[5,9,4,10,6,3,8,11,4,5][j++];
       });
@@ -228,12 +255,12 @@
       vpTarget: opts.vpTarget || 10, turnNo: 0, seq: 0, log: [],
     };
     if(opts.diceMode==='stack') s.stack=stack(rng);
+    if (opts.mode==='cities'||maps[map]?.cities) cities.init(s,rng);
     if(map) {
-      s.sea={map,ships:{},moved:null,pirate:board.hexes.findIndex(h=>h.res==='sea'),gold:Array(n).fill(0)};
+      s.sea={map,ships:{},moved:null,pirate:s.ck?null:board.hexes.findIndex(h=>h.res==='sea'),gold:Array(n).fill(0)};
       s.vpTarget=maps[map].target;
       for(const pl of s.players){pl.pieces.ship=15;pl.landings=[];}
     }
-    if (opts.mode === 'cities') cities.init(s,rng);
     log(s, `New game! ${s.players[order[0]].name} places first.`);
     return s;
   }
@@ -272,7 +299,7 @@
       if (!land(i)||s.roads[i] !== undefined) return false;
       return s.board.edges[i].v.some((v) => {
         const b = s.buildings[v] || s.ck?.units[v];
-        if (b) return b.owner === p;
+        if (b && (!s.sea || s.buildings[v] || b.owner!==p)) return b.owner === p;
         return s.board.vertices[v].edges.some((e2) => e2 !== i && s.roads[e2] === p && s.sea?.ships[e2]==null);
       });
     });
@@ -310,7 +337,7 @@
       for (const e of V[v].edges) {
         if (s.roads[e] !== p || used.has(e)) continue;
         const water=s.sea?.ships[e]!=null;
-        if(len && !b && ship!==water) continue;
+        if(len && !s.buildings[v] && ship!==water) continue;
         used.add(e);
         dfs(E[e].v[0] === v ? E[e].v[1] : E[e].v[0], len + 1,water);
         used.delete(e);
@@ -456,7 +483,9 @@
         need(s.pending?.type==='gold'&&s.pending.player===p&&RES.includes(a.r)&&s.bank[a.r]>0,'Choose an available resource');
         pl.res[a.r]++;s.bank[a.r]--;s.sea.gold[p]--;
         log(s,pl.name+' exchanged gold for '+a.r+'.');
-        goldChoice(s);break;
+        goldChoice(s);
+        if(s.ck&&!s.pending) cities.advance(s);
+        break;
       }
       case 'moveShip': {
         freeToBuild();
@@ -547,6 +576,7 @@
         need(s.pending && s.pending.type === 'robber', 'You cannot move the bandit now');
         const h = Number(a.h);
         need(Number.isInteger(h) && h >= 0 && h < H.length, 'Bad tile');
+        if(s.pending.only) need(s.pending.only===(H[h].res==='sea'?'pirate':'bandit'),'Move the '+s.pending.only);
         if(H[h].res==='sea'){
           need(h!==s.sea.pirate,'Choose a different sea tile');
           s.sea.pirate=h;
@@ -583,12 +613,13 @@
         const free = s.pending && s.pending.type === 'roadBuilding';
         if (!free) { need(s.rolled, 'Roll the dice first'); need(!s.pending, 'Finish the current action first'); }
         const piece=a.ship?'ship':'road';
+        if(free && s.pending.piece) need(piece===s.pending.piece,'Replace the same route type');
         need(pl.pieces[piece]>0,'No pieces left');
         const e = Number(a.e);
         need((a.ship?legalShips:legalRoads)(s,p).includes(e), "You can't build a road there");
         if (!free) { need(hasRes(pl.res, COST[piece]), 'Not enough resources'); pay(s, p, COST[piece]); }
         s.roads[e]=p;pl.pieces[piece]--;if(a.ship)s.sea.ships[e]=s.turnNo;
-        if(free&&s.pending.play) cities.announce(s,s.pending.play,'Built a free road',{target:e,kind:'e'});
+        if(free&&s.pending.play) cities.announce(s,s.pending.play,'Built a free '+piece,{target:e,kind:'e'});
         else log(s, `${pl.name} built a ${piece}${free ? ' (free)' : ''}.`);
         if (free) {
           s.pending.left--;
@@ -610,15 +641,18 @@
         need(hasRes(pl.res, COST.settlement), 'Not enough resources');
         pay(s, p, COST.settlement);
         s.buildings[v] = { owner: p, type: 'settlement' };
+        let landing;
         if(s.sea){
           const island=V[v].hexes.map(h=>H[h].island).find(Boolean);
           if(island&&!pl.landings.includes(island)){
             pl.landings.push(island);
-            log(s,pl.name+' discovered an island (+'+maps[s.sea.map].bonus+' VP).');
+            const map=maps[s.sea.map];
+            if(map.names) landing=pl.name+' settles '+map.names[island-1]+' +'+map.bonus;
+            else log(s,pl.name+' discovered an island (+'+maps[s.sea.map].bonus+' VP).');
           }
         }
         pl.pieces.settlement--;
-        log(s, `${pl.name} built a settlement.`);
+        log(s, landing || `${pl.name} built a settlement.`);
         break;
       }
       case 'buildCity': {
@@ -870,7 +904,7 @@
   }
 
   const cities = (typeof module==='object' && module.exports ? require('../public/cities.js') : window.createCities)({
-    RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalCities, publicVP
+    RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS,

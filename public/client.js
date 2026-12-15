@@ -79,7 +79,8 @@
 
   // Expansion controls. The server gives this seat a list of legal actions.
   let selection=null, swapManual=null;
-  const cityMode=()=>$('edition').value==='cities';
+  let waitingMap=null;
+  const cityMode=()=>$('edition').value==='cities'||($('edition').value==='sea'&&E.maps[$('chart').value]?.cities);
   const cityHelp=`<li>First to <b>13 points</b> on your turn wins. Start with a settlement, then a city. Each gets one road. Take one basic resource per tile around your starting city.</li>
     <li>Roll the event die first. Ships advance toward a raid. A colored gate draws a matching progress card if your track covers the red die.</li>
     <li>Cities on forest, pasture and mountain tiles produce one basic card plus paper, cloth or coin. Fields and hills give two basic cards. Trade all eight types.</li>
@@ -91,7 +92,13 @@
   const classicHelp=document.querySelector('.rules ul').innerHTML;
   $('chart').innerHTML=Object.entries(E.maps).map(([id,m])=>`<option value="${id}">${m.name}</option>`).join('');
   const settings=()=>({capacity:+$('capacity').value,mode:$('edition').value,map:$('chart').value,diceMode:$('diceMode').value});
-  const seaHelp=m=>`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
+  const seaHelp=m=>m.cities?`
+    <li><b>Island Chase · Cities &amp; Knights + Seafarers</b> · First to ${m.target} VP on your turn. Start with a settlement, then a city on the mainland. Place a road or coastal ship with each.</li>
+    <li>Each player earns +${m.bonus} VP once per outer island, on their first settlement there. Flags mark landings. Ember Isle and Sunspire have gold. Choose one basic resource per settlement or two per city, never commodities.</li>
+    <li>A ship costs wood and sheep. Join roads to ships at your own building. Move one older open ship per turn without stranding a knight. The longest route of at least five earns 2 VP.</li>
+    <li>Use the event die, commodities, improvements, walls, metropolises and progress cards. Every seventh barbarian step attacks all islands together. All cities count and all active knights defend, even at sea.</li>
+    <li>On a seven, discard half above your limit (7 plus 2 per wall). Only after the first raid, move the bandit on land or the pirate at sea and steal from a neighbouring building or ship. The pirate blocks ship construction and movement there.</li>
+    <li>Knights travel along ships and can chase the adjacent pirate or bandit. Taxation moves only the bandit. Road Building allows ships. Diplomacy replaces like with like. Merchants cannot occupy gold.</li>`:`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
     <li>Ships cost one wood and one sheep. Connect roads to ships through your own settlement or city. The longest route of five or more earns 2 VP.</li>
     <li>Move one open end ship per turn, starting the turn after construction. A pirate blocks building and moving ships at its hex.</li>
     <li>On a seven or a knight, choose a land tile for the bandit or water for the pirate. Steal from an adjacent building or ship.</li>
@@ -107,9 +114,15 @@
     document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:classicHelp;
     if ($('rulebookBtn')) $('rulebookBtn').hidden=!cityMode();
-    $('editionHint').textContent=(sea?'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · 36 pairs, reshuffled halfway':'');
+    $('editionHint').textContent=(sea?(m.cities?'Cities & Knights · ':'')+'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · 36 pairs, reshuffled halfway':'');
   };
   guard('lobby', $('capacity').onchange);
+  const voyageCardText={
+    'Road Building':'Build up to two roads or ships for free.',
+    Diplomacy:'Remove an open road or ship. If it was yours, replace it with the same type for free.',
+    Merchant:'Place on a neighbouring basic resource tile for one point and a 2:1 rate.',
+    Intrigue:'Force a rival knight off an intersection on your route.'
+  };
   const cardText={
     Alchemy:'Set both production dice before rolling. The event stays random.',
     Crane:'Save one commodity on an improvement.',Engineering:'Fortify a city for free.',
@@ -135,7 +148,9 @@
   let tracksTab='status';
   const pips=(n,cls='levels')=>`<span class="${cls}">${CR.book[0].levels.map(l=>`<i class="${l.level<=n?'filled':''}"></i>`).join('')}</span>`;
   function rulebookHTML() {
-    return `<p class="trackNote">Spend a track's commodity to raise it one level at a time, up to ${CR.MAX}. You need at least one city to improve. <b>City gates.</b> When the event die shows a track's gate, every player draws one of that track's progress cards if their level covers the red die: ${CR.book[0].levels.map(l=>'level '+l.level+' covers red 1–'+l.drawUpTo).join(', ')}. Level 0 never draws. A Crane card saves 1 commodity. Levels stay if a raid downgrades a city.</p>
+    const chase=V ? V.sea?.map==='chase' : mode==='online' ? waitingMap==='chase' :
+      settings().mode==='sea' && settings().map==='chase';
+    return (chase?'<ul>'+seaHelp(E.maps.chase)+'</ul>':'')+`<p class="trackNote">Spend a track's commodity to raise it one level at a time, up to ${CR.MAX}. You need at least one city to improve. <b>City gates.</b> When the event die shows a track's gate, every player draws one of that track's progress cards if their level covers the red die: ${CR.book[0].levels.map(l=>'level '+l.level+' covers red 1–'+l.drawUpTo).join(', ')}. Level 0 never draws. A Crane card saves 1 commodity. Levels stay if a raid downgrades a city.</p>
       <p class="trackNote"><b>Commodity trade rates.</b> Paper, cloth and coin trade ${CR.commodityRates.bank}:1 with the bank, ${CR.commodityRates.harbor}:1 at a ${CR.commodityRates.harbor}:1 harbour you have settled, and ${CR.commodityRates.trade}:1 once your Trade track is level ${CR.PERK} or higher, or for one turn with the Merchant Fleet card.</p>`+
       CR.book.map(t=>`<section class="track book ${t.track}"><div>${icon(t.good)} <b>${t.track}</b> <small class="good">${t.good}</small></div>
         <ol>${t.levels.map(l=>`<li><b>Level ${l.level}</b><span class="cost">${l.cost} ${t.good}</span>
@@ -494,7 +509,7 @@
       [...new Set(pl.dev)].map(name=>{
         const list=actions.filter(c=>c.card===name), isNew=window.GateCards?.freshFor(me).includes(name);
         return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(name)} ×${pl.dev.filter(c=>c===name).length}</b>
-          <p>${cardText[name]}</p><div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div></section>`;
+          <p>${(V.sea&&voyageCardText[name])||cardText[name]}</p><div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div></section>`;
       }).join('')+`<div class="ck-actions">${choiceButtons(actions.filter(c=>!c.card))}</div>`;
   }
   function renderCouncil() {
@@ -516,7 +531,7 @@
       ${roster(pl,true)}${rivals.map(p=>roster(p,false)).join('')}
       <div class="ck-actions">${choiceButtons(allowed.filter(o=>o.group==='Knights'||o.label==='Build wall'))}</div>
       <p>Recruit or promote for 1 sheep and 1 ore. Activate for 1 wheat. Bright, glowing shields are active: they defend and can act next turn. Faded shields marked zz are inactive. A wall costs 2 brick.</p>
-      <details class="rules"><summary>Expansion rules</summary><ul>${cityHelp}</ul></details>`;
+      <details class="rules"><summary>Expansion rules</summary><ul>${V.sea?seaHelp(E.maps[V.sea.map]):cityHelp}</ul></details>`;
     guard('improvements',()=>{
       renderMyTracks();
       if(returningWard && returningWard.seq!==V.seq){
@@ -756,7 +771,8 @@
       } else if (m.t === 'room') {
         roomPlayers = m.players; chat = m.chat || []; me = m.you;
         if (!m.view) {
-          if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities';
+          waitingMap=m.mode==='sea'?m.map:null;
+          if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:m.mode==='cities'?'Cities & Knights':'Classic')+(m.diceMode==='stack'?' · Card stack':'');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           $('roster').textContent=m.players.map(p=>p.name+(p.online?'':' (offline)')).join(' · ');
@@ -856,7 +872,7 @@
       return t;
     }
     const pd = V.pending;
-    if (pd && pd.type === 'robber') { t.h = V.board.hexes.map((_, i) => i).filter(i=>i!==V.robber&&i!==V.sea?.pirate); t.kind = 'moveRobber'; return t; }
+    if (pd && pd.type === 'robber') { t.h = V.board.hexes.map((_, i) => i).filter(i=>i!==V.robber&&i!==V.sea?.pirate&&(!pd.only||(V.board.hexes[i].res==='sea')===(pd.only==='pirate'))); t.kind = 'moveRobber'; return t; }
     if (pd && pd.type === 'roadBuilding') { t.e = seaShip?E.legalShips(V,me):E.legalRoads(V,me); t.kind = 'buildRoad'; return t; }
     if (pd || V.trade || !V.rolled) return t;
     const pl = myPl();
@@ -975,6 +991,17 @@
     }
     if(V.ck) h+=pieces();
     if(swapPick) h+=window.SwapAnim.boardMarkup(V,selection);
+    // Each seat keeps the same flag position as other players arrive.
+    if(V.sea?.map==='chase') E.maps.chase.names.forEach((name,index)=>{
+      const tile=B.hexes.find(h=>h.island===index+1);
+      V.players.forEach((pl,seat)=>{
+        if(!pl.landings.includes(index+1)) return;
+        const x=tile.x+(seat-(V.players.length-1)/2)*.32;
+        h+=`<g transform="translate(${x} ${tile.y-.43})" pointer-events="none">
+          <g data-piece="claim-${index}-${seat}"><title>${esc(pl.name)} · ${name} +2 VP</title>
+          <path d="M-.12 0V-.42H.18L.09-.29 .18-.16H-.12" fill="${pl.color}" stroke="#132c36" stroke-width=".04"/></g></g>`;
+      });
+    });
     // vertex targets
     T.v.forEach((v) => {
       const vx = B.vertices[v];
@@ -1028,7 +1055,7 @@
     const pd = V.pending;
     if (pd) {
       if (pd.type === 'discard') return pd.need[me] ? [`Discard ${pd.need[me]} cards`, true] : ['Waiting for discards…', false];
-      if (pd.type === 'robber') return mine ? [V.sea?'Sea for pirate · land for bandit':'Move the bandit: click a tile', true] : [`${cur} is moving the bandit…`, false];
+      if (pd.type === 'robber') return mine ? [pd.only?'Move the '+pd.only:V.sea?'Sea for pirate · land for bandit':'Move the bandit: click a tile', true] : [`${cur} is moving the bandit…`, false];
       if (pd.type === 'steal') return mine ? ['Choose who to steal from', true] : [`${cur} is stealing…`, false];
       if (pd.type === 'roadBuilding' && mine && V.sea) return ['Free '+(seaShip?'ship':'road')+' · '+pd.left+' left',true];
       if (pd.type === 'roadBuilding') return mine ? [`Place ${pd.left} free road${pd.left > 1 ? 's' : ''}`, true] : [`${cur} is building roads…`, false];
@@ -1053,6 +1080,7 @@
           <div class="pname">${esc(p.name)} ${i === me && mode === 'online' ? '<small>(you)</small>' : ''} ${online ? '' : '<span class="offline">offline</span>'}</div>
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}" >✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
+          ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
         </div>
         ${V.ck?trackMini(i):''}<div class="pvp">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</div>
       </div>`;
@@ -1146,7 +1174,7 @@
       h='<button data-popup="cards">Reduce hand</button>';
     if(V.pending?.type==='gold'&&V.pending.player===me)h=action('gold','Choose resource');
     $('actions').innerHTML=h;
-    $('fleet').innerHTML=V.sea&&myTurn()&&(V.phase==='setup'&&V.setup.need==='road'||V.pending?.type==='roadBuilding')&&myPl().pieces.ship&&E.legalShips(V,me).length&&myPl().pieces.road&&E.legalRoads(V,me).length?
+    $('fleet').innerHTML=V.sea&&!V.pending?.piece&&myTurn()&&(V.phase==='setup'&&V.setup.need==='road'||V.pending?.type==='roadBuilding')&&myPl().pieces.ship&&E.legalShips(V,me).length&&myPl().pieces.road&&E.legalRoads(V,me).length?
       action('switchRoute',seaShip?'Use road':'Use ship'):'';
     $('devBtn').hidden = (!myPl().devCount && (V.ck||!myPl().knights)) || !!build || !!V.trade || V.phase!=='main' || !!V.pending;
     $('devBtn').innerHTML=V.ck?'Progress · '+myPl().devCount:
@@ -1241,7 +1269,7 @@
     if(V.sea)choices.splice(1,0,['ship','Ship',pl.pieces.ship,E.legalShips(V,me).length]);
     if(V.ck) {
       choices.pop();
-      if(Object.values(V.buildings).some(b=>b.owner===me && b.fallen)) choices[2][2]++;
+      if(Object.values(V.buildings).some(b=>b.owner===me && b.fallen)) choices.find(([k])=>k==='city')[2]++;
     }
     $('buildBox').innerHTML=choices.map(([k,label,left,legal])=>{
       const cost=E.COST[k];
@@ -1538,7 +1566,7 @@
     modalKind = 'pick';
     const picked = [];
     const draw = () => {
-      openModal(`<h3>${title}</h3>${note?`<p class="note">${note}</p>`:''}<div class="respick">${RES.map((r) => `<button data-pick="${r}" ${V.pending?.type==="gold"&&!V.bank[r]?"disabled":""} title="${r}">${icon(r)}</button>`).join('')}</div>
+      openModal(`<h3>${title}</h3>${note?`<p class="note">${note}</p>`:''}<div class="respick">${(V.pending?.type==='gold'?E.RES:RES).map((r) => `<button data-pick="${r}" ${V.pending?.type==="gold"&&!V.bank[r]?"disabled":""} title="${r}">${icon(r)}</button>`).join('')}</div>
         <p>${picked.length ? 'Chosen: ' + picked.map((r) => icon(r)).join(' ') : `Pick ${count}.`}</p><div class="row"><div class="grow"></div><button data-a="closeModal">Cancel</button></div>`, true);
       $('modalCard').querySelectorAll('[data-pick]').forEach((b) => {
         b.onclick = () => { picked.push(b.dataset.pick); if (picked.length >= count) { closeModal(); modalKind = null; cb(picked); } else draw(); };
@@ -1576,7 +1604,7 @@
     } else if (prev.me!==me || prev.turnNo!==V.turnNo) window.GateCards?.dismiss();
     if(!prev||prev.seq!==V.seq){
       origin=null;closeKnight();
-      seaShip=!!(V.sea&&V.pending?.type==='roadBuilding'&&(!myPl().pieces.road||!E.legalRoads(V,me).length)&&myPl().pieces.ship&&E.legalShips(V,me).length);
+      seaShip=V.pending?.piece==='ship'||!!(V.sea&&V.pending?.type==='roadBuilding'&&(!myPl().pieces.road||!E.legalRoads(V,me).length)&&myPl().pieces.ship&&E.legalShips(V,me).length);
     }
     RES=V.ck?E.ALL:E.RES;
     if(!V.ck || selection?.seq!==V.seq) selection=null;

@@ -1,5 +1,5 @@
 // Cities & Knights for two to four seats. Engine hooks are shared by Node and pass-and-play.
-function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalCities,publicVP}) {
+function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalShips,canRoute,strandsKnight,legalCities,publicVP}) {
   const product={wood:'paper',sheep:'cloth',ore:'coin'};
   const R=createCities.rules, tracks=R.tracks;
   const lists={
@@ -89,6 +89,10 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     const ck=s.ck, strength=s.players.map((_,p)=>power(s,p)), attack=cities(s).length;
     const defense=strength.reduce((a,b)=>a+b,0), won=defense>=attack;
     ck.ship=0; ck.raids++;
+    if(s.sea && ck.raids===1) {
+      s.sea.pirate=s.board.hexes.findIndex(h=>h.res==='sea');
+      log(s,'The pirate and bandit enter play.');
+    }
     const battle=ck.battle={attack,defense,won,round:ck.raids};
     if(won) {
       const leaders=seats(s).filter(i=>strength[i]===Math.max(...strength));
@@ -142,7 +146,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
           else log(s,'The bandit waits for the first raid.');
         } else {
           const produced=produce(s,task.total);
-          for(const p of seats(s)) if(s.players[p].levels.Science>=R.PERK && !sumRes(produced[p]))
+          for(const p of seats(s)) if(s.players[p].levels.Science>=R.PERK && !sumRes(produced[p]) && !s.sea?.gold[p])
             s.ck.queue.push({kind:'Aqueduct · take a resource',p});
         }
       } else {
@@ -309,7 +313,10 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         if(canPromote(v)&&hasRes(own,recruitCost)) add('Promote',()=>{pay(s,p,recruitCost);promote(v);},v,'v','1 sheep + 1 ore');
         if(!u.active || u.activated===s.turnNo) continue;
         if(ck.raids && V[v].hexes.includes(s.robber)) add('Chase bandit',()=>{
-          u.active=false;s.pending={type:'robber'};
+          u.active=false;s.pending={type:'robber',...(s.sea&&{only:'bandit'})};
+        },v);
+        if(ck.raids && s.sea && V[v].hexes.includes(s.sea.pirate)) add('Chase pirate',()=>{
+          u.active=false;s.pending={type:'robber',only:'pirate'};
         },v);
         for(const x of reachable(s,p,v,u.rank)) {
           const destination=U[x]?'Displace':'Move';
@@ -349,7 +356,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
             },v,'v','1 wheat + 2 ore');
           break;
         case 'Road Building':
-          if(pl.pieces.road && legalRoads(s,p).length) add('Place free roads',()=>{s.pending={type:'roadBuilding',left:2};});
+          if(canRoute(s,p)) add('Place free roads',()=>{s.pending={type:'roadBuilding',left:2};});
           break;
         case 'Smithing':
           for(const v of army(s,p)) if(canPromote(v)) add('Promote free',()=>{
@@ -357,7 +364,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
           },v);
           break;
         case 'Merchant':
-          H.forEach((h,i)=>{if(h.res!=='desert' && h.verts.some(v=>s.buildings[v]?.owner===p))
+          H.forEach((h,i)=>{if(RES.includes(h.res) && h.verts.some(v=>s.buildings[v]?.owner===p))
             add('Place merchant',()=>{ck.merchant={p,h:i};},i,'h');});break;
         case 'Merchant Fleet':
           for(const r of ALL) add(r+' at 2:1',()=>ck.fleet.push(r));break;
@@ -385,10 +392,16 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         case 'Diplomacy':
           for(const e of keys(s.roads)) {
             const owner=s.roads[e];
+            const ship=s.sea?.ships[e]!=null;
+            if(s.sea && strandsKnight(s,owner,e)) continue;
             if(s.board.edges[e].v.some(v=>at(s,v)?.owner!==owner && !V[v].edges.some(t=>t!==e&&s.roads[t]===owner)))
-              add('Remove open road',()=>{
-                delete s.roads[e];s.players[owner].pieces.road++;
-                if(owner===p && legalRoads(s,p).length) s.pending={type:'roadBuilding',left:1};
+              add(ship?'Remove open ship':'Remove open road',()=>{
+                const piece=ship?'ship':'road';
+                delete s.roads[e];
+                if(ship) delete s.sea.ships[e];
+                s.players[owner].pieces[piece]++;
+                if(owner===p && (ship?legalShips:legalRoads)(s,p).length)
+                  s.pending={type:'roadBuilding',left:1,...(s.sea&&{piece})};
               },e,'e');
           }break;
         case 'Encouragement':
@@ -406,7 +419,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         case 'Treason':
           for(const i of rivals)if(army(s,i).length)add('Demand a knight'+targetName(i),()=>ck.queue.push({kind:'Treason · remove a knight',p:i,other:p}));break;
         case 'Taxation':
-          if(ck.raids) add('Move bandit',()=>{s.pending={type:'robber'};});break;
+          if(ck.raids) add('Move bandit',()=>{s.pending={type:'robber',...(s.sea&&{only:'bandit'})};});break;
       }
     }
     card=null;
@@ -479,7 +492,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         return say('Collected '+count+' '+item,{item,sources,count});
       }
       case 'Medicine': return say('Upgraded to a city for 2 ore and 1 wheat',site);
-      case 'Road Building': return say('May build two free roads');
+      case 'Road Building': return say(s.sea?'May build two free roads or ships':'May build two free roads');
       case 'Smithing': return say('Promoted a knight to rank '+unit.rank,site);
       case 'Merchant': return say('Controls the merchant on '+tile(t)+' (+1 VP and 2:1)',{...site,item:tile(t),start:before.merchant?.h});
       case 'Merchant Fleet': return say(label+' this turn',{item:label.split(' ')[0]});
@@ -489,7 +502,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       }
       case 'Commercial Harbor': return say('Offered a resource for a commodity from '+who(next.p),{peer:next.p});
       case 'Guild Dues': return say('May take two cards from '+who(next.other),{peer:next.other});
-      case 'Diplomacy': return say('Removed an open road belonging to '+who(before.owner),{...site,peer:before.owner});
+      case 'Diplomacy': return say('Removed an open '+(label.endsWith('ship')?'ship':'road')+' belonging to '+who(before.owner),{...site,peer:before.owner});
       case 'Encouragement': return say('Activated '+before.idle.length+' idle knight'+(before.idle.length===1?'':'s'),{sites:before.idle});
       case 'Espionage': return say('May inspect and take a progress card from '+who(next.other),{peer:next.other});
       case 'Intrigue': return say('Displaced a knight belonging to '+who(before.knight.owner),{...site,peer:before.knight.owner});
@@ -546,7 +559,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
     });
   }
-  return {announce,init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,rules:R};
+  return {advance,announce,init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,rules:R};
 }
 // City improvement rules. The engine reads its numbers from here, and the rulebook panel shows the same data.
 createCities.rules=(()=>{
