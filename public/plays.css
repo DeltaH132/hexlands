@@ -1,0 +1,21 @@
+.playLayer{position:fixed;inset:0;z-index:32;pointer-events:none;overflow:hidden;display:grid;place-items:center}
+.playReveal{position:absolute;top:50%;translate:0 -50%;width:min(300px,87vw);box-sizing:border-box;text-align:center;border:3px solid #fff2cc;border-radius:19px;color:#fff7de;background:radial-gradient(ellipse at 50% 30%,#ffffff21,transparent 60%),var(--track);box-shadow:0 0 0 2px var(--track),0 12px 38px #11213688;padding:12px 14px 8px;font:600 15px/1.25 system-ui;transition:top .25s,translate .25s}
+.playScene{display:block;height:79px;margin:3px auto;overflow:hidden}
+.playBy{font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.playReveal strong{display:block;font:700 25px/1.1 Georgia;color:#fff4ce}
+.playRule{margin:6px auto 9px;font-weight:450;font-size:14px}
+.playResult{background:#fff4da;color:#23364a;border-radius:9px;padding:7px;overflow-wrap:anywhere;font-size:14px}
+.playLayer .playReveal button:not(.primary){pointer-events:auto;min-height:32px;min-width:62px;margin:4px auto -4px;padding:3px 9px;font:600 12px system-ui;color:white;background:#0003;border:none;box-shadow:none;border-radius:20px;cursor:pointer}
+.playReveal.compact{top:var(--dock,8px);translate:0 0;padding:6px;width:min(385px,95vw);border-radius:13px}
+.compact .playRule,.compact .playScene{display:none}
+.playReveal.compact strong{font-size:19px}
+.compact .playBy,.playReveal.compact strong{padding-right:58px}
+.compact .playResult{margin-top:4px;padding:4px;font-size:13px}
+.playLayer .playReveal.compact button:not(.primary){position:absolute;top:4px;right:6px}
+.playMark{position:absolute;translate:-50% -50%;width:52px;height:56px;filter:drop-shadow(0 3px 4px #16273e88)}
+.playMark svg,.playMark svg.resource{width:100%;height:100%;display:block}
+.playMark.parcel{background:#fff6dd;border:3px solid var(--track);border-radius:7px;padding:4px;width:32px;height:39px}
+.playMark.halo{border-radius:50%;border:4px solid #ffda68;box-shadow:0 0 12px 2px white,inset 0 0 6px white;width:42px;height:42px}
+.playMark.route{height:10px;border-radius:8px;background:#ffda68;border:2px solid white}
+@media(prefers-reduced-motion:reduce){.playReveal{transition:none}}
+#game.hidden ~ .playLayer,#pass:not(.hidden) ~ .playLayer,#kicked:not(.hidden) ~ .playLayer{display:none}

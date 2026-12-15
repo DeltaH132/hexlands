@@ -398,17 +398,112 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     return choices;
   }
   function swappable(h) {return [3,4,5,9,10,11].includes(h.num);}
+  // Continuations carry only the public card identity. Secret choices are
+  // written to separate, seat-filtered log entries just like ordinary steals.
+  function announce(s,play,result,data={},only) {
+    const {p,name,follow}=play;
+    log(s,s.players[p].name+(follow?' · ':' played ')+name+' · '+result+'.',only);
+    tag(s,{play:{...play,result,...data}});
+  }
+  function exchange(s,play,from,to,item,back) {
+    const involved=[from,to].filter(i=>i!=null);
+    const others=seats(s).filter(i=>!involved.includes(i));
+    const who=i=>s.players[i].name;
+    const line=(a,b)=>['Espionage','Guild Dues'].includes(play.name)
+      ?who(to)+' took '+a+' from '+who(from)
+      :who(from)+(to==null?' discarded '+a:
+      b?' exchanged '+a+' for '+b+' with '+who(to):' gave '+a+' to '+who(to));
+    const data={from,to,swap:!!back};
+    if(others.length) announce(s,play,line(back?'a commodity':'one card',back&&'a resource'),data,others);
+    announce(s,play,line(item,back),{...data,item,back},involved);
+  }
+  function reportPlay(s,play,choice,order,p,before) {
+    const {target:t,kind,label}=choice, {name,follow}=play;
+    const who=i=>s.players[i].name;
+    const say=(line,data)=>announce(s,play,line,data);
+    const site={target:t,kind};
+    const unit=s.ck.units[t];
+    const next=s.ck.queue[0];
+    const tile=h=>s.board.hexes[h].res;
+    if(follow) {
+      switch(name) {
+        case 'Guild Dues': return exchange(s,play,order.other,p,label);
+        case 'Wedding': return exchange(s,play,p,order.other,label);
+        case 'Sabotage': return exchange(s,play,p,null,label);
+        case 'Espionage': return label==='Pass'?say('Took no card'):exchange(s,play,order.other,p,label);
+        case 'Commercial Harbor':
+          if(order.r) return exchange(s,play,p,order.other,label,order.r);
+          return label==='Done'?say('Finished trading'):say('Offered a trade to '+who(next.p),{peer:next.p});
+        case 'Treason':
+          if(label==='Pass') return say('Declined a replacement');
+          return say(who(p)+(unit?' placed':' removed')+' a rank '+(unit||before.knight).rank+' knight',
+            {...site,removed:!unit,peer:p});
+        case 'Intrigue': return say(who(p)+' relocated a knight',{...site,start:order.v,peer:p});
+        case 'Smithing': return label==='Done'?say('Finished smithing'):say('Promoted another knight to rank '+unit.rank,site);
+        case 'Invention': return say('Swapped '+s.board.hexes[t].num+' and '+s.board.hexes[order.h].num,site);
+      }
+      return;
+    }
+    switch(name) {
+      case 'Alchemy': return say(label+' = '+(s.dice[0]+s.dice[1]),{dice:s.dice});
+      case 'Crane': return say(label+' for one commodity less'+(t!=null?' · metropolis claimed':''),site);
+      case 'Engineering': return say('Built a free wall (+2 safe cards)',site);
+      case 'Invention': return say('Choosing a number to swap with '+s.board.hexes[t].num,{number:s.board.hexes[t].num});
+      case 'Irrigation': case 'Mining': {
+        const item=name==='Mining'?'ore':'wheat';
+        const sources=s.board.hexes.flatMap((h,i)=>h.res===item&&h.verts.some(v=>s.buildings[v]?.owner===p)?[i]:[]);
+        const count=before.stock-s.bank[item];
+        return say('Collected '+count+' '+item,{item,sources,count});
+      }
+      case 'Medicine': return say('Upgraded to a city for 2 ore and 1 wheat',site);
+      case 'Road Building': return say('May build two free roads');
+      case 'Smithing': return say('Promoted a knight to rank '+unit.rank,site);
+      case 'Merchant': return say('Controls the merchant on '+tile(t)+' (+1 VP and 2:1)',{...site,item:tile(t),start:before.merchant?.h});
+      case 'Merchant Fleet': return say(label+' this turn',{item:label.split(' ')[0]});
+      case 'Trade Monopoly': case 'Resource Monopoly': {
+        const gifts=seats(s).map(i=>({from:i,count:before.amounts[i]-s.players[i].res[label]})).filter(g=>g.count>0);
+        return say(gifts.length?'Collected '+gifts.map(g=>g.count+' '+label+' from '+who(g.from)).join(', '):'No rival had '+label,{item:label,gifts});
+      }
+      case 'Commercial Harbor': return say('Offered a resource for a commodity from '+who(next.p),{peer:next.p});
+      case 'Guild Dues': return say('May take two cards from '+who(next.other),{peer:next.other});
+      case 'Diplomacy': return say('Removed an open road belonging to '+who(before.owner),{...site,peer:before.owner});
+      case 'Encouragement': return say('Activated '+before.idle.length+' idle knight'+(before.idle.length===1?'':'s'),{sites:before.idle});
+      case 'Espionage': return say('May inspect and take a progress card from '+who(next.other),{peer:next.other});
+      case 'Intrigue': return say('Displaced a knight belonging to '+who(before.knight.owner),{...site,peer:before.knight.owner});
+      case 'Sabotage': case 'Wedding': {
+        const peers=s.ck.queue.map(o=>o.p);
+        return say(peers.map(who).join(', ')+(name==='Wedding'?' owe up to two cards each':' must discard half their hand'),{peers});
+      }
+      case 'Treason': return say(who(next.p)+' must remove a knight for possible replacement',{peer:next.p});
+      case 'Taxation': return say('May move the bandit and steal a card');
+    }
+  }
   function choose(s,p,a) {
     const choice=Number.isInteger(a.id)&&options(s,p)[a.id];
     need(choice,'Unavailable action');
+    const order=s.pending?.task;
     if(s.pending?.type==='choice') s.pending=null;
     const {card,label,group}=choice;
     if(card) {
       s.players[p].dev.splice(s.players[p].dev.indexOf(card),1);
       s.ck.decks[fieldOf(card)].unshift(card);
     }
-    if(group!=='Event') log(s,s.players[p].name+' · '+(card|| (label.startsWith('Return ')?'Returned a progress card':label)));
+    const play=card?{p,name:card,track:fieldOf(card)}:order?.play;
+    const before=play&&{
+      stock:s.bank[card==='Mining'?'ore':'wheat'],amounts:s.players.map(pl=>pl.res[label]),
+      knight:s.ck.units[choice.target],owner:s.roads[choice.target],merchant:s.ck.merchant,
+      idle:army(s,p).filter(v=>!s.ck.units[v].active)
+    };
+    if(!card&&group!=='Event') log(s,s.players[p].name+' · '+(label.startsWith('Return ')?'Returned a progress card':label));
     choice.run();
+    if(play) {
+      reportPlay(s,play,choice,order,p,before);
+      if(play.name!=='Alchemy') {
+        const follow={...play,follow:true};
+        for(const task of s.ck.queue) task.play=follow;
+        if(s.pending) s.pending.play=follow;
+      }
+    }
     advance(s);
   }
   function decorate(s,v,p) {
@@ -428,7 +523,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
     });
   }
-  return {init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,rules:R};
+  return {announce,init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,rules:R};
 }
 // City improvement rules. The engine reads its numbers from here, and the rulebook panel shows the same data.
 createCities.rules=(()=>{

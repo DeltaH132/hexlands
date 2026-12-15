@@ -117,18 +117,18 @@
     Medicine:'Upgrade a settlement for two ore and one wheat.',Mining:'Collect two ore per bordering mountain.',
     'Road Building':'Build up to two roads for free.',Smithing:'Promote up to two different knights for free.',
     'Commercial Harbor':'Offer a resource in exchange for a commodity if available.',
-    'Guild Dues':'Choose two cards from your opponent if they lead on points.',
+    'Guild Dues':'Take up to two cards from one rival ahead on points.',
     Merchant:'Gain one point and a 2:1 rate on an adjacent tile until control changes.',
     'Merchant Fleet':'Choose a card type for a 2:1 rate this turn.',
-    'Trade Monopoly':'Collect one commodity of a chosen type from your opponent.',
-    'Resource Monopoly':'Collect up to two of a chosen basic resource.',
+    'Trade Monopoly':'Take one matching commodity from each rival.',
+    'Resource Monopoly':'Take up to two matching resources from each rival.',
     Diplomacy:'Remove an open road. Replace it for free if it was yours.',
-    Encouragement:'Activate every inactive knight.',Espionage:'Inspect rival progress cards and take one.',
+    Encouragement:'Activate every inactive knight.',Espionage:'Inspect a rival’s progress cards and optionally take one.',
     Intrigue:'Force a rival knight off an intersection on your road.',
-    Sabotage:'Your opponent discards half their hand if tied or ahead.',
+    Sabotage:'Rivals tied or ahead discard half their hand, rounded down.',
     Treason:'Your rival removes a knight. You may replace it on your own route.',
     Taxation:'Move the bandit and steal after the first raid.',
-    Wedding:'If your rival leads, they give you two cards.'
+    Wedding:'Each rival ahead on points gives you up to two cards.'
   };
   // Improvement rules come from the engine module so the panel matches play.
   const CR=window.createCities?.rules;
@@ -336,7 +336,15 @@
       $('eventChoices').innerHTML=choiceButtons(c.choices);
       if($('pass').classList.contains('hidden')&&!$('eventBox').open&&$('eventBox').dataset.shown!==String(V.seq)){
         $('eventBox').dataset.shown=V.seq;
-        $('eventBox').showModal();
+        // Leave Resolve available immediately. Opening a native modal on top
+        // of the reveal would obscure it and make its Skip button inert.
+        const seq=V.seq;
+        const open=()=>{
+          if(V?.seq===seq && !selection && V.pending?.player===me &&
+             $('pass').classList.contains('hidden') && !document.querySelector('dialog[open]')) $('eventBox').showModal();
+        };
+        if(window.ProgressPlays) window.ProgressPlays.afterReveal(open);
+        else open();
       }
     } else $('eventBox').close();
     if(!V.pending) $('eventBox').dataset.shown='';
@@ -447,6 +455,7 @@
     $('game').inert=false;
     $('throw').hidden=true;
     window.GateCards?.reset();
+    window.ProgressPlays?.reset();
     closeKnight();
     selection=null; document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
@@ -545,6 +554,7 @@
   $('passBtn').onclick = () => {
     $('game').inert=false;
     $('pass').classList.add('hidden');
+    guard('progress plays',showPlays);
     renderRollPrompt();
     if (V.trade) openMarket();
     else if(V.ck) renderCouncil();
@@ -786,6 +796,7 @@
     const trigger=e.target.closest('[data-popup]');
     if (trigger && !trigger.disabled) {
       const dialog=$(trigger.dataset.popup);
+      if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
       if (dialog===$('tracks')) { if(trigger.id==='myTracks'||trigger.classList.contains('tracksLink')) tracksTab='status'; renderTracks(); }
       dialog.showModal();
@@ -1186,7 +1197,7 @@
       if(!e.system)return `<div class="chat"><b style="color:${V.players[e.seat]?.color||'#345'}">${esc(e.from||'Table')}</b> ${esc(e.msg)}</div>`;
       const header=e.turn!==turn?`<h5>${e.turn?'Turn '+e.turn:'Setup'}</h5>`:'';
       turn=e.turn;
-      const track=e.gate?.track||e.drew?.track;
+      const track=e.gate?.track||e.drew?.track||e.play?.track;
       if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${window.GateCards?.icon||''}</i>${esc(e.msg)}</div>`;
       return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${esc(e.msg)}</div>`;
     });
@@ -1233,6 +1244,9 @@
   // Progress-card flights go to the Progress button, or to the player's card when it is hidden.
   const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat]};
   $('cards').addEventListener('close',()=>{ if(V?.ck && window.GateCards?.freshFor(me).length){ GateCards.clear(me); renderActions(); } });
+  function showPlays() {
+    window.ProgressPlays?.sync(V,{...gateUI,stamp,icon,cardText,resources:E.ALL},!$('pass').classList.contains('hidden'));
+  }
   function render() {
     if (!V || rolling) return;
     try { renderTable(); }
@@ -1307,7 +1321,7 @@
     }
     if (prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
         V.phase!=='over' && prev.me===me && V.log.at(-1)!==prev.log.at(-1)) {
-      guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
+      if(!V.events.at(-1)?.play) guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
     }
     const message=chat.at(-1);
     if (mode==='online' && prev && message?.from && message.seat!==me &&
@@ -1332,6 +1346,7 @@
     });
     guard('players',()=>{ renderPlayers(); $('scores').innerHTML=$('players').innerHTML; });
     guard('awards',renderAwards);
+    guard('progress plays',showPlays);
     // The controls first: if anything below fails, the player can still act.
     guard('actions',renderActions); guard('hand',renderHand); guard('build',renderBuild);
     guard('cards',renderDev); guard('trade',renderTrade); guard('log',renderLog);

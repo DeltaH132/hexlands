@@ -351,6 +351,13 @@
     const r = pool[Math.floor(Math.random() * pool.length)];
     vr[r]--; s.players[p].res[r]++;
     const others = s.players.map((_, i) => i).filter((i) => i !== p && i !== t);
+    if(s.ck && s.pending?.play) {
+      const play=s.pending.play;
+      const line=item=>'Stole '+item+' from '+s.players[t].name;
+      if(others.length) cities.announce(s,play,line('one card'),{from:t,to:p},others);
+      cities.announce(s,play,line(r),{from:t,to:p,item:r},[p,t]);
+      return;
+    }
     if (others.length) log(s, `${s.players[p].name} stole a card from ${s.players[t].name}.`, others);
     log(s, `${s.players[p].name} stole 1 ${r} from ${s.players[t].name}.`, [p, t]);
   }
@@ -552,12 +559,14 @@
         }
         need(h !== s.robber, 'Move the bandit to a different tile');
         const after = s.pending.after || null;
+        const {play}=s.pending, start=s.robber;
         s.robber = h;
-        log(s, `${pl.name} moved the bandit.`);
+        if(play) cities.announce(s,play,'Moved the bandit to '+H[h].res,{start,target:h,kind:'h'});
+        else log(s, `${pl.name} moved the bandit.`);
         const c = victims(s, p, h);
         if (c.length === 0) s.pending = after;
         else if (c.length === 1) { steal(s, p, c[0]); s.pending = after; }
-        else s.pending = { type: 'steal', cands: c, after };
+        else s.pending = { type: 'steal', cands: c, after, ...(play?{play}:{}) };
         break;
       }
       case 'steal': {
@@ -579,7 +588,8 @@
         need((a.ship?legalShips:legalRoads)(s,p).includes(e), "You can't build a road there");
         if (!free) { need(hasRes(pl.res, COST[piece]), 'Not enough resources'); pay(s, p, COST[piece]); }
         s.roads[e]=p;pl.pieces[piece]--;if(a.ship)s.sea.ships[e]=s.turnNo;
-        log(s, `${pl.name} built a ${piece}${free ? ' (free)' : ''}.`);
+        if(free&&s.pending.play) cities.announce(s,s.pending.play,'Built a free road',{target:e,kind:'e'});
+        else log(s, `${pl.name} built a ${piece}${free ? ' (free)' : ''}.`);
         if (free) {
           s.pending.left--;
           if (s.pending.left <= 0 || !canRoute(s,p)) s.pending = null;
