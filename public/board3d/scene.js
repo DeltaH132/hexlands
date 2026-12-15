@@ -1,3 +1,4 @@
+import {sea} from './water.js?v=water1';
 import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
@@ -65,37 +66,9 @@ export function pieces(v){
   return pieces;
 }
 
-function sea(){
-  const mat=new G.ShaderMaterial({
-    vertexShader:`varying vec2 world;
-    void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 world;
-    float hash(vec2 p){return fract(sin(dot(mod(p,127.),vec2(41.3,137.2)))*1437.3);}
-    float noise(vec2 p){
-      vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);
-      return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
-    }
-    void main(){
-      vec2 p=world*vec2(2.,8.);
-      float swell=noise(p*.26);
-      float glint=noise(p+2.*swell)+.18*noise(3.*p);
-      float light=exp(-.015*dot(world,world))*(.74+.27*swell);
-      vec3 c=mix(vec3(.002,.04,.08),vec3(.024,.46,.46),light);
-      c*=.78+.39*glint;
-      c+=vec3(.28,.55,.55)*smoothstep(1.,1.14,glint);
-      gl_FragColor=vec4(c,1.);
-      #include <colorspace_fragment>
-    }`
-  });
-  const water=new G.Mesh(new G.PlaneGeometry(120,120),mat);
-  water.rotation.x=-Math.PI/2;
-  water.position.y=-.159;
-  return water;
-}
-
 export function create(canvas,svg,fail){
-  const renderer=new G.WebGLRenderer({canvas,antialias:true,alpha:false});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  const renderer=new G.WebGLRenderer({canvas,antialias:false,alpha:false});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia('(pointer: coarse)').matches?1.5:2));
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=G.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
@@ -107,7 +80,16 @@ export function create(canvas,svg,fail){
   Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10});
   sun.shadow.normalBias=.009;
   sun.shadow.bias=-.0003;
-  scene.add(sea(),sun,new G.HemisphereLight(0xfffaff,0xffdbc8,1.76));
+  // Cache the stationary miniatures with MSAA. A depth-only copy of the
+  // sea plane hides submerged geometry without covering the transparent clear.
+  const water=sea(), surface=new G.Mesh(water.geometry,new G.MeshBasicMaterial({colorWrite:false}));
+  surface.rotation.copy(water.rotation);
+  surface.position.copy(water.position);
+  surface.renderOrder=-1;
+  const board=new G.WebGLRenderTarget(1,1,{samples:4,colorSpace:G.SRGBColorSpace});
+  water.material.uniforms.board.value=board.texture;
+  let dirty=true,lastTime,elapsed=0;
+  scene.add(surface,sun,new G.HemisphereLight(0xfffaff,0xffdbc8,1.76));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let shadowDirty=true, island, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
   let yaw,tilt,zoom,dx,dy,active=false;
@@ -126,12 +108,32 @@ export function create(canvas,svg,fail){
       });
       if(moves.length || shadowDirty)renderer.shadowMap.needsUpdate=true;
       shadowDirty=moves.length>0;
-      renderer.render(scene,camera);
-      if(moves.length)draw();
+      if(dirty||moves.length){
+        board.setSize(canvas.width,canvas.height);
+        renderer.setRenderTarget(board);
+        renderer.setClearAlpha(0);
+        renderer.render(scene,camera);
+        renderer.setRenderTarget(null);
+        dirty=moves.length>0;
+      }
+      if(!motion.matches&&lastTime!=null)elapsed=(elapsed+now-lastTime)%12000;
+      lastTime=now;
+      water.material.uniforms.phase.value=elapsed*Math.PI/6000;
+      renderer.render(water,camera);
+      if(moves.length||!motion.matches)draw();
     }catch(error){fail(error)}
   }
-  function draw(){if(active&&!frame)frame=requestAnimationFrame(paint)}
+  function draw(){if(active&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
+  function resume(){
+    cancelAnimationFrame(frame);
+    frame=0;
+    lastTime=null;
+    draw();
+  }
+  document.addEventListener('visibilitychange',resume);
+  motion.addEventListener('change',resume);
   function layout(){
+    dirty=true;
     if(!active||!bounds||!svg.clientWidth)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,W=svg.clientWidth,H=svg.clientHeight;
     if(!w||!h||!H)return;
@@ -176,6 +178,7 @@ export function create(canvas,svg,fail){
     const fresh=signature!==key;
     if(fresh){
       if(island)dispose(island);
+      water.setCoast(b.hexes);
       island=terrain(b);
       scene.add(island);
       bounds=[...b.vertices.map(p=>({...p,r:.14})),...b.ports.map(p=>({...p,r:.42}))];
@@ -213,6 +216,6 @@ export function create(canvas,svg,fail){
       tilt=G.MathUtils.clamp(tilt+delta.tilt,0,.94);
       layout();
     },
-    stop(){active=false;cancelAnimationFrame(frame);frame=0}
+    stop(){active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
   };
 }

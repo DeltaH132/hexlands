@@ -43,7 +43,7 @@ export function sync(v){
   view=v;
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=drag3')]).then(([,module])=>{
+    loading=Promise.all([styled,import('./scene.js?v=water1')]).then(([,module])=>{
       scene=module.create(canvas,svg,fail);
       loading=null;
       sync(view);

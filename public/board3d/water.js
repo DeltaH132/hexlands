@@ -1,0 +1,93 @@
+import * as G from './three.js';
+
+// Point-up hex with the radius of terrain's turquoise waterline.
+// Fold onto the nearest edge, then clamp to its endpoints.
+export function coastDistance(x,y){
+  x=Math.abs(x);y=Math.abs(y);
+  const c=Math.sqrt(3)/2,r=1.15;
+  if(2*c*y>x)[x,y]=[.5*x+c*y,.5*y-c*x];
+  return Math.hypot(Math.max(0,x-c*r),Math.max(0,Math.abs(y)-r/2));
+}
+
+// Rasterize only each tile's neighbourhood. The saturated border lets
+// clamp-to-edge handle all ocean beyond the map without repeating islands.
+export function shoreMask(hexes,size=512){
+  const land=hexes.filter(h=>h.res!=='sea');
+  const span=2*(2+Math.max(0,...land.flatMap(h=>[Math.abs(h.x),Math.abs(h.y)])));
+  const scale=size/span,data=new Uint8Array(size*size).fill(255);
+  for(const h of land){
+    const x=size/2+h.x*scale-.5,y=size/2+h.y*scale-.5;
+    for(let j=Math.ceil(y-1.7*scale);j<=y+1.7*scale;j++){
+      for(let i=Math.ceil(x-1.7*scale);i<=x+1.7*scale;i++){
+        const d=coastDistance((i-x)/scale,(j-y)/scale);
+        data[j*size+i]=Math.min(data[j*size+i],Math.round(510*d));
+      }
+    }
+  }
+  return {data,span};
+}
+
+export function sea(){
+  const coast=new G.DataTexture(null,512,512,G.RedFormat);
+  coast.magFilter=coast.minFilter=G.LinearFilter;
+  // Cache the old shader's periodic lattice. Hardware interpolation avoids
+  // evaluating four sine hashes per noise sample on every moving frame.
+  const grid=new Uint8Array(127*127);
+  for(let i=0;i<grid.length;i++){
+    const h=Math.sin((i%127)*41.3+Math.floor(i/127)*137.2)*1437.3;
+    grid[i]=Math.round(255*(h-Math.floor(h)));
+  }
+  const lattice=new G.DataTexture(grid,127,127,G.RedFormat);
+  lattice.wrapS=lattice.wrapT=G.RepeatWrapping;
+  lattice.magFilter=lattice.minFilter=G.LinearFilter;
+  lattice.needsUpdate=true;
+  const mat=new G.ShaderMaterial({
+    uniforms:{lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},board:{value:null}},
+    vertexShader:`varying vec2 world;
+    void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 world;
+    uniform sampler2D lattice;
+    float noise(vec2 p){
+      vec2 f=fract(p);
+      return texture2D(lattice,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
+    }
+    uniform sampler2D coast,board;
+    uniform float span,phase;
+    void main(){
+      vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
+      vec3 c=tile.rgb;
+      if(tile.a<1.){
+        vec2 p=world*vec2(2.,8.);
+        vec2 orbit=vec2(cos(phase),sin(phase));
+        float swell=noise(p*.26+.15*orbit);
+        float glint=noise(p+2.*swell+.36*orbit.yx)+.18*noise(3.*p-orbit);
+        float light=exp(-.015*dot(world,world))*(.74+.27*swell);
+        vec3 water=mix(vec3(.002,.04,.08),vec3(.024,.46,.46),light);
+        water*=.78+.39*glint;
+        water+=vec3(.28,.55,.55)*smoothstep(1.,1.14,glint);
+        float d=texture2D(coast,world*vec2(1.,-1.)/span+.5).r;
+        if(d<1.){
+          float chop=noise(world*7.+orbit);
+          float crest=.34+.17*sin(phase*3.+4.*swell)+.21*(chop-.5);
+          float foam=1.-smoothstep(.025,.145,abs(d-crest));
+          float wash=1.-smoothstep(0.,.88,d);
+          water=mix(water,vec3(.16,.85,.78),wash*.53);
+          water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.85);
+        }
+        c+=water*(1.-tile.a);
+      }
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`
+  });
+  const water=new G.Mesh(new G.PlaneGeometry(120,120),mat);
+  water.rotation.x=-Math.PI/2;
+  water.position.y=-.159;
+  water.setCoast=hexes=>{
+    const {data,span}=shoreMask(hexes);
+    coast.image.data=data;
+    coast.needsUpdate=true;
+    mat.uniforms.span.value=span;
+  };
+  return water;
+}

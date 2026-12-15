@@ -14,7 +14,7 @@ async function loadScene(t){
   fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
   fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
   const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
-  return {terrain,...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  return {terrain,...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('3D pan follows both drag axes while normal and Shift orbit invert yaw and tilt',async t=>{
@@ -91,4 +91,23 @@ test('3D labels stay anchored, round and upright through orbit, tilt and zoom',a
     }
     assert.ok(size(0,.94,0,5,fit)>size(0,.94,0,-5,fit));
   }
+});
+
+test('shore distances follow all six sides and ignore sea tiles',async t=>{
+  const {coastDistance,shoreMask}=await loadScene(t);
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    for(const offset of [-.52,0,.52]){
+      const r=1.15*Math.sqrt(3)/2+.12;
+      const d=coastDistance(r*Math.cos(a)-offset*Math.sin(a),r*Math.sin(a)+offset*Math.cos(a));
+      assert.ok(Math.abs(d-.12)<1e-8);
+    }
+    assert.ok(Math.abs(coastDistance(1.35*Math.sin(a),1.35*Math.cos(a))-.2)<1e-8);
+  }
+  const {data,span}=shoreMask([{x:-2,y:1,res:'wood'},{x:2,y:1,res:'sea'}]);
+  const sample=(x,y)=>data[Math.floor(512*(.5+y/span))*512+Math.floor(512*(.5+x/span))];
+  assert.equal(sample(-2,1),0);
+  assert.equal(sample(2,1),255);
+  assert.equal(sample(-2,-1),255);
+  assert.ok(Math.abs(sample(-2,2.4)-128)<5);
 });
