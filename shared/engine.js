@@ -223,7 +223,7 @@
       phase: 'setup',
       setup: { order, step: 0, need: 'settlement', lastV: null },
       current: order[0], rolled: false, dice: null, pending: null, devPlayed: false, trade: null,
-      stats:{rolls:0,totals:Array(11).fill(0),draws:0,resets:0,lastReset:null},
+      stats:{rolls:0,totals:Array(11).fill(0),draws:0,resets:0,lastReset:null,sevens:0,sinceSeven:0},
       largestArmy: null, longestRoad: null, winner: null,
       vpTarget: opts.vpTarget || 10, turnNo: 0, seq: 0, log: [],
     };
@@ -749,8 +749,11 @@
       doAct(s,p,a);
       // Includes Alchemy in roll totals, but only actual stack draws use cards.
       if(!rolled && s.rolled){
-        s.stats.rolls++;
-        s.stats.totals[s.dice[0]+s.dice[1]-2]++;
+        const st=diceStats(s),t=s.dice[0]+s.dice[1];
+        st.rolls++;
+        st.totals[t-2]++;
+        if(t===7){st.sevens++;st.sinceSeven=0;}
+        else if(st.sinceSeven!=null) st.sinceSeven++;
         if(s.stats.lastReset===s.stats.rolls) log(s,`Dice stack reshuffled · full 36 pairs restored (reset ${s.stats.resets}).`);
       }
       s.seq++;
@@ -780,6 +783,27 @@
     return s.devPlayed || !pl.dev.some((c) => c === 'roadBuilding' ? canRoute(s, p) : ['knight', 'yearOfPlenty', 'monopoly'].includes(c));
   }
 
+  // 2d6 combinations per total 2..12, out of 36.
+  const DICE_WAYS=[1,2,3,4,5,6,5,4,3,2,1];
+  // Rooms created before sevens/sinceSeven were tracked get them filled in
+  // from what is known: sevens from the 7 bucket; sinceSeven stays unknown
+  // (null) until the next 7 unless no 7 has been rolled yet.
+  function diceStats(s) {
+    const st=s.stats||(s.stats={rolls:0,draws:0,resets:0,lastReset:null});
+    if(!Array.isArray(st.totals)||st.totals.length!==11) st.totals=Array(11).fill(0);
+    st.rolls=st.rolls||0;
+    if(typeof st.sevens!=='number') st.sevens=st.totals[5];
+    if(st.sinceSeven===undefined) st.sinceSeven=st.sevens?null:st.rolls;
+    return st;
+  }
+  // Public dice summary: raw counts plus expected counts and extremes.
+  function statsView(s) {
+    const st=diceStats(s),{rolls,totals}=st,n=(x)=>totals.map((c,i)=>c===x?i+2:0).filter(Boolean);
+    return {...JSON.parse(JSON.stringify(st)),ways:DICE_WAYS,
+      expected:DICE_WAYS.map(w=>Math.round(rolls*w/36*10)/10),
+      most:rolls?n(Math.max(...totals)):[],least:rolls?n(Math.min(...totals)):[]};
+  }
+
   // What player p is allowed to see.
   function view(s, p) {
     const v = JSON.parse(JSON.stringify(s));
@@ -797,6 +821,7 @@
     if(s.stack){v.stackLeft=s.stack.length;delete v.stack;}
     v.events = s.log.filter((e) => !e.only || e.only.includes(p)).slice(-100);
     v.log=v.events.map(e=>e.msg);
+    v.stats = statsView(s);
     v.me = p;
     v.rollOnly = rollOnly(s, p);
     return v;
