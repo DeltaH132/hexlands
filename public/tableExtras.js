@@ -56,7 +56,9 @@ window.TableExtras=(()=>{
       last=performance.now();onEmote(key);
     });
   }
-  const reactions={hurry:['⏳','Hurry up!'],happy:['😄','Happy'],cry:['😭','Cry']};
+  const reactions={hurry:['⏳','Hurry up!'],happy:['😄','Happy'],cry:['😭','Cry'],
+    laugh:['😂','LOL'],skull:['💀','Dead'],eyes:['👀','Watching'],fire:['🔥','Fire'],
+    deal:['🤝','Deal'],rage:['😤','Fuming'],clown:['🤡','Clown'],heart:['❤️','Love'],gg:['🏆','GG']};
   const buttons=()=>`<div class="emotes" aria-label="Quick reactions">${Object.entries(reactions).map(([k,[icon,name]])=>
     `<button type="button" data-emote="${k}" aria-label="${name}" title="${name}">${icon} <span>${name}</span></button>`).join('')}</div>`;
   function react(seat,key,name){
@@ -69,6 +71,33 @@ window.TableExtras=(()=>{
     el.innerHTML='<b>'+icon+'</b><span></span>';
     el.lastChild.textContent=name+(key==='hurry'?' · '+label:'');
     parent.append(el);setTimeout(()=>el.remove(),2450);
+  }
+  function clearSpeech(){
+    document.querySelectorAll('.tableSpeech').forEach(el=>el.remove());
+  }
+  function speak(message,player,bot){
+    if (!$('speechEnabled').checked || $('journal').open) return;
+    const parent=document.querySelector('dialog[open]')||$('game');
+    let stack=parent.querySelector('.tableSpeech');
+    if (!stack) {
+      clearSpeech();
+      stack=document.createElement('div');
+      stack.className='tableSpeech';
+      stack.setAttribute('role','status');
+      parent.append(stack);
+    }
+    while(stack.children.length>=2) stack.firstChild.remove();
+    const bubble=document.createElement('div');
+    bubble.className='speechBubble';
+    bubble.style.setProperty('--seat',player.color);
+    const name=document.createElement('strong');
+    name.textContent=message.from+(bot?' · BOT':'');
+    bubble.append(name,document.createTextNode(message.msg));
+    stack.append(bubble);
+    setTimeout(()=>{
+      bubble.remove();
+      if(!stack.childElementCount)stack.remove();
+    },Math.min(10500,4900+message.msg.length*30));
   }
   function stats(view){
     const st=view.stats, {totals,rolls,resets,draws,lastReset}=st;
@@ -101,5 +130,5 @@ window.TableExtras=(()=>{
       <path fill="#213e4b" stroke="#ffd572" d="M-7 21V9a7 7 0 0 1 14 0V21M0-50V-61H14L0-55"/>
       </g></g>`;
   }
-  return {init,stats,metropolis,react,buttons,local,remote,valid};
+  return {init,speak,clearSpeech,stats,metropolis,react,buttons,local,remote,valid};
 })();

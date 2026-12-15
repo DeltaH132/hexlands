@@ -1,6 +1,7 @@
 const E = require('../engine');
 const {mindset} = require('./directives');
 const {evaluate,pips} = require('./evaluate');
+const {propose,respond} = require('./trade');
 
 function best(items, score, noise=0, random=Math.random) {
   let top, max = -Infinity;
@@ -20,22 +21,6 @@ function discard(me, amount, cost={}) {
   return {type:'discard',res};
 }
 
-function respond(s, cost, m, disrupt) {
-  const t = s.trade, me = s.players[s.me], other = s.players[t.from];
-  const decline = {type:'respondTrade',offerId:t.id,accept:false};
-  if (other.vp + other.devCount >= s.vpTarget-2 || !E.hasRes(me.res,t.get)) return decline;
-  const worth = (bundle, receiving) => E.RES.reduce((sum,r)=>{
-    const n = bundle[r] || 0, need = (cost[r]||0)-me.res[r];
-    return sum+n+1.5*Math.min(n,Math.max(0,need+(receiving ? 0 : n)));
-  },0);
-  const benefit = worth(t.give,true)-worth(t.get,false);
-  if (benefit + 1.3*m >= .25 + disrupt*Math.max(0,other.vp-me.vp)*.35)
-    return {...decline,accept:true};
-  const r = E.RES.find(k=>t.give[k]);
-  if (!t.counter && benefit >= -1 && E.sumRes(t.give)<other.resCount)
-    return {type:'counterTrade',offerId:t.id,give:t.get,get:{...t.give,[r]:t.give[r]+1}};
-  return decline;
-}
 
 function decide(s, config={}, random=Math.random, mind=mindset(s,config,random)) {
   const p = s.me, me = s.players[p], pending = s.pending?.type;
@@ -64,7 +49,7 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
   const goal = best(plans,x=>x.value/(1+x.gap*.6));
   const cost = goal?.cost || E.COST.city;
   if (pending==='discard') return discard(me,s.pending.need[p],cost);
-  if (s.trade) return respond(s,cost,mind.m,w.disrupt);
+  if (s.trade) return respond(s,plans,cost,mind.m,w.disrupt);
   const winning = plans.find(x=>x.winning);
   if (winning && s.rolled) return winning.next;
   // Victory point cards count automatically, including on the purchase turn.
@@ -94,6 +79,8 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
     }
   }
   if (!s.rolled) return {type:'roll'};
+  const offer = propose(s,plans,production,mind,random);
+  if (offer) return offer;
   return best(plans.filter(x=>x.score>=0),x=>x.score,noise,random)?.next || {type:'endTurn'};
 }
 
@@ -111,12 +98,19 @@ function fallback(s) {
   }
 }
 
-function step(state,p,config,memory,onError=console.error) {
+function step(state,p,config,memory,onError=console.error,unavailable=[]) {
   const s = E.view(state,p);
   try {
     if (memory[p]?.turn !== s.turnNo) memory[p] = mindset(s,config,Math.random);
+    // Leave a full round between solicitations of the same seat, across bots.
+    memory[p].unavailable = s.players.flatMap((_,i)=>unavailable.includes(i) ||
+      s.turnNo - memory.lastAsk?.[i] <= s.players.length ? [i] : []);
     const action = decide(s,config,Math.random,memory[p]);
     const res = E.act(state,p,action);
+    if (res.ok && action.type==='offerTrade') {
+      memory[p].offered=true;
+      (memory.lastAsk ??= {})[action.to]=s.turnNo;
+    }
     if (res.ok) return action;
     throw Error(action.type+' '+res.error);
   } catch (err) {

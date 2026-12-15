@@ -13,9 +13,9 @@
 .journalGrid .logbox{margin:0;min-width:0}
 #journal #log{flex:1 1 auto;min-height:135px;height:38dvh;max-height:400px}
 #journal .chat-row input{min-width:0}
-.emotes{display:flex;gap:5px;padding:4px 0}
+.emotes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;padding:4px 0}
 .emotes button{flex:auto;font-size:18px;padding:6px;background:#fff6df;border:1px solid #e4d9bf;border-radius:11px;white-space:nowrap}
-.emotes button span{font-size:12px;vertical-align:middle}
+.emotes button span{display:none;font-size:12px;vertical-align:middle}
 .emotes button:hover{background:#ffdf96}
 #diceStats{background:#0c4349;color:#f8fbef;border-radius:15px;padding:16px}
 #diceStats h3{font:700 20px Georgia;margin:0 0 14px}
@@ -151,4 +151,28 @@
 @media(max-width:370px) and (min-height:521px){
   #game #players .pcard:has(.tk) .avatar,#game.party #players .pcard:has(.tk) .avatar{width:30px;height:30px}
   #game #players .pcard:has(.tk) .tk .steps i{width:3px}
+}
+.emotes button{font-size:21px;min-height:37px;padding:3px;transition:transform .15s,background .15s}
+.tableSpeech{position:fixed;z-index:45;top:21%;right:2vw;width:min(305px,65vw);display:grid;justify-items:end;gap:9px;pointer-events:none}
+.speechBubble{position:relative;max-width:100%;box-sizing:border-box;padding:10px 15px;border-radius:17px 4px 17px 17px;background:#fff9e9;color:#123849;font:550 15px/1.35 system-ui;overflow-wrap:anywhere;box-shadow:0 6px 23px #002b4140,inset 0 0 0 1px #c99e5359;text-align:left}
+.speechBubble strong{display:block;font-size:12px;color:#315564;margin-bottom:3px}
+.speechBubble strong:before{content:"";display:inline-block;height:10px;width:10px;border-radius:50%;margin-right:6px;background:var(--seat);box-shadow:inset 0 0 0 1px #0002}
+#offerClock{display:block;color:#914216;font-weight:bold;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+  .speechBubble{animation:chatPop .25s ease-out;transform-origin:right top}
+  .emotes button:hover{transform:translateY(-2px)}
+  .emotes button:active{transform:scale(.9)}
+}
+@keyframes chatPop{from{opacity:0;transform:translateY(8px) scale(.85)}70%{transform:scale(1.03)}}
+@media(max-width:640px),(max-height:520px){
+  .tableSpeech{top:24%;width:min(270px,74vw)}
+  .speechBubble{font-size:13px;padding:7px 11px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+  .speechBubble:not(:last-child){display:none}
+}
+@media(max-width:640px){
+  #market:has(.pendingDeal) .pendingDeal{padding:5px 10px;margin:4px 0}
+  #market:has(.pendingDeal) h4,#market:has(.pendingDeal) p{margin:4px 0}
+  #market:has(.pendingDeal) footer{padding:4px 0}
+  #market:has(.pendingDeal) .emotes{padding:0;gap:3px}
+  #market:has(.pendingDeal) .emotes button{min-height:34px;padding:0}
 }

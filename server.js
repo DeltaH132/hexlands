@@ -55,7 +55,15 @@ const clean = (s, n = 20) => String(s || '').replace(/[<>]/g, '').trim().slice(0
 function sendTo(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
 const schedule = scheduler(rooms,broadcast);
-function broadcast(room, lastAction) {
+const {banter}=require('./shared/ai/banter');
+function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
+  const speech=message || banter(room,lastAction,actor,previous,accepted);
+  if (speech) {
+    speech.from=room.players[speech.seat].name;
+    speech.seq=room.state?.seq||0;
+    room.chat.push(speech);
+    if (room.chat.length>100) room.chat.shift();
+  }
   schedule(room,lastAction);
   room.touched = Date.now();
   dirty = true;
@@ -64,7 +72,7 @@ function broadcast(room, lastAction) {
       t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,diceMode:room.diceMode, code: room.code, you: i,
       players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j], bot: p.bot })),
       view: room.state ? E.view(room.state, i) : null,
-      chat: room.chat.slice(-40),
+      chat: room.chat.slice(-40), speech, offerMs:room.expiry ? Math.max(0,room.expiry.until-Date.now()) : undefined,
     });
   });
 }
@@ -81,11 +89,12 @@ function seat(ws, room, i) {
 
 function startGame(room) {
   room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,diceMode:room.diceMode, first: room.games % room.capacity });
-  room.memory = [];
+  room.memory = {};
+  room.talk=room.ping=null;
   room.games++;
 }
 
-const reactions={hurry:'⏳ Hurry up!',happy:'😄',cry:'😭'};
+const reactions={hurry:'⏳ Hurry up!',happy:'😄',cry:'😭',laugh:'😂',skull:'💀',eyes:'👀',fire:'🔥',deal:'🤝',rage:'😤',clown:'🤡',heart:'❤️',gg:'🏆'};
 function handle(ws, m) {
   const room = ws.room ? rooms.get(ws.room) : null;
   switch (m.t) {
@@ -168,9 +177,10 @@ function handle(ws, m) {
     }
     case 'act': {
       if (!room || !room.state) return sendTo(ws, { t: 'error', msg: 'Game has not started yet.' });
+      const previous=room.state.trade;
       const res = E.act(room.state, ws.seat, m.action || {});
       if (!res.ok) return sendTo(ws, { t: 'error', msg: res.error });
-      return broadcast(room,m.action.type);
+      return broadcast(room,m.action.type,{actor:ws.seat,previous,accepted:m.action.accept});
     }
     case 'rematch': {
       if (!room || !room.state || room.state.phase !== 'over') return;
@@ -182,9 +192,8 @@ function handle(ws, m) {
       if (!room) return;
       const msg = clean(m.msg, 200);
       if (!msg) return;
-      room.chat.push({ from: room.players[ws.seat].name, seat: ws.seat, seq:room.state?.seq||0, msg });
-      if (room.chat.length > 100) room.chat.shift();
-      return broadcast(room);
+      if (/\bbots?\b/i.test(msg)) room.ping=Date.now();
+      return broadcast(room,null,{message:{seat:ws.seat,msg}});
     }
     case 'ping': return sendTo(ws, { t: 'pong' });
   }
@@ -230,7 +239,7 @@ let dirty = false;
 
 function roomRecord(r) {
   const { code, capacity, mode, map, diceMode, players, state, chat, games, touched } = r;
-  return { code, capacity, mode, map, diceMode, players, state, chat, games, touched };
+  return { code, capacity, mode, map, diceMode, players, state, chat, games, touched, memory:r.memory };
 }
 function saveRooms() {
   const data = JSON.stringify({ version: 1, saved: Date.now(), rooms: [...rooms.values()].map(roomRecord) });
@@ -253,6 +262,7 @@ function restoreRoom(r) {
     players: r.players.map((p, i) => ({ ...p, name: clean(p.name) || 'Player ' + (i + 1) })),
     sockets: [],
     state: r.state ? E.upgrade(r.state) : null,
+    memory: r.memory ?? {},
     chat: Array.isArray(r.chat) ? r.chat : [],
     games: Number.isInteger(r.games) ? r.games : (r.state ? 1 : 0),
     touched: Number(r.touched) || Date.now(),

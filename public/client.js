@@ -59,6 +59,17 @@
   let build = null;         // 'road' | 'settlement' | 'city'
   const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bankGive: 'wood', bankGet: 'brick', discard: E.emptyRes() };
 
+  let offerUntil=0, offerClock;
+  for (const key of ['speechEnabled','banterEnabled']) {
+    const input=$(key);
+    if (!input) continue;
+    input.checked=store.get('hx-'+key)!=='off';
+    input.onchange=()=>{
+      store.set('hx-'+key,input.checked?'on':'off');
+      extras.clearSpeech?.();
+      if (V) renderLog();
+    };
+  }
   // Portraits, reactions and statistics are optional, including on refresh.
   const extras=window.TableExtras || {
     local:[], remote:[], valid:()=>false, buttons:()=>'', metropolis:()=>'', react(){}, stats(){}
@@ -776,6 +787,9 @@
   if ($('kickedLeave')) $('kickedLeave').onclick = () => { $('kicked')?.classList.add('hidden'); leave(); };
   function lobbyMsg(m) { $('lobbyMsg').textContent = m; }
   function leave() {
+    clearInterval(offerClock);
+    offerUntil=0;
+    extras.clearSpeech?.();
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); ws = null; }
     clearTimeout(reconnectTimer);
     clearTimeout(rolling);
@@ -786,7 +800,7 @@
     window.ProgressPlays?.reset();
     window.StealAnim?.reset();
     closeKnight();
-    returningWard=null; selection=null; window.SwapAnim?.dismiss(); document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
+    returningWard=null; selection=null; window.SwapAnim?.dismiss(); document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[];
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
@@ -849,7 +863,16 @@
           show('waiting');
         } else {
           const first = !V;
+          if (V && m.view.seq<V.seq) extras.clearSpeech?.();
           V = m.view;
+          offerUntil=m.offerMs!=null ? Date.now()+m.offerMs : 0;
+          if (m.speech && m.speech.seat!==me) {
+            const seat=m.speech.seat, bot=!!roomPlayers[seat]?.bot;
+            if ((!bot || $('banterEnabled').checked) && !$('journal').open) {
+              $('historyBtn').classList.add('unread');
+              queueMicrotask(()=>guard('speech',()=>extras.speak?.(m.speech,V.players[seat],bot)));
+            }
+          }
           // On a slow renderer the server may advance before the dice settle.
           // Release the overlay now so the next move gets its own render.
           if (finishBotRoll && V.seq>finishBotRoll.seq) {
@@ -1319,6 +1342,7 @@
         if(trigger.id==='watch') $('defense')?.scrollIntoView({block:'start'});
       }
       if (dialog===$('journal')) {
+        extras.clearSpeech?.();
         $('historyBtn').classList.remove('unread');
         $('log').scrollTop=$('log').scrollHeight;
       }
@@ -1721,6 +1745,11 @@
     }
   }
 
+  function updateOfferClock(){
+    const el=$('offerClock');
+    if (!market.open || !el || !offerUntil) return clearInterval(offerClock);
+    el.textContent='Offer expires in '+Math.max(0,Math.ceil((offerUntil-Date.now())/1000))+'s';
+  }
   function drawMarket() {
     const focus = document.activeElement?.dataset.key;
     const chosen = new Map([...market.querySelectorAll('.chosen button:first-child')].map(el=>[el.dataset.key,el.textContent]));
@@ -1780,7 +1809,12 @@
         <div aria-live="polite">${bank ? summary(g?fmt({[g]:rate}):'',r?fmt({[r]:1}):''):summary(fmt(give),fmt(get))}</div>
         <footer>${countering ? btn('backOffer','Back',false,'ghost') : btn('clearOffer','Reset',false,'ghost')}${btn(bank?'bankTrade':'offer',bank?'Confirm trade':countering?'Send counter':'Send offer',!ready || submitting)}</footer>`;
     }
-    market.innerHTML = `<div class="row"><h2 class="grow">${t?(mine?'Offer sent':t.counter?'Counteroffer':'Trade offer'):countering?'Counteroffer':'Trade resources'}</h2><button aria-label="Close trade" class="ghost" data-a="closeMarket">✕</button></div>${content}${t?extras.buttons():''}<div id="tradeError" role="alert"></div>`;
+    market.innerHTML = `<div class="row"><h2 class="grow">${t?(mine?'Offer sent':t.counter?'Counteroffer':'Trade offer'):countering?'Counteroffer':'Trade resources'}</h2><button aria-label="Close trade" class="ghost" data-a="closeMarket">✕</button></div>${offerUntil && V.trade?'<small id="offerClock"></small>':''}${content}${t?extras.buttons():''}<div id="tradeError" role="alert"></div>`;
+    clearInterval(offerClock);
+    if ($('offerClock')) {
+      offerClock=setInterval(updateOfferClock,500);
+      queueMicrotask(updateOfferClock);
+    }
     market.querySelectorAll('.chosen button:first-child').forEach(el=>{
       if(chosen.get(el.dataset.key)!==el.textContent) el.parentElement.classList.add('changed');
     });
@@ -1793,11 +1827,11 @@
     const el = $('log');
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
     const feed=V.events.map(e=>({...e,system:true}));
-    if(mode==='online')feed.push(...chat);
+    if(mode==='online')feed.push(...chat.filter(e=>!roomPlayers[e.seat]?.bot || $('banterEnabled').checked));
     feed.sort((a,b)=>(a.seq||0)-(b.seq||0));
     let turn;
     const lines=feed.map(e=>{
-      if(!e.system)return `<div class="chat"><b style="color:${V.players[e.seat]?.color||'#345'}">${esc(e.from||'Table')}</b> ${esc(e.msg)}</div>`;
+      if(!e.system)return `<div class="chat"><b style="color:${V.players[e.seat]?.color||'#345'}">${esc(e.from||'Table')}${roomPlayers[e.seat]?.bot?' · BOT':''}</b> ${esc(e.msg)}</div>`;
       const header=e.turn!==turn?`<h5>${e.turn?'Turn '+e.turn:'Setup'}</h5>`:'';
       turn=e.turn;
       const track=e.gate?.track||e.drew?.track||e.play?.track;
@@ -1849,7 +1883,7 @@
 
   // ---------- master render ----------
   // Compare successive public views, so chat and reconnects don't replay a throw.
-  let previousView=null, rolling=null, finishBotRoll=null, lastMessage=null;
+  let previousView=null, rolling=null, finishBotRoll=null;
   // Progress-card flights go to the Progress button, or to the player's card when it is hidden.
   const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat],
     photo:seat=>(mode==='online'?extras.remote:extras.local)?.[seat]};
@@ -1989,13 +2023,6 @@
         if (move) toast(move.msg,!!move.steal);
       } else if(V.log.at(-1)!==prev.log.at(-1) && !V.events.at(-1)?.play) guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
     }
-    const message=chat.at(-1);
-    if (mode==='online' && prev && message?.from && message.seat!==me &&
-        lastMessage!==JSON.stringify(message) && !$('journal').open) {
-      $('historyBtn').classList.add('unread');
-      if (botStealSeq==null) toast(message.from+' · '+message.msg);
-    }
-    lastMessage=JSON.stringify(message);
     if(V.harvest?.turn===V.turnNo&&prev?.harvest?.turn!==V.turnNo&&prev?.turnNo===V.turnNo&&prev.me===me)
       requestAnimationFrame(()=>gather(V));
     if (!prev || prev.me!==me || prev.phase!==V.phase) cards().forEach(card=>card.remove());

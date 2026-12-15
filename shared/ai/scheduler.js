@@ -29,6 +29,23 @@ function delayFor(room, lastAction) {
 // keep the deadline; an offer withdrawal cancels an obsolete response.
 function scheduler(rooms, broadcast, clock=globalThis) {
   return function schedule(room, lastAction) {
+    // Only bot-originated offers to humans expire. Rejoins and messages
+    // must not renew the deadline or cancel a replacement counteroffer.
+    const t=room.state?.trade;
+    const timed=t && room.players[t.from]?.bot && t.pending.some(i=>!room.players[i].bot);
+    if (room.expiry && (!timed || room.expiry.trade!==t)) {
+      clock.clearTimeout(room.expiry.timer);
+      room.expiry=null;
+    }
+    if (timed && !room.expiry) {
+      const ms=25000;
+      room.expiry={trade:t,until:Date.now()+ms,timer:clock.setTimeout(()=>{
+        if (rooms.get(room.code)!==room || room.state?.trade!==t) return;
+        room.expiry=null;
+        if (E.act(room.state,t.from,{type:'cancelTrade',offerId:t.id}).ok)
+          broadcast(room,'cancelTrade',{actor:t.from});
+      },ms)};
+    }
     const actor = nextBot(room);
     if (actor == null) {
       if (room.timer) clock.clearTimeout(room.timer);
@@ -42,8 +59,10 @@ function scheduler(rooms, broadcast, clock=globalThis) {
       const p = nextBot(room);
       if (p == null) return;
       try {
-        const action = step(room.state,p,room.players[p].bot,room.memory ??= []);
-        broadcast(room,action.type);
+        const away=room.players.flatMap((pl,i)=>room.sockets && !pl.bot && !room.sockets[i] ? [i] : []);
+        const previous=room.state.trade;
+        const action = step(room.state,p,room.players[p].bot,room.memory ??= {},console.error,away);
+        broadcast(room,action.type,{actor:p,previous,accepted:action.accept});
       } catch (err) {
         console.error('Bot fallback failed',room.code,p,err);
       }
