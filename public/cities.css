@@ -99,3 +99,27 @@
 @media(max-width:1050px){
   .expanded #players .pstats span:nth-child(-n+2):after{content:''}
 }
+/* Knight rosters: active knights glow, inactive ones are faded and marked zz (same token as the board). */
+.roster{background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 12px;margin-top:9px}
+.roster>b{font-size:14px}.roster>span{color:var(--muted);font-size:12px;margin-left:8px}
+.roster ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0}
+.roster li{display:flex;flex-direction:column;align-items:center;width:52px;padding:4px 0 3px;border-radius:10px;background:#fff8dc}
+.roster li.off{background:#e7ecee}
+.roster li small{font-size:10px;font-weight:700;color:#173847}
+.roster li.off small{color:#5b6b72}
+.roster.empty{color:var(--muted);font-size:12px;padding:7px 12px}
+.kn{width:34px;height:35px;display:block}
+.kn.on{filter:drop-shadow(0 0 3px #ffd84aaa)}
+#players .pstats .idle{font-style:normal;opacity:.75}
+#board [data-knight]{cursor:pointer}
+/* Knight popover, anchored to the tapped knight and clamped inside the screen. */
+#knightPop{position:fixed;z-index:60;width:min(280px,calc(100vw - 16px));background:#fffdf6;color:#173847;border-radius:16px;padding:10px;box-shadow:0 10px 28px #00253466;font-size:14px}
+#knightPop .khead{text-align:left;display:flex;gap:9px;align-items:center}
+#knightPop .khead .kn{width:40px;height:41px;flex:none}
+#knightPop .khead span{display:block;font-size:12px;font-weight:700;margin-top:2px}
+#knightPop .khead span.on{color:#8a6400}#knightPop .khead span.off{color:#5b6b72}
+#knightPop .kacts{display:grid;gap:6px;margin-top:9px}
+#knightPop .kacts button{min-height:44px;width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+#knightPop .kacts button small{font-size:12px;font-weight:600;opacity:.8;display:flex;align-items:center;gap:3px}
+#knightPop .kacts button small svg{width:16px;height:16px}
+#knightPop .why{margin:9px 0 0;padding:10px;border-radius:10px;background:#e7ecee;color:#5b6b72;font-size:13px;min-height:24px}

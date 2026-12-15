@@ -378,6 +378,10 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     v.ck.sizes=fields.map(k=>s.ck.decks[k].length);
     v.players.forEach((pl,i)=>{
       pl.knights=power(s,i);pl.safe=7+2*walls(s,i);
+      // Every knight on the board, strongest and ready first, so cards can show which ones are idle.
+      pl.army=army(s,i).map(v=>({v,rank:s.ck.units[v].rank,active:!!s.ck.units[v].active}))
+        .sort((a,b)=>b.active-a.active||b.rank-a.rank);
+      pl.idle=pl.army.filter(k=>!k.active).length;
       pl.cities=cities(s,i).length;
       pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
     });

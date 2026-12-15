@@ -144,3 +144,32 @@ test('a city downgraded without a spare settlement can still be restored',()=>{
   assert.equal(pl.pieces.settlement,0);
   assert.equal(s.buildings[v].type,'city');
 });
+test('view lists each army with active and inactive knights for every seat',()=>{
+  const s=game();
+  s.ck.units={3:{owner:0,rank:1,active:false},5:{owner:0,rank:3,active:true},7:{owner:0,rank:2,active:false},9:{owner:1,rank:2,active:true}};
+  for(const seat of [0,1]) {
+    const [a,b]=E.view(s,seat).players;
+    assert.deepEqual(a.army,[{v:5,rank:3,active:true},{v:7,rank:2,active:false},{v:3,rank:1,active:false}]);
+    assert.equal(a.idle,2);
+    assert.equal(a.knights,3);
+    assert.deepEqual(b.army,[{v:9,rank:2,active:true}]);
+    assert.equal(b.idle,0);
+  }
+});
+test('knight popover data: Activate targets that knight only after the roll and with wheat',()=>{
+  const s=game();
+  s.ck.units={4:{owner:0,rank:1,active:false},6:{owner:0,rank:2,active:true}};
+  const activate=()=>E.view(s,0).ck.choices.filter(c=>c.label==='Activate');
+  s.players[0].res.wheat=1;
+  assert.equal(activate().length,0,'not before the roll');
+  s.rolled=true;
+  assert.deepEqual(activate().map(c=>c.target),[4],'only the inactive knight');
+  s.players[0].res.wheat=0;
+  assert.equal(activate().length,0,'not without wheat');
+  s.players[0].res.wheat=1;
+  play(s,{type:'cities',seq:s.seq,id:activate()[0].id});
+  const army=E.view(s,0).players[0].army;
+  assert.ok(army.every(k=>k.active));
+  assert.equal(E.view(s,0).players[0].idle,0);
+  assert.equal(s.players[0].res.wheat,0);
+});

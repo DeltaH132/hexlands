@@ -148,6 +148,65 @@
     }
     const id=valid[0].id;selection=null;send({type:'cities',id,seq:V.seq});
   }
+  // ---------- knight popover: tap a knight to see its state and what it can do now ----------
+  let knightAt=null;
+  function knightReason(u) {
+    if(V.phase!=='main'||!myTurn()) return 'Not your turn';
+    if(V.pending) return 'Finish the current action first';
+    if(!V.rolled) return 'Roll the dice first';
+    if(!u.active&&!myPl().res.wheat) return 'Needs 1 wheat · you have none';
+    return 'Not available right now';
+  }
+  function closeKnight() {
+    knightAt=null;
+    $('knightPop')?.remove();
+  }
+  function openKnight(v,anchor) {
+    const u=V.ck.units[v];
+    if(!u) return closeKnight();
+    knightAt=v;
+    const owner=V.players[u.owner], mine=u.owner===me;
+    const here=V.ck.choices.filter(c=>c.kind==='v'&&[].concat(c.target)[0]===v);
+    const seen=new Set(), buttons=[];
+    for(const c of here) {
+      const key=c.label+'|'+c.card;
+      if(seen.has(key)) continue;
+      seen.add(key);
+      const multi=Array.isArray(c.target);
+      buttons.push(`<button class="${c.label==='Activate'?'primary':''}" ${multi?`data-kmove="${esc(key)}"`:`data-korder="${c.id}"`}>${esc(c.label)}${c.card?` · ${esc(c.card)}`:''}${c.detail&&!multi?`<small>${c.label==='Activate'?icon('wheat')+' ':''}${esc(c.detail)}</small>`:''}</button>`);
+    }
+    let note='';
+    if(mine&&!u.active&&!here.some(c=>c.label==='Activate')) note=`<p class="why"><b>Activate</b> · ${knightReason(u)}</p>`;
+    if(mine&&u.active&&!buttons.length) note=`<p class="why">${u.activated===V.turnNo&&myTurn()?'Activated this turn · can act from your next turn':'Defending the island · no moves right now'}</p>`;
+    const pop=$('knightPop')||Object.assign(document.createElement('div'),{id:'knightPop',role:'dialog'});
+    pop.setAttribute('aria-label','Knight');
+    pop.innerHTML=`<div class="khead">${knightIcon(u,owner.color)}<div><b>${mine?'Your':esc(owner.name)+'’s'} rank ${u.rank} knight</b>
+      <span class="${u.active?'on':'off'}">${u.active?'Active · defends, strength '+u.rank:'Inactive · does not defend'}</span></div></div>
+      ${buttons.length?`<div class="kacts">${buttons.join('')}</div>`:''}${note}`;
+    document.body.appendChild(pop);
+    // Anchor above the knight, flip below when there is no room, and keep it inside the screen.
+    const r=anchor.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight, m=8;
+    const left=Math.min(Math.max(m,r.left+r.width/2-w/2),innerWidth-w-m);
+    let top=r.top-h-8;
+    if(top<m) top=Math.min(r.bottom+8,innerHeight-h-m);
+    pop.style.left=left+'px';pop.style.top=Math.max(m,top)+'px';
+    pop.querySelector('button')?.focus({preventScroll:true});
+  }
+  document.addEventListener('click',e=>{
+    const pop=$('knightPop');
+    if(!pop) return;
+    const order=e.target.closest('[data-korder]'), move=e.target.closest('[data-kmove]');
+    if(order) {const id=+order.dataset.korder;closeKnight();send({type:'cities',id,seq:V.seq});return;}
+    if(move) {
+      const v=knightAt, key=move.dataset.kmove;
+      const options=V.ck.choices.filter(c=>c.label+'|'+c.card===key&&[].concat(c.target)[0]===v);
+      closeKnight();
+      selection={seq:V.seq,kind:'v',label:options[0].label+' · choose destination',options:options.map(c=>({...c,target:c.target[1]}))};
+      render();return;
+    }
+    if(!pop.contains(e.target)&&!e.target.closest('[data-knight]')) closeKnight();
+  },true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&knightAt!=null) closeKnight();});
   document.addEventListener('click',e=>{
     const trigger=e.target.closest('[data-order]');
     if(trigger && V?.ck) cityOrder(+trigger.dataset.order);
@@ -187,8 +246,9 @@
       }).join('')}
       <p>The first to level 4 claims a metropolis (+2). Level 5 secures it. You need an available city to claim one.</p>
       <h4>Knights &amp; walls</h4>
+      ${roster(pl,true)}${rivals.map(p=>roster(p,false)).join('')}
       <div class="ck-actions">${choiceButtons(allowed.filter(o=>o.group==='Knights'||o.label==='Build wall'))}</div>
-      <p>Recruit or promote for 1 sheep and 1 ore. Activate for 1 wheat. Gold shields defend immediately and can act next turn. A wall costs 2 brick.</p>
+      <p>Recruit or promote for 1 sheep and 1 ore. Activate for 1 wheat. Bright, glowing shields are active: they defend and can act next turn. Faded shields marked zz are inactive. A wall costs 2 brick.</p>
       <details class="rules"><summary>Expansion rules</summary><ul>${cityHelp}</ul></details>`;
     document.getElementById("devBtn").dataset.count=pl.devCount;
     if(pl.devCount) progressView(pl);
@@ -208,14 +268,36 @@
       $('buildBtn').hidden=$('devBtn').hidden=true;
     }
   }
+  // Knight token, drawn with fills only. Active: bright shield, cream rim and a soft gold glow.
+  // Inactive: faded, greyed shield on a dark base with a "zz" badge. The rank disc stays solid in both.
+  const SHIELD='M-.21 -.17 L0 -.24 .21 -.17V.03Q.2 .17 0 .27Q-.2 .17 -.21 .03Z';
+  function mute(hex) {
+    const n=parseInt(hex.slice(1),16), mix=(c,g)=>Math.round(c*.55+g*.45);
+    return '#'+[mix(n>>16,125),mix(n>>8&255,138),mix(n&255,144)].map(c=>c.toString(16).padStart(2,'0')).join('');
+  }
+  function knightMark(color,rank,active,board) {
+    const shield=(k,fill,extra='')=>`<path d="${SHIELD}"${k===1?'':` transform="scale(${k})"`} fill="${fill}"${extra}/>`;
+    const disc=(bg,fg)=>`<circle cy=".01" r=".118" fill="${bg}"/><text y=".068" text-anchor="middle" font-size=".18" font-weight="900" fill="${fg}">${rank}</text>`;
+    if(active) return shield(1.36,'#ffd84a',` opacity=".8"${board?' filter="url(#kglow)"':''}`)+
+      shield(1.2,'#fff6d2')+shield(1,color)+disc('#173847','#fff');
+    return `<g opacity=".72">${shield(1.2,'#173847')}${shield(1,mute(color))}</g>`+disc('#4a5b62','#e9eff1')+
+      `<g transform="translate(.2 -.21)"><circle r=".108" fill="#eef4f6"/><text y=".04" text-anchor="middle" font-size=".115" font-weight="900" fill="#173847">zz</text></g>`;
+  }
+  function knightIcon(k,color) {
+    return `<svg class="kn ${k.active?'on':'off'}" viewBox="-.34 -.36 .68 .7" aria-hidden="true">${knightMark(color,k.rank,k.active)}</svg>`;
+  }
+  function roster(pl,mine) {
+    if(!pl.army?.length) return `<p class="roster empty">${mine?'No knights yet.':esc(pl.name)+' · no knights'}</p>`;
+    return `<div class="roster"><b>${mine?'Your knights':esc(pl.name)}</b><span>${pl.army.length-pl.idle} active · ${pl.idle} inactive</span>
+      <ul>${pl.army.map(k=>`<li class="${k.active?'on':'off'}">${knightIcon(k,pl.color)}<small>${k.active?'Active':'Inactive'}</small></li>`).join('')}</ul></div>`;
+  }
   function pieces() {
     const c=V.ck;
     let out='';
     for(const [v,u] of Object.entries(c.units)){
       const {x,y}=V.board.vertices[v];
-      out+=`<g transform="translate(${x} ${y})"><g data-piece="knight${v}-${u.owner}-${u.rank}-${u.active}" filter="url(#sh)">
-        <path d="M-.21 -.17 L0 -.24 .21 -.17V.03Q.2 .17 0 .27Q-.2 .17 -.21 .03Z" fill="${V.players[u.owner].color}" stroke="${u.active?'#ffde72':'#173847'}" stroke-width=".052"/>
-        <text y=".09" text-anchor="middle" font-size=".27" fill="white" font-weight="bold">${u.rank}</text></g></g>`;
+      out+=`<g transform="translate(${x} ${y})"><g class="knight ${u.active?'on':'off'}" data-knight="${v}" data-piece="knight${v}-${u.owner}-${u.rank}-${u.active}">
+        <title>${esc(V.players[u.owner].name)} · rank ${u.rank} knight · ${u.active?'active':'inactive'}</title><circle r=".36" fill="transparent"/>${knightMark(V.players[u.owner].color,u.rank,u.active,true)}</g></g>`;
     }
     for(const [v,b] of Object.entries(V.buildings)){
       const {x,y}=V.board.vertices[v];
@@ -441,6 +523,7 @@
     h += `<defs>
       <radialGradient id="tok" cx="40%" cy="35%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#eadbb8"/></radialGradient>
       <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy=".04" stdDeviation=".04" flood-opacity=".5"/></filter>
+      <filter id="kglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".045"/></filter>
       ${Object.entries(TILE).map(([k, [a, b]]) => `<linearGradient id="g-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')}
     </defs>`;
     for (const [size,fill] of [[1.26,'#a1ebda66'],[1.19,'#a1ebdaaa'],[1.15,'#b59163']]) {
@@ -534,8 +617,10 @@
 
   $('board').addEventListener('click', (ev) => {
     const kind = $('board').dataset.kind;
-    if (!kind) return;
     const el = ev.target.closest('[data-v],[data-e],[data-h]');
+    const knight = ev.target.closest('[data-knight]');
+    if (knight && !el && !kind && V?.ck) { openKnight(+knight.dataset.knight, knight); return; }
+    if (!kind) return;
     if (!el) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if(kind==='moveShip'){
@@ -588,7 +673,7 @@
         ${photo?`<img src="${photo}" alt="" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div style="flex:1;min-width:0">
           <div class="pname">${esc(p.name)} ${i === me && mode === 'online' ? '<small>(you)</small>' : ''} ${online ? '' : '<span class="offline">offline</span>'}</div>
-          <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}" >✦ ${p.devCount}</span><span title="${V.ck?'Active strength':'Knights played'}" >⚔ ${p.knights}</span><span title="Longest road">🛤 ${p.roadLen}</span>
+          <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}" >✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
         </div>
         <div class="pvp">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget} VP</em>${hidden}</div>
@@ -1016,7 +1101,7 @@
     if (!V || rolling) return;
     const prev=previousView;
     if(!prev||prev.seq!==V.seq){
-      origin=null;
+      origin=null;closeKnight();
       seaShip=!!(V.sea&&V.pending?.type==='roadBuilding'&&(!myPl().pieces.road||!E.legalRoads(V,me).length)&&myPl().pieces.ship&&E.legalShips(V,me).length);
     }
     RES=V.ck?E.ALL:E.RES;
