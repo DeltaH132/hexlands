@@ -740,7 +740,7 @@
         throw new RuleError('Unknown action');
     }
     updateLongestRoad(s);
-    if (s.pending?.type!=='choice') checkWin(s);
+    checkWin(s);
   }
 
   function act(s, p, a) {
