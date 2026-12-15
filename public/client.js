@@ -299,6 +299,7 @@
     $('approach').textContent=(7-c.ship)+' to raid';
     $('strength').textContent=defense+' / '+c.attack+' defense';
     const allowed=V.ck.choices.filter(o=>o.group==='Cities'||o.group==='Knights');
+    const rivals=V.players.filter((_,i)=>i!==me);
     $('councilBody').innerHTML=`
       <div class="raidinfo"><b>${7-c.ship} ship rolls to attack</b><span>${defense} defense / ${c.attack} cities</span></div>
       <p>Your active strength <b>${pl.knights}</b> · Safe hand <b>${pl.safe}</b> · Defense points <b>${pl.defender}</b></p>

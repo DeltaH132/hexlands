@@ -259,7 +259,7 @@
   .mtNext{font-size:9.5px}
   .mtN{display:none}
   .mt.perk .mtLvl{padding:1px 3px}
-  #game.expanded:has(#myTracks:not([hidden])) #safety{bottom:calc(100% + var(--foot) - 60px - var(--card)*1.389)}
+  #game.expanded:has(#myTracks:not([hidden])) #safety{bottom:calc(100% + var(--foot) - 68px - var(--card)*1.389)}
   .mt.ready .mtNext:before{content:none}
   #game #players .tk{font-size:9px;gap:1px}
   #game #players .tk span{gap:2px}
