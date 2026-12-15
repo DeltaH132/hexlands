@@ -701,9 +701,10 @@
   });
 
   function renderActions() {
-    const held=myPl().resCount,limit=myPl().safe||7;
-    $('safety').className=held>limit?'risk':'';
-    $('safety').textContent=V.phase!=='main'||held<limit?'':held===limit?`Hand ${held}/${limit} · At limit`:`Hand ${held}/${limit} · Lose ${Math.floor(held/2)} on 7`;
+    const warn=V.handWarning;
+    $('safety').classList.toggle('risk',!!warn?.over);
+    // Two parts so the badge can stack them beside the fan on wide screens.
+    $('safety').innerHTML=!warn?'':`<b>Hand ${warn.held}/${warn.limit}</b><i> · </i><span>${warn.over?`Lose ${warn.lose} on 7`:'At limit'}</span>`;
     $('result').innerHTML = V.dice ?
       V.dice.map(TableDice.face).join('')+(V.ck?TableDice.eventFace(V.ck.event):'')+`<b>${V.dice[0]+V.dice[1]}</b>` : '';
     const action=(a,label,cls='primary')=>`<button class="${cls}" data-a="${a}">${label}</button>`;
@@ -761,15 +762,17 @@
   });
   $('passBtn').addEventListener('click',()=>{ if (V) renderRollPrompt(); });
 
+  // The hand-limit badge (#safety) lives in #hand too, so only touch .card children.
+  const cards=()=>[...$('hand').querySelectorAll('.card')];
   function renderHand() {
     const pl=myPl();
-    if (!pl.res) { $('hand').replaceChildren(); return; }
+    if (!pl.res) { cards().forEach(card=>card.remove()); return; }
     // Keep each stack mounted across chat messages and other unrelated updates.
-    if (!$('hand').childElementCount) {
-      $('hand').innerHTML=RES.map((r,i)=>`<div class="card ${r}" style="--angle:${(i-(RES.length-1)/2)*(V.ck?4:8)}deg;--drop:${(i-(RES.length-1)/2)**2*(V.ck ? .32 : 1)};--delay:${i*50}ms">
-        <div class="n"></div>${icon(r)}<div class="lbl">${r}</div></div>`).join('');
+    if (!cards().length) {
+      $('hand').insertAdjacentHTML('beforeend',RES.map((r,i)=>`<div class="card ${r}" style="--angle:${(i-(RES.length-1)/2)*(V.ck?4:8)}deg;--drop:${(i-(RES.length-1)/2)**2*(V.ck ? .32 : 1)};--delay:${i*50}ms">
+        <div class="n"></div>${icon(r)}<div class="lbl">${r}</div></div>`).join(''));
     }
-    [...$('hand').children].forEach((card,i)=>{
+    cards().forEach((card,i)=>{
       const count=pl.res[RES[i]], number=card.querySelector('.n');
       card.classList.toggle('zero',!count);
       card.classList.toggle('stack',count>1);
@@ -1152,7 +1155,7 @@
     lastMessage=JSON.stringify(message);
     if(V.harvest?.turn===V.turnNo&&prev?.harvest?.turn!==V.turnNo&&prev?.turnNo===V.turnNo&&prev.me===me)
       requestAnimationFrame(()=>gather(V));
-    if (!prev || prev.me!==me || prev.phase!==V.phase) $('hand').replaceChildren();
+    if (!prev || prev.me!==me || prev.phase!==V.phase) cards().forEach(card=>card.remove());
     if ((!prev?.trade && V.trade) || (!prev?.pending && V.pending) || (prev?.phase!==V.phase && V.phase==='over') || prev?.me!==me) closePopups();
     previousView=V;
     if (build && (!canBuildNow() || V.trade)) build = null;

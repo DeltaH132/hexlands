@@ -15,6 +15,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
   const army=(s,p)=>keys(s.ck.units).filter(v=>s.ck.units[v].owner===p);
   const power=(s,p)=>army(s,p).reduce((n,v)=>n+(s.ck.units[v].active?s.ck.units[v].rank:0),0);
   const walls=(s,p)=>cities(s,p).filter(v=>s.buildings[v].wall).length;
+  const handLimit=(s,p)=>7+2*walls(s,p);
   const at=(s,v)=>s.buildings[v]||s.ck.units[v];
   const hasRoad=(s,p,v)=>s.board.vertices[v].edges.some(e=>s.roads[e]===p);
   const emptySites=(s,p)=>keys(s.board.vertices).filter(v=>!at(s,v)&&hasRoad(s,p,v));
@@ -115,7 +116,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
           const discard={};
           for(const p of seats(s)) {
             const n=sumRes(s.players[p].res);
-            if(n>7+2*walls(s,p)) discard[p]=Math.floor(n/2);
+            if(n>handLimit(s,p)) discard[p]=Math.floor(n/2);
           }
           if(keys(discard).length) s.pending={type:'discard',need:discard};
           else if(s.ck.raids) s.pending={type:'robber'};
@@ -377,7 +378,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     v.ck.attack=cities(s).length;
     v.ck.sizes=fields.map(k=>s.ck.decks[k].length);
     v.players.forEach((pl,i)=>{
-      pl.knights=power(s,i);pl.safe=7+2*walls(s,i);
+      pl.knights=power(s,i);pl.safe=handLimit(s,i);
       // Every knight on the board, strongest and ready first, so cards can show which ones are idle.
       pl.army=army(s,i).map(v=>({v,rank:s.ck.units[v].rank,active:!!s.ck.units[v].active}))
         .sort((a,b)=>b.active-a.active||b.rank-a.rank);
@@ -386,6 +387,6 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
     });
   }
-  return {init,product,discount,bonus,choose,decorate,roll,options};
+  return {init,product,discount,bonus,choose,decorate,roll,options,handLimit};
 }
 if(typeof module==='object' && module.exports) module.exports=createCities;

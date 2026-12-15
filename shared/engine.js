@@ -804,6 +804,18 @@
       most:rolls?n(Math.max(...totals)):[],least:rolls?n(Math.min(...totals)):[]};
   }
 
+  // The hand-size warning for player p: null while the hand is under the limit
+  // or outside the main phase, else { held, limit, lose, over }. Holding more
+  // than the limit costs half the hand (rounded down) when a 7 is rolled.
+  function handWarning(s, p) {
+    if (s.phase !== 'main') return null;
+    const held = sumRes(s.players[p].res);
+    const limit = s.ck ? cities.handLimit(s, p) : 7;
+    if (held < limit) return null;
+    const over = held > limit;
+    return { held, limit, over, lose: over ? Math.floor(held / 2) : 0 };
+  }
+
   // What player p is allowed to see.
   function view(s, p) {
     const v = JSON.parse(JSON.stringify(s));
@@ -824,6 +836,7 @@
     v.stats = statsView(s);
     v.me = p;
     v.rollOnly = rollOnly(s, p);
+    v.handWarning = handWarning(s, p);
     return v;
   }
 
@@ -832,7 +845,7 @@
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
-    createGame, act, view, actor, rollOnly, maps, legalShips, movable,
+    createGame, act, view, actor, rollOnly, handWarning, maps, legalShips, movable,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

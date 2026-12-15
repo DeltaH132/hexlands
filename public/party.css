@@ -11,9 +11,8 @@
 @media(prefers-reduced-motion:no-preference){.award.held{animation:signal .5s}}
 .party #players{display:grid;grid-template-columns:repeat(2,minmax(0,23%));gap:7px;justify-content:space-between}
 .party #players .pcard{width:100%;padding:7px 10px;gap:6px;min-height:56px}
-.party #awards,.party #safety,.party #fleet,#game.party button#watch:not([hidden]){top:calc(var(--edge) + 145px)}
+.party #awards,.party #fleet,#game.party button#watch:not([hidden]){top:calc(var(--edge) + 145px)}
 .party.expanded #awards{top:calc(var(--edge) + 230px)}
-.party #fleet:not(:empty)+#safety{top:calc(var(--edge) + 205px)}
 body:has(#market[open]) #awards,body:has(#market[open]) .party #players{display:none}
 body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
 .tradeTo{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:bold}
@@ -58,7 +57,7 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
  #game.expanded.party{--head:204px}
  #game.expanded:has(#result:not(:empty)){--head:196px}
  #game.expanded.party:has(#result:not(:empty)){--head:226px}
- #game.party #fleet,#game.party #safety,#game.party #fleet:not(:empty)+#safety{top:auto}
+ #game.party #fleet{top:auto}
  #game.party .toast,#game.party.expanded .toast{top:calc(var(--edge) + 127px)}
  #game:has(.toast:not(.hidden)) #awards{visibility:hidden}
  #game.party #status{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -76,5 +75,5 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
  #game.expanded #awards{top:155px}
  #game.expanded.party button#watch:not([hidden]){top:115px}
  #game.expanded.party #awards{top:183px}
- #game.party #safety,#game.party #fleet{top:82px}
+ #game.party #fleet{top:82px}
 }
