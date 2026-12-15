@@ -156,7 +156,8 @@ test('only Island Chase combines the expansions, with mainland setup for two to 
     const s=E.createGame(['A','B','C','D'].slice(0,n),{mode:'sea',map:'chase'});
     assert.equal(s.board.ports.length,9);
     assert.equal(s.board.hexes.filter(h=>h.res==='gold').length,2);
-    assert.equal(s.sea.pirate,null);
+    assert.equal(s.sea.pirate,E.pirateStart(s));
+    assert.equal(s.board.hexes[s.sea.pirate].res,'sea');
     while(s.phase==='setup'){
       const sites=E.legalSettlements(s,s.current,true);
       assert.ok(sites.every(v=>s.board.vertices[v].hexes.some(i=>i<19)));
@@ -219,7 +220,9 @@ test('first raid counts overseas cities and knights and unlocks the pirate',t=>{
   s.stack=[[3,4],[3,4]];
   doMove(s,{type:'roll'});
   assert.equal(s.pending,null);
-  assert.equal(s.sea.pirate,null);
+  const start=s.sea.pirate,robber=s.robber;
+  assert.equal(s.board.hexes[start].res,'sea');
+  assert.equal(E.act(s,0,{type:'moveRobber',h:start===20?21:20}).ok,false);
   s.rolled=false;s.ck.ship=6;
   const h=s.board.hexes.find(h=>h.island===1);
   s.buildings[h.verts[0]]={owner:0,type:'city'};
@@ -228,7 +231,8 @@ test('first raid counts overseas cities and knights and unlocks the pirate',t=>{
   assert.equal(s.ck.battle.attack,3);
   assert.equal(s.ck.battle.defense,3);
   assert.equal(s.players[0].defender,1);
-  assert.equal(s.board.hexes[s.sea.pirate].res,'sea');
+  assert.equal(s.sea.pirate,start);
+  assert.equal(s.robber,robber);
   const sea=s.board.hexes.findIndex((h,i)=>h.res==='sea'&&i!==s.sea.pirate);
   doMove(s,{type:'moveRobber',h:sea});
   assert.equal(s.sea.pirate,sea);

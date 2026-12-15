@@ -7,6 +7,14 @@
 - A quiet badge beside your cards always shows your hand against the seven limit, like **Hand 5/7**. At the limit it turns gold, and over it it turns red and shows how many cards a seven would cost you. City walls raise your limit.
 - Open **Chat & dice** to see how often each total came up, how that compares with fair dice, the most and least common totals, and how long it’s been since a seven. Stack games also show progress towards the next reshuffle. Alchemy counts as a roll without using a pair from the stack.
 
+## Bandit and pirate
+
+- The bandit starts on the desert in every mode. Every board has a desert, so no map starts it off the board.
+- Seafarers maps have a pirate ship on the sea from the start, on an open-sea tile picked per map away from the islands. On a seven or a Knight, choose **Move bandit · land** or **Move pirate · sea**, or tap any highlighted tile. The pirate robs one player with a ship on that tile, and the log says who: "Hatt moves the pirate and steals from HUSS". If several players have ships there, you pick one.
+- Nobody can build or move a ship on the pirate's edges. A red dashed ring marks its tile, and red crosses mark the closed edges while you place or move a ship. The pirate never blocks roads or production.
+- In Cities & Knights and Island Chase, the bandit (and the pirate in Island Chase) wait faded on the board and can't move until the first barbarian raid. A seven before then still makes players discard. Knights can chase the pirate from a coast next to it after the first raid.
+- The bandit and pirate glide to their new tile.
+
 ## Cities & Knights
 
 - Inactive knights look asleep. Tap a knight to check its owner, rank and readiness. Your knights offer legal actions there, including activation for one wheat.

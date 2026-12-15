@@ -1,5 +1,5 @@
 // Cities & Knights for two to four seats. Engine hooks are shared by Node and pass-and-play.
-function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalShips,canRoute,strandsKnight,legalCities,publicVP}) {
+function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalShips,canRoute,strandsKnight,legalCities,publicVP,pirateStart}) {
   const product={wood:'paper',sheep:'cloth',ore:'coin'};
   const R=createCities.rules, tracks=R.tracks;
   const lists={
@@ -89,9 +89,10 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     const ck=s.ck, strength=s.players.map((_,p)=>power(s,p)), attack=cities(s).length;
     const defense=strength.reduce((a,b)=>a+b,0), won=defense>=attack;
     ck.ship=0; ck.raids++;
-    if(s.sea && ck.raids===1) {
-      s.sea.pirate=s.board.hexes.findIndex(h=>h.res==='sea');
-      log(s,'The pirate and bandit enter play.');
+    if(ck.raids===1) {
+      // An old save may have no pirate yet; it joins at its start tile.
+      if(s.sea && s.sea.pirate==null) s.sea.pirate=pirateStart(s);
+      log(s,s.sea?'The bandit and pirate can now be moved.':'The bandit can now be moved.');
     }
     const battle=ck.battle={attack,defense,won,round:ck.raids};
     if(won) {
@@ -143,7 +144,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
           }
           if(keys(discard).length) s.pending={type:'discard',need:discard};
           else if(s.ck.raids) s.pending={type:'robber'};
-          else log(s,'The bandit waits for the first raid.');
+          else log(s,s.sea?'The bandit and pirate wait for the first raid.':'The bandit waits for the first raid.');
         } else {
           const produced=produce(s,task.total);
           for(const p of seats(s)) if(s.players[p].levels.Science>=R.PERK && !sumRes(produced[p]) && !s.sea?.gold[p])

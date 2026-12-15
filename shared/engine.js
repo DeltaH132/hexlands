@@ -51,11 +51,13 @@
   // ---------- board ----------
   // Original island scenarios. Each cluster has its own landing score.
   const maps={
-    horizon:{name:'Far Horizon',target:12,bonus:2,clusters:[[[4,-3],[4,-2],[4,-1]],[[-4,1],[-4,2],[-4,3]]]},
-    isles:{name:'Crown Isles',target:13,bonus:1,clusters:[[[0,-4],[1,-4]],[[4,-2],[4,-1]],[[-1,4],[0,4]],[[-4,2],[-4,1]]]},
-    passage:{name:'North Passage',target:12,bonus:2,clusters:[[[0,-4],[1,-4],[2,-4],[3,-4],[4,-4]],[[-4,4],[-3,4],[-2,4],[-1,4],[0,4]]]},
+    horizon:{name:'Far Horizon',target:12,bonus:2,pirate:[0,-3],clusters:[[[4,-3],[4,-2],[4,-1]],[[-4,1],[-4,2],[-4,3]]]},
+    isles:{name:'Crown Isles',target:13,bonus:1,pirate:[-2,-1],clusters:[[[0,-4],[1,-4]],[[4,-2],[4,-1]],[[-1,4],[0,4]],[[-4,2],[-4,1]]]},
+    passage:{name:'North Passage',target:12,bonus:2,pirate:[-3,0],clusters:[[[0,-4],[1,-4],[2,-4],[3,-4],[4,-4]],[[-4,4],[-3,4],[-2,4],[-1,4],[0,4]]]},
     chase:{
       name:'Island Chase',cities:true,target:16,bonus:2,
+      // The pirate's open-sea start, away from every island (axial q,r).
+      pirate:[-2,-1],
       names:['Ember Isle','Pine Cay','Gull Rock','Sunspire'],
       clusters:[[[5,-2],[5,-3]],[[1,-4],[2,-4],[3,-4]],[[-1,4],[-2,4],[-3,4]],[[-5,2],[-5,3]]],
       // Far gold coasts, nearer ordinary production. Each pair of opposite shores has equal odds.
@@ -74,6 +76,24 @@
     }
     if(map.channel) coords.push(...map.channel);
     return islands;
+  }
+  // Where the pirate starts on a Seafarers map: its open-sea hex, else the first sea hex.
+  function pirateStart(s) {
+    const H=s.board.hexes,[q,r]=maps[s.sea?.map]?.pirate||[];
+    const i=H.findIndex(h=>h.res==='sea'&&h.q===q&&h.r===r);
+    return i>=0?i:H.findIndex(h=>h.res==='sea');
+  }
+  // Cities & Knights: the bandit and the pirate stay put until the first barbarian raid.
+  const frozen=s=>!!s.ck&&!s.ck.raids;
+  // Tiles the bandit (land) or the pirate (sea) may move to while a move is pending.
+  function robberHexes(s) {
+    const pd=s.pending;
+    if(pd?.type!=='robber'||frozen(s)) return [];
+    return s.board.hexes.map((_,i)=>i).filter(i=>{
+      const sea=s.board.hexes[i].res==='sea';
+      if(pd.only && sea!==(pd.only==='pirate')) return false;
+      return sea?i!==s.sea?.pirate:i!==s.robber;
+    });
   }
   function legalShips(s,p,skip=-1) {
     if(!s.sea) return [];
@@ -238,6 +258,7 @@
     ], rng);
     const s = {
       board,
+      // Every board has a desert, so the bandit always starts there (-1, off the board, if one never does).
       robber: board.hexes.findIndex((h) => h.res === 'desert'),
       buildings: {}, roads: {},
       players: names.map((name, i) => ({
@@ -257,7 +278,8 @@
     if(opts.diceMode==='stack') s.stack=stack(rng);
     if (opts.mode==='cities'||maps[map]?.cities) cities.init(s,rng);
     if(map) {
-      s.sea={map,ships:{},moved:null,pirate:s.ck?null:board.hexes.findIndex(h=>h.res==='sea'),gold:Array(n).fill(0)};
+      s.sea={map,ships:{},moved:null,pirate:null,gold:Array(n).fill(0)};
+      s.sea.pirate=pirateStart(s);
       s.vpTarget=maps[map].target;
       for(const pl of s.players){pl.pieces.ship=15;pl.landings=[];}
     }
@@ -370,7 +392,8 @@
     });
     return [...set];
   }
-  function steal(s, p, t) {
+  // quiet: the move's own log line already named both players, so only the card is told.
+  function steal(s, p, t, quiet) {
     const vr = s.players[t].res;
     const pool = [];
     ALL.forEach((k) => { for (let i = 0; i < vr[k]; i++) pool.push(k); });
@@ -385,7 +408,7 @@
       cities.announce(s,play,line(r),{from:t,to:p,item:r},[p,t]);
       return;
     }
-    if (others.length) log(s, `${s.players[p].name} stole a card from ${s.players[t].name}.`, others);
+    if (others.length && !quiet) log(s, `${s.players[p].name} stole a card from ${s.players[t].name}.`, others);
     log(s, `${s.players[p].name} stole 1 ${r} from ${s.players[t].name}.`, [p, t]);
   }
   function pay(s, p, cost) { addRes(s.players[p].res, cost, -1); addRes(s.bank, cost); }
@@ -574,18 +597,22 @@
       case 'moveRobber': {
         mainTurn();
         need(s.pending && s.pending.type === 'robber', 'You cannot move the bandit now');
+        need(!frozen(s), 'The bandit and pirate wait for the first raid');
         const h = Number(a.h);
         need(Number.isInteger(h) && h >= 0 && h < H.length, 'Bad tile');
         if(s.pending.only) need(s.pending.only===(H[h].res==='sea'?'pirate':'bandit'),'Move the '+s.pending.only);
         if(H[h].res==='sea'){
           need(h!==s.sea.pirate,'Choose a different sea tile');
           s.sea.pirate=h;
-          log(s,pl.name+' moved the pirate.');
+          // Rob one owner of a ship on this tile's edges; the pirate never touches buildings.
           const cands=[...new Set(H[h].edges.filter(e=>s.sea.ships[e]!=null).map(e=>s.roads[e]))]
             .filter(i=>i!==p&&sumRes(s.players[i].res));
           const after=s.pending.after||null;
-          if(cands.length===1)steal(s,p,cands[0]);
-          s.pending=cands.length>1?{type:'steal',cands,after}:after;break;
+          if(cands.length===1){
+            log(s,pl.name+' moves the pirate and steals from '+s.players[cands[0]].name+'.');
+            steal(s,p,cands[0],true);
+          } else log(s,pl.name+' moves the pirate'+(cands.length?' · choose a ship owner to rob.':' · no ship to rob there.'));
+          s.pending=cands.length>1?{type:'steal',cands,after,pirate:true}:after;break;
         }
         need(h !== s.robber, 'Move the bandit to a different tile');
         const after = s.pending.after || null;
@@ -603,7 +630,7 @@
         mainTurn();
         need(s.pending && s.pending.type === 'steal', 'Nothing to steal');
         const t = Number(a.target);
-        need(s.pending.cands.includes(t), 'Pick a player next to the bandit');
+        need(s.pending.cands.includes(t), s.pending.pirate?'Pick a player with a ship next to the pirate':'Pick a player next to the bandit');
         steal(s, p, t);
         s.pending = s.pending.after || null;
         break;
@@ -849,6 +876,12 @@
   // that newer code expects. Safe to call on current state; returns s.
   function upgrade(s) {
     diceStats(s);
+    // Saves from before the pirate started at sea (Island Chase kept it off the board until the
+    // first raid): place it only while the game is still in setup; later it stays off until moved.
+    if(s.sea && s.sea.pirate==null){
+      s.sea.pirate=null;
+      if(s.phase==='setup') s.sea.pirate=pirateStart(s);
+    }
     return s;
   }
   // Public dice summary: raw counts plus expected counts and extremes.
@@ -904,11 +937,11 @@
   }
 
   const cities = (typeof module==='object' && module.exports ? require('../public/cities.js') : window.createCities)({
-    RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP
+    RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP, pirateStart
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
-    createGame, act, view, actor, rollOnly, handWarning, handStatus, upgrade, maps, legalShips, movable,
+    createGame, act, view, actor, rollOnly, handWarning, handStatus, upgrade, maps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

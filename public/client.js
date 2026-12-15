@@ -55,6 +55,7 @@
   let lastLocalActor = null;
   let ws = null, roomCode = null, roomPlayers = [], chat = [], reconnectTimer = null;
   let seaShip=false,origin=null,lastRoute=null;
+  let robberPick=null;      // null shows both, or 'bandit' | 'pirate' while choosing which one moves
   let build = null;         // 'road' | 'settlement' | 'city'
   const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bankGive: 'wood', bankGet: 'brick', discard: E.emptyRes() };
 
@@ -87,7 +88,7 @@
     <li>Spend commodities on improvements. At level 4, claim a metropolis worth 2 extra points. Level 5 can take it from a rival.</li>
     <li>Recruit knights with sheep and ore. Activate with wheat. Only active knights defend. A knight can move or chase the bandit starting on your next turn.</li>
     <li>Every seventh ship brings a raid. Match the number of cities to defend the island. The strongest defender earns a point. Tied defenders choose a progress deck. If defense fails, the weakest vulnerable players lose a city each.</li>
-    <li>On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
+    <li>The bandit starts on the desert. On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
     <li>Longest Road still scores 2. Progress cards replace development cards and there is no Largest Army. Play or return progress cards until you have at most four at turn end.</li>`;
   const classicHelp=document.querySelector('.rules ul').innerHTML;
   $('chart').innerHTML=Object.entries(E.maps).map(([id,m])=>`<option value="${id}">${m.name}</option>`).join('');
@@ -97,11 +98,11 @@
     <li>Each player earns +${m.bonus} VP once per outer island, on their first settlement there. Flags mark landings. Ember Isle and Sunspire have gold. Choose one basic resource per settlement or two per city, never commodities.</li>
     <li>A ship costs wood and sheep. Join roads to ships at your own building. Move one older open ship per turn without stranding a knight. The longest route of at least five earns 2 VP.</li>
     <li>Use the event die, commodities, improvements, walls, metropolises and progress cards. Every seventh barbarian step attacks all islands together. All cities count and all active knights defend, even at sea.</li>
-    <li>On a seven, discard half above your limit (7 plus 2 per wall). Only after the first raid, move the bandit on land or the pirate at sea and steal from a neighbouring building or ship. The pirate blocks ship construction and movement there.</li>
+    <li>The bandit starts on the desert and the pirate at sea; neither moves until the first raid. On a seven, discard half above your limit (7 plus 2 per wall). After the first raid, move the bandit on land or the pirate at sea and steal from a neighbouring building or ship. Nobody can build or move a ship on the pirate's edges.</li>
     <li>Knights travel along ships and can chase the adjacent pirate or bandit. Taxation moves only the bandit. Road Building allows ships. Diplomacy replaces like with like. Merchants cannot occupy gold.</li>`:`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
     <li>Ships cost one wood and one sheep. Connect roads to ships through your own settlement or city. The longest route of five or more earns 2 VP.</li>
-    <li>Move one open end ship per turn, starting the turn after construction. A pirate blocks building and moving ships at its hex.</li>
-    <li>On a seven or a knight, choose a land tile for the bandit or water for the pirate. Steal from an adjacent building or ship.</li>
+    <li>Move one open end ship per turn, starting the turn after construction. Nobody can build or move a ship on the pirate's edges.</li>
+    <li>The bandit starts on the desert and the pirate at sea. On a seven or a knight, move either the bandit to a land tile or the pirate to another sea tile. The bandit robs a neighbouring building, the pirate robs a neighbouring ship.</li>
     <li>Gold produces your choice of resource. Earn ${m.bonus} bonus VP on your first settlement on each new island. Reach ${m.target} VP to win.</li>`;
   $('capacity').onchange=$('edition').onchange=$('chart').onchange=$('diceMode').onchange=()=>{
     const sea=settings().mode==='sea', m=E.maps[settings().map];
@@ -873,7 +874,11 @@
       return t;
     }
     const pd = V.pending;
-    if (pd && pd.type === 'robber') { t.h = V.board.hexes.map((_, i) => i).filter(i=>i!==V.robber&&i!==V.sea?.pirate&&(!pd.only||(V.board.hexes[i].res==='sea')===(pd.only==='pirate'))); t.kind = 'moveRobber'; return t; }
+    if (pd && pd.type === 'robber') {
+      const pick=pd.only||robberPick;
+      t.h = E.robberHexes(V).filter(i=>!pick||(V.board.hexes[i].res==='sea')===(pick==='pirate'));
+      t.kind = 'moveRobber'; return t;
+    }
     if (pd && pd.type === 'roadBuilding' && V.sea && window.RoutePick && !pd.piece) { t.route = window.RoutePick.options(V,me,E); t.e = t.route.edges; t.kind = 'buildRoad'; return t; }
     if (pd && pd.type === 'roadBuilding') { t.e = seaShip?E.legalShips(V,me):E.legalRoads(V,me); t.kind = 'buildRoad'; return t; }
     if (pd || V.trade || !V.rolled) return t;
@@ -903,6 +908,16 @@
   function boat(color,size,id){
     return `<g data-piece="${id}" transform="scale(${size})" stroke="#fff5cf" stroke-width=".07" fill="${color}" stroke-linejoin="round"><path d="M-.72 .24H.72L.45 .62H-.45Z M-.08 -.86V.08H-.61Z M.08 -.57L.59 .08H.08Z"/></g>`;
   }
+  // The pirate: a black-sailed ship with a skull flag, distinct from the players' ships.
+  function pirateShip(i){
+    return `<g data-piece="pirate${i}" filter="url(#sh)"><title>Pirate${V.ck&&!V.ck.raids?' · moves after the first raid':' · no ships can be built or moved on this tile\'s edges'}</title>
+      <g transform="scale(.74)" stroke="#f3e7c6" stroke-width=".06" stroke-linejoin="round">
+      <path d="M-.78 .2H.78L.48 .62H-.48Z" fill="#17171d"/>
+      <path d="M-.06 -.92V.12" stroke-width=".07"/>
+      <path d="M-.12 -.66V.06H-.66Z M.04 -.62L.6 .06H.04Z" fill="#26262e"/>
+      <path d="M-.06 -.92H.42L.34 -.8L.42 -.68H-.06Z" fill="#101014" stroke-width=".035"/>
+      <circle cx=".16" cy="-.8" r=".055" fill="#f3e7c6" stroke="none"/></g></g>`;
+  }
   function drawBoard(prev) {
     const svg = $('board');
     const B = V.board, T = targets();
@@ -923,7 +938,7 @@
     if(V.sea) B.hexes.forEach((hx,i)=>{
       if(hx.res!=='sea')return;
       h+=`<polygon points="${hexPoints(hx.x,hx.y,.99)}" fill="#014a6544" stroke="#bcfff766" stroke-width=".02"/>
-        <g transform="translate(${hx.x} ${hx.y})">${V.sea.pirate===i?boat('#142838',.68,'pirate'+i):'<path d="M-.3 0q.15 -.12 .3 0t.3 0" stroke="#adf1ea88" stroke-width=".045" fill="none"/>'}</g>`;
+        <g transform="translate(${hx.x} ${hx.y})">${V.sea.pirate===i?'':'<path d="M-.3 0q.15 -.12 .3 0t.3 0" stroke="#adf1ea88" stroke-width=".045" fill="none"/>'}</g>`;
     });
     // ports
     B.ports.forEach((pt) => {
@@ -955,9 +970,10 @@
         h += `<polygon points="${hexPoints(hx.x, hx.y, .93)}" fill="none" stroke="#fff6c8" stroke-width=".07" opacity=".9"/>`;
       }
     });
-    // bandit
+    // bandit: on the desert from the start; in Cities & Knights it waits (faded) for the first raid
+    const waiting=V.ck&&!V.ck.raids;
     const rb = B.hexes[V.robber];
-    if(!V.ck || V.ck.raids) h += `<g data-piece="bandit${V.robber}" filter="url(#sh)"><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g>`;
+    if(rb) h += `<g data-slide="bandit" data-at="${V.robber}"${waiting?' class="waiting"':''}><g data-piece="bandit${V.robber}" filter="url(#sh)"><title>Bandit${waiting?' · moves after the first raid':''}</title><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g></g>`;
     // hex targets
     const swapPick=!!(selection?.swap||window.SwapAnim?.isFirstPick(selection));
     const picking=T.kind==='moveRobber'||swapPick;
@@ -997,6 +1013,20 @@
       const d = b.type === 'city' ? cityPath(vx.x, vx.y, .2) : housePath(vx.x, vx.y, .17);
       h += `<path data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".035" stroke-linejoin="round" filter="url(#sh)"/>`;
     }
+    // pirate, ringed in red: its edges are closed to ship building and voyages
+    const ph=V.sea&&B.hexes[V.sea.pirate];
+    if(ph){
+      h+=`<polygon points="${hexPoints(ph.x,ph.y,.9)}" fill="none" stroke="#ff705c" stroke-width=".045" stroke-dasharray=".14 .09" opacity=".85" pointer-events="none"/>`;
+      const shipping=build==='ship'||build==='move'||!!T.route?.ships.length||(seaShip&&(T.kind==='setupRoad'||T.kind==='buildRoad'));
+      if(shipping) ph.edges.forEach(k=>{
+        const [a,b]=B.edges[k].v.map(v=>B.vertices[v]),x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+        h+=`<path class="blocked" d="M${x-.09} ${y-.09}L${x+.09} ${y+.09}M${x+.09} ${y-.09}L${x-.09} ${y+.09}" stroke="#ff705c" stroke-width=".06" stroke-linecap="round" pointer-events="none"/>`;
+      });
+      // Step aside from a harbour token that shares the tile.
+      const port=B.ports.find(pt=>Math.hypot(pt.x-ph.x,pt.y-ph.y)<.85);
+      const [ox,oy]=port?[ph.x-port.x,ph.y-port.y].map((d,_,v)=>d/Math.hypot(...v)*.3):[0,0];
+      h+=`<g data-slide="pirate" data-at="${V.sea.pirate}"${V.ck&&!V.ck.raids?' class="waiting"':''} pointer-events="none"><g transform="translate(${ph.x+ox} ${ph.y+oy})">${pirateShip(V.sea.pirate)}</g></g>`;
+    }
     if(V.ck) h+=pieces();
     if(swapPick) h+=window.SwapAnim.boardMarkup(V,selection);
     // Each seat keeps the same flag position as other players arrive.
@@ -1024,9 +1054,26 @@
       svg.querySelectorAll('[data-piece]').forEach(el=>{
         if (!old.has(el.dataset.piece)) el.classList.add('land');
       });
+      slidePieces(svg,B);
     }
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
+  }
+
+  // The bandit and pirate glide from their old tile to the new one instead of popping in.
+  function slidePieces(svg,B){
+    const was=svg.slideAt||{},now={};
+    svg.querySelectorAll('[data-slide]').forEach(el=>{
+      const key=el.dataset.slide,at=+el.dataset.at;
+      now[key]=at;
+      const from=B.hexes[was[key]];
+      if(was[key]==null||was[key]===at||!from||matchMedia('(prefers-reduced-motion: reduce)').matches||!el.animate) return;
+      el.querySelector('[data-piece]')?.classList.remove('land');
+      const dx=from.x-B.hexes[at].x,dy=from.y-B.hexes[at].y;
+      el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx*.5}px,${dy*.5-.6}px)`,offset:.5},{transform:'none'}],
+        {duration:620,easing:'ease-in-out'});
+    });
+    svg.slideAt=now;
   }
 
   $('board').addEventListener('click', (ev) => {
@@ -1069,8 +1116,13 @@
     const pd = V.pending;
     if (pd) {
       if (pd.type === 'discard') return pd.need[me] ? [`Discard ${pd.need[me]} cards`, true] : ['Waiting for discards…', false];
-      if (pd.type === 'robber') return mine ? [pd.only?'Move the '+pd.only:V.sea?'Sea for pirate · land for bandit':'Move the bandit: click a tile', true] : [`${cur} is moving the bandit…`, false];
-      if (pd.type === 'steal') return mine ? ['Choose who to steal from', true] : [`${cur} is stealing…`, false];
+      if (pd.type === 'robber') {
+        const pick=pd.only||robberPick;
+        if(!mine) return [`${cur} is moving the ${pd.only||(V.sea?'bandit or pirate':'bandit')}…`, false];
+        if(!V.sea) return ['Move the bandit: click a tile', true];
+        return [pick==='pirate'?'Move the pirate: click a sea tile':pick==='bandit'?'Move the bandit: click a land tile':'Move the bandit (land) or the pirate (sea)', true];
+      }
+      if (pd.type === 'steal') return mine ? [pd.pirate?'Choose a ship owner to rob':'Choose who to steal from', true] : [`${cur} is stealing…`, false];
       if (pd.type === 'roadBuilding' && mine && V.sea) return ['Free '+(routeChoice()?'road or ship':pd.piece==='ship'||seaShip?'ship':'road')+' · '+pd.left+' left',true];
       if (pd.type === 'roadBuilding') return mine ? [`Place ${pd.left} free road${pd.left > 1 ? 's' : ''}`, true] : [`${cur} is building roads…`, false];
     }
@@ -1183,7 +1235,10 @@
       if (!pd) h=V.rolled?action('endTurn','End turn'):action('roll','⚄  Roll dice');
       else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
       else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">Steal from ${esc(V.players[c].name)}</button>`).join('');
+      else if (pd.type==='robber' && V.sea && !pd.only) h=['bandit','pirate'].map(k=>
+        `<button class="${robberPick===k?'primary':''}" data-a="robberPick" data-k="${k}" aria-pressed="${robberPick===k}">${k==='bandit'?'Move bandit · land':'Move pirate · sea'}</button>`).join('');
     }
+    if (V.pending?.type!=='robber') robberPick=null;
     if(V.ck && V.phase==='main' && myTurn() && V.rolled && !V.pending && !V.trade && !build && myPl().devCount>4)
       h='<button data-popup="cards">Reduce hand</button>';
     if(V.pending?.type==='gold'&&V.pending.player===me)h=action('gold','Choose resource');
@@ -1772,6 +1827,7 @@
       case 'endTurn': build = null; send({ type: 'endTurn' }); break;
       case 'endRoadBuilding': send({ type: 'endRoadBuilding' }); break;
       case 'steal': send({ type: 'steal', target: +b.dataset.t }); break;
+      case 'robberPick': robberPick=robberPick===b.dataset.k?null:b.dataset.k; render(); break;
       case 'cancelBuild':
         // Backing out of an Invention preview keeps the first pick; cancelling it falls back to the event dialog.
         if(selection?.swap?.second!=null) { selection.swap.second=null; render(); break; }
