@@ -58,7 +58,7 @@ export function building(c,b){
     for(const s of [-1,1]){
       m.box(c,x+s*w*.275,.1+h+w*.18,z,w*.72,.05,w*1.08,0,-s*.64);
       m.box(timber,x+s*w*.45,.1+h/2,z+w*.43,.025,h,.02);
-      m.box(slate,x+s*w*.31,.12+h*.56,z+w*.44,.038,.065,.018);
+      m.box(0xffad32,x+s*w*.31,.12+h*.56,z+w*.44,.038,.065,.018);
     }
     m.box(timber,x,.1+h*.31,z+w*.44,w*.28,h*.62,.02);
     m.box(0x935342,x+w*.29,.1+h+w*.32,z-w*.22,.055,.14,.06);
@@ -70,7 +70,7 @@ export function building(c,b){
     m.drum(brass,x,h+.08,z,r*1.06,.052,r*1.1,8);
     for(let i=0;i<6;i++){
       const a=i*tau/6;
-      m.box(ink,x+r*.88*Math.sin(a),h-.015,z+r*.88*Math.cos(a),r*.38,.087,.019,a);
+      m.box(0xffad32,x+r*.88*Math.sin(a),h-.015,z+r*.88*Math.cos(a),r*.38,.087,.019,a);
     }
     m.drum(roof,x,h+.1+r,z,r*1.37,r*2.3,0,8);
     m.ball(brass,x,h+.11+r*2.1,z,.027,.032,.027);
@@ -91,6 +91,21 @@ export function building(c,b){
     tower(-.104,-.096,.38,.117,c);
     pennant(m,c,-.104,.71,-.096);
   }else house(0,0,.31,.202);
+  if(city){
+    for(const side of [-1,1]){
+      m.drum(0xc99753,side*.16,.161,.199,.017,.116,.013,6);
+      m.ball(0xffdd58,side*.16,.225,.199,.033,.041,.033);
+    }
+    if(castle){
+      for(let k=0;k<16;k++){
+        const a=k*Math.PI/8;
+        if(k===0)continue;
+        m.box(0xdec99e,.29*Math.sin(a),.157,.29*Math.cos(a),.119,.157,.05,a);
+        m.box(cream,.29*Math.sin(a),.25,.29*Math.cos(a),.055,.057,.055,a);
+      }
+      for(const t of [-1,1])pennant(m,c,t*.18,.672,-.14);
+    }
+  }
   if(b.wall){
     for(let i=0;i<12;i++){
       const a=i*tau/12,x=Math.sin(a)*(r+.006),z=Math.cos(a)*(r+.006);

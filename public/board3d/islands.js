@@ -1,0 +1,191 @@
+import {Model,vessel} from './models.js';
+import * as G from './three.js';
+
+const stone=[0x494555,0x856755,0x956f54,0xa8896b,0x635757];
+const fir=[0x165241,0x217551,0x689940];
+function tree(m,x,y,z,h){
+  m.drum(0x603920,x,y+h*.21,z,.025,h*.42,.02,5);
+  fir.forEach((c,i)=>m.drum(c,x,y+h*(.36+.2*i),z,h*(.32-i*.056),h*.53,0,7,i));
+}
+
+// Keep decorative skerries outside the playable footprint, including ports.
+export function islands(board){
+  const m=new Model(), points=[...board.vertices,...board.ports];
+  const right=Math.max(...points.map(p=>p.x))+1.6;
+  const left=Math.min(...points.map(p=>p.x))-1.61;
+  for(const [x,z] of [[right,-.84],[left,.25]]){
+    const tall=x===left;
+    for(let i=0;i<45;i++){
+      const a=i*2.4,r=.16+Math.sqrt(i/45)*.79;
+      const h=(1-r)*(tall?1.58:.98)+.07*Math.sin(7*i);
+      const X=x+r*Math.sin(a),Z=z+r*.76*Math.cos(a);
+      m.stone(stone[i%5],X,h*.42-.16,Z,.23,h*.74+.1,.22,a);
+      if(i%3===1&&r<.72){
+        m.stone(0x679638,X,h-.088,Z,.25,.089,.2,a);
+        if(Z<z||Math.abs(x-X)>.41)tree(m,X,h-.06,Z,.27+r*.32);
+      }
+    }
+    for(let i=0;i<22;i++){
+      const a=i*2.4,r=1.05+.41*Math.sin(a*3);
+      const X=x+r*Math.sin(a),Z=z+r*Math.cos(a);
+      m.stone(stone[i%5],X,-.167,Z,.063+i%4*.032,.058+i%5*.032,.12,a);
+      m.drum(0x94ded4,X,-.155,Z,.145,.009,.14,9);
+    }
+    if(tall){
+      // Two shelves of water descending from a high pool.
+      for(let i=0;i<2;i++){
+        const y=1.16-i*.615,Z=z+.34+i*.35;
+        m.stone(0x504854,x,y-.386,Z-.15,.52,.423,.398);
+        m.drum(0x13b7b7,x,y-.012,Z-.079,.32,.037,.34,14);
+        for(let j=-4;j<=4;j++){
+          const X=x+j*.054,H=.71+.078*Math.cos(j);
+          m.box(j%2?0x70e5ef:0x35c2df,X,y-H/2,Z+.23+.016*Math.sin(j*3),.073,H+.074,.108,0,0,-.15);
+          m.ball(0xe5ffff,X,y,Z+.177,.061,.043,.07);
+          m.ball(0xdaffff,X,y-.64,Z+.35,.093,.085,.104);
+        }
+      }
+    }else{
+      m.drum(0x554153,x,.56,z,.38,.31,.319,10);
+      m.drum(0xffe6b6,x,.71,z,.333,.07,.33);
+      for(let j=0;j<5;j++){
+        const r=.238-j*.018;
+        m.drum(j%2?0xcd4026:0xfff0c6,x,.823+j*.18,z,r,.181,r-.018,16);
+        m.box(0x203248,x,.82+j*.18,z+r-.01,.048,.088,.026);
+      }
+      for(const y of [1.66,1.93])m.drum(0x293943,x,y,z,.225,.061,.232,14);
+      m.drum(0xffcf41,x,1.79,z,.143,.23);
+      for(let j=0;j<8;j++)m.drum(0x48343a,x+.157*Math.cos(j*.785),1.79,z+.157*Math.sin(j*.785),.014,.23,.014,5);
+      m.drum(0xae3627,x,2.06,z,.253,.252,.016,12);
+      m.ball(0xffbf35,x,2.205,z,.046,.057,.046);
+    }
+  }
+  const mesh=m.mesh();
+  mesh.userData={left,right};
+  return mesh;
+}
+
+function worker(color){
+  const m=new Model();
+  m.drum(color,0,.086,0,.052,.091,.039,7);
+  m.ball(0xc98454,0,.158,0,.043,.049,.041);
+  m.drum(0xdd933a,0,.192,0,.07,.044,.028,9);
+  for(const s of [-1,1]){
+    m.box(0x482f34,.022*s,.027,0,.026,.054,.036);
+    m.box(0xd19267,.053*s,.116,.011,.02,.071,.029,0,.32*s);
+  }
+  m.box(0x76422e,.064,.18,0,.016,.211,.015,0,.44);
+  m.box(0xb4b4b1,.022,.27,0,.11,.034,.035,0,.44);
+  return m.mesh();
+}
+
+// All timers belong to the local renderer. Match events are read only.
+export function life(scene,board,level){
+  const root=new G.Group(), animated=[], crew=[], fleet=[];
+  scene.add(root);
+  function add(o,x,y,z,fn){
+    o.position.set(x,y,z);root.add(o);
+    if(fn)animated.push(t=>fn(o,t));
+    return o;
+  }
+  const coast=islands(board);
+  root.add(coast);
+  const {left,right}=coast.userData;
+  const lamp=new Model();
+  lamp.ball(0xffdd66,0,0,0,.083,.087,.082);
+  add(lamp.mesh(),right,1.79,-.84,(o,t)=>{
+    o.position.x=right+.18*Math.sin(t*1.9);
+    o.position.z=-.84+.18*Math.cos(t*1.9);
+  });
+  const spray=new Model();
+  for(let j=0;j<20;j++)spray.ball(j%3?0xefffff:0x98efff,(j%7-3)*.074,(j%5)*.118,0,.024,.055,.021);
+  for(let i=0;i<2;i++)add(spray.mesh(),left,0,.86+i*.35,(o,t)=>{
+    const f=(t*2.1)%1;
+    o.position.y=.57-i*.615-f*.115;
+    o.position.z=.86+i*.35+.028*f;
+  });
+  for(const [i,h] of board.hexes.entries()){
+    if(h.res==='wheat'){
+      const m=new Model();
+      for(let k=0;k<4;k++){
+        const a=k*Math.PI/2;
+        m.box(0x603316,.15*Math.cos(a),.15*Math.sin(a),0,.31,.03,.024,0,a);
+        m.box(0xfff3cc,.21*Math.cos(a),.21*Math.sin(a),.017,.182,.073,.019,0,a);
+      }
+      m.ball(0x8d4324,0,0,.037,.04,.04,.024);
+      add(m.mesh(),h.x-.28,.392,h.y-.245,(o,t)=>o.rotation.z=i+t*.88);
+    }
+    if(h.res==='sheep'){
+      const m=new Model();
+      m.ball(0xfff5dc,0,.102,0,.132,.101,.096);
+      m.ball(0x362832,.122,.089,.028,.066,.068,.067);
+      for(const s of [-1,1])m.box(0x352832,.061*s,.039,0,.032,.078,.082);
+      add(m.mesh(),h.x,0,h.y-.49,(o,t)=>{
+        o.position.x=h.x+.053+.105*Math.sin(t*.76+i);
+        o.position.y=.11+.012*Math.sin(t*4+i);
+        o.rotation.z=-.16-.24*Math.cos(t*1.6+i);
+      });
+    }
+  }
+  if(level>=2){
+    for(let i=0;i<4;i++){
+      const m=new Model();
+      m.ball(0xfffdf3,0,0,0,.04,.041,.126);
+      for(const s of [-1,1])m.box(0xfffcf2,s*.099,.034,0,.175,.022,.063,0,s*.38);
+      add(m.mesh(),0,0,0,(o,t)=>{
+        const a=t*.29+i*.27;
+        o.position.set((i<2?left:right)+Math.cos(a)*1.14,1.71+.25*Math.sin(i+t),1.66*Math.sin(a)+1.1);
+        o.rotation.set(.08*Math.sin(t*4),-a,.18*Math.sin(t*3+i));
+      });
+    }
+  }
+  let lastTurn,raids,harvestAt=-1e5,raidAt=-1e5;
+  function clear(list){
+    for(const o of list){root.remove(o);o.geometry.dispose()}
+    list.length=0;
+  }
+  function sync(v,now){
+    if(lastTurn!==v.harvest?.turn&&v.harvest?.turn===v.turnNo){
+      clear(crew);
+      harvestAt=now;
+      const drawn=new Set();
+      for(const {h,p} of v.harvest.sources||[]){
+        const tile=board.hexes[h];
+        if(!tile||drawn.has(h))continue;
+        drawn.add(h);
+        const o=add(worker(v.players[p].color),tile.x,.048,tile.y+.48);
+        o.userData.x=tile.x;
+        crew.push(o);
+      }
+    }
+    lastTurn=v.harvest?.turn;
+    if(raids!=null&&raids<v.ck?.raids){
+      clear(fleet);raidAt=now;
+      for(let i=0;i<3;i++)fleet.push(add(vessel(0x5d1934,true),left,-.064,1.61+i*.69));
+    }
+    raids=v.ck?.raids;
+  }
+  function tick(now){
+    const t=now/1000;
+    for(const fn of animated)fn(t);
+    const f=Math.max(0,(now-harvestAt)/3600);
+    if(f>=1)clear(crew);
+    for(const o of crew){
+      o.rotation.z=.31*Math.sin(12*t);
+      o.position.x=o.userData.x+.54*(f-.5);
+      o.scale.setScalar(Math.min(1,8*f,8*(1-f)));
+    }
+    const r=Math.max(0,(now-raidAt)/4800);
+    if(r>=1)clear(fleet);
+    fleet.forEach((o,i)=>{
+      o.position.x=left-1.7+Math.sin(r*Math.PI)*(2.95-.32*i);
+      o.rotation.y=-Math.PI*r;
+      o.rotation.z=.085*Math.sin(i+3*t);
+    });
+    return fleet.length>0;
+  }
+  tick(0);
+  return {tick,sync,dispose(){
+    root.children.forEach(o=>o.geometry.dispose());
+    scene.remove(root);
+  }};
+}

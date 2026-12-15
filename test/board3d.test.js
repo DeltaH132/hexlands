@@ -14,7 +14,7 @@ async function loadScene(t){
   fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
   fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
   const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
-  return {terrain,...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  return {terrain,...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('3D pan follows both drag axes while normal and Shift orbit invert yaw and tilt',async t=>{
@@ -58,6 +58,7 @@ test('3D miniatures use finite geometry and never write to game state',async t=>
     }
     const before=JSON.stringify(s);
     validate(terrain(s.board));
+    validate(terrain(s.board,3));
     const all=pieces(s);
     assert.ok(all.has('road1'));
     if(s.sea)assert.ok(all.has('ship3-2')&&all.has('pirate'));
@@ -110,4 +111,30 @@ test('shore distances follow all six sides and ignore sea tiles',async t=>{
   assert.equal(sample(2,1),255);
   assert.equal(sample(-2,-1),255);
   assert.ok(Math.abs(sample(-2,2.4)-128)<5);
+});
+
+test('a harvest or raid animates once per event and leaves the original game untouched',async t=>{
+  const {life,Scene}=await loadScene(t);
+  const v=engine.createGame(['A','B'],{mode:'cities'});
+  const scene=new Scene();
+  const world=life(scene,v.board,2);
+  const count=()=>scene.children[0].children.length;
+  const initial=count();
+  world.sync(v,0);
+  v.turnNo=1;
+  v.ck.raids++;
+  v.harvest={turn:1,sources:[{p:0,h:0},{p:1,h:0}]};
+  const before=JSON.stringify(v);
+  world.sync(v,100);
+  assert.equal(count(),initial+4);
+  assert.equal(world.tick(400),true);
+  world.sync(v,3400);
+  world.tick(3800);
+  assert.equal(count(),initial+3);
+  assert.equal(world.tick(5000),false);
+  world.sync(v,5500);
+  assert.equal(count(),initial);
+  assert.equal(JSON.stringify(v),before);
+  world.dispose();
+  assert.equal(scene.children.length,0);
 });

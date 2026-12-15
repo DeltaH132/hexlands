@@ -1,3 +1,4 @@
+import {life} from './islands.js';
 import {sea} from './water.js?v=bots1';
 import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
@@ -31,6 +32,10 @@ export function pieces(v){
       const m=new Model();
       m.box(0x512d1b,0,.048,0,.859,.09,.187);
       m.box(color(owner),0,.11,0,.842,.095,.152);
+      for(let j=-3;j<=3;j++){
+        m.box(0xc3ac87,j*.116,.109,.09,.103,.052,.033);
+        m.box(0x806954,j*.116,.109,-.09,.103,.052,.033);
+      }
       for(const s of [-1,1])m.box(0xffcd71,s*.337,.117,0,.046,.099,.16);
       put('road'+i,p,m.mesh(),yaw);
     }
@@ -66,10 +71,13 @@ export function pieces(v){
   return pieces;
 }
 
-export function create(canvas,svg,fail){
+export function create(canvas,svg,fail,quality){
+  let level=quality,world,worldTime=0,previousTick=-Infinity,watching=false,flyStart=null;
+  const rates=[0,8,16,24];
+  const pixels=()=>Math.min(devicePixelRatio||1,[1,1.25,1.75,2][level]);
   const renderer=new G.WebGLRenderer({canvas,antialias:false,alpha:false});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia('(pointer: coarse)').matches?1.5:2));
-  renderer.shadowMap.enabled=true;
+  renderer.setPixelRatio(pixels());
+  renderer.shadowMap.enabled=level>0;
   renderer.shadowMap.type=G.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
   const scene=new G.Scene(), camera=new G.OrthographicCamera(-1,1,1,-1,.1,80);
@@ -86,8 +94,10 @@ export function create(canvas,svg,fail){
   surface.rotation.copy(water.rotation);
   surface.position.copy(water.position);
   surface.renderOrder=-1;
-  const board=new G.WebGLRenderTarget(1,1,{samples:4,colorSpace:G.SRGBColorSpace});
-  water.material.uniforms.board.value=board.texture;
+  const board=new G.WebGLRenderTarget(1,1,{samples:level>=2?4:0,colorSpace:G.SRGBColorSpace});
+  const uniforms=water.material.uniforms;
+  uniforms.board.value=board.texture;
+  uniforms.detail.value=level;
   let dirty=true,lastTime,elapsed=0;
   scene.add(surface,sun,new G.HemisphereLight(0xfffaff,0xffdbc8,1.76));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -100,10 +110,37 @@ export function create(canvas,svg,fail){
     frame=0;
     if(!active||!canvas.clientWidth)return;
     try{
-      moves=moves.filter(({obj,start,from,to})=>{
+      if(!motion.matches&&lastTime!=null)worldTime+=Math.min(500,now-lastTime);
+      if(flyStart!=null){
+        const f=Math.min(1,(now-flyStart.time)/5800);
+        yaw=flyStart.yaw+1.42*(.5-.5*Math.cos(f*Math.PI));
+        zoom=1+.24*Math.sin(f*Math.PI);
+        layout();
+        if(f>=1||motion.matches)flyStart=null;
+      }
+      const running=level>0&&!motion.matches;
+      if(world&&running&&worldTime-previousTick>=1000/rates[level]){
+        previousTick=worldTime;
+        const storm=world.tick(worldTime);
+        uniforms.storm.value=storm?1:0;
+        const cycle=.5-.5*Math.cos(worldTime*Math.PI/65000);
+        uniforms.night.value=G.MathUtils.smoothstep(cycle,.77,1);
+        if(island.material.userData.wind)island.material.userData.wind.value=worldTime*.001;
+        uniforms.sunset.value=cycle;
+        sun.intensity=2.15-cycle*.5;
+        for(const [id,o] of objects){
+          if(id.startsWith('ship')||id==='pirate')o.rotation.z=.045*Math.sin(worldTime*.002+o.position.x);
+        }
+        dirty=true;
+      }
+      if(!running){uniforms.night.value=uniforms.sunset.value=uniforms.storm.value=0;sun.intensity=2.15}
+      moves=moves.filter(({obj,start,from,to,construct})=>{
         const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/500));
         obj.position.lerpVectors(from,to,1-(1-f)**3);
-        obj.position.y+=Math.sin(Math.PI*f)*.32;
+        if(construct){
+          obj.position.copy(to);
+          obj.scale.y=.04+.96*(1-(1-f)**3)+.085*Math.sin(f*3*Math.PI);
+        }else obj.position.y+=Math.sin(Math.PI*f)*.32;
         return f<1;
       });
       if(moves.length || shadowDirty)renderer.shadowMap.needsUpdate=true;
@@ -122,7 +159,7 @@ export function create(canvas,svg,fail){
       water.material.uniforms.phase.value=(elapsed%12000)*Math.PI/6000;
       water.material.uniforms.shorePhase.value=elapsed*Math.PI/12000;
       renderer.render(water,camera);
-      if(moves.length||!motion.matches)draw();
+      if(moves.length||running)draw();
     }catch(error){fail(error)}
   }
   function draw(){if(active&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
@@ -179,14 +216,38 @@ export function create(canvas,svg,fail){
     const b=v.board, key=JSON.stringify([b.hexes.map(h=>[h.x,h.y,h.res]),b.ports]);
     const fresh=signature!==key;
     if(fresh){
-      if(island)dispose(island);
+      if(island){
+        if(island.material.userData.wind)island.material.dispose();
+        dispose(island);
+      }
       water.setCoast(b.hexes);
-      island=terrain(b);
+      world?.dispose();
+      world=level?life(scene,b,level):null;
+      island=terrain(b,level);
+      if(level>=2){
+        // Move only elevated green foliage. Keep the tile rims and hit plane still.
+        const wind={value:0};
+        island.material=island.material.clone();
+        island.material.userData.wind=wind;
+        island.material.onBeforeCompile=shader=>{
+          shader.uniforms.wind=wind;
+          shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+            #include <begin_vertex>
+            if(color.g>1.45*max(color.r,color.b)){
+              transformed.x+=.044*max(0.,position.y-.16)*sin(1.8*wind+position.x*1.2+position.z);
+            }`);
+        };
+      }
       scene.add(island);
       bounds=[...b.vertices.map(p=>({...p,r:.14})),...b.ports.map(p=>({...p,r:.42}))];
       signature=key;
       reset();
     }
+    if(!motion.matches)world?.sync(v,worldTime);
+    if(!fresh&&v.phase==='over'&&!watching&&!motion.matches&&level){
+      flyStart={time:performance.now(),yaw};
+    }
+    watching=v.phase==='over';
     const stamp=JSON.stringify([v.buildings,v.roads,v.sea?.ships,v.robber,v.sea?.pirate,
       v.ck?.raids,v.ck?.units,v.ck?.merchant,v.players.map(p=>[p.color,p.landings])]);
     if(fresh||stamp!==lastPieces){
@@ -198,7 +259,7 @@ export function create(canvas,svg,fail){
         if(fresh||motion.matches)continue;
         const source=objects.get(id)||(id.startsWith('ship')&&[...objects].find(([k])=>k.startsWith(id.split('-')[0]+'-')&&!next.has(k))?.[1]);
         const to=obj.position.clone(),from=source?source.position.clone():to.clone().add(new G.Vector3(0,.42,0));
-        if(from.distanceTo(to)>.001)moves.push({obj,from,to,start:performance.now()});
+        if(from.distanceTo(to)>.001)moves.push({obj,from,to,start:performance.now(),construct:id.startsWith('home')||id.startsWith('road')});
       }
       objects.forEach(dispose);
       objects=next;
@@ -207,17 +268,29 @@ export function create(canvas,svg,fail){
     layout();
   }
   function adjust(factor,x=0,y=0){
+    flyStart=null;
     const next=G.MathUtils.clamp(zoom*factor,1,2.7);
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;
     zoom=next;layout();
   }
-  return {sync,layout,adjust,reset(){reset();layout()},
+  return {sync,layout,adjust,reset(){flyStart=null;reset();layout()},
+    quality(value){
+      level=value;
+      flyStart=null;
+      signature=null;
+      renderer.setPixelRatio(pixels());
+      renderer.shadowMap.enabled=level>0;
+      board.dispose();
+      board.samples=level>=2?4:0;
+      uniforms.detail.value=level;
+    },
     drag(x,y,orbit){
+      flyStart=null;
       const delta=cameraDrag(x,y,zoom,orbit);
       dx+=delta.dx;dy+=delta.dy;yaw+=delta.yaw;
       tilt=G.MathUtils.clamp(tilt+delta.tilt,0,.94);
       layout();
     },
-    stop(){active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
+    stop(){flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
   };
 }

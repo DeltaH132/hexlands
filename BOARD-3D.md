@@ -38,3 +38,19 @@ moves during a future refactor, preserve the upstream implementation and reattac
 the optional hook after it updates the SVG. Verify changes to viewBox, tokens,
 ports or legal-target selectors in both modes. The browser never fetches executable
 source from a moving remote branch.
+
+## Island scenery
+
+The game menu offers four graphics levels in 3D. Low keeps a static ocean
+between actions. Medium adds the rocky coast, lighthouse, waterfall and
+animated workers, mills and sheep. High adds more vegetation, birds, reef
+lighting and wind. Ultra increases pixel density and the animation budget.
+Medium is the touch default and High is the desktop default. The setting
+stays in local browser storage. Reduced motion stops the ambient loop.
+
+The decorative islands sit beyond the last playable vertices. They have no
+settlement slots, ports or score. Harvest workers, raid ships and the victory
+orbit follow the normal player view. No event sends a new game action.
+
+The independent Render service follows 3D. Its rooms and storage are separate
+from the original main service. Start and join a match at the same hostname.

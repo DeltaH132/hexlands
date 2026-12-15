@@ -2,7 +2,7 @@ import {Model} from './models.js';
 
 const colors={wood:0x42915a,ore:0x849296,sheep:0xa5ce51,wheat:0xf3bc3c,
   brick:0xd67543,gold:0xeea527,desert:0xf5cf80};
-function scenery(m,{x,y:z,res},seed){
+function scenery(m,{x,y:z,res},seed,detail){
   // Stable variation, even when a new view arrives over the socket.
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const pick=list=>list[Math.floor(list.length*random())];
@@ -45,7 +45,7 @@ function scenery(m,{x,y:z,res},seed){
     const a=x-.28,b=z-.403;
     m.drum(0xffebbc,a,.2,b,.142,.4,.097);
     m.drum(0xa64928,a,.47,b,.156,.18,0,8);
-    for(let i=0;i<4;i++){
+    if(!detail)for(let i=0;i<4;i++){
       const t=i*Math.PI/2+.54;
       m.box(0x79411f,a+Math.cos(t)*.136,.39+Math.sin(t)*.136,b+.157,.272,.031,.021,0,t);
       m.box(0xfff4cc,a+Math.cos(t)*.186,.39+Math.sin(t)*.186,b+.175,.179,.066,.018,0,t);
@@ -53,7 +53,7 @@ function scenery(m,{x,y:z,res},seed){
     m.ball(0x773719,a,.39,b+.192,.041,.04,.031);
   }else if(res==='sheep'){
     m.stone(0x79b93c,x,.006,z-.433,.562,.155,.309);
-    sheep(-.333,-.24);sheep(.062,-.44);sheep(.46,-.127);
+    sheep(-.333,-.24);if(!detail)sheep(.062,-.44);sheep(.46,-.127);
     pine(-.534,-.297,.37);
   }else{
     for(let i=-1;i<=1;i++)m.stone(0xe9ab53,x+.26*i,.018,z-.225*i,.44,.16,.199,-.24);
@@ -72,7 +72,7 @@ function scenery(m,{x,y:z,res},seed){
   }
 }
 
-export function terrain(board){
+export function terrain(board,level=0){
   const m=new Model();
   board.hexes.forEach((h,i)=>{
     const {x,y,res}=h;
@@ -92,7 +92,45 @@ export function terrain(board){
       [1.171,1.14,.038,-.166,0x9cf8e1],[1.128,1.059,.068,-.134,0xffdfa1],
       [.999,.997,.085,-.088,0x824325],[.996,.975,.058,-.031,0xffdc8c],[.971,.951,.032,.001,colors[res]]
     ]) m.drum(col,x,level,y,r,height,r2,6);
-    scenery(m,h,i+8307);
+    scenery(m,h,i+8307,level);
+    if(!level)return;
+    // Rock strata on exposed coast edges only. Leave the vertices clear for buildings.
+    for(let j=0;j<6;j++){
+      const edge=board.edges[h.edges[j]];
+      if(edge.hexes.some(k=>k!==i&&board.hexes[k].res!=='sea'))continue;
+      const a=j*Math.PI/3,c=Math.cos(a),s=Math.sin(a);
+      for(let k=-4;k<=4;k++){
+        const q=(i+1)*17+j*9+k,r=.884+.055*Math.sin(q*51);
+        const px=x+c*r-s*k*.099,pz=y+s*r+c*k*.099;
+        m.stone([0x705953,0xa48367,0x806c5e,0x594c4e][q%4],px,-.078,pz,.113,.103+.047*Math.cos(q*7),.118,q);
+        if(k%3===0)m.stone(0xc5a578,px+c*.116,-.142,pz+s*.116,.073,.072,.082,q);
+      }
+    }
+    if(level<2)return;
+    if(res==='ore'){
+      m.box(0x352c30,x-.26,.149,y+.024,.25,.25,.12);
+      for(const t of [-1,1]){
+        m.box(0xaa642b,x-.26+t*.122,.142,y+.085,.043,.273,.049);
+        m.box(0xbd9771,x-.26+t*.112,.271,y+.093,.064,.031,.061);
+      }
+      m.box(0xd79e59,x-.26,.283,y+.092,.34,.054,.061);
+    }
+    if(res==='wood')for(let k=0;k<8;k++){
+      const a=k*.38+1.7;
+      const px=x+Math.cos(a)*.686,pz=y+Math.sin(a)*.66;
+      m.drum(0x275638,px,.142,pz,.117,.259,0,7);
+      m.drum(0x528843,px,.239,pz,.084,.216,0,7);
+    }
+    if(res==='wheat')for(let k=0;k<3;k++){
+      m.drum(0xb87622,x+.51,.114,y+.1*k,.061,.173,.061,8);
+      m.drum(0xffdb66,x+.51,.181,y+.1*k,.092,.117,.028,8);
+    }
+    for(let j=0;j<54;j++){
+      const a=2.4*j,r=.455+.265*Math.cos(j*6.73);
+      const px=x+r*Math.sin(a),pz=y+r*Math.cos(a);
+      if(res==='sheep'||res==='wood')m.box(j%5?0x7db23b:0xffffce,px,.044,pz,.025,.055,.024,a,.38);
+      if(res==='wheat')m.box(j%2?0xe99b29:0xffdf6c,px,.043,pz,.031,.043,.107,.12);
+    }
   });
   for(const p of board.ports){
     const [a,b]=board.edges[p.edge].v.map(i=>board.vertices[i]);

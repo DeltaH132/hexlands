@@ -50,3 +50,10 @@
 .modelBoard #board[data-kind="buildCity"] .v-target{fill-opacity:.35;stroke:white}
 .modelBoard #board .harbour text{font-size:.224px}
 #game.banditPick .modelBoard canvas{filter:brightness(.77)}
+#tableMenu .modelQuality:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:1em;margin:.65em 0;font-weight:700}
+#tableMenu .modelQuality select{width:auto;min-width:8em;padding:.5em;border:1px solid #4e8486;border-radius:.65em}
+@media(prefers-reduced-motion:no-preference){
+  #game:has(.modelBoard) + #throw{perspective:750px;background:radial-gradient(ellipse,#19646836,#04122da6)}
+  #game:has(.modelBoard) + #throw .die{animation:tableToss 910ms cubic-bezier(.23,.53,.26,1);box-shadow:0 5px 0 #c5a36a,0 12px 24px #04192780}
+  @keyframes tableToss{from{rotate:1 .42 .12 537deg}65%{rotate:1 .42 .12 -33deg}85%{rotate:1 .42 .12 12deg}to{rotate:1 .42 .12 0deg}}
+}

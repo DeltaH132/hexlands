@@ -22,7 +22,22 @@ const controls=bar.lastElementChild;
 const preference='hexlands-board-view';
 let view,scene,loading,drag,blocked=false,wanted=true,active=false;
 try{wanted=localStorage.getItem(preference)!=='2D'}catch{}
+const picker=document.createElement('label');
+picker.className='modelQuality';
+picker.innerHTML='3D graphics <select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select>';
+document.getElementById('codeTag').after(picker);
+const quality=picker.querySelector('select');
+quality.value=matchMedia('(pointer: coarse)').matches?'1':'2';
+try{
+  const saved=localStorage.getItem('hexlands-detail');
+  if(/^[0-3]$/.test(saved))quality.value=saved;
+}catch{}
+quality.onchange=()=>{
+  try{localStorage.setItem('hexlands-detail',quality.value)}catch{}
+  try{scene?.quality(+quality.value);sync(view)}catch(error){fail(error)}
+};
 function mode(on){
+  picker.hidden=!on;
   active=on;
   canvas.hidden=controls.hidden=!on;
   wrap.classList.toggle('modelBoard',on);
@@ -44,7 +59,7 @@ export function sync(v){
   if(!wanted||!view?.board||loading)return;
   if(!scene){
     loading=Promise.all([styled,import('./scene.js?v=bots1')]).then(([,module])=>{
-      scene=module.create(canvas,svg,fail);
+      scene=module.create(canvas,svg,fail,+quality.value);
       loading=null;
       sync(view);
     }).catch(error=>{loading=null;fail(error)});

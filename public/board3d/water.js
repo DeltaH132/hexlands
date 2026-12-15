@@ -42,7 +42,7 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    uniforms:{night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;
     void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
@@ -52,7 +52,7 @@ export function sea(){
       return texture2D(lattice,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
     }
     uniform sampler2D coast,board;
-    uniform float span,phase,shorePhase;
+    uniform float span,phase,shorePhase,sunset,storm,detail,night;
     void main(){
       vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
       vec3 c=tile.rgb;
@@ -64,6 +64,16 @@ export function sea(){
         float light=exp(-.015*dot(world,world))*(.74+.27*swell);
         vec3 water=mix(vec3(.002,.04,.08),vec3(.024,.46,.46),light);
         water*=.78+.39*glint;
+        if(detail>.5){
+          float shelf=noise(world*1.36+orbit*.018);
+          float reef=smoothstep(.61,.95,shelf)*smoothstep(.34,.82,noise(world*5.));
+          water=mix(water,vec3(.014,.49,.39),.62*reef);
+          vec2 uv=world*7.+orbit*.55;
+          float glimmer=abs(noise(uv+noise(uv*.8))-noise(uv.yx+orbit));
+          water+=vec3(.24,.46,.39)*reef*(1.-smoothstep(.01,.085,glimmer));
+          float path=exp(-.48*pow(abs(world.x+3.6-world.y*.22),2.));
+          water+=vec3(.98,.62,.28)*path*smoothstep(.69,1.12,glint)*(.33+sunset);
+        }
         water+=vec3(.28,.55,.55)*smoothstep(1.,1.14,glint);
         float d=texture2D(coast,world*vec2(1.,-1.)/span+.5).r;
         if(d<1.){
@@ -74,10 +84,19 @@ export function sea(){
           float foam=1.-smoothstep(.022,.13,abs(d-crest));
           float wash=1.-smoothstep(0.,.88,d);
           water=mix(water,vec3(.16,.85,.78),wash*.53);
-          water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.40);
+          water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.66);
         }
         c+=water*(1.-tile.a);
       }
+      if(detail>.5){
+        float cloud=smoothstep(.51,.83,noise(world*.29+vec2(cos(shorePhase),sin(shorePhase))*.42));
+        c*=1.-cloud*(.106+.21*storm);
+      }
+      c*=mix(vec3(1.),vec3(1.1,.77,.62),sunset);
+      float glow=smoothstep(.52,.86,c.r)*(1.-smoothstep(.06,.21,c.b))*smoothstep(.16,.33,c.g);
+      c=mix(c,c*vec3(.41,.64,1.17)+vec3(.006,.014,.042),night);
+      c+=vec3(.41,.24,.03)*glow*night*(.94+.06*sin(phase*19.));
+      c=mix(c,c*vec3(.4,.47,.67),storm);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
