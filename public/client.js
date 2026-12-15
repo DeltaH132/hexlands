@@ -209,7 +209,7 @@
       const key=c.card+'|'+c.label;
       if(seen.has(key)) return '';
       seen.add(key);
-      return `<button data-order="${c.id}">${esc(c.label)}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
+      return `<button data-order="${c.id}">${E.ALL.includes(c.label)?icon(c.label):''}${esc(c.label)}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
     }).join('');
   }
   function cityOrder(id) {
@@ -332,8 +332,15 @@
     if(pl.devCount) guard('progress cards',()=>progressView(pl));
     if(V.pending?.type==='choice'&&V.pending.player===me&&!selection) {
       $('actions').innerHTML='<button data-popup="eventBox" class="primary">Resolve</button>';
-      $('eventTitle').textContent=V.pending.title;
+      const {head,note}=window.CardPick?.heading(V.pending.title)||{head:V.pending.title,note:''};
+      $('eventTitle').textContent=head;
+      $('eventNote').textContent=note; $('eventNote').hidden=!note;
       $('eventChoices').innerHTML=choiceButtons(c.choices);
+      // Resource and commodity picks dock above the hand, so your cards and the table stay in view.
+      const dock=!!window.CardPick?.isCardPick(c.choices);
+      if(dock!==$('eventBox').classList.contains('dock')) $('eventBox').close();
+      $('eventBox').classList.toggle('dock',dock);
+      if($('eventBox').open&&dock) placeDock($('eventBox'));
       if($('pass').classList.contains('hidden')&&!$('eventBox').open&&$('eventBox').dataset.shown!==String(V.seq)){
         $('eventBox').dataset.shown=V.seq;
         // Leave Resolve available immediately. Opening a native modal on top
@@ -341,7 +348,7 @@
         const seq=V.seq;
         const open=()=>{
           if(V?.seq===seq && !selection && V.pending?.player===me &&
-             $('pass').classList.contains('hidden') && !document.querySelector('dialog[open]')) $('eventBox').showModal();
+             $('pass').classList.contains('hidden') && !document.querySelector('dialog[open]')) openPopup($('eventBox'));
         };
         if(window.ProgressPlays) window.ProgressPlays.afterReveal(open);
         else open();
@@ -792,6 +799,19 @@
 
   const popups = ['journal','workshop','cards','tableMenu','council','eventBox','tracks'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
+  // A docked pick sits just above the hand (or the dock, when the hand is empty) with no backdrop.
+  function placeDock(el) {
+    const ref=$('hand').getBoundingClientRect().height>4?$('hand'):$('dock');
+    el.style.setProperty('--dock-bottom',window.CardPick.dockBottom(ref.getBoundingClientRect().top,innerHeight)+'px');
+  }
+  function openPopup(dialog) {
+    if (dialog.classList.contains('dock')) { placeDock(dialog); dialog.show(); }
+    else dialog.showModal();
+  }
+  addEventListener('resize',()=>{
+    if ($('eventBox').open && $('eventBox').classList.contains('dock')) placeDock($('eventBox'));
+    if ($('modal').classList.contains('dock') && !$('modal').classList.contains('hidden')) placeDock($('modal'));
+  });
   document.addEventListener('click', e=>{
     const trigger=e.target.closest('[data-popup]');
     if (trigger && !trigger.disabled) {
@@ -799,7 +819,7 @@
       if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
       if (dialog===$('tracks')) { if(trigger.id==='myTracks'||trigger.classList.contains('tracksLink')) tracksTab='status'; renderTracks(); }
-      dialog.showModal();
+      openPopup(dialog);
       if (dialog===$('journal')) {
         $('historyBtn').classList.remove('unread');
         $('log').scrollTop=$('log').scrollHeight;
@@ -1207,8 +1227,11 @@
   }
 
   // ---------- modals ----------
-  function openModal(html) { $('modalCard').innerHTML = html; $('modal').classList.remove('hidden'); }
-  function closeModal() { $('modal').classList.add('hidden'); $('modalCard').innerHTML = ''; }
+  function openModal(html, dock=false) {
+    $('modalCard').innerHTML = html; $('modal').classList.toggle('dock', dock); $('modal').classList.remove('hidden');
+    if (dock && window.CardPick) placeDock($('modal'));
+  }
+  function closeModal() { $('modal').classList.add('hidden'); $('modal').classList.remove('dock'); $('modalCard').innerHTML = ''; }
   let modalKind = null;
 
   function renderDiscardModal() {
@@ -1225,12 +1248,13 @@
       <div class="row" style="margin-top:12px"><span class="grow">${chosen} / ${amt} selected</span><button class="primary" data-a="discard" ${chosen === amt ? '' : 'disabled'}>Discard</button></div>`);
   }
 
-  function pickResources(title, count, cb) {
+  // Free-resource picks (gold, Bountiful Harvest, Market Corner) dock above the hand like Aqueduct.
+  function pickResources(title, count, cb, note='') {
     modalKind = 'pick';
     const picked = [];
     const draw = () => {
-      openModal(`<h3>${title}</h3><div class="respick">${RES.map((r) => `<button data-pick="${r}" ${V.pending?.type==="gold"&&!V.bank[r]?"disabled":""} title="${r}">${icon(r)}</button>`).join('')}</div>
-        <p>${picked.length ? 'Chosen: ' + picked.map((r) => icon(r)).join(' ') : `Pick ${count}.`}</p><div class="row"><div class="grow"></div><button data-a="closeModal">Cancel</button></div>`);
+      openModal(`<h3>${title}</h3>${note?`<p class="note">${note}</p>`:''}<div class="respick">${RES.map((r) => `<button data-pick="${r}" ${V.pending?.type==="gold"&&!V.bank[r]?"disabled":""} title="${r}">${icon(r)}</button>`).join('')}</div>
+        <p>${picked.length ? 'Chosen: ' + picked.map((r) => icon(r)).join(' ') : `Pick ${count}.`}</p><div class="row"><div class="grow"></div><button data-a="closeModal">Cancel</button></div>`, true);
       $('modalCard').querySelectorAll('[data-pick]').forEach((b) => {
         b.onclick = () => { picked.push(b.dataset.pick); if (picked.length >= count) { closeModal(); modalKind = null; cb(picked); } else draw(); };
       });
@@ -1388,7 +1412,7 @@
     if (!b || b.disabled) return;
     const a = b.dataset.a;
     switch (a) {
-      case 'gold':pickResources('Gold · pick one resource',1,items=>send({type:'gold',r:items[0]}));break;
+      case 'gold':pickResources('Gold · pick one resource',1,items=>send({type:'gold',r:items[0]}),'Your gold field produced · take 1 resource of your choice.');break;
       case 'switchRoute':seaShip=!seaShip;render();break;
       case 'roll': send({ type: 'roll' }); break;
       case 'endTurn': build = null; send({ type: 'endTurn' }); break;

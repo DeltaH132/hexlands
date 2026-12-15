@@ -1,0 +1,21 @@
+/* Docked card picks (Aqueduct and other resource picks): a compact sheet above the hand, with no
+   backdrop, so the board, player cards and your own hand stay visible while you choose. */
+#eventBox.dock,#modal.dock .modal-card{width:min(calc(100vw - 32px),460px);padding:12px 14px 14px;border-radius:18px;box-shadow:0 4px 0 #dbcfad,0 14px 34px #062f3f66}
+#eventBox.dock{position:fixed;inset:auto 0 var(--dock-bottom,96px);margin:0 auto;z-index:30;max-height:min(48dvh,320px)}
+#eventBox.dock h2{font-size:20px;margin:0}
+#eventBox.dock .note,#modal.dock .note{margin:2px 0 0;font-size:13px;color:var(--muted)}
+#eventBox.dock .ck-actions{margin-top:8px;gap:6px}
+#eventBox.dock .ck-actions button{flex:1 1 52px;padding:6px 2px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+#eventBox.dock .ck-actions button .resource{width:28px;height:28px}
+#eventBox.dock .ck-actions small{margin-top:0;font-size:11px}
+#modal.dock{inset:auto 0 var(--dock-bottom,96px);background:none;backdrop-filter:none;padding:0 16px;pointer-events:none;z-index:30}
+#modal.dock .modal-card{pointer-events:auto;max-height:min(48dvh,320px)}
+#modal.dock h3{font-size:20px;margin:0}
+#modal.dock .respick{margin:8px 0 4px}
+#modal.dock p{margin:4px 0}
+@media(max-height:500px){
+  #eventBox.dock,#modal.dock .modal-card{padding:8px 12px 10px;max-height:calc(100dvh - var(--dock-bottom,96px) - 8px)}
+  #eventBox.dock .ck-actions button .resource{width:22px;height:22px}
+  #eventBox.dock h2{font-size:18px}
+  #eventBox.dock .ck-actions button{padding:4px 2px}
+}
