@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const E = window.HexEngine;
-  const RES = E.RES;
+  let RES = E.RES;
   const TILE = {
     wood: ['#68b688', '#318168'], brick: ['#f39f70', '#c55b42'], sheep: ['#bddd77', '#85b653'],
     wheat: ['#ffe088', '#e9ae37'], ore: ['#b9cbd9', '#8093aa'], desert: ['#dcc48e', '#c9ae74'],
@@ -13,6 +13,9 @@
     wheat: '<path stroke="#885320" stroke-width="3" d="M8 46L37 6"/><path fill="#ffcf43" stroke="#ac6818" stroke-width="1.5" d="M16 35Q2 32 6 18Q18 21 16 35M23 25Q10 19 16 8Q26 12 23 25M31 16Q28 3 41 2Q43 13 31 16M28 21Q39 15 46 22Q37 31 28 21M21 31Q31 25 39 32Q31 41 21 31M14 40Q24 34 31 42Q22 49 14 40"/>',
     ore: '<path fill="#465572" d="M2 34L10 15 27 6 41 17 46 33 26 42Z"/><path fill="#b6c6d3" d="M2 34L10 15 27 6 41 17 23 20Z"/><path fill="#7488a0" d="M2 34L23 20 26 42Z"/><path fill="#eef5f4" d="M10 15L27 6 23 20Z"/>',
     sheep: '<path stroke="#374248" stroke-width="5" d="M13 25v18m17-18v18"/><path stroke="#637367" stroke-width="1.6" fill="#fffbed" d="M9 33Q-2 31 5 20Q2 10 14 11Q21 0 29 10Q40 6 41 20Q41 33 30 34Q23 42 17 34Z"/><path fill="#303f43" d="M23 15Q30 19 36 15Q42 19 47 15Q44 23 42 23Q43 34 36 34Q28 34 29 23Z"/><circle cx="34" cy="24" r="1.6" fill="white"/>',
+    paper:'<path fill="#fffae2" stroke="#587867" stroke-width="3" d="M10 5H40L36 43H5Z"/><path stroke="#418577" stroke-width="3" d="M16 15H33M15 22H32M14 29H29"/>',
+    coin:'<circle cx="24" cy="24" r="20" fill="#f4b138" stroke="#956327" stroke-width="3"/><circle cx="24" cy="24" r="15" fill="#ffe28b"/><path fill="#d89924" d="M24 10L34 24L24 38L14 24Z"/>',
+    cloth:'<path fill="#774682" d="M3 10L37 4L45 37L12 44Z"/><path fill="#b77dc8" d="M3 10L37 4L42 29L8 36Z"/><path stroke="#ffddaf" stroke-width="4" d="M8 29L40 22M7 23L39 16"/>',
     desert:'<path fill="#dc9142" d="M0 39L17 14 29 25 36 19 48 39Z"/>'
   };
   const icon = k => `<svg class="resource" role="img" aria-label="${k}" viewBox="0 0 48 48">${art[k]}</svg>`;
@@ -49,6 +52,157 @@
   const params = new URLSearchParams(location.search);
   if (params.get('room')) $('codeInput').value = params.get('room').toUpperCase();
 
+  // Expansion controls. The server gives this seat a list of legal actions.
+  let selection=null;
+  const cityMode=()=>$('edition').value==='cities';
+  const cityHelp=`<li>First to <b>13 points</b> on your turn wins. Start with a settlement, then a city. Each gets one road. Take one basic resource per tile around your starting city.</li>
+    <li>Roll the event die first. Ships advance toward a raid. A colored gate draws a matching progress card if your track covers the red die.</li>
+    <li>Cities on forest, pasture and mountain tiles produce one basic card plus paper, cloth or coin. Fields and hills give two basic cards. Trade all eight types.</li>
+    <li>Spend commodities on improvements. At level 4, claim a metropolis worth 2 extra points. Level 5 can take it from a rival.</li>
+    <li>Recruit knights with sheep and ore. Activate with wheat. Only active knights defend. A knight can move or chase the bandit starting on your next turn.</li>
+    <li>Every seventh ship brings a raid. Match the number of cities to defend the island. The strongest defender earns a point. Tied defenders choose a progress deck. If defense fails, the weakest vulnerable players lose a city each.</li>
+    <li>On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
+    <li>Longest Road still scores 2. Progress cards replace development cards and there is no Largest Army. Play or return progress cards until you have at most four at turn end.</li>`;
+  const classicHelp=document.querySelector('.rules ul').innerHTML;
+  $('edition').onchange=()=>{
+    document.querySelector('#lobby .eyebrow').textContent='◆  Two players · First to '+(cityMode()?13:10)+'  ◆';
+    document.querySelector('.rules ul').innerHTML=cityMode()?cityHelp:classicHelp;
+    $('editionHint').textContent=cityMode()?'Defend the coast • 13 points':'Settle and trade • 10 points';
+  };
+  const cardText={
+    Alchemy:'Set both production dice before rolling. The event stays random.',
+    Crane:'Save one commodity on an improvement.',Engineering:'Fortify a city for free.',
+    Invention:'Swap two numbers from 3–5 or 9–11.',Irrigation:'Collect two wheat for each bordering field.',
+    Medicine:'Upgrade a settlement for two ore and one wheat.',Mining:'Collect two ore per bordering mountain.',
+    'Road Building':'Build up to two roads for free.',Smithing:'Promote up to two different knights for free.',
+    'Commercial Harbor':'Offer a resource in exchange for a commodity if available.',
+    'Guild Dues':'Choose two cards from your opponent if they lead on points.',
+    Merchant:'Gain one point and a 2:1 rate on an adjacent tile until control changes.',
+    'Merchant Fleet':'Choose a card type for a 2:1 rate this turn.',
+    'Trade Monopoly':'Collect one commodity of a chosen type from your opponent.',
+    'Resource Monopoly':'Collect up to two of a chosen basic resource.',
+    Diplomacy:'Remove an open road. Replace it for free if it was yours.',
+    Encouragement:'Activate every inactive knight.',Espionage:'Inspect rival progress cards and take one.',
+    Intrigue:'Force a rival knight off an intersection on your road.',
+    Sabotage:'Your opponent discards half their hand if tied or ahead.',
+    Treason:'Your rival removes a knight. You may replace it on your own route.',
+    Taxation:'Move the bandit and steal after the first raid.',
+    Wedding:'If your rival leads, they give you two cards.'
+  };
+  const paths=[
+    ['Science','paper','Choose a resource after a dry production roll.'],
+    ['Trade','cloth','Exchange any matching commodity pair at 2:1.'],
+    ['Politics','coin','Unlock rank three knights.']
+  ];
+  function choiceButtons(list) {
+    const seen=new Set();
+    return list.map(c=>{
+      const key=c.card+'|'+c.label;
+      if(seen.has(key)) return '';
+      seen.add(key);
+      return `<button data-order="${c.id}">${esc(c.label)}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
+    }).join('');
+  }
+  function cityOrder(id) {
+    const c=V.ck.choices[id];
+    if(!c) return;
+    closePopups();
+    if(c.target==null) return send({type:'cities',id,seq:V.seq});
+    selection={seq:V.seq,kind:c.kind,label:c.label,options:V.ck.choices.filter(x=>
+      x.label===c.label && x.group===c.group && x.card===c.card)};
+    render();
+  }
+  function placeOrder(target) {
+    const valid=selection.options.filter(c=>[].concat(c.target)[0]===target);
+    if(!valid.length) return;
+    if(Array.isArray(valid[0].target)) {
+      selection.options=valid.map(c=>({...c,target:c.target[1]}));
+      selection.label='Choose destination';
+      render();return;
+    }
+    const id=valid[0].id;selection=null;send({type:'cities',id,seq:V.seq});
+  }
+  document.addEventListener('click',e=>{
+    const trigger=e.target.closest('[data-order]');
+    if(trigger && V?.ck) cityOrder(+trigger.dataset.order);
+  });
+  function progressView(pl) {
+    const actions=V.ck.choices.filter(c=>c.group==='Progress');
+    $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · Play any number after rolling.</p>`+
+      [...new Set(pl.dev)].map(name=>{
+        const list=actions.filter(c=>c.card===name);
+        return `<section class="progress"><b>${esc(name)} ×${pl.dev.filter(c=>c===name).length}</b>
+          <p>${cardText[name]}</p><div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div></section>`;
+      }).join('')+`<div class="ck-actions">${choiceButtons(actions.filter(c=>!c.card))}</div>`;
+  }
+  function renderCouncil() {
+    const c=V.ck,pl=myPl();
+    const defense=V.players.reduce((a,b)=>a+b.knights,0);
+    const watch=$('watch');
+    watch.hidden=false;
+    watch.classList.toggle('danger',c.ship>=5 && defense<c.attack);
+    watch.style.setProperty('--ship',c.ship/7*100+'%');
+    $('approach').textContent=(7-c.ship)+' to raid';
+    $('strength').textContent=defense+' / '+c.attack+' defense';
+    const allowed=V.ck.choices.filter(o=>o.group==='Cities'||o.group==='Knights');
+    const other=V.players[1-me];
+    $('councilBody').innerHTML=`
+      <div class="raidinfo"><b>${7-c.ship} ship rolls to attack</b><span>${defense} defense / ${c.attack} cities</span></div>
+      <p>Your active strength <b>${pl.knights}</b> · Safe hand <b>${pl.safe}</b> · Defense points <b>${pl.defender}</b></p>
+      <h4>City improvements</h4>
+      ${paths.map(([track,r,benefit],i)=>{
+        const n=pl.levels[track], next=n+1;
+        const move=allowed.find(o=>o.label.startsWith(track+' ·'));
+        return `<section class="track ${track}"><div>${icon(r)} <b>${track}</b>
+          <span class="levels">${[1,2,3,4,5].map(j=>`<i class="${j<=n?'filled':''}"></i>`).join('')}</span></div>
+          <small>Rival ${other.levels[track]} · ${n?'Red 1–'+(n+1):'No draws'} · ${c.sizes[i]} in deck</small>
+          <p>Level 3 · ${benefit}</p>
+          <button ${move?'data-order="'+move.id+'"':'disabled'}>${n===5?'Complete':!pl.cities?'Build a city':next+' '+r+' → Level '+next}</button></section>`;
+      }).join('')}
+      <p>The first to level 4 claims a metropolis (+2). Level 5 secures it. You need an available city to claim one.</p>
+      <h4>Knights &amp; walls</h4>
+      <div class="ck-actions">${choiceButtons(allowed.filter(o=>o.group==='Knights'||o.label==='Build wall'))}</div>
+      <p>Recruit or promote for 1 sheep and 1 ore. Activate for 1 wheat. Gold shields defend immediately and can act next turn. A wall costs 2 brick.</p>
+      <details class="rules"><summary>Expansion rules</summary><ul>${cityHelp}</ul></details>`;
+    document.getElementById("devBtn").dataset.count=pl.devCount;
+    if(pl.devCount) progressView(pl);
+    if(V.pending?.type==='choice'&&V.pending.player===me&&!selection) {
+      $('actions').innerHTML='<button data-popup="eventBox" class="primary">Resolve</button>';
+      $('eventTitle').textContent=V.pending.title;
+      $('eventChoices').innerHTML=choiceButtons(c.choices);
+      if($('pass').classList.contains('hidden')&&!$('eventBox').open&&$('eventBox').dataset.shown!==String(V.seq)){
+        $('eventBox').dataset.shown=V.seq;
+        $('eventBox').showModal();
+      }
+    } else $('eventBox').close();
+    if(!V.pending) $('eventBox').dataset.shown='';
+    if(selection) {
+      $('actions').innerHTML='<button data-a="cancelBuild">Cancel</button>';
+      $('tradeBox').replaceChildren();
+      $('buildBtn').hidden=$('devBtn').hidden=true;
+    }
+  }
+  function pieces() {
+    const c=V.ck;
+    let out='';
+    for(const [v,u] of Object.entries(c.units)){
+      const {x,y}=V.board.vertices[v];
+      out+=`<g transform="translate(${x} ${y})"><g data-piece="knight${v}-${u.owner}-${u.rank}-${u.active}" filter="url(#sh)">
+        <path d="M-.21 -.17 L0 -.24 .21 -.17V.03Q.2 .17 0 .27Q-.2 .17 -.21 .03Z" fill="${V.players[u.owner].color}" stroke="${u.active?'#ffde72':'#173847'}" stroke-width=".052"/>
+        <text y=".09" text-anchor="middle" font-size=".27" fill="white" font-weight="bold">${u.rank}</text></g></g>`;
+    }
+    for(const [v,b] of Object.entries(V.buildings)){
+      const {x,y}=V.board.vertices[v];
+      if(b.wall) out+=`<path data-piece="wall${v}" d="M${x-.27} ${y+.09}v.14h.54v-.14" fill="#b0cad3" stroke="#183f4a" stroke-width=".045"/>`;
+      if(b.metro) out+=`<g transform="translate(${x} ${y-.2})"><path data-piece="crown${v}" d="M-.2 0L-.24 -.22L-.08 -.1L0 -.28L.08 -.1L.24 -.22L.2 0Z" fill="#ffda58" stroke="#7f4d13" stroke-width=".03"/></g>`;
+    }
+    if(c.merchant){
+      const h=V.board.hexes[c.merchant.h];
+      out+=`<circle data-piece="merchant${c.merchant.h}" cx="${h.x+.49}" cy="${h.y+.28}" r=".17" stroke="${V.players[c.merchant.p].color}" stroke-width=".05" fill="#ffcf46"/>`;
+    }
+    return out;
+  }
+
   function chooseMode(local) {
     $('onlinePane').classList.toggle('hidden', local);
     $('localPane').classList.toggle('hidden', !local);
@@ -66,7 +220,7 @@
   function show(id) {
     ['lobby', 'waiting', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
   }
-  $('createBtn').onclick = () => { connect({ t: 'create', name: myName() }); };
+  $('createBtn').onclick = () => { connect({ t: 'create', mode:$('edition').value, name: myName() }); };
   $('joinBtn').onclick = () => {
     const code = $('codeInput').value.trim().toUpperCase();
     if (code.length !== 4) return lobbyMsg('Enter the 4-letter code.');
@@ -77,7 +231,7 @@
     const a = myName(), b = $('p2Input').value.trim() || 'Player 2';
     if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); ws = null; }
     mode = 'local';
-    localState = E.createGame([a, b]);
+    localState = E.createGame([a, b],{mode:$('edition').value});
     lastLocalActor = null;
     $('codeTag').textContent = 'Pass & play';
     $('chatForm').classList.add('hidden');
@@ -96,7 +250,7 @@
   function leave() {
     if (ws) { ws.onclose = null; ws.close(); ws = null; }
     clearTimeout(reconnectTimer);
-    closePopups(); previousView=null; chat=[]; lastMessage=null;
+    selection=null; document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
@@ -125,6 +279,7 @@
       } else if (m.t === 'room') {
         roomPlayers = m.players; chat = m.chat || []; me = m.you;
         if (!m.view) {
+          $('waitingMode').textContent=m.mode==='cities'?'Cities & Knights':'Classic';
           $('roomCode').textContent = m.code;
           show('waiting');
         } else {
@@ -182,7 +337,7 @@
     lastLocalActor = a;
     render();
   }
-  $('passBtn').onclick = () => { $('game').inert=false; $('pass').classList.add('hidden'); if (V.trade) openMarket(); };
+  $('passBtn').onclick = () => { $('game').inert=false; $('pass').classList.add('hidden'); if (V.trade) openMarket(); else if(V.ck) renderCouncil(); };
 
   // ---------- toast ----------
   let toastT;
@@ -200,6 +355,11 @@
 
   function targets() {
     const t = { v: [], e: [], h: [], kind: null };
+    if(selection) {
+      t.kind='cities';
+      t[selection.kind]=[...new Set(selection.options.map(o=>[].concat(o.target)[0]))];
+      return t;
+    }
     if (!V || V.phase === 'over' || !myTurn()) return t;
     if (V.phase === 'setup') {
       if (V.setup.need === 'settlement') { t.v = E.legalSettlements(V, me, true); t.kind = 'setupSettlement'; }
@@ -213,7 +373,7 @@
     const pl = myPl();
     if (build === 'road' && pl.pieces.road > 0) { t.e = E.legalRoads(V, me); t.kind = 'buildRoad'; }
     if (build === 'settlement' && pl.pieces.settlement > 0) { t.v = E.legalSettlements(V, me, false); t.kind = 'buildSettlement'; }
-    if (build === 'city' && pl.pieces.city > 0) { t.v = E.legalCities(V, me); t.kind = 'buildCity'; }
+    if (build === 'city') { t.v = E.legalCities(V, me); t.kind = 'buildCity'; }
     return t;
   }
 
@@ -276,7 +436,7 @@
     });
     // bandit
     const rb = B.hexes[V.robber];
-    h += `<g data-piece="bandit${V.robber}" filter="url(#sh)"><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g>`;
+    if(!V.ck || V.ck.raids) h += `<g data-piece="bandit${V.robber}" filter="url(#sh)"><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g>`;
     // hex targets
     T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target glow" data-h="${i}" points="${hexPoints(hx.x, hx.y, .95)}"/>`; });
     // roads
@@ -298,10 +458,11 @@
       const d = b.type === 'city' ? cityPath(vx.x, vx.y, .2) : housePath(vx.x, vx.y, .17);
       h += `<path data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".035" stroke-linejoin="round" filter="url(#sh)"/>`;
     }
+    if(V.ck) h+=pieces();
     // vertex targets
     T.v.forEach((v) => {
       const vx = B.vertices[v];
-      h += `<circle class="v-target" data-v="${v}" cx="${vx.x}" cy="${vx.y}" r="${T.kind === 'buildCity' ? .27 : .14}" ${T.kind === 'buildCity' ? 'fill-opacity=".35"' : ''}/>`;
+      h += `<circle class="v-target ${selection?'ordered':''}" data-v="${v}" cx="${vx.x}" cy="${vx.y}" r="${T.kind === 'buildCity' || selection ? .27 : .14}" ${T.kind === 'buildCity' ? 'fill-opacity=".35"' : ''}/>`;
     });
     if (svg.lastMarkup !== h) {
       svg.innerHTML = h;
@@ -318,6 +479,7 @@
     if (!kind) return;
     const el = ev.target.closest('[data-v],[data-e],[data-h]');
     if (!el) return;
+    if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if (/^build/.test(kind)) build = null;
     if (el.dataset.v !== undefined) send({ type: kind, v: +el.dataset.v });
     else if (el.dataset.e !== undefined) send({ type: kind, e: +el.dataset.e });
@@ -329,6 +491,10 @@
   function statusText() {
     if (V.phase === 'over') return [`🏆 ${V.players[V.winner].name} wins!`, V.winner === me];
     const cur = V.players[V.current].name, mine = myTurn();
+    if(selection) return [selection.label+' · choose a highlighted spot',true];
+    if(V.pending?.type==='choice') return V.pending.player===me?[V.pending.title,true]:[V.players[V.pending.player].name+' is resolving an event',false];
+    if(V.ck && V.phase==='setup' && V.setup.step>=2 && V.setup.need==='settlement')
+      return mine?['Place your starting city',true]:[cur+' is placing a city',false];
     if (V.phase === 'setup') return mine ? [V.setup.need === 'settlement' ? 'Place a settlement on a glowing corner' : 'Place a road next to it', true] : [`${cur} is placing a ${V.setup.need}…`, false];
     const pd = V.pending;
     if (pd) {
@@ -354,7 +520,7 @@
         <span class="pdot" style="background:${p.color}"></span>
         <div style="flex:1;min-width:0">
           <div class="pname">${esc(p.name)} ${i === me && mode === 'online' ? '<small>(you)</small>' : ''} ${online ? '' : '<span class="offline">offline</span>'}</div>
-          <div class="pstats"><span title="Resource cards">🂠 ${p.resCount}</span><span title="Development cards">✦ ${p.devCount}</span><span title="Knights played">⚔ ${p.knights}</span><span title="Longest road">🛤 ${p.roadLen}</span>
+          <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}" >✦ ${p.devCount}</span><span title="${V.ck?'Active strength':'Knights played'}" >⚔ ${p.knights}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest Road</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
         </div>
         <div class="pvp">${p.totalVP != null ? p.totalVP : p.vp}${hidden}</div>
@@ -362,13 +528,13 @@
     }).join('');
   }
 
-  const popups = ['journal','workshop','cards','tableMenu'].map($);
+  const popups = ['journal','workshop','cards','tableMenu','council','eventBox'].map($);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
   document.addEventListener('click', e=>{
     const trigger=e.target.closest('[data-popup]');
     if (trigger && !trigger.disabled) {
       const dialog=$(trigger.dataset.popup);
-      dialog.showModal();
+      closePopups(); dialog.showModal();
       if (dialog===$('journal')) {
         $('historyBtn').classList.remove('unread');
         $('log').scrollTop=$('log').scrollHeight;
@@ -383,7 +549,7 @@
 
   function renderActions() {
     $('result').innerHTML = V.rolled && V.dice ?
-      V.dice.map(TableDice.face).join('')+`<b>${V.dice[0]+V.dice[1]}</b>` : '';
+      V.dice.map(TableDice.face).join('')+(V.ck?TableDice.eventFace(V.ck.event):'')+`<b>${V.dice[0]+V.dice[1]}</b>` : '';
     const action=(a,label,cls='primary')=>`<button class="${cls}" data-a="${a}">${label}</button>`;
     let h='';
     if (V.phase==='over') h=mode==='online'?action('rematch','Rematch'):action('newLocal','New game');
@@ -394,9 +560,11 @@
       else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
       else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">Steal from ${esc(V.players[c].name)}</button>`).join('');
     }
+    if(V.ck && V.phase==='main' && myTurn() && V.rolled && !V.pending && !V.trade && !build && myPl().devCount>4)
+      h='<button data-popup="cards">Reduce hand</button>';
     $('actions').innerHTML=h;
     $('devBtn').hidden = !myPl().devCount || !!build || !!V.trade || V.phase!=='main' || !!V.pending;
-    $('devBtn').textContent = 'Cards · '+myPl().devCount;
+    $('devBtn').textContent = (V.ck?'Progress · ':'Cards · ')+myPl().devCount;
     if ($('devBtn').hidden) $('cards').close();
   }
 
@@ -405,7 +573,7 @@
     if (!pl.res) { $('hand').replaceChildren(); return; }
     // Keep each stack mounted across chat messages and other unrelated updates.
     if (!$('hand').childElementCount) {
-      $('hand').innerHTML=RES.map((r,i)=>`<div class="card ${r}" style="--angle:${(i-2)*8}deg;--drop:${(i-2)**2};--delay:${i*50}ms">
+      $('hand').innerHTML=RES.map((r,i)=>`<div class="card ${r}" style="--angle:${(i-(RES.length-1)/2)*(V.ck?4:8)}deg;--drop:${(i-(RES.length-1)/2)**2*(V.ck ? .32 : 1)};--delay:${i*50}ms">
         <div class="n"></div>${icon(r)}<div class="lbl">${r}</div></div>`).join('');
     }
     [...$('hand').children].forEach((card,i)=>{
@@ -432,6 +600,10 @@
       ['city','City',pl.pieces.city,E.legalCities(V,me).length],
       ['dev','Development card',V.devDeck,true]
     ];
+    if(V.ck) {
+      choices.pop();
+      if(Object.values(V.buildings).some(b=>b.owner===me && b.fallen)) choices[2][2]++;
+    }
     $('buildBox').innerHTML=choices.map(([k,label,left,legal])=>{
       const cost=E.COST[k];
       const missing=RES.filter(r=>cost[r]>pl.res[r]).map(r=>(cost[r]-pl.res[r])+' '+r);
@@ -443,6 +615,7 @@
   }
 
   function renderDev() {
+    if(V.ck) return;
     const pl = myPl();
     if (!pl.dev || V.phase === 'setup') { $('devBox').innerHTML = ''; return; }
     const counts = {};
@@ -591,9 +764,10 @@
     const pl = myPl();
     RES.forEach((r) => { ui.discard[r] = Math.min(ui.discard[r], pl.res[r]); });
     const chosen = E.sumRes(ui.discard);
+    const discardRow=rs=>`<div class="stepgrid" style="grid-template-columns:repeat(${rs.length},1fr)">${rs.map(r=>`<span class="h">${icon(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
+      ${rs.map(r=>`<div class="step"><button data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>`;
     openModal(`<h3>Discard ${amt} cards</h3><p>You rolled into a seven with too many cards. Choose ${amt} to give back.</p>
-      <div class="stepgrid" style="grid-template-columns:repeat(5,1fr)">${RES.map((r) => `<span class="h">${icon(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
-      ${RES.map((r) => `<div class="step"><button data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>
+      ${discardRow(E.RES)}${V.ck?discardRow(E.GOODS):''}
       <div class="row" style="margin-top:12px"><span class="grow">${chosen} / ${amt} selected</span><button class="primary" data-a="discard" ${chosen === amt ? '' : 'disabled'}>Discard</button></div>`);
   }
 
@@ -616,6 +790,13 @@
   function render() {
     if (!V || rolling) return;
     const prev=previousView;
+    RES=V.ck?E.ALL:E.RES;
+    if(!V.ck || selection?.seq!==V.seq) selection=null;
+    $('game').classList.toggle('expanded',!!V.ck);
+    document.body.classList.toggle('expansion',!!V.ck);
+    $('watch').hidden=$('cityBtn').hidden=!V.ck;
+    $('goal').textContent=(V.ck?'Cities & Knights · ':'Classic · ')+'First to '+V.vpTarget+' points';
+    $('deckName').textContent=V.ck?'Progress cards':'Development';
     const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
     if (newThrow) {
       rolling=true;
@@ -625,7 +806,7 @@
       $('toast').classList.add('hidden');
       $('status').textContent='Rolling…';
       const snapshot=V;
-      TableDice.roll($('throw'),V.dice).catch(console.error).finally(()=>{
+      TableDice.roll($('throw'),V.dice,V.ck?.event,prev.ck?.raids!==V.ck?.raids?V.ck?.battle:null).catch(console.error).finally(()=>{
         rolling=false;
         previousView=snapshot;
         const pass=mode==='local' && prev.me!==me;
@@ -663,6 +844,15 @@
     renderPlayers();
     $('scores').innerHTML=$('players').innerHTML;
     renderActions(); renderHand(); renderBuild(); renderDev(); renderTrade(); renderLog();
+    if(V.ck) {
+      renderCouncil();
+      if(prev?.me===me && myPl().devCount>prev.players[me].devCount &&
+         !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        $('devBtn').animate([{transform:'translateY(14px) rotate(-6deg)',opacity:.5},
+          {transform:'translateY(-6px)',background:'#ffe2a1'}, {transform:'none'}],
+          {duration:550,easing:'ease-out'});
+      }
+    }
     if ($('status').dataset.last !== st) {
       $('status').dataset.last=st;
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('status').animate([{opacity:.4,transform:'translateY(4px)'},{}],{duration:240});
@@ -687,7 +877,7 @@
       case 'endTurn': build = null; send({ type: 'endTurn' }); break;
       case 'endRoadBuilding': send({ type: 'endRoadBuilding' }); break;
       case 'steal': send({ type: 'steal', target: +b.dataset.t }); break;
-      case 'cancelBuild': build=null; render(); break;
+      case 'cancelBuild': selection=null; build=null; render(); break;
       case 'build': {
         $('workshop').close();
         const k = b.dataset.k;
@@ -743,14 +933,17 @@
         renderDiscardModal();
         break;
       }
-      case 'discard': send({ type: 'discard', res: { ...ui.discard } }); ui.discard = E.emptyRes(); closeModal(); modalKind = null; break;
+      case 'discard': {
+        const res={...ui.discard}; ui.discard=E.emptyRes();closeModal();modalKind=null;
+        send({type:'discard',res});break;
+      }
       case 'closeModal': closeModal(); modalKind = null; break;
       case 'rematch': closeModal(); modalKind = null; if (ws) ws.send(JSON.stringify({ t: 'rematch' })); break;
       case 'newLocal': {
         closeModal(); modalKind = null;
         const names = localState.players.map((p) => p.name);
         const first = (localState.setup.order[0] + 1) % 2;
-        localState = E.createGame(names, { first });
+        localState = E.createGame(names, { first, mode:V.ck?'cities':'classic' });
         lastLocalActor = null; render.shownWin = null;
         refreshLocal();
         break;
@@ -766,6 +959,6 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (build) { build = null; render(); } }
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (build||selection) { selection=null; build = null; render(); } }
   });
 })();
