@@ -1,0 +1,67 @@
+.profileRow{display:flex;gap:13px;align-items:end}
+.profileRow>div{position:relative;flex:none}
+.profileRow label{flex:1;min-width:0}
+.profileRow input[type=file],.profileRow button[hidden],.edition [hidden]{display:none}
+.profileRow .photo,.avatar{display:block;border-radius:50%;object-fit:cover;width:38px;height:38px;background:#e1f2ea;border:3px solid #287974;flex:none}
+.profileRow .photo{width:47px;height:47px;border:1px dashed #529385;color:#256964;padding:0;overflow:hidden}
+.photo img{width:100%;height:100%;object-fit:cover}
+.profileRow .removePhoto{position:absolute;right:-5px;top:-4px;border-radius:50%;background:white;width:22px;height:22px;padding:0}
+#journal{width:min(94vw,780px)}
+.journalGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,32%);gap:15px;margin-top:15px}
+.journalGrid .logbox{margin:0;min-width:0}
+#journal #log{flex:1 1 auto;min-height:135px;height:38dvh;max-height:400px}
+#journal .chat-row input{min-width:0}
+.emotes{display:flex;gap:5px;padding:4px 0}
+.emotes button{flex:auto;font-size:18px;padding:6px;background:#fff6df;border:1px solid #e4d9bf;border-radius:11px;white-space:nowrap}
+.emotes button span{font-size:12px;vertical-align:middle}
+.emotes button:hover{background:#ffdf96}
+#diceStats{background:#0c4349;color:#f8fbef;border-radius:15px;padding:16px}
+#diceStats h3{font:700 20px Georgia;margin:0 0 14px}
+#diceStats h3 b{float:right;color:#ffdb80}
+.histogram>div{display:grid;align-items:center;grid-template-columns:18px 1fr 27px;gap:8px;font:600 13px/1.75 system-ui;text-align:right}
+.histogram span{background:#25636a;height:9px;border-radius:9px}
+.histogram i{display:block;height:100%;border-radius:9px;background:#74d9be}
+.histogram>div:nth-child(6) i{background:#ffcc71}
+#diceStats .stackInfo,#diceStats p{display:grid;gap:5px;color:#d5ebe2;border-top:1px solid #ffffff35;margin:13px 0 0;padding-top:12px;font-size:13px}
+.stackInfo b{color:#ffdf8c}
+.stackInfo progress{width:100%;accent-color:#fbd074}
+.stackInfo small{line-height:1.4}
+.pendingDeal{background:#ffebba;border:1px solid #edd091;padding:10px 14px;border-radius:12px;margin:10px 0;color:#623f0d;display:grid;gap:3px;overflow-wrap:anywhere}
+.pendingDeal span{font-size:14px}
+.reaction{position:fixed;top:16%;left:10%;max-width:42%;display:flex;align-items:center;gap:8px;background:#fff9e8;color:#073947;padding:10px 15px;border-radius:21px;box-shadow:0 6px 28px #00263466;pointer-events:none;z-index:40;font:bold 15px system-ui;overflow-wrap:anywhere}
+.reaction b{font-size:37px}
+.reaction[data-seat="1"]{left:auto;right:10%}
+#game.banditPick .board-wrap:before{background:#001b2e;opacity:.46;animation:none}
+.banditPick .destination{fill:#ffffff81;stroke:white;stroke-width:.048;cursor:pointer}
+.banditPick .destination:hover{fill:#ffffffce;stroke:#ffce57;stroke-width:.085}
+.banditPick #status{background:#08303e;padding:5px 10px;border-radius:10px;color:#fff5cc}
+.banditPick #toast{display:none}
+@media(prefers-reduced-motion:no-preference){
+  .reaction{animation:cheer 2.45s both}
+  @keyframes cheer{0%{opacity:0;scale:.55;translate:0 30px}13%{opacity:1;scale:1.1}22%,78%{opacity:1;scale:1;translate:0 0}100%{opacity:0;translate:0 -25px}}
+  .histogram i{animation:barGrow .4s;transform-origin:left}
+  @keyframes barGrow{from{scale:0 1}}
+}
+@media(max-width:1000px){
+  .avatar{width:28px;height:28px;border-width:2px}
+  #game #historyBtn{padding-inline:7px}
+}
+@media(max-width:680px){
+  .journalGrid{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+  #journal{padding:14px}
+  #journal #log{height:27dvh;max-height:260px}
+  #diceStats{padding:12px}
+  #diceStats h3{font-size:16px;margin-bottom:7px}
+  .histogram{display:flex;justify-content:space-between;gap:2px}
+  .histogram>div{display:flex;flex-direction:column-reverse;flex:1;gap:2px;font-size:11px;line-height:1.3}
+  .histogram span{width:44px;height:8px;transform:rotate(-90deg);margin:18px -20px}
+  #diceStats .stackInfo{grid-template-columns:1fr 1fr;margin-top:7px;padding-top:6px;font-size:12px}
+  .stackInfo progress{grid-row:2;grid-column:1/-1}
+  .stackInfo small{grid-column:1/-1}
+  .stackInfo small br{display:block}
+  .stackInfo span{text-align:right}
+  .emotes button{padding:5px}
+  .reaction{left:3%;max-width:85%}
+  .reaction[data-seat="1"]{right:3%}
+}
+@media(max-width:390px){.avatar{width:22px;height:22px}.emotes button span{font-size:10px}}
