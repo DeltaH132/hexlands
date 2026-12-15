@@ -1769,6 +1769,13 @@
     const get = t ? (mine ? t.get : t.give) : ui.offer.get;
     const g = ui.bankGive, r = ui.bankGet;
     const rate = pl.ratios[g];
+    // Show draft deltas on the mounted hand without changing actual holdings.
+    cards().forEach((card,i)=>{
+      const k=RES[i];
+      const delta=bank ? (r===k?1:0)-(g===k?rate:0) : get[k]-give[k];
+      if (delta && !spectator) card.dataset.change=delta>0?'+'+delta:String(delta);
+      else delete card.dataset.change;
+    });
     const fmt = obj => RES.filter(k=>obj[k]).map(k=>`<span>${icon(k)} ${obj[k]} ${k}</span>`).join('');
     const summary = (a,b) => `<div class="receipt"><div><small>You give</small>${a || '—'}</div><b>→</b><div><small>You receive</small>${b || '—'}</div></div>`;
     const btn = (action,label,off=false,cls='primary') => `<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
