@@ -1,7 +1,7 @@
 // Cities & Knights for two to four seats. Engine hooks are shared by Node and pass-and-play.
 function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalCities,publicVP}) {
   const product={wood:'paper',sheep:'cloth',ore:'coin'};
-  const tracks={Science:'paper',Trade:'cloth',Politics:'coin'};
+  const R=createCities.rules, tracks=R.tracks;
   const lists={
     Science:{Alchemy:2,Crane:2,Engineering:1,Invention:2,Irrigation:2,Medicine:2,Mining:2,'Road Building':2,Smithing:2,Printing:1},
     Trade:{'Commercial Harbor':2,'Guild Dues':2,Merchant:6,'Merchant Fleet':2,'Trade Monopoly':2,'Resource Monopoly':4},
@@ -31,12 +31,12 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
   }
   function bonus(s,p) {
     return s.players[p].points.length+s.players[p].defender+
-      cities(s,p).filter(v=>s.buildings[v].metro).length*2+Number(s.ck.merchant?.p===p);
+      cities(s,p).filter(v=>s.buildings[v].metro).length*R.METRO_VP+Number(s.ck.merchant?.p===p);
   }
   function discount(s,p,r) {
     const m=s.ck.merchant;
     return (m?.p===p && s.board.hexes[m.h].res===r) ||
-      (GOODS.includes(r)&&s.players[p].levels.Trade>=3) || (p===s.current && s.ck.fleet.includes(r));
+      (GOODS.includes(r)&&s.players[p].levels.Trade>=R.PERK) || (p===s.current && s.ck.fleet.includes(r));
   }
   function reachable(s,p,start,rank=0) {
     const seen=new Set([start]), out=[];
@@ -79,11 +79,11 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
   function gate(s,k) {
     const red=s.dice[1],min=Math.max(1,red-1);
     const results=seats(s).map(p=>({p,level:s.players[p].levels[k]}));
-    const short=results.filter(r=>r.level<min);
+    const short=results.filter(r=>red>R.drawUpTo(r.level));
     log(s,`${k} gate · red ${red} · ${k} ${min}+ draws.`+(short.length===results.length?' Nobody qualifies.':'')+
       (short.length?' No card: '+short.map(r=>`${s.players[r.p].name} (${k} ${r.level})`).join(', ')+'.':''));
     tag(s,{gate:{track:k,red,min,results}});
-    for(const r of results) r.drew=r.level>=min?draw(s,r.p,k):null;
+    for(const r of results) r.drew=red<=R.drawUpTo(r.level)?draw(s,r.p,k):null;
   }
   function raid(s) {
     const ck=s.ck, strength=s.players.map((_,p)=>power(s,p)), attack=cities(s).length;
@@ -142,7 +142,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
           else log(s,'The bandit waits for the first raid.');
         } else {
           const produced=produce(s,task.total);
-          for(const p of seats(s)) if(s.players[p].levels.Science>=3 && !sumRes(produced[p]))
+          for(const p of seats(s)) if(s.players[p].levels.Science>=R.PERK && !sumRes(produced[p]))
             s.ck.queue.push({kind:'Aqueduct · take a resource',p});
         }
       } else {
@@ -155,6 +155,32 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     const unit=s.ck.units[v];
     delete s.ck.units[v];
     s.ck.queue.push({kind:'Relocate your knight',p:unit.owner,v,unit});
+  }
+  // The next improvement on track k for player p, and what stands in its way.
+  function nextLevel(s,p,k) {
+    const n=s.players[p].levels[k]+1,r=tracks[k],own=cities(s,p);
+    const old=cities(s).find(v=>s.buildings[v].metro===k);
+    const owns=old!=null && s.buildings[old].owner===p;
+    const vacant=own.filter(v=>!s.buildings[v].metro);
+    const metro=n>=R.METRO && !owns;
+    const gain=metro && s.players.every((pl,i)=>i===p || n>pl.levels[k]);
+    const blocked=n>R.MAX?'max':!own.length?'city':metro && !vacant.length?'metroCity':null;
+    return {n,r,old,owns,vacant,gain,blocked};
+  }
+  // Public per-track status for every seat; the viewer also gets their next step.
+  function status(s,viewer) {
+    return s.players.map((pl,p)=>({levels:fields.map(k=>{
+      const level=pl.levels[k];
+      const row={track:k,good:tracks[k],level,drawUpTo:R.drawUpTo(level),perk:level>=R.PERK,
+        metropolis:cities(s,p).some(v=>s.buildings[v].metro===k)};
+      if(p===viewer) {
+        const {n,gain,blocked,old,owns}=nextLevel(s,p,k);
+        row.next=n>R.MAX?{level:null,blocked}:{level:n,cost:R.cost(n),have:pl.res[tracks[k]],blocked,
+          metropolis:n<R.METRO?null:owns?'keep':gain?(old!=null?'take':'claim'):old!=null?'held':'tied',
+          crane:pl.dev.includes('Crane')};
+      }
+      return row;
+    })}));
   }
   // Generate legal, seat-specific choices. Only plain labels and targets leave the server.
   function options(s,p) {
@@ -173,7 +199,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     const order=s.pending?.task;
     const actv=u=>{u.active=true;u.activated=s.turnNo;};
     const promote=v=>{U[v].rank++;U[v].promoted=s.turnNo;};
-    const canPromote=v=>U[v].rank<3 && (U[v].rank===1||pl.levels.Politics>=3) &&
+    const canPromote=v=>U[v].rank<3 && (U[v].rank===1||pl.levels.Politics>=R.PERK) &&
       U[v].promoted!==s.turnNo && stock(s,p,U[v].rank+1);
     const take=(from,to,kind,count,resources)=>{
       for(const r of resources) if(from[r]) add(r,()=>{
@@ -248,13 +274,8 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     function improve(free) {
       if(!ownCities.length) return;
       for(const k of fields) {
-        const n=pl.levels[k]+1,r=tracks[k],cost=n-Number(free);
-        if(n>5 || own[r]<cost) continue;
-        const old=cities(s).find(v=>s.buildings[v].metro===k);
-        const owns=old!=null && s.buildings[old].owner===p;
-        const vacant=ownCities.filter(v=>!s.buildings[v].metro);
-        if(n>=4 && !owns && !vacant.length) continue;
-        const gain=n>=4 && !owns && rivals.every(i=>n>s.players[i].levels[k]);
+        const {n,r,old,vacant,gain,blocked}=nextLevel(s,p,k),cost=R.cost(n)-Number(free);
+        if(blocked || own[r]<cost) continue;
         for(const v of gain?vacant:[null]) add(k+' · level '+n,()=>{
           pay(s,p,{[r]:cost});pl.levels[k]=n;
           if(gain) {if(old!=null) delete s.buildings[old].metro;s.buildings[v].metro=k;}
@@ -396,6 +417,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     v.ck.choices=options(s,p).map(({run,...item},id)=>({...item,id}));
     v.ck.attack=cities(s).length;
     v.ck.sizes=fields.map(k=>s.ck.decks[k].length);
+    v.ck.status=status(s,p);
     v.players.forEach((pl,i)=>{
       pl.knights=power(s,i);pl.safe=handLimit(s,i);
       // Every knight on the board, strongest and ready first, so cards can show which ones are idle.
@@ -406,6 +428,27 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
     });
   }
-  return {init,product,discount,bonus,choose,decorate,roll,options,handLimit};
+  return {init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,rules:R};
 }
+// City improvement rules. The engine reads its numbers from here, and the rulebook panel shows the same data.
+createCities.rules=(()=>{
+  const tracks={Science:'paper',Trade:'cloth',Politics:'coin'};
+  const MAX=5, PERK=3, METRO=4, METRO_VP=2;
+  // Bank rates for paper, cloth and coin as tradeRatio and discount apply them (checked by tests).
+  const commodityRates={bank:4,harbor:3,trade:2};
+  const cost=n=>n;            // Level n costs n of the track's commodity.
+  const drawUpTo=n=>n?n+1:0;  // On a matching event gate, a red die at or below this draws a progress card.
+  const perks={
+    Science:{name:'Aqueduct',text:'When a production roll other than 7 gives you nothing, take 1 basic resource of your choice from the bank.'},
+    Trade:{name:'Commodities 2:1',text:'Trade paper, cloth and coin with the bank at 2:1.'},
+    Politics:{name:'Fortress',text:'Promote strong knights to mighty knights (rank 3).'}
+  };
+  const unlocks=(k,n)=>n===PERK?[perks[k].name+': '+perks[k].text]:
+    n===METRO?['Metropolis (+'+METRO_VP+' VP) on one of your cities if no rival is at level '+METRO+' or higher. Raids cannot downgrade it.']:
+    n===MAX?['Take the metropolis from a rival at level '+METRO+'. Nobody can pass you, so you keep it.']:[];
+  const book=Object.keys(tracks).map(track=>({track,good:tracks[track],perk:perks[track],
+    levels:Array.from({length:MAX},(_,i)=>({level:i+1,cost:cost(i+1),drawUpTo:drawUpTo(i+1),unlocks:unlocks(track,i+1),
+      tag:i+1===PERK?perks[track].name:i+1===METRO?'Metropolis':i+1===MAX?'Top level':'Red 1–'+drawUpTo(i+1)}))}));
+  return {tracks,MAX,PERK,METRO,METRO_VP,cost,drawUpTo,perks,book,commodityRates};
+})();
 if(typeof module==='object' && module.exports) module.exports=createCities;
