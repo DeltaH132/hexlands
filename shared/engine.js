@@ -815,16 +815,23 @@
       most:rolls?n(Math.max(...totals)):[],least:rolls?n(Math.min(...totals)):[]};
   }
 
-  // The hand-size warning for player p: null while the hand is under the limit
-  // or outside the main phase, else { held, limit, lose, over }. Holding more
-  // than the limit costs half the hand (rounded down) when a 7 is rolled.
-  function handWarning(s, p) {
-    if (s.phase !== 'main') return null;
+  // Player p's hand against the discard limit for a 7: null outside the main phase, else
+  // { held, limit, over, lose, level }. level is 'safe' under the limit, 'limit' at it and
+  // 'over' above it; holding more than the limit costs half the hand (rounded down) on a 7.
+  function handStatus(s, p) {
+    if (s.phase !== 'main' || !s.players[p] || !s.players[p].res) return null;
     const held = sumRes(s.players[p].res);
     const limit = s.ck ? cities.handLimit(s, p) : 7;
-    if (held < limit) return null;
     const over = held > limit;
-    return { held, limit, over, lose: over ? Math.floor(held / 2) : 0 };
+    return { held, limit, over, lose: over ? Math.floor(held / 2) : 0, level: over ? 'over' : held === limit ? 'limit' : 'safe' };
+  }
+
+  // The hand-size warning for player p: handStatus once the hand reaches the limit, else null.
+  function handWarning(s, p) {
+    const h = handStatus(s, p);
+    if (!h || h.level === 'safe') return null;
+    const { held, limit, over, lose } = h;
+    return { held, limit, over, lose };
   }
 
   // What player p is allowed to see.
@@ -848,6 +855,7 @@
     v.me = p;
     v.rollOnly = rollOnly(s, p);
     v.handWarning = handWarning(s, p);
+    v.handStatus = handStatus(s, p);
     return v;
   }
 
@@ -856,7 +864,7 @@
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
-    createGame, act, view, actor, rollOnly, handWarning, upgrade, maps, legalShips, movable,
+    createGame, act, view, actor, rollOnly, handWarning, handStatus, upgrade, maps, legalShips, movable,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

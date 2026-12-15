@@ -805,10 +805,16 @@
     // Decoration first but fenced off: the moves below must draw even if a helper script
     // (dice.js, gates.js) failed to load in this browser.
     guard('dice result',()=>{
-      const warn=V.handWarning;
-      $('safety').classList.toggle('risk',!!warn?.over);
-      // Two parts so the badge can stack them beside the fan on wide screens.
-      $('safety').innerHTML=!warn?'':`<b>Hand ${warn.held}/${warn.limit}</b><i> · </i><span>${warn.over?`Lose ${warn.lose} on 7`:'At limit'}</span>`;
+      // Your hand against the 7-roll limit, shown all game. A server from before handStatus
+      // only sends handWarning, so work it out from this view (own cards, public walls) then.
+      const hand=V.handStatus!==undefined?V.handStatus:E.handStatus?E.handStatus(V,me):V.handWarning&&{...V.handWarning,level:V.handWarning.over?'over':'limit'};
+      const badge=$('safety');
+      badge.classList.toggle('risk',!!hand?.over);
+      badge.classList.toggle('safe',hand?.level==='safe');
+      // Two parts so the badge can stack them beside the fan on wide screens; a safe hand needs only the count.
+      badge.innerHTML=!hand?'':hand.level==='safe'?`<b>Hand ${hand.held}/${hand.limit}</b>`:
+        `<b>Hand ${hand.held}/${hand.limit}</b><i> · </i><span>${hand.over?`Lose ${hand.lose} on 7`:'At limit'}</span>`;
+      badge.title=!hand?'':`${hand.held} of ${hand.limit} cards before a 7 costs you half your hand`;
       $('result').innerHTML = V.dice ?
         V.dice.map(TableDice.face).join('')+(V.ck?TableDice.eventFace(V.ck.event):'')+`<b>${V.dice[0]+V.dice[1]}</b>` : '';
     });

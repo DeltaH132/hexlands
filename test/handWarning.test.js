@@ -44,7 +44,32 @@ for(const mode of ['classic','cities','sea']){
     assert.equal(E.view(s,0).handWarning.held,10);
     assert.equal(E.view(s,1).handWarning,null);
   });
+  test(mode+': the hand count shows all game, even far under the limit',()=>{
+    const s=table(mode);hold(s,0,3);hold(s,1,9);
+    assert.deepEqual(E.view(s,0).handStatus,{held:3,limit:7,over:false,lose:0,level:'safe'});
+    hold(s,0,7);assert.equal(E.view(s,0).handStatus.level,'limit');
+    hold(s,0,0);assert.equal(E.view(s,0).handStatus.held,0);
+    assert.deepEqual(E.view(s,1).handStatus,{held:9,limit:7,over:true,lose:4,level:'over'});
+  });
+  test(mode+': a view can work out its own hand count (older servers send no handStatus)',()=>{
+    const s=table(mode);hold(s,0,5);
+    const v=E.view(s,0);delete v.handStatus;
+    assert.deepEqual(E.handStatus(v,0),E.handStatus(s,0));
+  });
 }
+test('no hand count during setup',()=>{
+  const s=E.createGame(['Red','Blue'],{mode:'classic',map:'horizon'});
+  assert.equal(E.view(s,0).handStatus,null);
+});
+test('cities: a wall raises the limit shown on a safe hand',()=>{
+  const s=table('cities');
+  const v=Object.keys(s.buildings).find(v=>s.buildings[v].owner===0);
+  s.buildings[v].type='city';s.buildings[v].wall=true;
+  hold(s,0,8);
+  assert.deepEqual(E.view(s,0).handStatus,{held:8,limit:9,over:false,lose:0,level:'safe'});
+  const view=E.view(s,0);delete view.handStatus;
+  assert.equal(E.handStatus(view,0).limit,9);
+});
 test('no warning during setup',()=>{
   const s=E.createGame(['Red','Blue'],{mode:'classic',map:'horizon'});
   hold(s,0,9);

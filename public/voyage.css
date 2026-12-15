@@ -11,6 +11,9 @@
   font-size:clamp(11px,calc(var(--card)*.165),16px);line-height:1.2;color:#603209;background:#ffe09c;border:2px solid #fff3cf;border-radius:14px;padding:.45em .9em;font-weight:700;box-shadow:0 3px 9px #08293055}
 #safety b{font-weight:900;font-size:1.12em}
 #safety i{display:none}
+/* A safe hand shows just the count, quiet and translucent so it doesn't compete with the fan. */
+#safety.safe{background:#0b4a50cc;color:#e9f6ef;border-color:#ffffff33;box-shadow:0 2px 6px #08293040;font-weight:700}
+#safety.safe b{font-weight:800;font-size:1em}
 #safety.risk{background:#b5302a;color:white;border-color:#ffbea5;box-shadow:0 0 0 0 #ff5a3c99,0 3px 9px #08293066}
 #market::backdrop{background:#03253322;backdrop-filter:none}
 body #market,body.expansion #market{width:min(43vw,500px);max-height:96dvh;margin:auto 1.5vw auto auto;padding:18px}
@@ -47,7 +50,7 @@ body:has(#market[open]) #players{right:min(46vw,540px)}
 .haul{position:fixed;translate:-50% -50%;display:flex;align-items:center;gap:6px;font-weight:900;font-size:21px;z-index:30;padding:5px 10px;pointer-events:none;background:#fffae9;border:3px solid;border-radius:13px;box-shadow:0 7px 16px #082f4955}
 .haul svg{width:34px;height:34px}
 @media(prefers-reduced-motion:no-preference){
-  #game.preRoll #actions button,#safety:not(:empty){animation:signal .48s ease-out}
+  #game.preRoll #actions button,#safety:not(:empty,.safe){animation:signal .48s ease-out}
   #safety.risk:not(:empty){animation:signal .48s ease-out,risk 1.8s .48s ease-out infinite}
   .muster .ready,#cards .dev{animation:assemble .48s calc(var(--i,0)*70ms) both}
   .board-wrap{transition:right .28s}

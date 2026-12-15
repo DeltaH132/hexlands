@@ -4,7 +4,7 @@
 
 - When rolling is your only move, a large **Roll dice** button appears over the board. Roll also stays in the dock. If you can play a card first, like Alchemy, the centre stays clear.
 - The resource, commodity and gold icons now use flat colours without outlines.
-- At your hand limit, a badge appears beside your cards. Go over and it turns red and shows how many cards a seven would cost you. City walls raise your limit.
+- A quiet badge beside your cards always shows your hand against the seven limit, like **Hand 5/7**. At the limit it turns gold, and over it it turns red and shows how many cards a seven would cost you. City walls raise your limit.
 - Open **Chat & dice** to see how often each total came up, how that compares with fair dice, the most and least common totals, and how long it’s been since a seven. Stack games also show progress towards the next reshuffle. Alchemy counts as a roll without using a pair from the stack.
 
 ## Cities & Knights
