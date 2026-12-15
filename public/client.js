@@ -1172,9 +1172,9 @@
       const online = mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
       const tags=(i === me && mode === 'online' ? '<small>(you)</small> ' : '')+(online ? '' : '<span class="offline">offline</span>');
-      return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}">
+      return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}">
         ${photo?`<img src="${photo}" alt="" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
-        <div style="flex:1;min-width:0">
+        <div class="pinfo" style="flex:1;min-width:0">
           <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${esc(p.name)}</span>${tags?` <span class="ptags">${tags}</span>`:''}</div>
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}">✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>

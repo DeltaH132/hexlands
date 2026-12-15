@@ -57,3 +57,18 @@ test('the player cards host the fans, and stolen cards fly to and from them',()=
   assert.match(steal,/HandFans\?\.anchor\(p\)/);
   assert.match(steal,/HandFans\?\.hold\(s\.to/);
 });
+test('the fans are sized to their column, so they never reach the level meters or the VP box',()=>{
+  const css=read('handFans.css'),client=read('client.js');
+  assert.match(client,/class="pinfo"/,'the fans sit in the name column');
+  assert.match(css,/#players \.pinfo\{container-type:inline-size\}/);
+  assert.match(css,/--fwh:min\(var\(--fwmax\),calc\(\(100cqw - var\(--fb\)\)\/var\(--fk\)\)\)/);
+  // --fk must cover the widest pair of fans: hand at full spread, gap, progress fan, badge overlaps.
+  const hand=F.layout(14,{cap:14,loose:7,step:0.4}).span, extra=F.layout(6,{cap:6,loose:5,step:0.35}).span;
+  for(const m of css.matchAll(/--fx:([\d.]+)[^}]*?--fk:([\d.]+)/g)) {
+    const fx=+m[1], fk=+m[2];
+    const need=(hand*fx+1)+0.55+0.8*(extra*fx+1)-0.35-0.28;
+    assert.ok(fk>=need,`--fk ${fk} covers ${need.toFixed(2)} card widths at --fx ${fx}`);
+  }
+  assert.match(read('handFans.js'),/hand: \{ cap: 14, loose: 7, step: 0\.4/);
+  assert.match(read('handFans.js'),/extra: \{ cap: 6, loose: 5, step: 0\.35/);
+});

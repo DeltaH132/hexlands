@@ -52,7 +52,8 @@
 
   // ---------- DOM ----------
   const LEAVE_MS = 420;
-  const OPTS = { hand: { cap: 14, loose: 7, step: 0.5, turn: 38 }, extra: { cap: 6, loose: 5, step: 0.45, turn: 30 } };
+  // Keep in step with --fk in handFans.css: the widest fans are (2.4*fx+1) and .8*(1.4*fx+1) card widths.
+  const OPTS = { hand: { cap: 14, loose: 7, step: 0.4, turn: 36 }, extra: { cap: 6, loose: 5, step: 0.35, turn: 28 } };
   let seats = [], key = null, last = null;
   const holds = new Map();
   const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;

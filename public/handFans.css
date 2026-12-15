@@ -1,14 +1,23 @@
 /* Card fans on the player cards (handFans.js): a row above the name with an arc of card backs
    for the hand and a smaller one for progress (or development) cards, each with its count.
-   --fwh is the hand card width; the second fan is a little smaller. --fx squeezes the spread. */
+   The fans live in the name column (.pinfo) and are sized to it, so they never reach the level
+   meters, the VP box or the portrait: --fwh, the hand card width, is the smaller of --fwmax and
+   what the column fits. The widest pair of fans is --fk card widths plus --fb of badges (the
+   hand fan at 2.4 spread + 1, gap .55, the progress fan at .8 × (1.4 + 1), badge overlaps).
+   --fx squeezes the spread on small screens. */
+#players .pinfo{container-type:inline-size}
 #players .pfan{display:flex;align-items:flex-end;min-width:0;height:var(--frow);margin-bottom:1px}
-/* The name keeps its room; "(you)" and "offline" shrink first. */
-#game #players .pname{display:flex;align-items:baseline;gap:4px;-webkit-line-clamp:unset;white-space:nowrap;overflow:hidden;line-height:1.15}
-#players .pname .pn{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-#players .ptags{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+/* The name keeps its room; "(you)" and "offline" drop out whole when they don't fit (an
+   offline player's portrait is greyed as well). */
+#game #players .pcard .pname{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;-webkit-line-clamp:unset;white-space:nowrap;
+  overflow:hidden;height:1.15em;line-height:1.15}
+#players .pname .pn{flex:0 1 auto;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#players .ptags{flex:0 0 auto;font-size:11px}
 #players .ptags small{font-size:inherit;font-weight:400;color:var(--muted)}
+#players .pcard.off :is(.avatar,.pdot){filter:grayscale(1);opacity:.55}
 #players .pstats{display:none}
-#game{--fwh:16px;--fx:1;--frow:28px}
+#game{--fwmax:16px;--fx:1;--frow:28px;--fk:5.3;--fb:36px}
+#players .fans{--fwh:min(var(--fwmax),calc((100cqw - var(--fb))/var(--fk)))}
 #scores .pfan{display:none}
 
 .fans{display:inline-flex;align-items:flex-end;gap:calc(var(--fwh)*.55);flex:none}
@@ -37,21 +46,31 @@
 .extraFan.over .fanCards{filter:drop-shadow(0 0 2px #e0553b)}
 .extraFan.limit .fanCards{filter:drop-shadow(0 0 1.5px #f2b632)}
 
-@media(max-width:1000px){#game{--fwh:12px;--frow:22px}}
+@media(max-width:1000px){#game{--fwmax:13px;--frow:22px}}
 @media(max-width:820px) and (min-height:521px){
-  #game{--fwh:9px;--fx:.8;--frow:17px}
-  #game.party{--fwh:8px;--frow:15px}
+  #game{--fwmax:10px;--fx:.8;--frow:17px;--fk:4.6;--fb:14px}
+  #game.party{--fwmax:9px;--frow:15px}
   #players .ptags{font-size:10px}
-  .fanN{font-size:9px;padding:1px 2px}
+  /* Small cards: the count sits on the arc's corner, so the cards keep the width. */
+  .fanN{font-size:9px;padding:1px 2px;margin-left:-.95em;translate:0 2px}
   .extraFan .fanN{font-size:8px}
   /* Two-player cards use the tighter 3-4 player spacing so names keep their room. */
   #game #players .pcard{gap:4px}
   #game #players .pcard .pvp{padding-inline:4px}
 }
 @media(max-height:520px){
-  #game{--fwh:8px;--fx:.8;--frow:15px}
-  #game.party{--fwh:7px;--frow:13px}
+  #game{--fwmax:9px;--fx:.8;--frow:15px;--fk:4.6;--fb:14px}
+  #game.party{--fwmax:8px;--frow:13px}
   #players .ptags{font-size:10px}
-  .fanN{font-size:8.5px;padding:1px 2px}
+  .fanN{font-size:8.5px;padding:1px 2px;margin-left:-.95em;translate:0 2px}
   .extraFan .fanN{font-size:8px}
+}
+/* Wide screens: C&K cards (level meters) stack the VP target under the score, as narrower
+   screens already do, and use a slightly smaller portrait, so the fans keep a useful size. */
+@media(min-width:1341px){
+  #game #players .pcard:has(.tk){gap:8px}
+  #game #players .pcard:has(.tk) .avatar{width:50px;height:50px}
+  #game #players .pcard:has(.tk) .pvp{display:flex;flex-direction:column;align-items:center;line-height:1;padding:5px 8px}
+  #game #players .pcard:has(.tk) .pvp em{font-size:10px;margin-top:2px}
+  #game #players .pcard:has(.tk) .pvp .vpw{display:none}
 }
