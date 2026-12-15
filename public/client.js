@@ -860,19 +860,29 @@
 
   const popups = ['journal','workshop','cards','tableMenu','council','eventBox','tracks'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
-  // A docked pick sits just above the hand (or the dock, when the hand is empty) with no backdrop.
+  // A docked pick sits fully above the hand: the fan's real top (cards are rotated and lifted out of
+  // #hand's box), the hand-limit badge, and the castle strip when it sits right above the fan.
+  const shown=el=>{ if(!el||el.hidden) return null; const r=el.getBoundingClientRect(); return r.height&&getComputedStyle(el).visibility!=='hidden'?r:null; };
   function placeDock(el) {
-    const ref=$('hand').getBoundingClientRect().height>4?$('hand'):$('dock');
-    el.style.setProperty('--dock-bottom',window.CardPick.dockBottom(ref.getBoundingClientRect().top,innerHeight)+'px');
+    const parts=[...$('hand').querySelectorAll('.card'),$('safety')].map(shown).filter(Boolean);
+    const top=window.CardPick.anchorTop(parts.map(r=>r.top),shown($('myTracks')),shown($('dock'))?.top);
+    el.style.setProperty('--dock-bottom',window.CardPick.dockBottom(top,innerHeight,10)+'px');
+    // Cards deal in with an animation; measure again once they land.
+    const moving=($('hand').getAnimations?.({subtree:true})||[]).filter(a=>a.effect?.getComputedTiming().endTime!==Infinity);
+    if (moving.length && !el._settling) {
+      el._settling=true;
+      Promise.allSettled(moving.map(a=>a.finished)).then(()=>{ el._settling=false; requestAnimationFrame(()=>placeDocks()); });
+    }
+  }
+  function placeDocks() {
+    if ($('eventBox').open && $('eventBox').classList.contains('dock')) placeDock($('eventBox'));
+    if ($('modal').classList.contains('dock') && !$('modal').classList.contains('hidden')) placeDock($('modal'));
   }
   function openPopup(dialog) {
     if (dialog.classList.contains('dock')) { placeDock(dialog); dialog.show(); }
     else dialog.showModal();
   }
-  addEventListener('resize',()=>{
-    if ($('eventBox').open && $('eventBox').classList.contains('dock')) placeDock($('eventBox'));
-    if ($('modal').classList.contains('dock') && !$('modal').classList.contains('hidden')) placeDock($('modal'));
-  });
+  addEventListener('resize',placeDocks);
   document.addEventListener('click', e=>{
     const trigger=e.target.closest('[data-popup]');
     if (trigger && !trigger.disabled) {
@@ -1339,7 +1349,7 @@
       reportError('table',e);
       // Whatever failed, still offer this seat its moves.
       previousView=V;
-      guard('actions',renderActions); guard('hand',renderHand); guard('build',renderBuild);
+      guard('actions',renderActions); guard('hand',renderHand); guard('build',renderBuild); placeDocks();
     }
   }
   function renderTable() {
@@ -1433,7 +1443,7 @@
     guard('awards',renderAwards);
     guard('progress plays',showPlays);
     // The controls first: if anything below fails, the player can still act.
-    guard('actions',renderActions); guard('hand',renderHand); guard('build',renderBuild);
+    guard('actions',renderActions); guard('hand',renderHand); guard('build',renderBuild); placeDocks();
     guard('cards',renderDev); guard('trade',renderTrade); guard('log',renderLog);
     if(V.ck) guard('council',renderCouncil);
     {

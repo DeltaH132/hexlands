@@ -19,7 +19,15 @@
     if (!(handTop > 0) || handTop > viewportHeight) return gap;
     return Math.round(viewportHeight - handTop + gap);
   }
-  const api = { isCardPick, heading, dockBottom, CARDS };
+  // Top edge (px from the viewport top) a docked sheet must stay above: the highest card or badge,
+  // raised to the castle strip when that strip sits directly over the fan (phone portrait), or the
+  // dock's top when there is no hand. strip and the result are viewport coordinates.
+  function anchorTop(partTops, strip, dockTop) {
+    let top = partTops.length ? Math.min(...partTops) : dockTop;
+    if (strip && top != null && strip.top < top && strip.bottom >= top - 24) top = strip.top;
+    return top;
+  }
+  const api = { isCardPick, heading, dockBottom, anchorTop, CARDS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CardPick = api;
 })(this);

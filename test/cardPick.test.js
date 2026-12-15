@@ -48,3 +48,16 @@ test('the docked pick is loaded and wired, with no backdrop',()=>{
   const css=fs.readFileSync(path.join(__dirname,'../public/pick.css'),'utf8');
   assert.match(css,/#modal\.dock\{[^}]*background:none/);
 });
+test('the sheet clears the highest card, the hand badge and a castle strip right above the fan',()=>{
+  assert.equal(CP.anchorTop([640,612,655],null,800),612,'the highest card or badge wins');
+  assert.equal(CP.anchorTop([640],{top:560,bottom:630},800),560,'strip over the fan raises it');
+  assert.equal(CP.anchorTop([640],{top:100,bottom:300},800),640,'a strip far above (desktop panel) is ignored');
+  assert.equal(CP.anchorTop([],null,790),790,'no hand: sit above the dock');
+  assert.equal(CP.dockBottom(560,844,10),294);
+});
+test('the client measures the real card positions, not the #hand box',()=>{
+  const client=fs.readFileSync(path.join(__dirname,'../public/client.js'),'utf8');
+  assert.match(client,/querySelectorAll\('\.card'\)/);
+  assert.match(client,/CardPick\.anchorTop\(/);
+  assert.doesNotMatch(client,/dockBottom\(ref\.getBoundingClientRect\(\)\.top/);
+});
