@@ -771,6 +771,15 @@
     return s.current;
   }
 
+  // True when rolling is the only thing player p can do: their turn, before the
+  // roll, with no playable card or other choice first.
+  function rollOnly(s, p) {
+    if (s.phase !== 'main' || s.current !== p || s.rolled || s.pending || s.trade) return false;
+    if (s.ck) return !cities.options(s, p).length;
+    const pl = s.players[p];
+    return s.devPlayed || !pl.dev.some((c) => c === 'roadBuilding' ? canRoute(s, p) : ['knight', 'yearOfPlenty', 'monopoly'].includes(c));
+  }
+
   // What player p is allowed to see.
   function view(s, p) {
     const v = JSON.parse(JSON.stringify(s));
@@ -789,6 +798,7 @@
     v.events = s.log.filter((e) => !e.only || e.only.includes(p)).slice(-100);
     v.log=v.events.map(e=>e.msg);
     v.me = p;
+    v.rollOnly = rollOnly(s, p);
     return v;
   }
 
@@ -797,7 +807,7 @@
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
-    createGame, act, view, actor, maps, legalShips, movable,
+    createGame, act, view, actor, rollOnly, maps, legalShips, movable,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

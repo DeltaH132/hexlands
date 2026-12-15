@@ -58,6 +58,19 @@
 #throw .die{width:clamp(54px,10vmin,96px);height:auto;aspect-ratio:1;padding:clamp(8px,1.5vmin,14px);gap:4px;border-radius:20%;box-shadow:0 5px #d7c79e,0 14px 18px #04273188;background:var(--paper)}
 #throw .die:nth-child(2){background:#ffdf96;border-color:#ffdc89;box-shadow:0 5px #cd9041,0 14px 18px #04273188}
 #throw strong{position:absolute;top:calc(50% + 68px);background:#073e47;color:white;border-radius:20px;padding:9px 20px;opacity:0}
+/* Roll prompt: the only move, centred over the board until it is tapped. */
+#rollPrompt{position:absolute;top:var(--head);bottom:var(--foot);left:0;right:0;display:grid;place-items:center;pointer-events:none;z-index:6}
+#rollPrompt[hidden]{display:none}
+#game #rollPrompt button{pointer-events:auto;display:flex;align-items:center;gap:.55em;font:700 clamp(22px,min(4.2vw,6dvh),38px)/1 Georgia,serif;
+  padding:.6em 1.15em;min-height:0;border-radius:24px;border:3px solid #fff0bc;color:#422e12;background:linear-gradient(#ffe6a4,#ffc354);
+  box-shadow:0 6px #b47a2d,0 0 0 9px #fff4d633,0 18px 36px #04273199;animation:rollCall 1.6s 1s ease-in-out infinite}
+#game #rollPrompt button:focus-visible{outline:4px solid #fff;outline-offset:5px}
+#game #rollPrompt button:active{translate:0 4px;box-shadow:0 2px #b47a2d,0 0 0 9px #fff4d633,0 10px 20px #04273199}
+#rollPrompt .pips{display:flex;gap:.18em}
+#rollPrompt .pips i{width:1.05em;aspect-ratio:1;border-radius:22%;background:radial-gradient(circle,#28434a 0 .09em,transparent .1em) 50%/100% 100% no-repeat,#fffaf0;box-shadow:0 .08em #d7c79e;rotate:-12deg}
+#rollPrompt .pips i+i{rotate:9deg;background:radial-gradient(circle at 28% 28%,#28434a 0 .09em,transparent .1em),radial-gradient(circle,#28434a 0 .09em,transparent .1em),radial-gradient(circle at 72% 72%,#28434a 0 .09em,transparent .1em),#ffdf96;box-shadow:0 .08em #cd9041}
+@keyframes rollCall{50%{scale:1.05}}
+@media(prefers-reduced-motion:reduce){#game #rollPrompt button{animation:none}}
 #buildBox{display:grid;gap:9px}
 #buildBox button{display:grid;grid-template-columns:1fr auto;gap:6px;font-size:16px;text-align:left;align-items:center}
 #buildBox small{font:13px Arial;color:var(--muted);grid-column:1/-1}

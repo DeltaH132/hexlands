@@ -622,7 +622,7 @@
     else if (build) h=action('cancelBuild','Cancel placement','');
     else if (V.phase==='main' && myTurn() && !V.trade) {
       const pd=V.pending;
-      if (!pd) h=V.rolled?action('endTurn','End turn'):action('roll','⚄  Roll dice');
+      if (!pd) h=V.rolled?action('endTurn','End turn'):soloRoll()?'':action('roll','⚄  Roll dice');
       else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
       else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">Steal from ${esc(V.players[c].name)}</button>`).join('');
     }
@@ -638,7 +638,38 @@
       crest('knight')+`<span class="cardLabel">Cards</span> ${myPl().devCount}<span class="troops">♞ ${myPl().knights}</span>`;
     $('devBtn').setAttribute('aria-label',V.ck?'Progress cards, '+myPl().devCount:'Development cards, '+myPl().devCount+' · Army, '+myPl().knights);
     if ($('devBtn').hidden) $('cards').close();
+    renderRollPrompt();
   }
+
+  // When rolling is the only move, the roll button moves to the middle of the table.
+  const rollPrompt=document.createElement('div');
+  rollPrompt.id='rollPrompt'; rollPrompt.hidden=true;
+  rollPrompt.innerHTML='<button class="primary" data-a="roll"><span class="pips" aria-hidden="true"><i></i><i></i></span>Roll dice</button>';
+  $('game').append(rollPrompt);
+  let rollAsked=null;
+  const soloRoll=()=>!!(V.rollOnly && V.phase==='main' && myTurn() && !build && !V.trade && !V.pending);
+  function renderRollPrompt() {
+    const show=soloRoll() && rollAsked!==V.seq && !rolling && $('pass').classList.contains('hidden');
+    if (show===!rollPrompt.hidden) return;
+    rollPrompt.hidden=!show;
+    if (!show) return;
+    const button=rollPrompt.firstChild;
+    if (!document.activeElement || document.activeElement===document.body || $('game').contains(document.activeElement))
+      button.focus({preventScroll:true});
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // Enter from the dock, where the roll button normally sits.
+    const from=$('dock').getBoundingClientRect(), to=button.getBoundingClientRect();
+    const dx=from.right-to.width*.25-(to.left+to.width/2), dy=from.top+from.height/2-(to.top+to.height/2);
+    button.animate([{transform:`translate(${dx}px,${dy}px) scale(.35)`,opacity:0},{opacity:1,offset:.35},{transform:'none',opacity:1}],
+      {duration:560,easing:'cubic-bezier(.2,.9,.3,1.15)'});
+  }
+  rollPrompt.addEventListener('click',()=>{
+    // Hide straight away; bring it back if the roll is refused.
+    const seq=rollAsked=V.seq;
+    rollPrompt.hidden=true;
+    setTimeout(()=>{ if (rollAsked===seq && V.seq===seq) { rollAsked=null; renderActions(); } },2500);
+  });
+  $('passBtn').addEventListener('click',()=>{ if (V) renderRollPrompt(); });
 
   function renderHand() {
     const pl=myPl();
@@ -995,6 +1026,7 @@
     const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
     if (newThrow) {
       rolling=true;
+      rollPrompt.hidden=true;
       closePopups();
       $('game').inert=true;
       $('pass').classList.add('hidden');

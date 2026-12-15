@@ -382,6 +382,6 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
     });
   }
-  return {init,product,discount,bonus,choose,decorate,roll};
+  return {init,product,discount,bonus,choose,decorate,roll,options};
 }
 if(typeof module==='object' && module.exports) module.exports=createCities;
