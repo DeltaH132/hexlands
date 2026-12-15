@@ -78,7 +78,7 @@
   if (params.get('room')) $('codeInput').value = params.get('room').toUpperCase();
 
   // Expansion controls. The server gives this seat a list of legal actions.
-  let selection=null;
+  let selection=null, swapManual=null;
   const cityMode=()=>$('edition').value==='cities';
   const cityHelp=`<li>First to <b>13 points</b> on your turn wins. Start with a settlement, then a city. Each gets one road. Take one basic resource per tile around your starting city.</li>
     <li>Roll the event die first. Ships advance toward a raid. A colored gate draws a matching progress card if your track covers the red die.</li>
@@ -113,7 +113,7 @@
   const cardText={
     Alchemy:'Set both production dice before rolling. The event stays random.',
     Crane:'Save one commodity on an improvement.',Engineering:'Fortify a city for free.',
-    Invention:'Swap two numbers from 3–5 or 9–11.',Irrigation:'Collect two wheat for each bordering field.',
+    Invention:'Swap two number tokens from 3–5 or 9–11 (never 2, 6, 8 or 12). Tap the first, then the second, then confirm.',Irrigation:'Collect two wheat for each bordering field.',
     Medicine:'Upgrade a settlement for two ore and one wheat.',Mining:'Collect two ore per bordering mountain.',
     'Road Building':'Build up to two roads for free.',Smithing:'Promote up to two different knights for free.',
     'Commercial Harbor':'Offer a resource in exchange for a commodity if available.',
@@ -414,6 +414,8 @@
   function placeOrder(target) {
     const valid=selection.options.filter(c=>[].concat(c.target)[0]===target);
     if(!valid.length) return;
+    // Invention: preview the swap on the board and wait for Confirm.
+    if(selection.swap) { selection.swap.second=target; render(); return; }
     if(Array.isArray(valid[0].target)) {
       selection.options=valid.map(c=>({...c,target:c.target[1]}));
       selection.label='Choose destination';
@@ -559,7 +561,7 @@
     } else $('eventBox').close();
     if(!V.pending) $('eventBox').dataset.shown='';
     if(selection) {
-      $('actions').innerHTML='<button data-a="cancelBuild">Cancel</button>';
+      $('actions').innerHTML=selection.swap?.second!=null?'<button data-a="cancelBuild">Choose again</button><button class="primary" data-a="swapConfirm">Confirm swap</button>':'<button data-a="cancelBuild">Cancel</button>';
       $('tradeBox').replaceChildren();
       $('buildBtn').hidden=$('devBtn').hidden=true;
     }
@@ -668,7 +670,7 @@
     window.GateCards?.reset();
     window.ProgressPlays?.reset();
     closeKnight();
-    returningWard=null; selection=null; document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
+    returningWard=null; selection=null; window.SwapAnim?.dismiss(); document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
@@ -890,9 +892,12 @@
     const rb = B.hexes[V.robber];
     if(!V.ck || V.ck.raids) h += `<g data-piece="bandit${V.robber}" filter="url(#sh)"><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g>`;
     // hex targets
-    const picking=T.kind==='moveRobber';
+    const swapPick=!!(selection?.swap||window.SwapAnim?.isFirstPick(selection));
+    const picking=T.kind==='moveRobber'||swapPick;
     $('game').classList.toggle('banditPick',picking);
+    $('game').classList.toggle('swapPick',swapPick);
     if(picking) B.hexes.forEach((hx,i)=>{
+      if(swapPick&&(i===selection.swap?.first||hx.res==='sea'))return;
       if(!T.h.includes(i))h+=`<polygon points="${hexPoints(hx.x,hx.y,1)}" fill="#001d32" opacity=".62" pointer-events="none"/>`;
     });
     T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target ${picking?'destination':'glow'}" data-h="${i}" points="${hexPoints(hx.x, hx.y, .95)}"/>`; });
@@ -920,6 +925,7 @@
       h += `<path data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".035" stroke-linejoin="round" filter="url(#sh)"/>`;
     }
     if(V.ck) h+=pieces();
+    if(swapPick) h+=window.SwapAnim.boardMarkup(V,selection);
     // vertex targets
     T.v.forEach((v) => {
       const vx = B.vertices[v];
@@ -959,7 +965,7 @@
   function statusText() {
     if (V.phase === 'over') return [`🏆 ${V.players[V.winner].name} wins!`, V.winner === me];
     const cur = V.players[V.current].name, mine = myTurn();
-    if(selection) return [selection.metro?selection.label:selection.label+' · choose a highlighted spot',true];
+    if(selection) return [window.SwapAnim?.status(V,selection)||(selection.metro?selection.label:selection.label+' · choose a highlighted spot'),true];
     if(V.pending?.type==='choice') return V.pending.player===me?[V.pending.title,true]:[V.players[V.pending.player].name+' is resolving an event',false];
     if(V.ck && V.phase==='setup' && V.setup.step>=V.players.length && V.setup.need==='settlement')
       return mine?['Place your starting city',true]:[cur+' is placing a city',false];
@@ -1513,6 +1519,7 @@
     const prev=previousView;
     if (!prev || V.seq<prev.seq) {
       window.GateCards?.reset();
+      window.SwapAnim?.dismiss();
       rollAsked=null;
     } else if (prev.me!==me || prev.turnNo!==V.turnNo) window.GateCards?.dismiss();
     if(!prev||prev.seq!==V.seq){
@@ -1521,6 +1528,10 @@
     }
     RES=V.ck?E.ALL:E.RES;
     if(!V.ck || selection?.seq!==V.seq) selection=null;
+    // Invention's second pick goes straight to the board with the first pick shown.
+    const invention=!selection && swapManual!==V.seq && window.SwapAnim?.pickState(V,me);
+    if(invention) selection={seq:V.seq,kind:'h',label:'Swap numbers',swap:{first:invention.first,second:null},
+      options:V.ck.choices.filter(c=>c.kind==='h'&&c.label==='Swap numbers')};
     $('game').classList.toggle('party',V.players.length>2);
     $('game').classList.toggle('expanded',!!V.ck);
     document.body.classList.toggle('expansion',!!V.ck);
@@ -1571,7 +1582,9 @@
       } catch (e) { reportError('dice',e); guard('dice',finish); }
       return;
     }
-    if (prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
+    let swapped=null;
+    guard('swap',()=>{ swapped=window.SwapAnim?.detect(prev,V); });
+    if (!swapped && prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
         V.phase!=='over' && prev.me===me && V.log.at(-1)!==prev.log.at(-1)) {
       if(!V.events.at(-1)?.play) guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
     }
@@ -1590,6 +1603,18 @@
     if (build && (!canBuildNow() || V.trade)) build = null;
     $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
     guard('board',drawBoard);
+    if(swapped) {
+      // After the shared progress-card reveal, so the card is explained before the tokens move.
+      const snapshot=V, [h]=swapped.hexes;
+      const run=()=>guard('swap animation',()=>{
+        if(V?.ck && V.board.hexes[h]?.num===snapshot.board.hexes[h].num) window.SwapAnim.play(V,swapped,{board:$('board'),game:$('game')});
+        else window.SwapAnim.dismiss();
+      });
+      if(window.ProgressPlays) {
+        guard('swap hold',()=>window.SwapAnim.hold(V,swapped,$('board')));
+        window.ProgressPlays.afterReveal(run);
+      } else run();
+    }
     let st='';
     guard('status',()=>{
       const [text, mine] = statusText(); st=text;
@@ -1646,7 +1671,17 @@
       case 'endTurn': build = null; send({ type: 'endTurn' }); break;
       case 'endRoadBuilding': send({ type: 'endRoadBuilding' }); break;
       case 'steal': send({ type: 'steal', target: +b.dataset.t }); break;
-      case 'cancelBuild': origin=null; selection=null; build=null; render(); break;
+      case 'cancelBuild':
+        // Backing out of an Invention preview keeps the first pick; cancelling it falls back to the event dialog.
+        if(selection?.swap?.second!=null) { selection.swap.second=null; render(); break; }
+        if(selection?.swap) swapManual=V.seq;
+        origin=null; selection=null; build=null; render(); break;
+      case 'swapConfirm': {
+        const pick=selection?.swap&&selection.options.find(c=>c.target===selection.swap.second);
+        selection=null;
+        if(pick) send({type:'cities',id:pick.id,seq:V.seq}); else render();
+        break;
+      }
       case 'build': {
         $('workshop').close();
         origin=null;const k = b.dataset.k;

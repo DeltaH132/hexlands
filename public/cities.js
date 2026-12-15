@@ -456,7 +456,14 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
             {...site,removed:!unit,peer:p});
         case 'Intrigue': return say(who(p)+' relocated a knight',{...site,start:order.v,peer:p});
         case 'Smithing': return label==='Done'?say('Finished smithing'):say('Promoted another knight to rank '+unit.rank,site);
-        case 'Invention': return say('Swapped '+s.board.hexes[t].num+' and '+s.board.hexes[order.h].num,site);
+        case 'Invention': {
+          // Self-explaining, and tokenSwap lets every table animate the two tokens trading places.
+          const A=s.board.hexes[order.h],B=s.board.hexes[t],nums=[B.num,A.num];
+          const res=x=>x.res[0].toUpperCase()+x.res.slice(1);
+          return say(`Swapped ${nums[0]} (${res(A)}) and ${nums[1]} (${res(B)}) · `+(A.res===B.res?
+            `the two ${res(A)} tiles now produce on ${A.num} and ${B.num}`:`${res(A)} now produces on ${A.num}, ${res(B)} on ${B.num}`),
+            {...site,tokenSwap:{p,hexes:[order.h,t],nums}});
+        }
       }
       return;
     }
