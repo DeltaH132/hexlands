@@ -96,6 +96,8 @@
   function leave() {
     if (ws) { ws.onclose = null; ws.close(); ws = null; }
     clearTimeout(reconnectTimer);
+    closePopups(); previousView=null; chat=[]; lastMessage=null;
+    $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
     mode = null; V = null; localState = null; build = null;
@@ -173,6 +175,7 @@
       market.close();
       $('passTitle').textContent = 'Pass to ' + localState.players[a].name;
       $('game').inert=true;
+      $('toast').classList.add('hidden');
       $('pass').classList.remove('hidden');
       $('passBtn').focus();
     }
@@ -319,11 +322,10 @@
     if (el.dataset.v !== undefined) send({ type: kind, v: +el.dataset.v });
     else if (el.dataset.e !== undefined) send({ type: kind, e: +el.dataset.e });
     else if (el.dataset.h !== undefined) send({ type: kind, h: +el.dataset.h });
-    if (kind === 'buildSettlement' || kind === 'buildCity') build = null;
-    if (kind === 'buildRoad' && !(V.pending && V.pending.type === 'roadBuilding')) build = null;
+
   });
 
-  // ---------- panel rendering ----------
+  // ---------- table rendering ----------
   function statusText() {
     if (V.phase === 'over') return [`🏆 ${V.players[V.winner].name} wins!`, V.winner === me];
     const cur = V.players[V.current].name, mine = myTurn();
@@ -360,50 +362,84 @@
     }).join('');
   }
 
+  const popups = ['journal','workshop','cards','tableMenu'].map($);
+  function closePopups() { popups.forEach(dialog=>dialog.close()); }
+  document.addEventListener('click', e=>{
+    const trigger=e.target.closest('[data-popup]');
+    if (trigger && !trigger.disabled) {
+      const dialog=$(trigger.dataset.popup);
+      dialog.showModal();
+      if (dialog===$('journal')) {
+        $('historyBtn').classList.remove('unread');
+        $('log').scrollTop=$('log').scrollHeight;
+      }
+    }
+    if (e.target.closest('[data-close]')) e.target.closest('dialog').close();
+    if (popups.includes(e.target)) {
+      const {left,right,top,bottom}=e.target.getBoundingClientRect();
+      if (e.clientX<left || e.clientX>right || e.clientY<top || e.clientY>bottom) e.target.close();
+    }
+  });
+
   function renderActions() {
-    let h = '<div class="row">';
-    if (V.dice) {
-      const sev = V.dice[0] + V.dice[1] === 7 ? ' seven' : '';
-      const dots = [[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
-      h += `<div class="dice">${V.dice.map(n=>`<div class="die${sev}" role="img" aria-label="Rolled ${n}">${dots[n].map(i=>`<i style="grid-area:${Math.ceil(i/3)}/${(i-1)%3+1}"></i>`).join('')}</div>`).join('')}<b>= ${V.dice[0]+V.dice[1]}</b></div>`;
+    $('result').innerHTML = V.rolled && V.dice ?
+      V.dice.map(TableDice.face).join('')+`<b>${V.dice[0]+V.dice[1]}</b>` : '';
+    const action=(a,label,cls='primary')=>`<button class="${cls}" data-a="${a}">${label}</button>`;
+    let h='';
+    if (V.phase==='over') h=mode==='online'?action('rematch','Rematch'):action('newLocal','New game');
+    else if (build) h=action('cancelBuild','Cancel placement','');
+    else if (V.phase==='main' && myTurn() && !V.trade) {
+      const pd=V.pending;
+      if (!pd) h=V.rolled?action('endTurn','End turn'):action('roll','Roll dice');
+      else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
+      else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">Steal from ${esc(V.players[c].name)}</button>`).join('');
     }
-    h += '<div class="grow"></div>';
-    if (V.phase === 'over') {
-      h += mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>';
-    } else if (V.phase === 'main' && myTurn()) {
-      const pd = V.pending;
-      if (!V.rolled) h += `<button class="primary" data-a="roll" ${pd ? 'disabled' : ''}>Roll dice</button>`;
-      else h += `<button class="primary" data-a="endTurn" ${pd || V.trade ? 'disabled' : ''}>End turn</button>`;
-      if (pd && pd.type === 'roadBuilding') h += '<button data-a="endRoadBuilding">Done</button>';
-    }
-    h += '</div>';
-    if (V.pending && V.pending.type === 'steal' && myTurn()) {
-      h += '<div class="row" style="margin-top:8px">' + V.pending.cands.map((c) => `<button data-a="steal" data-t="${c}">Steal from ${esc(V.players[c].name)}</button>`).join('') + '</div>';
-    }
-    $('actions').innerHTML = h;
+    $('actions').innerHTML=h;
+    $('devBtn').hidden = !myPl().devCount || !!build || !!V.trade || V.phase!=='main' || !!V.pending;
+    $('devBtn').textContent = 'Cards · '+myPl().devCount;
+    if ($('devBtn').hidden) $('cards').close();
   }
 
   function renderHand() {
-    const pl = myPl();
-    if (!pl.res) { $('hand').innerHTML = ''; return; }
-    $('hand').innerHTML = `<div class="section"><h4>Your cards</h4><div class="hand">${RES.map((r) => `<div class="card ${pl.res[r] ? '' : 'zero'}"><div class="em">${icon(r)}</div><div class="n">${pl.res[r]}</div><div class="lbl">${r}</div></div>`).join('')}</div></div>`;
+    const pl=myPl();
+    if (!pl.res) { $('hand').replaceChildren(); return; }
+    // Keep each stack mounted across chat messages and other unrelated updates.
+    if (!$('hand').childElementCount) {
+      $('hand').innerHTML=RES.map((r,i)=>`<div class="card ${r}" style="--angle:${(i-2)*8}deg;--drop:${(i-2)**2};--delay:${i*50}ms">
+        <div class="n"></div>${icon(r)}<div class="lbl">${r}</div></div>`).join('');
+    }
+    [...$('hand').children].forEach((card,i)=>{
+      const count=pl.res[RES[i]], number=card.querySelector('.n');
+      card.classList.toggle('zero',!count);
+      card.classList.toggle('stack',count>1);
+      if (number.textContent!==String(count)) {
+        number.textContent=count;
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          number.animate([{scale:1},{scale:1.45,background:'#ffdc82',color:'#133e45'},{scale:1}],{duration:480});
+      }
+    });
   }
 
   function renderBuild() {
-    const pl = myPl();
-    if (!pl.res || V.phase !== 'main') { $('buildBox').innerHTML = ''; return; }
-    const ok = canBuildNow() && !V.trade;
-    const btn = (k, label, cost, extra) => {
-      const afford = E.hasRes(pl.res, cost);
-      const dis = !ok || !afford || extra === false;
-      return `<button data-a="build" data-k="${k}" class="${build === k ? 'on' : ''}" ${dis ? 'disabled' : ''}>${label}<span class="cost">${costStr(cost)}</span></button>`;
-    };
-    $('buildBox').innerHTML = `<div class="section"><h4>Build</h4><div class="builds">
-      ${btn('road', `Road <small>(${pl.pieces.road} left)</small>`, E.COST.road, pl.pieces.road > 0)}
-      ${btn('settlement', `Settlement <small>(${pl.pieces.settlement})</small>`, E.COST.settlement, pl.pieces.settlement > 0)}
-      ${btn('city', `City <small>(${pl.pieces.city})</small>`, E.COST.city, pl.pieces.city > 0)}
-      ${btn('dev', `Dev card <small>(${V.devDeck})</small>`, E.COST.dev, V.devDeck > 0)}
-    </div></div>`;
+    const pl=myPl();
+    const available=V.phase==='main' && myTurn() && !V.trade && !V.pending && !build;
+    $('buildBtn').hidden=!available;
+    if (!available) { $('workshop').close(); $('buildBox').replaceChildren(); return; }
+    $('builder').textContent=pl.name+' · '+(V.rolled?'Choose what to build':'Roll first to start building');
+    const choices=[
+      ['road','Road',pl.pieces.road,E.legalRoads(V,me).length],
+      ['settlement','Settlement',pl.pieces.settlement,E.legalSettlements(V,me,false).length],
+      ['city','City',pl.pieces.city,E.legalCities(V,me).length],
+      ['dev','Development card',V.devDeck,true]
+    ];
+    $('buildBox').innerHTML=choices.map(([k,label,left,legal])=>{
+      const cost=E.COST[k];
+      const missing=RES.filter(r=>cost[r]>pl.res[r]).map(r=>(cost[r]-pl.res[r])+' '+r);
+      const reason=!left?'Sold out':!legal?'No legal location':missing.length?'Need '+missing.join(', '):!V.rolled?'After rolling':k==='dev'?'Draw card':'Choose location';
+      const ready=left && legal && !missing.length && V.rolled;
+      return `<button data-a="build" data-k="${k}" ${ready?'':'disabled'}>
+        <span>${label} <small>· ${left} left</small></span><span class="cost">${costStr(cost)}</span><small>${reason}</small></button>`;
+    }).join('');
   }
 
   function renderDev() {
@@ -465,8 +501,8 @@
       toast(V.log.at(-1));
       submitting = false;
     }
-    $('tradeBox').innerHTML = V.trade || canBuildNow()
-      ? `<button class="exchange" data-a="market">⇄ &nbsp; ${V.trade ? 'View offer' : 'Trade resources'}</button>` : '';
+    $('tradeBox').innerHTML = V.trade || (canBuildNow() && !build)
+      ? `<button class="exchange" data-a="market">${V.trade ? 'View offer' : 'Trade'}</button>` : '';
     if (V.trade && changed) { build=null; openMarket(); }
     else if (market.open) {
       if (!V.trade && !canBuildNow()) market.close();
@@ -575,20 +611,58 @@
   }
 
   // ---------- master render ----------
+  // Compare successive public views, so chat and reconnects don't replay a throw.
+  let previousView=null, rolling=false, lastMessage=null;
   function render() {
-    if (!V) return;
+    if (!V || rolling) return;
+    const prev=previousView;
+    const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
+    if (newThrow) {
+      rolling=true;
+      closePopups();
+      $('game').inert=true;
+      $('pass').classList.add('hidden');
+      $('toast').classList.add('hidden');
+      $('status').textContent='Rolling…';
+      const snapshot=V;
+      TableDice.roll($('throw'),V.dice).catch(console.error).finally(()=>{
+        rolling=false;
+        previousView=snapshot;
+        const pass=mode==='local' && prev.me!==me;
+        $('game').inert=pass;
+        if (pass) { $('pass').classList.remove('hidden'); $('passBtn').focus(); }
+        if (V.seq===snapshot.seq && !pass) {
+          const start=snapshot.log.lastIndexOf(snapshot.players[snapshot.current].name+' rolled '+(snapshot.dice[0]+snapshot.dice[1])+'.');
+          const gains=snapshot.log.slice(start+1).join(' ');
+          if (start>=0 && gains && !snapshot.pending) toast(gains);
+        }
+        render();
+      });
+      return;
+    }
+    if (prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
+        V.phase!=='over' && prev.me===me && V.log.at(-1)!==prev.log.at(-1)) {
+      toast(V.log.at(-1));
+    }
+    const message=chat.at(-1);
+    if (mode==='online' && prev && message?.from && message.seat!==me &&
+        lastMessage!==JSON.stringify(message) && !$('journal').open) {
+      $('historyBtn').classList.add('unread');
+      toast(message.from+' · '+message.msg);
+    }
+    lastMessage=JSON.stringify(message);
+    if (!prev || prev.me!==me || prev.phase!==V.phase) $('hand').replaceChildren();
+    if ((!prev?.trade && V.trade) || (!prev?.pending && V.pending) || (prev?.phase!==V.phase && V.phase==='over') || prev?.me!==me) closePopups();
+    previousView=V;
     if (build && (!canBuildNow() || V.trade)) build = null;
-    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of 4' : 'Turn '+V.turnNo+' · First to 10';
-    const oldHand = [...document.querySelectorAll('.card .n')].map(el=>el.textContent);
-    const roll = V.dice && V.turnNo+'-'+V.dice.join('');
+    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of 4' : 'Turn '+V.turnNo+' · '+V.players[V.current].name;
     drawBoard();
     const [st, mine] = statusText();
     $('status').textContent = st;
     $('status').classList.toggle('mine', !!mine);
-    renderPlayers(); renderActions(); renderHand(); renderBuild(); renderDev(); renderTrade(); renderLog();
-    if (roll && render.roll !== roll) $('actions').querySelectorAll('.die').forEach(el=>el.classList.add('toss'));
-    render.roll = roll;
-    document.querySelectorAll('.card .n').forEach((el,i)=>{ if(oldHand[i]!==el.textContent) el.parentNode.classList.add('gain'); });
+    renderPlayers();
+    $('scores').innerHTML=$('players').innerHTML;
+    renderActions(); renderHand(); renderBuild(); renderDev(); renderTrade(); renderLog();
     if ($('status').dataset.last !== st) {
       $('status').dataset.last=st;
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('status').animate([{opacity:.4,transform:'translateY(4px)'},{}],{duration:240});
@@ -613,7 +687,9 @@
       case 'endTurn': build = null; send({ type: 'endTurn' }); break;
       case 'endRoadBuilding': send({ type: 'endRoadBuilding' }); break;
       case 'steal': send({ type: 'steal', target: +b.dataset.t }); break;
+      case 'cancelBuild': build=null; render(); break;
       case 'build': {
+        $('workshop').close();
         const k = b.dataset.k;
         if (k === 'dev') { send({ type: 'buyDev' }); break; }
         build = build === k ? null : k;
@@ -621,6 +697,7 @@
         break;
       }
       case 'playDev': {
+        $('cards').close();
         const c = b.dataset.c;
         if (c === 'yearOfPlenty') pickResources('Bountiful Harvest: take 2 resources', 2, (p) => send({ type: 'playDev', card: c, r1: p[0], r2: p[1] }));
         else if (c === 'monopoly') pickResources('Market Corner: take every card of…', 1, (p) => send({ type: 'playDev', card: c, r: p[0] }));
@@ -689,6 +766,6 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (build) { build = null; render(); } }
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (build) { build = null; render(); } }
   });
 })();
