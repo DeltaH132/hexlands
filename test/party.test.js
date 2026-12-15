@@ -97,3 +97,18 @@ test('production reports actual source tiles for each card',()=>{
     assert.ok(actual.every(x=>s.board.hexes[x.h].res===r));
   }
 });
+test('a seven offers the roller a choice between all adjacent rivals',()=>{
+  const s=table(4), h=s.board.hexes.findIndex(tile=>tile.res!=='desert');
+  s.buildings={};
+  for(let i=1;i<=3;i++){
+    s.buildings[s.board.hexes[h].verts[(i-1)*2]]={owner:i,type:'settlement'};
+    s.players[i].res={...E.emptyRes(),wood:1};
+  }
+  s.stack=[[3,4]];
+  play(s,{type:'roll'});
+  play(s,{type:'moveRobber',h});
+  assert.deepEqual(s.pending.cands,[1,2,3]);
+  play(s,{type:'steal',target:3});
+  assert.equal(s.players[3].res.wood,0);
+  assert.equal(s.pending,null);
+});
