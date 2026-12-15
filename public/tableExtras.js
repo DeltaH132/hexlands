@@ -64,13 +64,21 @@ window.TableExtras=(()=>{
     parent.append(el);setTimeout(()=>el.remove(),2450);
   }
   function stats(view){
-    const {totals,rolls,resets,draws,lastReset}=view.stats;
-    const stack=view.stackLeft!=null, peak=Math.max(1,...totals);
-    const html=`<h3>Dice rolls <b>${rolls}</b></h3>
-      <div class="histogram">${totals.map((n,i)=>`<div title="${rolls?Math.round(n*100/rolls):0}%"><b>${i+2}</b><span><i style="width:${100*n/peak}%"></i></span>${n}</div>`).join('')}</div>
+    const st=view.stats, {totals,rolls,resets,draws,lastReset}=st;
+    // Older servers send raw counts only; derive the rest the same way the engine does.
+    const ways=st.ways||[1,2,3,4,5,6,5,4,3,2,1];
+    const expected=st.expected||ways.map(w=>Math.round(rolls*w/36*10)/10);
+    const pick=x=>totals.map((c,i)=>c===x?i+2:0).filter(Boolean);
+    const most=st.most||(rolls?pick(Math.max(...totals)):[]), least=st.least||(rolls?pick(Math.min(...totals)):[]);
+    const sevens=st.sevens??totals[5], since=st.sinceSeven===undefined?(sevens?null:rolls):st.sinceSeven;
+    const list=a=>a.length>3?a.slice(0,3).join(', ')+'…':a.join(', ');
+    const stack=view.stackLeft!=null, peak=Math.max(1,...totals,...expected);
+    const html=`<h3>Dice rolls <small class="legend"><em></em> expected</small><b>${rolls}</b></h3>
+      <div class="histogram" aria-label="Rolls per total, with the expected count for fair dice">${totals.map((n,i)=>`<div title="${i+2}: rolled ${n} · expected ${expected[i]} (${ways[i]}/36 = ${Math.round(ways[i]*1000/36)/10}%)"><b>${i+2}</b><span><i style="width:${100*n/peak}%"></i><em style="left:${100*expected[i]/peak}%"></em></span>${n}<small>${ways[i]}/36</small></div>`).join('')}</div>
+      <dl class="diceFacts"><div><dt>Most</dt><dd>${rolls?list(most)+' <small>×'+Math.max(...totals)+'</small>':'–'}</dd></div><div><dt>Least</dt><dd>${rolls?list(least)+' <small>×'+Math.min(...totals)+'</small>':'–'}</dd></div><div><dt>7s</dt><dd>${sevens} <small>of ~${expected[5]}</small></dd></div><div><dt>Since 7</dt><dd>${since==null?'?':since} <small>roll${since===1?'':'s'}</small></dd></div></dl>
       ${stack?`<div class="stackInfo"><b>Stack resets · ${resets}</b><progress value="${draws%18}" max="18"></progress>
         <span>${18-draws%18} draws to reset</span>
-        <small>${lastReset?'Last reset on roll '+lastReset+'<br>':''}All 36 pairs reshuffle after 18 draws.${view.ck?' Alchemy skips the stack.':''}</small></div>`:'<p>Random dice · No stack</p>'}`;
+        <small>${lastReset?'Last reset on roll '+lastReset+'. <br>':''}All 36 pairs reshuffle after 18 draws.${view.ck?' Alchemy skips the stack.':''}</small></div>`:'<p class="diceNote">Random rolls · each roll is independent; past rolls never change the odds.</p>'}`;
     if($('diceStats').dataset.key!==html){
       $('diceStats').dataset.key=html;$('diceStats').innerHTML=html;
     }
