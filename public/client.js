@@ -54,7 +54,7 @@
   let localState = null;
   let lastLocalActor = null;
   let ws = null, roomCode = null, roomPlayers = [], chat = [], reconnectTimer = null;
-  let seaShip=false,origin=null;
+  let seaShip=false,origin=null,lastRoute=null;
   let build = null;         // 'road' | 'settlement' | 'city'
   const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bankGive: 'wood', bankGet: 'brick', discard: E.emptyRes() };
 
@@ -868,11 +868,13 @@
     if (!V || V.phase === 'over' || !myTurn()) return t;
     if (V.phase === 'setup') {
       if (V.setup.need === 'settlement') { t.v = E.legalSettlements(V, me, true); t.kind = 'setupSettlement'; }
+      else if (V.sea && window.RoutePick) { t.route = window.RoutePick.options(V,me,E); t.e = t.route.edges; t.kind = 'setupRoad'; }
       else { t.e = seaShip?E.legalShips(V,me):E.legalRoads(V, me); t.kind = 'setupRoad'; }
       return t;
     }
     const pd = V.pending;
     if (pd && pd.type === 'robber') { t.h = V.board.hexes.map((_, i) => i).filter(i=>i!==V.robber&&i!==V.sea?.pirate&&(!pd.only||(V.board.hexes[i].res==='sea')===(pd.only==='pirate'))); t.kind = 'moveRobber'; return t; }
+    if (pd && pd.type === 'roadBuilding' && V.sea && window.RoutePick && !pd.piece) { t.route = window.RoutePick.options(V,me,E); t.e = t.route.edges; t.kind = 'buildRoad'; return t; }
     if (pd && pd.type === 'roadBuilding') { t.e = seaShip?E.legalShips(V,me):E.legalRoads(V,me); t.kind = 'buildRoad'; return t; }
     if (pd || V.trade || !V.rolled) return t;
     const pl = myPl();
@@ -980,7 +982,13 @@
     T.e.forEach((k) => {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
       const sx = a.x + (b.x - a.x) * .18, sy = a.y + (b.y - a.y) * .18, ex = b.x - (b.x - a.x) * .18, ey = b.y - (b.y - a.y) * .18;
-      h += `<line class="e-target" data-e="${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}"/>`;
+      if (T.route && T.route.isShip(k,seaShip)) {
+        // A ship target: a small hull in the player's colour on a white disc, upright.
+        const col=myPl().color, mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+        h += `<g class="e-target e-ship" data-e="${k}" data-ship="1" transform="translate(${mx} ${my})">
+          <line class="e-hit" x1="${(a.x-b.x)/2*.64}" y1="${(a.y-b.y)/2*.64}" x2="${(b.x-a.x)/2*.64}" y2="${(b.y-a.y)/2*.64}"/><circle class="e-halo" r=".2"/>
+          <path d="M-.15 .02H.15L.09 .11H-.09Z M-.01 .02V-.15L.1 .0Z" fill="${col}" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/></g>`;
+      } else h += `<line class="e-target${T.route?' e-road':''}" data-e="${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}"/>`;
     });
     // buildings
     for (const k in V.buildings) {
@@ -1018,6 +1026,7 @@
       });
     }
     svg.dataset.kind = T.kind || '';
+    lastRoute = T.route || null;
   }
 
   $('board').addEventListener('click', (ev) => {
@@ -1032,7 +1041,7 @@
       if(origin==null){origin=+el.dataset.e;render();return;}
       const from=origin;origin=build=null;send({type:kind,from,e:+el.dataset.e});return;
     }
-    const ship=seaShip||build==='ship';
+    const ship=lastRoute&&el.dataset.e!==undefined?lastRoute.isShip(+el.dataset.e,seaShip):seaShip||build==='ship';
     if (/^build/.test(kind)) build = null;
     if (el.dataset.v !== undefined) send({ type: kind, v: +el.dataset.v });
     else if (el.dataset.e !== undefined) send({ type: kind, ship, e: +el.dataset.e });
@@ -1041,6 +1050,11 @@
   });
 
   // ---------- table rendering ----------
+  // True when the free route in hand may be a road or a ship.
+  function routeChoice() {
+    return !!(V.sea&&!V.pending?.piece&&myTurn()&&(V.phase==='setup'&&V.setup.need==='road'||V.pending?.type==='roadBuilding')&&
+      myPl().pieces.ship&&E.legalShips(V,me).length&&myPl().pieces.road&&E.legalRoads(V,me).length);
+  }
   function statusText() {
     if (V.phase === 'over') return [`🏆 ${V.players[V.winner].name} wins!`, V.winner === me];
     const cur = V.players[V.current].name, mine = myTurn();
@@ -1050,14 +1064,14 @@
       return mine?['Place your starting city',true]:[cur+' is placing a city',false];
     if(V.pending?.type==='gold')return [V.pending.player===me?'Gold · choose a resource':'Waiting for gold choice',V.pending.player===me];
     if(build==='move')return [origin==null?'Pick an open ship':'Choose a new sea route',true];
-    if(V.sea&&V.phase==='setup'&&V.setup.need==='road')return [mine?'Place a '+(seaShip?'ship':'road'):cur+' is placing a route',mine];
+    if(V.sea&&V.phase==='setup'&&V.setup.need==='road')return [mine?(routeChoice()?'Place a road or a ship':'Place a road next to it'):cur+' is placing a route',mine];
     if (V.phase === 'setup') return mine ? [V.setup.need === 'settlement' ? 'Place a settlement on a glowing corner' : 'Place a road next to it', true] : [`${cur} is placing a ${V.setup.need}…`, false];
     const pd = V.pending;
     if (pd) {
       if (pd.type === 'discard') return pd.need[me] ? [`Discard ${pd.need[me]} cards`, true] : ['Waiting for discards…', false];
       if (pd.type === 'robber') return mine ? [pd.only?'Move the '+pd.only:V.sea?'Sea for pirate · land for bandit':'Move the bandit: click a tile', true] : [`${cur} is moving the bandit…`, false];
       if (pd.type === 'steal') return mine ? ['Choose who to steal from', true] : [`${cur} is stealing…`, false];
-      if (pd.type === 'roadBuilding' && mine && V.sea) return ['Free '+(seaShip?'ship':'road')+' · '+pd.left+' left',true];
+      if (pd.type === 'roadBuilding' && mine && V.sea) return ['Free '+(routeChoice()?'road or ship':pd.piece==='ship'||seaShip?'ship':'road')+' · '+pd.left+' left',true];
       if (pd.type === 'roadBuilding') return mine ? [`Place ${pd.left} free road${pd.left > 1 ? 's' : ''}`, true] : [`${cur} is building roads…`, false];
     }
     if (V.trade) return [offerStatus(V.trade),V.trade.from!==me];
@@ -1174,8 +1188,13 @@
       h='<button data-popup="cards">Reduce hand</button>';
     if(V.pending?.type==='gold'&&V.pending.player===me)h=action('gold','Choose resource');
     $('actions').innerHTML=h;
-    $('fleet').innerHTML=V.sea&&!V.pending?.piece&&myTurn()&&(V.phase==='setup'&&V.setup.need==='road'||V.pending?.type==='roadBuilding')&&myPl().pieces.ship&&E.legalShips(V,me).length&&myPl().pieces.road&&E.legalRoads(V,me).length?
-      action('switchRoute',seaShip?'Use road':'Use ship'):'';
+    const choice=routeChoice();
+    $('fleet').innerHTML=!window.RoutePick&&choice?action('switchRoute',seaShip?'Use road':'Use ship'):'';
+    const pick=$('routePick');
+    if(pick){
+      pick.hidden=!window.RoutePick||!choice;
+      pick.innerHTML=pick.hidden?'':`<span>Coast edges:</span><button data-a="pickRoute" data-ship="" aria-pressed="${!seaShip}">Road</button><button data-a="pickRoute" data-ship="1" aria-pressed="${seaShip}">⛵ Ship</button>`;
+    }
     $('devBtn').hidden = (!myPl().devCount && (V.ck||!myPl().knights)) || !!build || !!V.trade || V.phase!=='main' || !!V.pending;
     $('devBtn').innerHTML=V.ck?'Progress · '+myPl().devCount:
       crest('knight')+`<span class="cardLabel">Cards</span> ${myPl().devCount}<span class="troops">♞ ${myPl().knights}</span>`;
@@ -1748,6 +1767,7 @@
     switch (a) {
       case 'gold':pickResources('Gold · pick one resource',1,items=>send({type:'gold',r:items[0]}),'Your gold field produced · take 1 resource of your choice.');break;
       case 'switchRoute':seaShip=!seaShip;render();break;
+      case 'pickRoute':seaShip=!!b.dataset.ship;render();break;
       case 'roll': send({ type: 'roll' }); break;
       case 'endTurn': build = null; send({ type: 'endTurn' }); break;
       case 'endRoadBuilding': send({ type: 'endRoadBuilding' }); break;

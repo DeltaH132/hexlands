@@ -131,3 +131,21 @@ body:has(#market[open]) #toast{display:none}
 /* Show the breakdown in the score menu without crowding the compact seat cards. */
 #players .islandScore{display:none}
 #scores .islandScore{display:block;color:#175953;font-weight:700}
+/* Ship targets for a free route, and the Road / Ship toggle under the prompt. */
+.e-ship{opacity:1;stroke-width:0;animation:shipBob 1.2s ease-in-out infinite}
+@keyframes shipBob{50%{opacity:.75}}
+.e-ship .e-halo{fill:#ffffffd9;stroke:#0b4a50;stroke-width:.02}
+.e-ship .e-hit{stroke:transparent;stroke-width:.3}
+.e-ship:hover .e-halo{fill:#ffe28a}
+/* Road targets beside ship targets: a bright bar with a dark rim, visible on a pale shore. */
+.e-road{stroke:#fffdf2;stroke-width:.13;filter:drop-shadow(0 0 .035px #0b2f3a) drop-shadow(0 0 .035px #0b2f3a);animation:shipBob 1.2s ease-in-out infinite}
+#routePick{display:flex;justify-content:center;align-items:center;gap:6px;margin:6px auto 0;width:max-content;pointer-events:auto;
+  font:600 13px system-ui,sans-serif;color:#fff;background:#0b4a50e6;padding:3px 4px 3px 12px;border-radius:999px;box-shadow:0 3px 10px #04222b55;white-space:nowrap}
+#routePick[hidden]{display:none}
+#game #routePick button{min-height:30px;padding:2px 14px;font:700 13px system-ui,sans-serif;border-radius:999px;background:#fff6dc;color:#3d2b10;border:2px solid #e8d3a0;box-shadow:none}
+#game #routePick button[aria-pressed="true"]{background:#ffd35c;color:#3d2b10;border-color:#fff2c4}
+@media(max-width:820px){
+  #routePick{position:absolute;left:50%;translate:-50% 0;top:calc(100% + 40px);margin:0}
+  body.expansion #routePick{top:calc(100% + 64px)}
+  #game #routePick button{min-height:34px}
+}
