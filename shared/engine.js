@@ -479,9 +479,9 @@
       }
       case 'buildCity': {
         freeToBuild();
-        need(pl.pieces.city > 0 || s.buildings[v].fallen, 'You have no cities left');
         const v = Number(a.v);
         need(legalCities(s, p).includes(v), 'Upgrade one of your settlements');
+        need(pl.pieces.city > 0 || s.buildings[v].fallen, 'You have no cities left');
         need(hasRes(pl.res, COST.city), 'Not enough resources');
         pay(s, p, COST.city);
         if (!s.buildings[v].fallen) { pl.pieces.city--; pl.pieces.settlement++; }
