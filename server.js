@@ -49,7 +49,7 @@ function broadcast(room) {
   room.touched = Date.now();
   room.sockets.forEach((ws, i) => {
     sendTo(ws, {
-      t: 'room', mode:room.mode, code: room.code, you: i,
+      t: 'room', mode:room.mode,map:room.map,diceMode:room.diceMode, code: room.code, you: i,
       players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j] })),
       view: room.state ? E.view(room.state, i) : null,
       chat: room.chat.slice(-40),
@@ -67,7 +67,7 @@ function seat(ws, room, i) {
 }
 
 function startGame(room) {
-  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode, first: room.games % 2 });
+  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,diceMode:room.diceMode, first: room.games % 2 });
   room.games++;
 }
 
@@ -77,7 +77,7 @@ function handle(ws, m) {
     case 'create': {
       const code = newCode();
       const token = crypto.randomBytes(12).toString('hex');
-      const r = { code, mode:m.mode==='cities'?'cities':'classic', players: [{ name: clean(m.name) || 'Player 1', token }], sockets: [], state: null, chat: [], games: 0, touched: Date.now() };
+      const r = { code, mode:['cities','sea'].includes(m.mode)?m.mode:'classic',map:Object.hasOwn(E.maps,m.map)?m.map:'horizon',diceMode:m.diceMode==='stack'?'stack':'random', players: [{ name: clean(m.name) || 'Player 1', token }], sockets: [], state: null, chat: [], games: 0, touched: Date.now() };
       rooms.set(code, r);
       seat(ws, r, 0);
       sendTo(ws, { t: 'joined', code, token, you: 0 });
@@ -111,14 +111,14 @@ function handle(ws, m) {
     case 'rematch': {
       if (!room || !room.state || room.state.phase !== 'over') return;
       startGame(room);
-      room.chat.push({ from: '', msg: `${room.players[ws.seat].name} started a rematch.` });
+      room.chat=[]; room.chat.push({ seq:0, from: '', msg: `${room.players[ws.seat].name} started a rematch.` });
       return broadcast(room);
     }
     case 'chat': {
       if (!room) return;
       const msg = clean(m.msg, 200);
       if (!msg) return;
-      room.chat.push({ from: room.players[ws.seat].name, seat: ws.seat, msg });
+      room.chat.push({ from: room.players[ws.seat].name, seat: ws.seat, seq:room.state?.seq||0, msg });
       if (room.chat.length > 100) room.chat.shift();
       return broadcast(room);
     }
