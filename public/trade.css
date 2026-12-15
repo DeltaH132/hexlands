@@ -1,0 +1,71 @@
+/* The native dialog owns focus and Escape. Both rows share one column width. */
+#market {
+  width:min(100vw,570px);max-width:100vw;max-height:58dvh;margin:auto auto 12px;
+  padding:10px 8px 14px;text-align:center;border-radius:20px;
+  background:#073e48f5;color:#fff7dc;border:1px solid #94c7bf;box-shadow:0 8px 26px #00283888;
+  --card:min(84px,10dvh,calc((100vw - 42px)/var(--resources) - 5px))
+}
+#market #hand,#copies {position:relative;inset:auto;translate:none;display:flex;justify-content:center;gap:5px;pointer-events:auto}
+#market #safety{display:none}
+#market .card {
+  rotate:none;translate:none;animation:none;margin:0;transition:none;cursor:default;
+  height:clamp(78px,11dvh,105px);aspect-ratio:auto;flex:none
+}
+#market .card[data-change]{filter:none;border-color:#ffda83}
+#market .n{font-size:16px;width:auto;min-width:1.45em;border-radius:12px}
+#market .n:empty{display:none}
+#copies .card:not([data-change]){border-style:dashed}
+#copies .card:not([data-change]) .cardArt{opacity:.65}
+#market .cardArt{inset:3% 3% 22%}
+#market .lbl{font-size:12px}
+#market .tradeHit{position:absolute;inset:0;z-index:2;background:transparent;border:0;padding:0;touch-action:manipulation}
+#market .card:has(.tradeHit:disabled):not([data-change]){opacity:.62}
+#market .tradeHit:hover:enabled{box-shadow:inset 0 0 0 3px #ffd073}
+#market .tradeBadge{
+  position:absolute;right:-3px;bottom:18%;z-index:3;padding:0 4px;min-height:30px;
+  display:grid;align-items:center;background:#087247;color:white;border:1px solid white;
+  font:bold 14px/1 system-ui;border-radius:12px;white-space:nowrap;touch-action:manipulation
+}
+#market #hand .tradeBadge{background:#a93522}
+#market :focus-visible{outline:3px solid #ffcc50;outline-offset:2px}
+#receipt,.dealStatus,#tradeError:not(:empty){padding:6px;font:bold 14px/1.3 system-ui}
+#tradeError,#offerClock{color:#ffda83}
+.tradeActions{display:flex;align-items:stretch;justify-content:center;gap:5px;margin-bottom:9px}
+.tradeActions :is(select,button){min-width:0;min-height:42px;padding:4px 10px;font:bold 14px system-ui;border-radius:12px}
+.tradeActions select{max-width:30%;color:var(--ink);background:var(--paper)}
+.tradeActions button.primary{background:#ffda83;color:#493922;border-color:#ffc357}
+.tradeActions [aria-pressed=true]{background:#91ead7}
+#market .emotes{margin:0 auto 6px;padding:0;justify-content:center}
+@media(max-width:600px){
+  #market{margin-bottom:env(safe-area-inset-bottom);padding:8px 5px 12px}
+  #market .card{height:80px;border-width:2px}
+  #market .lbl{font-size:10px}
+  #market .tradeBadge{font-size:12px;padding:0 2px}
+  .tradeActions :is(select,button){font-size:12px;padding:3px 6px}
+  .tradeActions select{max-width:25%}
+  .tradeActions [data-a=closeMarket]{flex:none;width:38px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #market[open]{animation:liftTrade .22s ease-out}
+  #market[open] #copies{animation:liftTrade .32s ease-out}
+}
+@keyframes liftTrade{from{transform:translateY(32px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#market[open]{animation:none}}
+body.expansion #market{width:min(100vw,770px)}
+#copies::before,#market #hand::before{
+  writing-mode:vertical-rl;rotate:180deg;align-self:center;
+  font:bold 12px system-ui;letter-spacing:1px;text-transform:uppercase
+}
+#copies::before{content:"Get";color:#94f2cd}
+#market #hand::before{content:"Give";color:#ffc5a6}
+body:has(#market[open]) #game .board-wrap{padding:62px 0 var(--trade-space,36dvh)}
+@media(min-width:650px){
+  #market .emotes{grid-template-columns:repeat(12,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  body:has(#market[open]) #game .board-wrap{padding-top:8px}
+}
+#market #hand .card[data-change^="+"]::after{
+  content:attr(data-change);position:absolute;top:4%;right:3%;border-radius:10px;
+  background:#087247;color:white;padding:2px 4px;font:bold 13px system-ui
+}

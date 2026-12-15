@@ -57,7 +57,7 @@
   let seaShip=false,origin=null,lastRoute=null;
   let robberPick=null;      // null shows both, or 'bandit' | 'pirate' while choosing which one moves
   let build = null;         // 'road' | 'settlement' | 'city'
-  const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bankGive: 'wood', bankGet: 'brick', discard: E.emptyRes() };
+  const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bankGive: null, bankGet: null, discard: E.emptyRes() };
 
   let offerUntil=0, offerClock;
   for (const key of ['speechEnabled','banterEnabled']) {
@@ -1205,7 +1205,7 @@
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    svg.modelLayer ??= import('./board3d/view.js?v=duel1').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=tradecards1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
   }
@@ -1714,6 +1714,10 @@
     if(e.target.id==='recipient'){recipient=e.target.value===''?null:Number(e.target.value);drawMarket();}
   });
   const market = $('market');
+  // Reserve only the height in use, including wrapped offers and reactions.
+  new ResizeObserver(()=>{
+    if (market.open) $('game').style.setProperty('--trade-space',market.offsetHeight+20+'px');
+  }).observe(market);
   let countering = false;
   let tab = 'player', previousDeal = '', submitting = false;
   function resetDraft() {
@@ -1726,9 +1730,12 @@
       countering = false;
       if (!V.trade) {
         recipient=null;
-        ui.bankGive = RES.find(r=>myPl().res[r] >= myPl().ratios[r]) || null;
-        tab = ui.bankGive ? 'bank' : 'player';
+        tab = 'player';
       }
+      // Keep the mounted stacks inside the native focus trap while trading.
+      if (!handAnchor.isConnected) $('hand').before(handAnchor);
+      market.append($('hand'));
+      cards().forEach(card=>card.removeAttribute('data-card'));
       drawMarket();
       market.showModal();
     } else drawMarket();
@@ -1739,7 +1746,21 @@
       if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) market.close();
     }
   });
-  market.onclose = () => { if (!market.open) { countering=false; resetDraft(); } };
+  const handAnchor = document.createComment('hand');
+  market.onclose = () => {
+    if (market.open) return;
+    countering=false;
+    resetDraft();
+    clearInterval(offerClock);
+    handAnchor.replaceWith($('hand'));
+    cards().forEach((card,i)=>{
+      if (CF) card.dataset.card=RES[i];
+      card.querySelectorAll('.tradeHit,.tradeBadge').forEach(el=>el.remove());
+      delete card.dataset.change;
+    });
+    if (V) renderHand();
+    if (document.activeElement===document.body) $('tradeBox').querySelector('button')?.focus();
+  };
 
   function renderTrade() {
     const deal = JSON.stringify(V.trade?.id || null);
@@ -1770,7 +1791,6 @@
   }
   function drawMarket() {
     const focus = document.activeElement?.dataset.key;
-    const chosen = new Map([...market.querySelectorAll('.chosen button:first-child')].map(el=>[el.dataset.key,el.textContent]));
     const scroll = market.scrollTop;
     const pl = myPl(), t = countering ? null : V.trade, mine = t?.from === me;
     const bank = !t && tab === 'bank';
@@ -1778,72 +1798,77 @@
     const target=countering?V.trade.from:recipient;
     const other=V.players[target??(seats.length===1?seats[0]:-1)]||
       {name:'Everyone',resCount:Math.max(...seats.map(i=>V.players[i].resCount))};
-    const name=esc(other.name);
-    const picker=seats.length>1&&!countering&&!bank?`<label class="tradeTo">Offer to
-      <select id="recipient"><option value="">Everyone · first acceptance wins</option>
-      ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select></label>`:'';
     const spectator=t&&!mine&&!t.pending.includes(me);
-    const give = t ? (mine ? t.give : t.get) : ui.offer.give;
-    const get = t ? (mine ? t.get : t.give) : ui.offer.get;
-    const g = ui.bankGive, r = ui.bankGet;
-    const rate = pl.ratios[g];
-    // Show draft deltas on the mounted hand without changing actual holdings.
-    cards().forEach((card,i)=>{
-      const k=RES[i];
-      const delta=bank ? (r===k?1:0)-(g===k?rate:0) : get[k]-give[k];
-      if (delta && !spectator) card.dataset.change=delta>0?'+'+delta:String(delta);
-      else delete card.dataset.change;
-    });
-    const fmt = obj => RES.filter(k=>obj[k]).map(k=>`<span>${icon(k)} ${obj[k]} ${k}</span>`).join('');
-    const summary = (a,b) => `<div class="receipt"><div><small>You give</small>${a || '—'}</div><b>→</b><div><small>You receive</small>${b || '—'}</div></div>`;
-    const btn = (action,label,off=false,cls='primary') => `<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
-    function choices(side) {
-      const pay = side === 'give';
-      return `<h4>${pay?'You give':'You receive'}<small>${pay?'Cards in hand':bank?'Bank stock':other.resCount+(seats.length>1&&target==null?' most held':' opponent cards')}</small></h4><div class="options">` + RES.map(k=>{
-        const n = bank ? Number((pay?g:r) === k) : ui.offer[side][k];
-        const stock = pay ? pl.res[k] : V.bank[k];
-        const cap = pay ? stock : 19;
-        const locked = bank ? (pay ? stock < pl.ratios[k] : !stock || g===k)
-          : n >= cap || ui.offer[pay?'get':'give'][k] > 0;
-        const label = pay ? 'Own '+stock : bank?stock+' left':'Get '+n;
-        const delta=pay?(bank?(n?'Give ':'Rate ')+pl.ratios[k]:'Give '+n):'';
-        const key = side+k;
-        return `<div class="option ${n?'chosen':''}"><button data-key="${key}" aria-label="${pay?'Give':'Receive'} ${k}, ${label}" data-a="${bank?'selectBank':'step'}" data-r="${k}" data-side="${side}" data-d="1" ${locked?'disabled':''}>${chip(k)}${k}<strong>${label}</strong>${delta?`<span class="delta">${delta}</span>`:""}</button>
-        ${bank?'':`<button class="minus" aria-label="Remove ${k} from ${side}" data-key="minus${key}" data-a="step" data-r="${k}" data-side="${side}" data-d="-1" ${!n?'disabled':''}>−</button>`}</div>`;
-      }).join('')+'</div>';
+    const g=ui.bankGive, r=ui.bankGet;
+    // Incoming offers are stored from the sender's perspective.
+    let {give,get}=t||ui.offer;
+    if (t && !mine && !spectator) [give,get]=[get,give];
+    if (bank) {
+      give=g?{[g]:pl.ratios[g]}:{};
+      get=r?{[r]:1}:{};
     }
-    const missing = RES.filter(k=>give[k]>pl.res[k]).map(k=>(give[k]-pl.res[k])+' '+k).join(', ');
-    let content;
+    const missing=RES.filter(k=>give[k]>pl.res[k]).map(k=>(give[k]-pl.res[k])+' '+k).join(', ');
+    const excessive=!bank && !t && E.sumRes(get)>other.resCount;
+    const ready=bank ? g && r && g!==r && V.bank[r] && !missing :
+      E.sumRes(give) && E.sumRes(get) && !missing && !excessive;
+    const btn=(action,label,off=false,cls='')=>`<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
+    const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
+      <option value="">Everyone</option>
+      ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select>`;
+    let controls='';
     if (t) {
-      const pending=`<div class="pendingDeal"><b>${esc(V.players[t.from].name)} · ${t.counter?'Counteroffer':'Trade offer'}</b><span>Waiting for ${esc(seatNames(t.pending))} to respond</span>${t.declined.length?`<small>Declined · ${esc(seatNames(t.declined))}</small>`:''}</div>`;
-      content=spectator?pending+`<p>${esc(V.players[t.from].name)} offers ${fmt(t.give)} for ${fmt(t.get)}</p>`:pending+`${summary(fmt(give),fmt(get))}
-      <h4>In your hand now</h4><div class="after">${RES.map(k=>`<span>${icon(k)} ${pl.res[k]}</span>`).join('')}</div>
-      <p>${missing?'You need '+missing+' more.':'Your hand after trading'}</p>
-      ${missing?'':`<div class="after">${RES.map(k=>`<span>${icon(k)} ${pl.res[k]-give[k]+get[k]}</span>`).join('')}</div>`}
-      <footer>${mine?btn('cancelTrade','Withdraw offer'):btn('decline','Decline',false,'')+btn('counter','Counter',false,'')+btn('accept','Accept trade',!!missing)}</footer>`;
+      if (mine) controls=btn('cancelTrade','Withdraw offer');
+      else if (!spectator) controls=btn('decline','Decline')+btn('counter','Counter')+btn('accept','Accept',!!missing,'primary');
     } else {
-      const hint = bank ? (g ? (rate<4?'Harbor':'Bank')+' rate · '+rate+' for 1' : 'Choose a card you can afford. The rate is your cost for one card.')
-        : 'Tap a card to add it. Use − to remove one.';
-      const ready = bank ? g && r && g!==r && V.bank[r] && pl.res[g]>=rate :
-        E.sumRes(give) && E.sumRes(get) && !missing && E.sumRes(get)<=other.resCount;
-      const reason = bank && !RES.some(k=>pl.res[k]>=pl.ratios[k]) ? 'You need more matching cards to trade with the bank.' :
-        !bank && E.sumRes(get)>other.resCount ? name+' only has '+other.resCount+' cards.' : hint;
-      content = (countering ? `<p>Revise the offer for ${name}.</p>` : `<nav><button data-key="player"  data-a="player" aria-pressed="${!bank}">${name}</button><button data-key="bank" data-a="bank" aria-pressed="${bank}">Bank &amp; ports</button></nav>`) + `
-        ${picker}${choices('give')}${choices('get')}
-        <p class="hint">${reason}</p>
-        <div aria-live="polite">${bank ? summary(g?fmt({[g]:rate}):'',r?fmt({[r]:1}):''):summary(fmt(give),fmt(get))}</div>
-        <footer>${countering ? btn('backOffer','Back',false,'ghost') : btn('clearOffer','Reset',false,'ghost')}${btn(bank?'bankTrade':'offer',bank?'Confirm trade':countering?'Send counter':'Send offer',!ready || submitting)}</footer>`;
+      if (countering) controls=btn('backOffer','Back');
+      else controls=(bank?btn('player','Players'):picker)+
+        `<button data-key="bank" data-a="${bank?'player':'bank'}" aria-pressed="${bank}">Bank &amp; ports</button>`;
+      controls+=btn('clearOffer','Reset')+btn(bank?'bankTrade':'offer',
+        bank?'Trade with bank':countering?'Send counter':'Send offer',!ready||submitting,'primary');
     }
-    market.innerHTML = `<div class="row"><h2 class="grow">${t?(mine?'Offer sent':t.counter?'Counteroffer':'Trade offer'):countering?'Counteroffer':'Trade resources'}</h2><button aria-label="Close trade" class="ghost" data-a="closeMarket">✕</button></div>${offerUntil && V.trade?'<small id="offerClock"></small>':''}${content}${t?extras.buttons():''}<div id="tradeError" role="alert"></div>`;
+    const status=t ? esc(offerStatus(t))+(t.declined.length?' · Declined by '+esc(seatNames(t.declined)):'') :
+      countering?'Counter to '+esc(other.name):'';
+    $('tradeBar').innerHTML=(status?`<div class="dealStatus">${status} <small id="offerClock"></small></div>`:'')+
+      `<div class="tradeActions">${controls}<button data-key="closeMarket" aria-label="Close trade" data-a="closeMarket">✕</button></div>`+
+      (t?extras.buttons():'');
+    $('tradeError').textContent=spectator?'':missing?'You need '+missing+' more.':excessive?'Recipient holds at most '+other.resCount+' cards.':'';
+    const fmt=obj=>RES.filter(k=>obj[k]).map(k=>obj[k]+' '+k).join(', ')||'—';
+    $('receipt').textContent=(spectator?V.players[t.from].name+' gives ':'Give ')+fmt(give)+' → Get '+fmt(get);
+    market.style.setProperty('--resources',RES.length);
+    $('copies').replaceChildren();
+    cards().forEach((card,i)=>{
+      const k=RES[i], paid=give[k]||0, received=get[k]||0, rate=pl.ratios[k];
+      card.querySelectorAll('.tradeHit,.tradeBadge').forEach(el=>el.remove());
+      card.querySelector('.n').textContent=Math.max(0,pl.res[k]-(spectator?0:paid));
+      const copy=card.cloneNode(true);
+      copy.classList.remove('stack','zero');
+      copy.removeAttribute('data-card');
+      copy.removeAttribute('title');
+      copy.querySelector('.n').textContent=bank?(g?pl.ratios[g]:rate)+':1':'';
+      $('copies').append(copy);
+      function decorate(el,side,n,locked) {
+        const pay=side==='give', key=side+k, step=bank&&pay?rate:1;
+        const label=(pay?'Give ':'Receive ')+step+' '+k+(pay?', held '+pl.res[k]:bank?', bank stock '+V.bank[k]:'');
+        const attrs=`data-a="${bank?'selectBank':'step'}" data-side="${side}" data-r="${k}"`;
+        if(n) el.dataset.change=(pay?'-':'+')+n;
+        else delete el.dataset.change;
+        if(!t) el.insertAdjacentHTML('beforeend',`<button class="tradeHit" ${attrs} data-key="${key}" data-d="1" aria-label="${label}" ${locked?'disabled':''}></button>`);
+        if(n) el.insertAdjacentHTML('beforeend',t?`<span class="tradeBadge">${el.dataset.change}</span>`:
+          `<button class="tradeBadge" ${attrs} data-key="minus${key}" data-d="-1" aria-label="Remove ${step} ${k} from ${side}">${el.dataset.change} ⊖</button>`);
+      }
+      decorate(card,'give',paid,bank?pl.res[k]<rate||!!paid:paid>=pl.res[k]||received);
+      if (received && !spectator) card.dataset.change='+'+received;
+      decorate(copy,'get',received,bank?!V.bank[k]||!!received||!!paid:received>=19||paid);
+    });
     clearInterval(offerClock);
-    if ($('offerClock')) {
+    if (offerUntil && $('offerClock')) {
       offerClock=setInterval(updateOfferClock,500);
       queueMicrotask(updateOfferClock);
     }
-    market.querySelectorAll('.chosen button:first-child').forEach(el=>{
-      if(chosen.get(el.dataset.key)!==el.textContent) el.parentElement.classList.add('changed');
-    });
-    if (focus) market.querySelector('[data-key="'+focus+'"]')?.focus({preventScroll:true});
+    if (focus) {
+      const find=key=>market.querySelector('[data-key="'+key+'"]:not(:disabled)');
+      (find(focus)||find(focus.replace(/^minus/,''))||find('minus'+focus)||find('backOffer')||find('closeMarket'))?.focus({preventScroll:true});
+    }
     market.scrollTop = scroll;
   }
   let lastLogLen = 0;
@@ -2144,7 +2169,8 @@
       case 'closeMarket': market.close(); break;
       case 'bank': case 'player': tab=a; drawMarket(); break;
       case 'selectBank':
-        if (b.dataset.side === 'give') {
+        if (b.dataset.d==='-1') ui[b.dataset.side==='give'?'bankGive':'bankGet']=null;
+        else if (b.dataset.side === 'give') {
           ui.bankGive=b.dataset.r;
           if (ui.bankGet===ui.bankGive) ui.bankGet=null;
         } else ui.bankGet=b.dataset.r;

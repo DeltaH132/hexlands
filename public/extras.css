@@ -169,10 +169,3 @@
   .speechBubble{font-size:13px;padding:7px 11px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
   .speechBubble:not(:last-child){display:none}
 }
-@media(max-width:640px){
-  #market:has(.pendingDeal) .pendingDeal{padding:5px 10px;margin:4px 0}
-  #market:has(.pendingDeal) h4,#market:has(.pendingDeal) p{margin:4px 0}
-  #market:has(.pendingDeal) footer{padding:4px 0}
-  #market:has(.pendingDeal) .emotes{padding:0;gap:3px}
-  #market:has(.pendingDeal) .emotes button{min-height:34px;padding:0}
-}

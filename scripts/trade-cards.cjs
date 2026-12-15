@@ -1,0 +1,92 @@
+// Browser regression check. Run with Playwright available and a local server at BASE_URL.
+// Seed pass-and-play through the intercepted client only. All actions use the real engine.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fixture=`
+  localState.phase='main';
+  localState.current=0;
+  localState.rolled=true;
+  localState.players.forEach(p=>Object.assign(p.res,{wood:6,ore:3,brick:2}));
+  window.previewDeadline=()=>{offerUntil=Date.now()+60000;drawMarket();};
+  window.addPort=()=>{
+    const v=localState.board.vertices.findIndex(v=>v.port?.type==='wood');
+    localState.buildings[v]={owner:0,type:'settlement'};
+    refreshLocal();
+  };
+`;
+async function run(browser,width,height,mode){
+  const p=await browser.newPage({viewport:{width,height},hasTouch:width<500,reducedMotion:width<500?'reduce':'no-preference'});
+  p.setDefaultTimeout(30000);
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.addInitScript(mode=>{localStorage.setItem('hexlands-board-view',mode);localStorage.setItem('hexlands-detail','0');},mode);
+  await p.route('**/client.js*',async route=>{
+    const response=await route.fetch();
+    const body=(await response.text()).replace('localState = E.createGame(names,settings());','$&'+fixture);
+    await route.fulfill({response,body});
+  });
+  await p.goto(process.env.BASE_URL||'http://localhost:3000');
+  await p.evaluate(()=>document.querySelector('#localBtn').click());
+  const click=key=>p.locator('[data-key="'+key+'"]').click();
+  const action=a=>p.locator('[data-a="'+a+'"]').first().click();
+  const receipt=()=>p.locator('#receipt').innerText();
+  const shot=async name=>{
+    assert(await p.locator('#market').evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight));
+    await p.waitForTimeout(450);
+    if(process.env.SHOTS) await p.screenshot({path:process.env.SHOTS+'/'+mode+'-'+width+'-'+name+'.png'});
+  };
+  await p.waitForSelector('.modelCanvas',{state:mode==='3D'?'visible':'attached',timeout:20000});
+  assert.equal(await p.locator('.modelCanvas').isVisible(),mode==='3D');
+  await action('market');
+  await click('givewood');await p.keyboard.press('Enter');
+  await click('getore');
+  assert.equal(await receipt(),'Give 2 wood → Get 1 ore');
+  assert.equal(await p.locator('#hand .wood .n').innerText(),'4');
+  assert.equal(await p.getAttribute('#hand .ore','data-change'),'+1');
+  await shot('player');
+  await click('minusgivewood');
+  await click('clearOffer');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#game #hand');
+  assert.equal(await p.locator('#hand .wood .n').innerText(),'6');
+  await action('market');
+  await click('bank');
+  for(const [name,n] of [['bank',4],['port',2]]){
+    if(n===2){
+      await p.evaluate(()=>window.addPort());
+      await action('market');await click('bank');
+    }
+    await click('givewood');await click('getore');
+    assert.equal(await receipt(),'Give '+n+' wood → Get 1 ore');
+    await shot(name);
+    await click('bankTrade');
+    await p.waitForSelector('#market',{state:'hidden'});
+  }
+  assert.equal(await p.locator('#hand .wood .n').innerText(),'0');
+  await action('market');
+  await click('givebrick');await click('givebrick');await click('getore');
+  assert(await p.locator('[data-key=givebrick]').isDisabled());
+  await click('offer');
+  await p.click('#passBtn');
+  assert.equal(await receipt(),'Give 1 ore → Get 2 brick');
+  await p.evaluate(()=>window.previewDeadline());
+  assert.match(await p.innerText('#offerClock'),/expires in/);
+  await shot('incoming');
+  await click('counter');await click('giveore');
+  assert.match(await p.innerText('#offerClock'),/expires in/);
+  await shot('counter');
+  await click('offer');await p.click('#passBtn');
+  assert.equal(await receipt(),'Give 2 brick → Get 2 ore');
+  await click('accept');
+  await p.waitForSelector('#market',{state:'hidden'});
+  assert.equal(await p.locator('#hand .brick .n').innerText(),'0');
+  assert.deepEqual(errors,[]);
+  console.log(mode,width,'passed');
+  await p.close();
+}
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+  try {
+    for(const mode of ['2D','3D']) for(const [w,h] of [[390,844],[1440,900]]) await run(browser,w,h,mode);
+  } finally { await browser.close(); }
+})();

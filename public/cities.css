@@ -2,7 +2,6 @@
 .edition select{width:100%;background:#e4f3e9;color:var(--ink);border:1px solid #afcbbc;border-radius:10px;font-size:14px;font-weight:700;padding:10px}
 .edition small{grid-column:1/-1;color:var(--muted);text-align:center;margin-bottom:5px;font-size:13px}
 .expansion .options,.expansion .after{grid-template-columns:repeat(4,minmax(0,1fr))}
-.expansion #market{width:min(560px,96vw)}
 .expansion .option .resource{display:inline-block;margin:0 4px 0 0;width:23px;height:23px}
 .expansion .option strong{margin-top:2px}
 .expansion .option button{padding:4px 0}
@@ -88,7 +87,6 @@
   .track{padding:9px}
   .track button{position:static;translate:none;width:100%;margin-top:6px}
   .expansion .option .resource{display:block;margin:auto}
-  .expansion #market{padding:13px}
 }
 @media(prefers-reduced-motion:reduce){.wake svg,.ck-actions button{animation:none}.wake i{transition:none}}
 .expanded #players .pstats span:first-child:after{content:' hand'}
