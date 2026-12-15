@@ -48,3 +48,35 @@ test('gate explanation and history line use the rules module and the per-player 
   assert.equal(gates.explain(some,0),"Science gate: red 3 needs Science level 2 to draw a progress card. You're at 2, so you draw one.");
   assert.match(gates.logLine(some,players),/Draws: Hatt \(level 2\), Mo \(level 4\)\. No card: HUSS HUSS HUSS \(level 0\)\.$/);
 });
+
+test('gate popup aligns the caret and clears the whole stack above Chat & dice',()=>{
+  const window={};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/gates.js'),'utf8'),{window});
+  const {placement}=window.GateCards;
+  const anchor={left:44,width:33,top:688};
+  const blocks=[
+    {left:8,right:352,top:626,bottom:679}, // castle
+    {left:12,right:345,top:520,bottom:615}, // hand
+    {left:8,right:142,top:447,bottom:477}, // camera
+    {left:16,right:344,top:355,bottom:510}, // pick sheet
+    {left:10,right:177,top:10,bottom:92}, // players
+  ];
+  const p=placement(anchor,blocks,360,344,260);
+  assert.equal(p.left,8);
+  assert.equal(p.left+p.tail,60.5);
+  assert.equal(p.bottom,340);
+  assert.equal(p.bottom-p.height,97);
+  assert.equal(placement(anchor,[{left:0,right:360,top:0,bottom:740}],360,344,260),null);
+});
+
+test('gate popup uses the closest fitting gap and ignores controls off to the side',()=>{
+  const window={};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/gates.js'),'utf8'),{window});
+  const {placement}=window.GateCards;
+  const anchor={left:35,width:82,top:349};
+  const blocks=[{left:660,right:838,top:200,bottom:337},{left:6,right:197,top:45,bottom:77}];
+  const p=placement(anchor,blocks,844,300,200);
+  assert.equal(p.bottom,334);
+  assert.equal(p.height,200);
+  assert.equal(p.left+p.tail,76);
+});

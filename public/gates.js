@@ -62,6 +62,7 @@ window.GateCards=(()=>{
     clearTimeout(hideT);
     for(const a of anims) try{a.cancel();}catch{}
     anims=[];
+    document.removeEventListener?.('pointerdown',outside,true);
     document.getElementById('gateNote')?.remove();
   }
   function reset() {
@@ -70,7 +71,7 @@ window.GateCards=(()=>{
   }
   // Chart geometry in SVG user units. The red die on the left branches to each player's
   // threshold (their level and the red values it covers), then on to the player.
-  const W=400,RH=48,DIE=40,PILL=[90,204],PX=302;
+  const W=380,RH=42,DIE=40,PILL=[64,178],PX=276;
   function chart(view,g,draws,photo) {
     const n=g.results.length,H=n*RH+8,cy=H/2,need=needLevel(g.red);
     const pips={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],
@@ -94,7 +95,7 @@ window.GateCards=(()=>{
       const avatar=`<circle cx="${PX}" cy="${y}" r="14" fill="${esc(pl.color)}" class="gRing"/>`+(pic?
         `<clipPath id="gClip${i}"><circle cx="${PX}" cy="${y}" r="12"/></clipPath><image href="${esc(pic)}" x="${PX-12}" y="${y-12}" width="24" height="24" clip-path="url(#gClip${i})" preserveAspectRatio="xMidYMid slice"/>`:
         `<text x="${PX}" y="${y+4.5}" class="gInit">${esc(nm.slice(0,1).toUpperCase())}</text>`);
-      const who=`<g class="gWho${ok?' ok':' no'}${me?' me':''}" data-seat="${r.p}">${avatar}<text x="${PX+20}" y="${y-2}" class="gNameT">${esc(nm)}${me?' (you)':''}</text>
+      const who=`<g class="gWho${ok?' ok':' no'}${me?' me':''}" data-seat="${r.p}">${avatar}<text x="${PX+20}" y="${y-2}" class="gNameT">${me?'You':esc(nm)}</text>
         <text x="${PX+20}" y="${y+12}" class="gSubT">${esc(outcome(r,g,drew,view.me))}</text></g>`;
       return `<g class="gRow${ok?' ok':' no'}${me?' me':''}" data-row="${i}">${me?`<rect x="${PILL[0]-4}" y="${y-RH/2+1}" width="${W-PILL[0]}" height="${RH-2}" rx="10" class="gMeBand"/>`:''}${branch}${pill}${after}${who}</g>`;
     }).join('');
@@ -134,19 +135,86 @@ window.GateCards=(()=>{
       end();
     });
   }
+  // Search upwards from the button. Keep the nearest full-height slot, or
+  // scroll inside the tallest available gap when a pick sheet is open.
+  function placement(anchor,blocks,vw,width,height) {
+    const edge=8, gap=15, center=anchor.left+anchor.width/2;
+    const left=Math.max(edge,Math.min(anchor.left,vw-width-edge));
+    const tail=Math.max(16,Math.min(width-16,center-left));
+    let bottom=anchor.top-gap, best=null;
+    const across=blocks.filter(r=>r.left<left+width+4 && r.right>left-4);
+    across.sort((a,b)=>b.bottom-a.bottom);
+    across.push({top:0,bottom:0}); // also consider the gap up to the viewport edge
+    for(const r of across) {
+      const room=bottom-Math.max(edge,r.bottom+5);
+      if(room>0 && (!best || room>best.height)) {
+        best={left,tail,bottom,height:Math.min(room,height)};
+        if(room>=height) break;
+      }
+      bottom=Math.min(bottom,r.top-gap);
+    }
+    return best;
+  }
+  const avoid='#hand .card,#safety,#dock > *,#players > *,#players .fanCard,#tools,#boardCamera,#rollPrompt,dialog.dock[open],#modal.dock:not(.hidden) #modalCard,#turnPic';
+  function place() {
+    const el=document.getElementById('gateNote');
+    if(!el?.getBoundingClientRect) return;
+    const anchor=document.getElementById('historyBtn').getBoundingClientRect();
+    const blocks=[];
+    for(const node of document.querySelectorAll(avoid)) {
+      const r=node.getBoundingClientRect();
+      if(r.width && r.height && getComputedStyle(node).visibility!=='hidden') blocks.push(r);
+    }
+    el.style.maxHeight='';
+    el.style.width='';
+    el.classList.remove('narrow');
+    let pos=placement(anchor,blocks,innerWidth,el.offsetWidth,el.offsetHeight);
+    // A landscape Aqueduct pick leaves a slim column beside the sheet.
+    // Use it instead of squeezing the chart into a single scrollable row.
+    if(!pos || pos.height<120) {
+      const sheet=document.querySelector('dialog.dock[open],#modal.dock:not(.hidden) #modalCard');
+      const limit=sheet?.getBoundingClientRect().left-6;
+      if(limit>=180 && limit>anchor.left+anchor.width/2) {
+        el.classList.add('narrow');
+        el.style.width=Math.min(limit-16,el.offsetWidth)+'px';
+        pos=placement(anchor,blocks,limit,el.offsetWidth,el.offsetHeight);
+      }
+    }
+    el.style.visibility=pos && pos.height>=70?'visible':'hidden';
+    if(!pos) return;
+    el.style.left=pos.left+'px';
+    el.style.bottom=(innerHeight-pos.bottom)+'px';
+    el.style.maxHeight=pos.height+'px';
+    el.style.setProperty('--tail',pos.tail+'px');
+  }
+  function outside(e) {
+    if(!document.getElementById('gateNote')?.contains(e.target)) dismiss();
+  }
   function note(view,g,draws,parent,ui={}) {
     dismiss();
     const el=document.createElement('div');
     el.id='gateNote';el.className=g.track;el.setAttribute('role','status');
     el.innerHTML=`<div class="gateHead"><i class="pc ${g.track}">${gate}</i><b>${g.track} gate</b><span>red die ${g.red}</span>
-      <button type="button" class="gateX" aria-label="Close gate summary">✕</button></div>
-      ${chart(view,g,draws,ui.photo)}
-      <p class="gateWhy">${esc(explain(g,view.me))} <button type="button" class="gateHow" data-popup="tracks" data-tracks-tab="book">How gates work</button></p>`;
+      <button type="button" class="gateX" aria-label="Close">✕</button></div>
+      <div class="gateBody">${chart(view,g,draws,ui.photo)}
+      <p class="gateWhy">${esc(explain(g,view.me))} <button type="button" class="gateHow" data-popup="tracks" data-tracks-tab="book">How gates work</button></p></div>`;
     el.querySelector('button').onclick=dismiss;
     parent.append(el);
+    // Bound wide names and private card titles to the last SVG column.
+    for(const label of el.querySelectorAll?.('.gNameT,.gSubT')||[]) {
+      const available=W-PX-22;
+      if(label.getComputedTextLength()>available) {
+        label.setAttribute('textLength',available);
+        label.setAttribute('lengthAdjust','spacingAndGlyphs');
+      }
+    }
+    place();
+    document.addEventListener?.('pointerdown',outside,true);
     const fade=()=>{
-      if(reduced()||!el.animate) return el.remove();
-      el.animate([{opacity:1},{opacity:0}],{duration:260}).onfinish=()=>el.remove();
+      if(reduced()||!el.animate) return dismiss();
+      const fadeOut=el.animate([{opacity:1},{opacity:0}],{duration:260});
+      anims.push(fadeOut);
+      fadeOut.onfinish=()=>{ if(el.isConnected) dismiss(); };
     };
     if(reduced()||!el.animate) { ui.onChart?.(); hideT=setTimeout(fade,9000); }
     else animate(el,()=>{ ui.onChart?.(); clearTimeout(hideT); hideT=setTimeout(fade,6500); });
@@ -228,5 +296,5 @@ window.GateCards=(()=>{
   }
   // Log lines this module already explains, so the roll's gains toast can skip them.
   const covered=e=>!!(e.gate||e.drew);
-  return {play,sync,clear,dismiss,reset,freshFor,bannerLine,covered,explain,logLine,needLevel,icon:gate};
+  return {placement,place,play,sync,clear,dismiss,reset,freshFor,bannerLine,covered,explain,logLine,needLevel,icon:gate};
 })();

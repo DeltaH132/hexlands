@@ -1211,12 +1211,14 @@
   function placeDocks() {
     if ($('eventBox').open && $('eventBox').classList.contains('dock')) placeDock($('eventBox'));
     if ($('modal').classList.contains('dock') && !$('modal').classList.contains('hidden')) placeDock($('modal'));
+    window.GateCards?.place?.();
   }
   function openPopup(dialog) {
-    if (dialog.classList.contains('dock')) { dialog.show(); placeDock(dialog); }
+    if (dialog.classList.contains('dock')) { dialog.show(); placeDock(dialog); window.GateCards?.place?.(); }
     else dialog.showModal();
   }
   addEventListener('resize',placeDocks);
+  $('hand').addEventListener('animationend',()=>window.GateCards?.place?.());
   document.addEventListener('click', e=>{
     const trigger=e.target.closest('[data-popup]');
     if (trigger && !trigger.disabled) {
