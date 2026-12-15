@@ -1,7 +1,7 @@
 // Ship and harbour artwork for the board, plus the ship placement and move animations.
 // Presentation only: every function returns SVG markup in board units (an edge is 1 long).
 (function (root) {
-  const ink = '#1d150d', wood = '#9a6232', deck = '#c99456', foam = '#e9fffb';
+  const ink = '#1d150d';
   const f = n => +n.toFixed(3);
 
   // Heading of an edge in degrees, folded so the bow points right (or up on a vertical edge).
@@ -13,27 +13,19 @@
     return f(deg);
   }
 
-  // Top-down hull along +x with a short wake trailing from the stern. Unit length about 1.
-  const wake = `<g class="shipWake" fill="none" stroke="${foam}" stroke-linecap="round" opacity=".55">
-      <path d="M-.44 -.08Q-.62 -.14 -.84 -.13" stroke-width=".05"/><path d="M-.44 .08Q-.62 .14 -.84 .13" stroke-width=".05"/>
-      <path class="ship-fine" d="M-.5 0H-.7" stroke-width=".035" opacity=".7"/></g>`;
-  const hull = (fill, inner) => `<path d="M.52 0Q.34 -.22 -.08 -.21L-.38 -.16Q-.48 0 -.38 .16L-.08 .21Q.34 .22 .52 0Z" fill="${fill}" stroke="${ink}" stroke-width=".06" stroke-linejoin="round"/>
-      <path class="ship-fine" d="M.34 0Q.2 -.12 -.08 -.115L-.3 -.09Q-.35 0 -.3 .09L-.08 .115Q.2 .12 .34 0Z" fill="${inner}"/>`;
-
-  // Upright mast and a bellied square sail centred on it, drawn after the hull so it stands up
-  // whatever the heading and covers a bow-on hull as well as a side-on one.
-  function rig(color, pirate) {
-    const sailLine = pirate ? '#efe2bd' : ink;
-    let h = `<path d="M0 .04V-.86" stroke="${ink}" stroke-width=".07" stroke-linecap="round"/>
-      <path d="M-.3 -.72Q0 -.77 .3 -.72Q.37 -.45 .3 -.17Q0 -.12 -.3 -.17Q-.37 -.45 -.3 -.72Z" fill="${color}" stroke="${sailLine}" stroke-width=".055" stroke-linejoin="round"/>
-      <path class="ship-fine" d="M-.36 -.74H.36M-.33 -.15H.33" stroke="${ink}" stroke-width=".05" stroke-linecap="round"/>`;
-    if (pirate) h += `<g transform="translate(0 -.45)" fill="#efe2bd"><circle cy="-.03" r=".1"/><rect x="-.06" y=".04" width=".12" height=".07" rx=".02"/>
-        <circle cx="-.038" cy="-.035" r=".027" fill="${color}"/><circle cx=".038" cy="-.035" r=".027" fill="${color}"/>
-        <path class="ship-fine" d="M-.17 .12L.17 .2M-.17 .2L.17 .12" stroke="#efe2bd" stroke-width=".035" stroke-linecap="round"/></g>
-      <path d="M0 -.86H.24L.18 -.8 .24 -.74H0Z" fill="#c0392b" stroke="${ink}" stroke-width=".03"/>`;
-    else h += `<path class="ship-fine" d="M-.2 -.64Q-.24 -.45 -.2 -.25" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".04" stroke-linecap="round"/>
-      <path d="M0 -.86L.22 -.8 0 -.74Z" fill="${color}" stroke="${ink}" stroke-width=".03" stroke-linejoin="round"/>`;
-    return h;
+  // The wake tracks the edge; the cutter stays upright on vertical routes.
+  function cutter(color, pirate=false) {
+    const canvas=pirate?'#141418':'#fff3ce';
+    return `<g class="shipHull" stroke="${ink}" stroke-width="3" stroke-linejoin="round">
+      <path d="M-3 8V-38" stroke-width="4"/>
+      <path d="M-4 -39L19 -34L-4 -28Z" fill="${pirate?'#fa433b':color}" stroke-width="2"/>
+      <path d="M-5 -32L-29 4H-5ZM1 -28Q21 -19 25 3H1Z" fill="${color}" stroke="#fff6de" stroke-width="5"/>
+      <path d="M-5 -32L-29 4H-5ZM1 -28Q21 -19 25 3H1Z" fill="${color}"/>
+      <path d="M3 -23Q18 -15 22 1H3Z" fill="${canvas}" stroke="none"/>
+      <path d="M-32 6Q0 10 33 4L19 19H-20Z" fill="${color}" stroke="#fff6de" stroke-width="5"/>
+      <path d="M-32 6Q0 10 33 4L19 19H-20Z" fill="${color}"/>
+      ${pirate?'<g stroke="none" fill="#fff6de"><circle cy="-9" r="9"/><rect x="-5" y="-4" width="10" height="7"/><circle cx="-3" cy="-9" r="2.3" fill="#141418"/><circle cx="3" cy="-9" r="2.3" fill="#141418"/></g>':''}
+    </g>`;
   }
 
   // A player's ship sitting on the edge a→b. id becomes data-piece so the board can animate it.
@@ -41,12 +33,12 @@
     const x = f((a.x + b.x) / 2), y = f((a.y + b.y) / 2), deg = heading(a, b);
     return `<g transform="translate(${x} ${y})" pointer-events="none"><g class="shipPiece" data-piece="${id}" data-owner="${owner}" data-x="${x}" data-y="${y}" data-deg="${deg}"
       style="--dx:${f(Math.cos(deg * Math.PI / 180) * .55)}px;--dy:${f(Math.sin(deg * Math.PI / 180) * .55)}px" filter="url(#sh)">
-      <g transform="scale(.66)"><g transform="scale(1 .72)"><g class="shipHull" transform="rotate(${deg})">${wake}${hull(wood, deck)}</g></g>${rig(color, false)}</g></g></g>`;
+      <path class="shipWake" transform="rotate(${deg})" d="M-.39 0H.39" stroke="#c5fff7" stroke-width=".07"/>
+      <g transform="translate(0 .085) scale(.0105)">${cutter(color)}</g></g></g>`;
   }
 
-  // The pirate in the same style: black hull, black sail with a skull, red pennant. Sits on a sea hex.
   function pirate(size = .9) {
-    return `<g transform="scale(${size})"><g transform="scale(1 .72)"><g class="shipHull">${wake}${hull('#2a2a31', '#3e3e48')}</g></g>${rig('#141418', true)}</g>`;
+    return `<g transform="scale(${size}) translate(0 .11) scale(.014)">${cutter('#141418',true)}</g>`;
   }
 
   // A harbour: a short plank pier from each building spot, an anchor (3:1) or the resource (2:1)
@@ -80,7 +72,7 @@
   }
 
   // After a redraw: a ship that vanished and one that appeared for the same owner is a move, so the
-  // new ship glides (and turns) from the old spot instead of sliding in. Reduced motion stays static.
+  // new ship glides from the old spot instead of sliding in. Reduced motion stays static.
   function afterDraw(svg, before) {
     if (!before) return;
     const now = [...svg.querySelectorAll('[data-owner]')];
@@ -100,11 +92,11 @@
       if (turn < -90) turn += 180;
       el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px -.05px', offset: .82 }, { translate: '0px 0px' }],
         { duration: 900, easing: 'cubic-bezier(.45,.05,.3,1)' });
-      el.querySelector('.shipHull')?.animate([{ rotate: `${turn}deg` }, { rotate: '0deg' }], { duration: 700, easing: 'ease-in-out' });
+      el.querySelector('.shipWake')?.animate([{ rotate: `${turn}deg` }, { rotate: '0deg' }], { duration: 700, easing: 'ease-in-out' });
     }
   }
 
-  const api = { heading, ship, pirate, harbour, snapshot, afterDraw };
+  const api = { heading, cutter, ship, pirate, harbour, snapshot, afterDraw };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ShipArt = api;
 })(this);

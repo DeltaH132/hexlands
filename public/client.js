@@ -10,8 +10,8 @@
   }
   let RES = E.RES;
   const TILE = {
-    wood: ['#68b688', '#318168'], brick: ['#f39f70', '#c55b42'], sheep: ['#bddd77', '#85b653'],
-    wheat: ['#ffe088', '#e9ae37'], ore: ['#b9cbd9', '#8093aa'], desert: ['#dcc48e', '#c9ae74'],
+    wood: ['#65a77b', '#458c67'], brick: ['#f39f70', '#c55b42'], sheep: ['#bddd77', '#85b653'],
+    wheat: ['#ffe088', '#e9ae37'], ore: ['#b9cbd9', '#8093aa'], desert: ['#ffe5a5', '#e8bc73'],
   };
   // Resource icon artwork. Design rule: every resource icon is flat, built only from
   // filled shapes. No stroke, stroke-width, outline or text glyphs; separate parts with
@@ -30,14 +30,6 @@
   };
   const icon = k => `<svg class="resource" role="img" aria-label="${k}" viewBox="0 0 48 48">${art[k]}</svg>`;
   const stamp = (k,x,y,size) => `<g transform="translate(${x-size/2} ${y-size/2}) scale(${size/48})">${art[k]}</g>`;
-  function terrain(k,x,y) {
-    const group = k==='wood'||k==='ore';
-    return `<g transform="translate(${x} ${y})">
-      <path d="M-.78 .29Q-.34 .03 0 .31T.78 .28L.78 .5L0 .94L-.78 .5Z" fill="#172e3e" opacity=".09"/>
-      <path d="M-.6 .51Q-.3 .38 0 .53T.6 .52" fill="none" stroke="#fff" stroke-width=".038" opacity=".24"/>
-      ${group?stamp(k,-.32,-.42,.37)+stamp(k,.33,-.4,.34):''}
-      ${stamp(k,0,-.54,.5)}</g>`;
-  }
   const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -661,10 +653,13 @@
   function knightMark(color,rank,active,board) {
     const shield=(k,fill,extra='')=>`<path d="${SHIELD}"${k===1?'':` transform="scale(${k})"`} fill="${fill}"${extra}/>`;
     const disc=(bg,fg)=>`<circle cy=".01" r=".118" fill="${bg}"/><text y=".068" text-anchor="middle" font-size=".18" font-weight="900" fill="${fg}">${rank}</text>`;
-    if(active) return shield(1.36,'#ffd84a',` opacity=".8"${board?' filter="url(#kglow)"':''}`)+
+    const rest='<g transform="translate(.2 -.21)"><circle r=".108" fill="#eef4f6"/><text y=".04" text-anchor="middle" font-size=".115" font-weight="900" fill="#173847">zz</text></g>';
+    if(board) return shield(1.28,active?'#ffda54':'#21343c')+shield(1.12,'#263544')+
+      shield(1,active?color:mute(color))+disc(active?'#192e39':'#ecede6',active?'#fff':'#39434d')+
+      (active?'':rest);
+    if(active) return shield(1.36,'#ffd84a',` opacity=".8"`)+
       shield(1.2,'#fff6d2')+shield(1,color)+disc('#173847','#fff');
-    return `<g opacity=".72">${shield(1.2,'#173847')}${shield(1,mute(color))}</g>`+disc('#4a5b62','#e9eff1')+
-      `<g transform="translate(.2 -.21)"><circle r=".108" fill="#eef4f6"/><text y=".04" text-anchor="middle" font-size=".115" font-weight="900" fill="#173847">zz</text></g>`;
+    return `<g opacity=".72">${shield(1.2,'#173847')}${shield(1,mute(color))}</g>`+disc('#4a5b62','#e9eff1')+rest;
   }
   function knightIcon(k,color) {
     return `<svg class="kn ${k.active?'on':'off'}" viewBox="-.34 -.36 .68 .7" aria-hidden="true">${knightMark(color,k.rank,k.active)}</svg>`;
@@ -680,10 +675,8 @@
     const side=sign=>`<g transform="scale(${sign} 1)"><g class="wallSection">
       <path fill="${sign===1?'#db633e':'#943c2f'}" d="M-27 6l8 2v4l5 1V9l8 1v4l6 1v9l-17-1-10-4Z"/>
       <path fill="#602c22" opacity=".45" stroke="none" d="M-27 9l9 2v12l-9-4Z"/>
-      <path stroke="#ffbc83" stroke-width="1.4" d="M-26 14l9 4 12 1"/>
-      <path class="wallJoints" stroke="#ffbc83" stroke-width="1.2" d="M-22 11v5m5 2v4m6-8v4"/>
+      <path class="wallJoints" stroke="#722e25" stroke-width="1.6" d="M-22 11v5m5 2v4m6-8v4"/>
       <path fill="${color}" stroke-width="1.5" d="M-27 5l8 2v5l-8-2ZM-14 8l8 1v5l-8-1Z"/>
-      <path stroke="#ffe1a8" stroke-width="1.5" d="M-26 6l6 1.5M-13 9l6 1"/>
     </g></g>`;
     return `<g data-wall="${v}" transform="translate(${x} ${y}) scale(.01)" pointer-events="none"
         stroke="#351e17" stroke-width="2.5" stroke-linejoin="round" fill="none">
@@ -740,7 +733,7 @@
     }
     if(c.merchant){
       const h=V.board.hexes[c.merchant.h];
-      out+=`<circle data-piece="merchant${c.merchant.h}" cx="${h.x+.49}" cy="${h.y+.28}" r=".17" stroke="${V.players[c.merchant.p].color}" stroke-width=".05" fill="#ffcf46"/>`;
+      out+=`<circle data-piece="merchant${c.merchant.h}" cx="${h.x+.49}" cy="${h.y+.28}" r=".165" stroke="${V.players[c.merchant.p].color}" stroke-width=".075" fill="#ffda54"/>`;
     }
     return out;
   }
@@ -1013,11 +1006,10 @@
     for (let i = 0; i < 6; i++) { const a = (Math.PI / 180) * (60 * i - 30); pts.push(`${(x + r * Math.cos(a)).toFixed(3)},${(y + r * Math.sin(a)).toFixed(3)}`); }
     return pts.join(' ');
   }
-  function housePath(x, y, s) {
-    return `M${x - s},${y + s * .8} L${x - s},${y - s * .15} L${x},${y - s} L${x + s},${y - s * .15} L${x + s},${y + s * .8} Z`;
-  }
-  function cityPath(x, y, s) {
-    return `M${x - s * 1.25},${y + s * .85} L${x - s * 1.25},${y - s * .1} L${x - s * .55},${y - s * .75} L${x + .1 * s},${y - s * .1} L${x + .1 * s},${y - s * .05} L${x + s * 1.25},${y - s * .05} L${x + s * 1.25},${y + s * .85} Z`;
+  // Flat wooden profiles. The raised block distinguishes a city even behind a wall.
+  function buildingPath(x,y,city) {
+    return city ? `M${x-.25} ${y+.17}v-.2l.135 -.13 .135 .13v-.2h.23v.4Z`
+      : `M${x-.18} ${y+.15}v-.18l.18 -.16 .18 .16v.18Z`;
   }
 
   // The pirate: the players' wooden ship drawn black, with a skull sail and a red pennant (ships.js).
@@ -1073,18 +1065,18 @@
     h += `<defs>
       <radialGradient id="tok" cx="40%" cy="35%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#eadbb8"/></radialGradient>
       <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy=".04" stdDeviation=".04" flood-opacity=".5"/></filter>
-      <filter id="kglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".045"/></filter>
+      ${window.BoardLand.defs}
       ${Object.entries(TILE).map(([k, [a, b]]) => `<linearGradient id="g-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')}
     </defs>`;
-    for (const [size,fill] of [[1.26,'#a1ebda66'],[1.19,'#a1ebdaaa'],[1.15,'#b59163']]) {
-      B.hexes.filter(h=>h.res!=="sea").forEach(hx=> h+=`<polygon points="${hexPoints(hx.x,hx.y+.045,size)}" fill="${fill}"/>`);
+    for (const [size,fill] of [[1.27,'#81e6da55'],[1.19,'#99efe0ac'],[1.14,'#98633d']]) {
+      B.hexes.filter(h=>h.res!=="sea").forEach(hx=> h+=`<polygon points="${hexPoints(hx.x,hx.y+.078,size)}" fill="${fill}"/>`);
     }
     // island shore
-    B.hexes.filter(h=>h.res!=="sea").forEach((hx) => { h += `<polygon points="${hexPoints(hx.x, hx.y, 1.13)}" fill="#e6d3a0"/>`; });
+    B.hexes.filter(h=>h.res!=="sea").forEach((hx) => { h += `<polygon points="${hexPoints(hx.x, hx.y, 1.13)}" fill="#f6daa0"/>`; });
     if(V.sea) B.hexes.forEach((hx,i)=>{
       if(hx.res!=='sea')return;
-      h+=`<polygon points="${hexPoints(hx.x,hx.y,.99)}" fill="#014a6544" stroke="#bcfff766" stroke-width=".02"/>
-        <g transform="translate(${hx.x} ${hx.y})">${V.sea.pirate===i?'':'<path d="M-.3 0q.15 -.12 .3 0t.3 0" stroke="#adf1ea88" stroke-width=".045" fill="none"/>'}</g>`;
+      h+=`<polygon points="${hexPoints(hx.x,hx.y,.99)}" fill="#00516c55" stroke="#bcfff766" stroke-width=".02"/>
+        <g transform="translate(${hx.x} ${hx.y})">${V.sea.pirate===i?'':'<path d="M-.34 -.04q.17 -.15 .34 0t.34 0M-.12 .1q.12 -.08 .24 0" stroke="#adf1ea88" stroke-width=".045" fill="none"/>'}</g>`;
     });
     // ports
     B.ports.forEach((pt) => {
@@ -1096,10 +1088,10 @@
       if(hx.res==='sea')return;
       if(hx.res==='gold') h+=`<polygon points="${hexPoints(hx.x,hx.y,.98)}" fill="#efb53d"/>`;
       else h += `<polygon class="hex"  points="${hexPoints(hx.x, hx.y, .985)}" fill="url(#g-${hx.res})"/>`;
-      // Optional tile art (art/cards/tile-<terrain>), cropped to the hexagon, replaces the stamp.
+      // Optional tile art (art/cards/tile-<terrain>), cropped to the hexagon, replaces the landscape.
       const tileArt=window.CardFace?.art('tile-'+hx.res);
       if(tileArt) h+=`<clipPath id="tclip${i}"><polygon points="${hexPoints(hx.x,hx.y,.985)}"/></clipPath><image href="${tileArt}" x="${hx.x-.86}" y="${hx.y-.985}" width="1.72" height="1.97" preserveAspectRatio="xMidYMid slice" clip-path="url(#tclip${i})"/>`;
-      else h += terrain(hx.res,hx.x,hx.y);
+      else h += window.BoardLand.tile(hx);
       if (hx.num) {
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';
@@ -1116,7 +1108,7 @@
     // bandit: on the desert from the start; in Cities & Knights it waits (faded) for the first raid
     const waiting=V.ck&&!V.ck.raids;
     const rb = B.hexes[V.robber];
-    if(rb) h += `<g data-slide="bandit" data-at="${V.robber}"${waiting?' class="waiting"':''}><g data-piece="bandit${V.robber}" filter="url(#sh)"><title>Bandit${waiting?' · moves after the first raid':''}</title><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g></g>`;
+    if(rb) h += `<g data-slide="bandit" data-at="${V.robber}"${waiting?' class="waiting"':''}><g data-piece="bandit${V.robber}" filter="url(#sh)"><title>Bandit${waiting?' · moves after the first raid':''}</title><path transform="translate(${rb.x-.55} ${rb.y+.14})" fill="#222533" stroke="#fff1cb" stroke-width=".024" d="M-.2 .34V.26Q-.1 .15 -.085 -.09A.155 .155 0 1 1 .085 -.09Q.1 .15 .2 .26V.34Z"/></g></g>`;
     // hex targets
     const swapPick=!!(selection?.swap||window.SwapAnim?.isFirstPick(selection));
     const picking=T.kind==='moveRobber'||swapPick;
@@ -1130,12 +1122,11 @@
     // roads
     for (const k in V.roads) {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
-      const sx = a.x + (b.x - a.x) * .14, sy = a.y + (b.y - a.y) * .14, ex = b.x - (b.x - a.x) * .14, ey = b.y - (b.y - a.y) * .14;
       if(V.sea?.ships[k]!=null){
         h+=window.ShipArt.ship(V.players[V.roads[k]].color,a,b,'ship'+k,V.roads[k]);continue;
       }
-      h += `<line data-piece="e${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#1d150d"  stroke-width=".2" stroke-linecap="round"/>`;
-      h += `<line data-piece="e${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${V.players[V.roads[k]].color}" stroke-width=".13" stroke-linecap="round"/>`;
+      h += `<g data-piece="e${k}" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})">
+        <rect x="-.37" y="-.074" width=".74" height=".148" fill="${V.players[V.roads[k]].color}" stroke="#241b19" stroke-width=".039"/></g>`;
     }
     // edge targets
     T.e.forEach((k) => {
@@ -1146,16 +1137,17 @@
         const col=myPl().color, mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
         h += `<g class="e-target e-ship" data-e="${k}" data-ship="1" transform="translate(${mx} ${my})">
           <line class="e-hit" x1="${(a.x-b.x)/2*.64}" y1="${(a.y-b.y)/2*.64}" x2="${(b.x-a.x)/2*.64}" y2="${(b.y-a.y)/2*.64}"/><circle class="e-halo" r=".2"/>
-          <path d="M-.15 .03H.15Q.12 .11 .07 .12H-.07Q-.12 .11-.15 .03Z" fill="#9a6232" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/>
-          <path d="M0 .03V-.17" stroke="#1d150d" stroke-width=".022"/><path d="M-.09 -.13Q0 -.145 .09 -.13Q.11 -.06 .09 0Q0 .01 -.09 0Q-.11 -.06 -.09 -.13Z" fill="${col}" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/></g>`;
+          <g class="cutterTarget" transform="translate(0 .04) scale(.0047)">${window.ShipArt.cutter(col)}</g>
+          <g class="modelShipTarget"><path d="M-.15 .03H.15Q.12 .11 .07 .12H-.07Q-.12 .11-.15 .03Z" fill="#9a6232" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/>
+          <path d="M0 .03V-.17" stroke="#1d150d" stroke-width=".022"/><path d="M-.09 -.13Q0 -.145 .09 -.13Q.11 -.06 .09 0Q0 .01 -.09 0Q-.11 -.06 -.09 -.13Z" fill="${col}" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/></g></g>`;
       } else h += `<line class="e-target${T.route?' e-road':''}" data-e="${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}"/>`;
     });
     // buildings
     for (const k in V.buildings) {
       const b = V.buildings[k], vx = B.vertices[k], col = V.players[b.owner].color;
       if(b.metro)continue;
-      const d = b.type === 'city' ? cityPath(vx.x, vx.y, .2) : housePath(vx.x, vx.y, .17);
-      h += `<path data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".035" stroke-linejoin="round" filter="url(#sh)"/>`;
+      const d = buildingPath(vx.x,vx.y,b.type==='city');
+      h += `<path data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".042" stroke-linejoin="round"/>`;
     }
     // pirate, ringed in red: its edges are closed to ship building and voyages
     const ph=V.sea&&B.hexes[V.sea.pirate];
@@ -1168,7 +1160,7 @@
       });
       // Step aside from a harbour token that shares the tile.
       const port=B.ports.find(pt=>Math.hypot(pt.x-ph.x,pt.y-ph.y)<.85);
-      const [ox,oy]=port?[ph.x-port.x,ph.y-port.y].map((d,_,v)=>d/Math.hypot(...v)*.3):[0,0];
+      const [ox,oy]=port?[ph.x-port.x,ph.y-port.y].map((d,_,v)=>d/Math.hypot(...v)*.48):[0,0];
       h+=`<g data-slide="pirate" data-at="${V.sea.pirate}"${V.ck&&!V.ck.raids?' class="waiting"':''} pointer-events="none"><g transform="translate(${ph.x+ox} ${ph.y+oy})">${pirateShip(V.sea.pirate)}</g></g>`;
     }
     if(V.ck) h+=pieces();
@@ -1205,7 +1197,7 @@
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    svg.modelLayer ??= import('./board3d/view.js?v=tradecards1').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=kingdoms1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
   }
