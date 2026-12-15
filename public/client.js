@@ -156,21 +156,82 @@
     return `<div class="tk" role="img" aria-label="${st.levels.map(t=>t.track+' level '+t.level).join(', ')}">${st.levels.map(t=>
       `<span class="${t.track}${tier(t.level)}${t.metropolis?' metro':''}"><b>${t.level}</b>${pips(t.level,'steps')}</span>`).join('')}</div>`;
   }
-  // The viewer's own tracks, always on screen: level meter, next cost and what it unlocks.
+  // Keep the masonry in place across renders so only newly earned layers move.
+  function districtArt(track) {
+    const [foundation,wall]=CR.book.find(t=>t.track===track).levels;
+    const roof={
+      Science:'M24 48 Q25 35 40 27 Q55 35 56 48Z',
+      Trade:'M22 48 L31 33 H49 L58 48Z',
+      Politics:'M23 48 L40 26 L57 48Z'
+    }[track];
+    const tower=x=>`<g transform="translate(${x} 0)">
+      <path fill="#ffebbe" d="M-7 76V53H7V76Z"/><path fill="#d39e70" stroke="none" d="M2 54H6V75H2Z"/>
+      <path fill="currentColor" d="M-10 54L0 33L10 54Z"/><path d="M0 60v6" stroke-width="3"/>
+      <circle cy="33" r="2" fill="#ffd360"/></g>`;
+    return `<svg class="district" viewBox="0 0 80 90" aria-hidden="true" stroke="#102f40" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <path fill="#387a70" stroke="none" d="M0 78Q20 67 40 73T80 78V85H0Z"/>
+      <ellipse cx="40" cy="81" rx="36" ry="5" fill="#052b39" stroke="none"/>
+      <path fill="#478975" d="M2 78L9 61L16 78ZM66 78L73 57L79 78Z"/>
+      <path fill="#bc936c" d="M14 79L21 73H59L66 79L59 83H21Z"/>
+      <path fill="currentColor" d="M40 76V47L59 51L40 58"/>
+      <g class="masonry" data-stage="${CR.PERK}">
+        <path fill="#ffe6b1" d="M26 71V46H54V71Z"/>
+        <path fill="#d39967" stroke="none" d="M45 48H53V66H45Z"/>
+        <path d="${roof}" fill="currentColor"/>
+        <path d="M39 34L34 44" stroke="white" opacity=".65"/>
+        <path d="M34 54V58M40 54V58M46 54V58" stroke-width="3"/>
+        <path stroke="#ffcc54" d="M25 48H55"/>
+      </g>
+      <g class="masonry" data-stage="${CR.METRO}">${tower(14)}${tower(66)}</g>
+      <g class="masonry" data-stage="${wall.level}">
+        <path fill="#ffe1ab" d="M18 78V60H24V64H30V60H36V64H44V60H50V64H56V60H62V78Z"/>
+        <path d="M19 68H61" stroke="#ba825c"/>
+        <path fill="#583834" d="M34 79V73Q40 64 46 73V79Z"/>
+        <path fill="currentColor" d="M21 65H30V72L25 76L21 72ZM50 65H59V72L55 76L50 72Z"/>
+      </g>
+      <g class="masonry" data-stage="${foundation.level}">
+        <path fill="#eab67d" d="M8 82V76H33V82ZM47 82V76H72V82Z"/>
+        <path d="M16 77V81M25 77V81M55 77V81M64 77V81" stroke="#9c6549"/>
+      </g>
+      <g class="masonry" data-stage="${CR.MAX}" fill="#ffcf54">
+        <path d="M14 33V14L1 18L14 23M66 33V14L79 18L66 23"/>
+        <path d="M26 47L40 32L54 47Z"/><circle cx="40" cy="43" r="4" fill="currentColor"/>
+        <path d="M30 79V72Q40 55 50 72V79H46V73Q40 64 34 73V79Z"/>
+      </g>
+      <g class="diadem" fill="#ffd24e">
+        <path d="M26 22L21 6L33 13L40 2L47 13L59 6L54 22Z"/>
+        <path d="M26 20H54V25H26Z" fill="#ffac32"/>
+        <path d="M40 10L44 15L40 20L36 15Z" fill="#f45e49"/>
+        <path d="M16 5V11M13 8H19M64 5V11M61 8H67" stroke="#fff6ae"/>
+      </g>
+    </svg>`;
+  }
   function renderMyTracks() {
-    const st=V.ck.status?.[me];
-    const box=$('myTracks');
-    box.hidden=!st;
-    if(!st) return;
+    const st=V.ck.status?.[me],box=$('myTracks');
+    if(!st){box.hidden=true;return;}
+    if(box.hidden || box.dataset.seat!==String(me) || V.seq<Number(box.dataset.seq)){
+      box.dataset.seat=me;
+      box.innerHTML=`<span class="mtHead">City improvements<em>Improve ▸</em></span>`+st.levels.map(t=>
+        `<span class="mt">${districtArt(t.track)}<span class="mtTop"><b>${t.track}</b><b class="mtLvl"></b></span>
+          <small class="mtNext"></small></span>`).join('');
+    }
+    box.hidden=false;
+    box.dataset.seq=V.seq;
     let ready=false;
-    box.innerHTML=`<span class="mtHead">City improvements<em>Improve ▸</em></span>`+st.levels.map(t=>{
-      const nx=t.next,can=upgrades(t.track).length>0;
+    const districts=box.querySelectorAll('.mt');
+    st.levels.forEach((t,i)=>{
+      const nx=t.next,can=upgrades(t.track).length>0,d=districts[i];
       ready=ready||can;
-      const tag=nx.level==null?'':['held','tied'].includes(nx.metropolis)?'No metropolis yet':bookLevel(t.track,nx.level).tag;
-      return `<span class="mt ${t.track}${tier(t.level)}${can?' ready':''}">
-        <span class="mtTop">${icon(t.good)}<b class="mtName">${t.track}</b>${pips(t.level,'steps')}<b class="mtLvl">${t.level}</b></span>
-        <small class="mtNext">${nx.level==null?'Top level · all unlocked':`<span class="mtN">Next </span>${nx.cost} ${t.good} → ${esc(tag)}`}</small></span>`;
-    }).join('');
+      const tag=nx.level==null?'All unlocked':
+        ['held','tied'].includes(nx.metropolis)?'No metropolis yet':
+        nx.metropolis==='take'?'Take metropolis':bookLevel(t.track,nx.level).tag;
+      d.className=`mt ${t.track}${tier(t.level)}${can?' ready':''}`;
+      d.querySelectorAll('[data-stage]').forEach(g=>g.classList.toggle('built',t.level>=Number(g.dataset.stage)));
+      d.querySelector('.diadem').classList.toggle('held',!!t.metropolis);
+      d.querySelector('.mtLvl').textContent=t.level;
+      d.querySelector('.mtNext').innerHTML=(nx.level==null?'':`<span>${icon(t.good)}${nx.cost} ${t.good}</span>`)+esc(tag);
+    });
+    box.setAttribute('aria-label',st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', metropolis':''}`).join('. ')+'. Open city improvements and rulebook.');
     box.classList.toggle('ready',ready);
   }
   function statusHTML() {
