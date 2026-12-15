@@ -139,13 +139,31 @@
 </dialog>
 <dialog id="market" aria-label="Trade"></dialog>
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+<div id="kicked" class="modal hidden" role="alertdialog" aria-labelledby="kickedTitle"><div class="modal-card"><h2 id="kickedTitle">Playing somewhere else</h2><p>This seat was opened in another tab or on another device, so this tab stopped getting updates.</p><div class="row"><button id="kickedLeave">Leave</button><div class="grow"></div><button id="kickedBack" class="primary">Play here</button></div></div></div>
+<div id="oops" class="hidden" role="alert"><p><b>Part of the table failed to draw.</b> <span id="oopsText"></span></p><div class="row"><button id="oopsReload" class="primary">Reload</button><button id="oopsClose" aria-label="Dismiss">✕</button></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
 <script src="cities.js"></script>
 <script src="engine.js"></script>
 <script src="gates.js"></script>
 <script src="dice.js"></script>
+<script src="rollPrompt.js"></script>
 <script src="tableExtras.js"></script>
 <script src="client.js"></script>
+<script>
+// Names any game script this browser did not load or run (a blocker, an extension, a network
+// failure), so a half-drawn table explains itself instead of silently missing its controls.
+addEventListener('load',function(){
+  var need=[['engine.js','HexEngine'],['cities.js','createCities'],['gates.js','GateCards'],['dice.js','TableDice'],['tableExtras.js','TableExtras'],['rollPrompt.js','RollPrompt']];
+  var missing=need.filter(function(n){return typeof window[n[1]]==='undefined';}).map(function(n){return n[0];});
+  if(!document.getElementById('rollPrompt'))missing.push('client.js');
+  if(!missing.length)return;
+  var box=document.getElementById('oops'),text=document.getElementById('oopsText');
+  text.textContent='Missing scripts: '+missing.join(', ')+'. A browser extension or blocker may have stopped them.'+(text.textContent?' · '+text.textContent:'');
+  box.classList.remove('hidden');
+  document.getElementById('oopsReload').onclick=function(){location.reload();};
+  document.getElementById('oopsClose').onclick=function(){box.classList.add('hidden');};
+});
+</script>
 </body>
 </html>

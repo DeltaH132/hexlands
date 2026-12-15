@@ -1,0 +1,56 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const E=require('../shared/engine');
+const RP=require('../public/rollPrompt');
+
+function cities(){
+  const s=E.createGame(['Hatt','Huss'],{mode:'cities',map:'horizon'});
+  while(s.phase==='setup'){
+    E.act(s,s.current,{type:'setupSettlement',v:E.legalSettlements(s,s.current,true)[0]});
+    E.act(s,s.current,{type:'setupRoad',e:E.legalRoads(s,s.current)[0]});
+  }
+  return s;
+}
+const base=(view,me)=>({view,me,build:null,rolling:false,rollAsked:null,passOpen:false});
+
+test('shows for the seat to roll, and only that seat',()=>{
+  const s=cities(),p=s.current,q=1-p;
+  assert.equal(RP.shouldShow(base(E.view(s,p),p)),true);
+  assert.equal(RP.shouldShow(base(E.view(s,q),q)),false);
+});
+test('a restored room shows it again after a reload: nothing carried in the tab blocks it',()=>{
+  const s=cities(),p=s.current;
+  const restored=JSON.parse(JSON.stringify(s)); // what rooms.json gives back after a restart
+  assert.equal(RP.shouldShow(base(E.view(restored,p),p)),true);
+});
+test('hidden while rolling, after asking to roll at this seq, during placement or hand-over',()=>{
+  const s=cities(),p=s.current,v=E.view(s,p);
+  assert.equal(RP.shouldShow({...base(v,p),rolling:true}),false);
+  assert.equal(RP.shouldShow({...base(v,p),rollAsked:v.seq}),false);
+  assert.equal(RP.shouldShow({...base(v,p),rollAsked:v.seq-1}),true,'an old request does not hide it');
+  assert.equal(RP.shouldShow({...base(v,p),build:'road'}),false);
+  assert.equal(RP.shouldShow({...base(v,p),passOpen:true}),false);
+});
+test('hidden once rolled, while pending or trading, and with no view',()=>{
+  const s=cities(),p=s.current;
+  assert.equal(RP.shouldShow(base({...E.view(s,p),pending:{type:'robber'}},p)),false);
+  assert.equal(RP.shouldShow(base({...E.view(s,p),trade:{id:1}},p)),false);
+  s.rolled=true;
+  assert.equal(RP.shouldShow(base(E.view(s,p),p)),false);
+  assert.equal(RP.shouldShow(base(null,p)),false);
+});
+test('the watchdog outlasts the longest dice animation',()=>{
+  // dice 900+2*130 ms, gate banner 2600 ms, barbarian battle 2100 ms (public/dice.js)
+  assert.ok(RP.ROLL_WATCHDOG_MS>1160+2600+2100);
+  const client=fs.readFileSync(path.join(__dirname,'../public/client.js'),'utf8');
+  assert.match(client,new RegExp('ROLL_WATCHDOG_MS\\|\\|'+RP.ROLL_WATCHDOG_MS+'\\b'),'client.js fallback matches');
+});
+test('the startup check names every game script the page loads',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../public/index.html'),'utf8');
+  const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]).filter(s=>s!=='island.js'&&s!=='client.js');
+  const check=html.slice(html.indexOf("addEventListener('load'"));
+  for(const s of scripts) assert.ok(check.includes("'"+s+"'"),s+' is checked at startup');
+  assert.ok(html.indexOf('rollPrompt.js')<html.indexOf('client.js'),'rollPrompt.js loads before client.js');
+});
