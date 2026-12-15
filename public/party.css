@@ -82,7 +82,7 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
 }
 
 #botPicker{padding:14px 0 8px;border-block:1px solid var(--line)}
-.botOptions{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left;margin-bottom:8px}
+.botOptions{text-align:left;margin-bottom:8px}
 .botOptions select{width:100%;min-width:0}
 .botSeat{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px}
 .botSeat small{text-transform:capitalize;color:var(--muted)}

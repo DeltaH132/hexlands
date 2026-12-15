@@ -66,6 +66,16 @@
       channel:[[4,-3],[4,-2],[4,-1],[-4,1],[-4,2],[-4,3]]
     }
   };
+  // Land games historically store horizon as an unused map value.
+  const lobbyMaps = {
+    classic: {section:'Classic', name:'Settlers’ Coast', mode:'classic', map:'horizon', hint:'Settle and trade on one island'},
+    cities: {section:'Cities & Knights', name:'Barbarian Bay', mode:'cities', map:'horizon', hint:'Defend cities from barbarian raids'},
+    horizon: {section:'Seafarers', name:maps.horizon.name, mode:'sea', map:'horizon', hint:'Sail to two distant shores'},
+    isles: {section:'Seafarers', name:maps.isles.name, mode:'sea', map:'isles', hint:'Settle four small islands'},
+    passage: {section:'Seafarers', name:maps.passage.name, mode:'sea', map:'passage', hint:'Cross the northern strait'},
+    chase: {section:'Island Chase (C&K + Seafarers)', name:maps.chase.name, mode:'sea', map:'chase', hint:'Sail for gold and repel raids'}
+  };
+
   function ocean(coords,map) {
     const islands=new Map();
     map.clusters.forEach((group,i)=>group.forEach(point=>islands.set(String(point),i+1)));
@@ -959,7 +969,7 @@
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
-    createGame, act, view, actor, rollOnly, handWarning, handStatus, upgrade, maps, legalShips, movable, robberHexes, pirateStart,
+    createGame, act, view, actor, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

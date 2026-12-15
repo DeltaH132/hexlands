@@ -58,7 +58,7 @@ export function sync(v){
   view=v;
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=bots1')]).then(([,module])=>{
+    loading=Promise.all([styled,import('./scene.js?v=lobby2')]).then(([,module])=>{
       scene=module.create(canvas,svg,fail,+quality.value);
       loading=null;
       sync(view);

@@ -200,10 +200,10 @@ test('Classic bots have no rejoin token and resume pending setup after a restart
   assert.equal(lobby.players[1].online,false);
   assert.equal(lobby.view,null);
   host.send({t:'removeBot',seat:1});
-  host.send({t:'addBot',personality:'trader',difficulty:'normal'});
+  host.send({t:'addBot',difficulty:'normal'});
   host.send({t:'startBots'});
   const {view} = await host.wait(m=>m.view);
-  assert.equal(view.players[1].name,'Trader Bot');
+  assert.match(view.players[1].name,/^(Builder|Trader|Warlord|Explorer) Bot$/);
   const v = E.legalSettlements(view,0,true)[0];
   host.send({t:'act',action:{type:'setupSettlement',v}});
   const road = await host.wait(m=>m.view?.setup.need==='road');
@@ -212,14 +212,49 @@ test('Classic bots have no rejoin token and resume pending setup after a restart
   await server.stop();
   const saved = JSON.parse(fs.readFileSync(file)).rooms[0];
   assert.equal(saved.players[1].token,undefined);
-  assert.equal(saved.players[1].bot.personality,'trader');
+  assert.equal(saved.players[1].bot.personality,view.players[1].name.split(' ')[0].toLowerCase());
   server = startServer(file);
   await server.ready;
   const rejoined = client(server.port);
   await rejoined.open;
   rejoined.send({t:'join',token:joined.token,code:joined.code,rejoinOnly:true});
   const resumed = await rejoined.wait(m=>m.view?.seq>saved.state.seq);
+  assert.equal(resumed.players[1].bot.personality,saved.players[1].bot.personality);
   assert.equal(resumed.players[1].bot.difficulty,'normal');
   assert.equal(resumed.view.players[1].res,null);
   rejoined.close();
+});
+
+test('lobby choices preserve land defaults and select the correct sea boards', () => {
+  assert.deepEqual(Object.entries(E.lobbyMaps).map(([id,m])=>[id,m.section,m.mode,m.map]), [
+    ['classic','Classic','classic','horizon'],
+    ['cities','Cities & Knights','cities','horizon'],
+    ['horizon','Seafarers','sea','horizon'],
+    ['isles','Seafarers','sea','isles'],
+    ['passage','Seafarers','sea','passage'],
+    ['chase','Island Chase (C&K + Seafarers)','sea','chase']
+  ]);
+  for (const [id,entry] of Object.entries(E.lobbyMaps)) {
+    const game=E.createGame(['A','B'],entry);
+    assert.equal(!!game.ck,id==='cities'||id==='chase');
+    assert.equal(game.sea?.map,entry.mode==='sea'?id:undefined);
+    assert.ok(entry.hint);
+  }
+});
+
+test('server assigns distinct personalities even when legacy clients request the same bot', async t => {
+  const server=startServer(tmpFile());
+  t.after(()=>server.stop());
+  await server.ready;
+  const host=client(server.port);
+  await host.open;
+  host.send({t:'create',capacity:4});
+  await host.wait(m=>m.t==='joined');
+  for (const difficulty of ['easy','normal','hard'])
+    host.send({t:'addBot',difficulty,personality:'builder'});
+  const lobby=await host.wait(m=>m.players?.length===4);
+  const bots=lobby.players.slice(1).map(p=>p.bot);
+  assert.deepEqual(bots.map(b=>b.difficulty),['easy','normal','hard']);
+  assert.equal(new Set(bots.map(b=>b.personality)).size,3);
+  host.close();
 });

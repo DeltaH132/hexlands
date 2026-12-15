@@ -1,6 +1,6 @@
 .edition{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px 12px;margin:0 0 16px}
 .edition select{width:100%;background:#e4f3e9;color:var(--ink);border:1px solid #afcbbc;border-radius:10px;font-size:14px;font-weight:700;padding:10px}
-.edition small{grid-column:2;color:var(--muted)}
+.edition small{grid-column:1/-1;color:var(--muted);text-align:center;margin-bottom:5px;font-size:13px}
 .expansion .options,.expansion .after{grid-template-columns:repeat(4,minmax(0,1fr))}
 .expansion #market{width:min(560px,96vw)}
 .expansion .option .resource{display:inline-block;margin:0 4px 0 0;width:23px;height:23px}
@@ -390,4 +390,13 @@
     0%,100%{opacity:0;transform:scale(.15) rotate(-30deg)}
     42%{opacity:1;transform:scale(1.16) rotate(20deg)}
   }
+}
+
+/* Keep the native grouped menu on browsers without customizable selects. */
+@supports (appearance:base-select){
+  #chart,#chart::picker(select){appearance:base-select}
+  #chart::picker(select){background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 10px 30px #062f3f42}
+  #chart optgroup{font:700 12px system-ui;color:var(--accent);padding:5px}
+  #chart option{font:600 15px system-ui;color:var(--ink);padding:8px;border-radius:8px}
+  #chart option:is(:checked,:hover,:focus){background:#d8eee2}
 }

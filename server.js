@@ -146,10 +146,14 @@ function handle(ws, m) {
     case 'startBots': {
       if (!room || room.state || room.mode !== 'classic' || room.sockets[0] !== ws) return;
       if (m.t === 'addBot') {
-        if (room.players.length >= room.capacity || !validBot(m)) return;
-        const {personality,difficulty} = m;
+        if (room.players.length >= room.capacity || typeof m.difficulty !== 'string' ||
+            !Object.hasOwn(difficulty,m.difficulty)) return;
+        const all = Object.keys(personalities);
+        const unused = all.filter(key => !room.players.some(p => p.bot?.personality === key));
+        const pool = unused.length ? unused : all;
+        const personality = pool[crypto.randomInt(pool.length)];
         const name = personality[0].toUpperCase()+personality.slice(1)+' Bot';
-        room.players.push({name,bot:{personality,difficulty}});
+        room.players.push({name,bot:{personality,difficulty:m.difficulty}});
       } else if (m.t === 'removeBot') {
         if (!Number.isInteger(m.seat) || !room.players[m.seat]?.bot) return;
         room.players.splice(m.seat,1);

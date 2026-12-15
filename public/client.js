@@ -81,7 +81,8 @@
   // Expansion controls. The server gives this seat a list of legal actions.
   let selection=null, swapManual=null;
   let waitingMap=null;
-  const cityMode=()=>$('edition').value==='cities'||($('edition').value==='sea'&&E.maps[$('chart').value]?.cities);
+  const selectedMap=()=>E.lobbyMaps[$('chart').value];
+  const cityMode=()=>selectedMap().mode==='cities'||(selectedMap().mode==='sea'&&E.maps[selectedMap().map].cities);
   const cityHelp=`<li>First to <b>13 points</b> on your turn wins. Start with a settlement, then a city. Each gets one road. Take one basic resource per tile around your starting city.</li>
     <li>Roll the event die first. Ships advance toward a raid. A colored gate draws a matching progress card if your track covers the red die.</li>
     <li>Cities on forest, pasture and mountain tiles produce one basic card plus paper, cloth or coin. Fields and hills give two basic cards. Trade all eight types.</li>
@@ -91,8 +92,20 @@
     <li>The bandit starts on the desert. On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
     <li>Longest Road still scores 2. Progress cards replace development cards and there is no Largest Army. Play or return progress cards until you have at most four at turn end.</li>`;
   const classicHelp=document.querySelector('.rules ul').innerHTML;
-  $('chart').innerHTML=Object.entries(E.maps).map(([id,m])=>`<option value="${id}">${m.name}</option>`).join('');
-  const settings=()=>({capacity:+$('capacity').value,mode:$('edition').value,map:$('chart').value,diceMode:$('diceMode').value});
+  const groups=new Map();
+  for (const [id,entry] of Object.entries(E.lobbyMaps)) {
+    if (!groups.has(entry.section)) {
+      const group=document.createElement('optgroup');
+      group.label=entry.section;
+      groups.set(entry.section,group);
+      $('chart').append(group);
+    }
+    groups.get(entry.section).append(new Option(entry.name,id));
+  }
+  const settings=()=>{
+    const {mode,map}=selectedMap();
+    return {capacity:+$('capacity').value,mode,map,diceMode:$('diceMode').value};
+  };
   const seaHelp=m=>m.cities?`
     <li><b>Island Chase · Cities &amp; Knights + Seafarers</b> · First to ${m.target} VP on your turn. Start with a settlement, then a city on the mainland. Place a road or coastal ship with each.</li>
     <li>Each player earns +${m.bonus} VP once per outer island, on their first settlement there. Flags mark landings. Ember Isle and Sunspire have gold. Choose one basic resource per settlement or two per city, never commodities.</li>
@@ -104,19 +117,18 @@
     <li>Move one open end ship per turn, starting the turn after construction. Nobody can build or move a ship on the pirate's edges.</li>
     <li>The bandit starts on the desert and the pirate at sea. On a seven or a knight, move either the bandit to a land tile or the pirate to another sea tile. The bandit robs a neighbouring building, the pirate robs a neighbouring ship.</li>
     <li>Gold produces your choice of resource. Earn ${m.bonus} bonus VP on your first settlement on each new island. Reach ${m.target} VP to win.</li>`;
-  $('capacity').onchange=$('edition').onchange=$('chart').onchange=$('diceMode').onchange=()=>{
+  $('capacity').onchange=$('chart').onchange=$('diceMode').onchange=()=>{
     const sea=settings().mode==='sea', m=E.maps[settings().map];
     for(const i of [3,4]) {
       const input=$('p'+i+'Input');
       (input.closest('.profileRow')||input.parentElement).hidden=i>settings().capacity;
     }
     const points=sea?m.target:cityMode()?13:10;
-    $('chart').hidden=document.querySelector('label[for=chart]').hidden=!sea;
     document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:classicHelp;
     if ($('rulebookBtn')) $('rulebookBtn').hidden=!cityMode();
     guard('card guide',lobbyCards);
-    $('editionHint').textContent=(sea?(m.cities?'Cities & Knights · ':'')+'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · 36 pairs, reshuffled halfway':'');
+    $('editionHint').textContent=selectedMap().hint+' · '+points+' VP';
   };
   guard('lobby', $('capacity').onchange);
   const voyageCardText={
@@ -813,7 +825,7 @@
         if (!m.view) {
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
-          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:m.mode==='cities'?'Cities & Knights':'Classic')+(m.diceMode==='stack'?' · Card stack':'');
+          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.mode].name)+(m.diceMode==='stack'?' · Card stack':'');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = me===0, full = m.players.length===m.capacity;
           const bots = m.players.some(p=>p.bot);
@@ -830,7 +842,7 @@
             if (e.target.dataset.remove!=null) ws.send(JSON.stringify({t:'removeBot',seat:Number(e.target.dataset.remove)}));
           };
           $('addBot').onclick=()=>ws.send(JSON.stringify({t:'addBot',
-            personality:$('botPersonality').value.toLowerCase(),difficulty:$('botDifficulty').value.toLowerCase()}));
+            difficulty:$('botDifficulty').value.toLowerCase()}));
           $('startBots').onclick=()=>ws.send(JSON.stringify({t:'startBots'}));
           $('roomCode').textContent = m.code;
           show('waiting');
@@ -1106,7 +1118,7 @@
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    svg.modelLayer ??= import('./board3d/view.js?v=bots1').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=lobby2').catch(error => console.warn('Using 2D', error));
     svg.modelLayer.then(layer => layer?.sync(V));
   }
 
