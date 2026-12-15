@@ -1,0 +1,26 @@
+#recap{width:min(960px,95vw);max-height:93dvh;padding:clamp(14px,2vw,26px);background:#fff9e9;color:#143c46;border:none;border-radius:22px;overflow:auto}
+#recap::backdrop{background:#062837a8;backdrop-filter:blur(5px)}
+#recap header,#recap .scrub,#reportScores,#recap footer{display:flex;align-items:center;justify-content:space-between;gap:9px}
+#recap h2,#recap h3{margin:5px 0 12px}
+#recap small{font-size:11px;text-transform:uppercase;letter-spacing:.09em;font-weight:800;color:#94631d}
+.reportGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+.reportGrid section{min-width:0}
+#recap canvas,#recap svg{width:100%;display:block;border-radius:13px;font:13px system-ui;fill:#476064}
+#recap .scrub{margin-top:6px;font-size:13px}
+#recap input{min-width:30px;width:0;flex:1;accent-color:#12746d;padding:0}
+#recap button{padding:8px 12px}
+#reportScores{flex-wrap:wrap;justify-content:start;margin-top:9px;font-size:14px;overflow-wrap:anywhere}
+#recap i{display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%}
+.honors{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0}
+.honors article{flex:1 1 135px;padding:12px;background:#f5e9ca;border-radius:13px;font-size:13px;overflow-wrap:anywhere}
+.honors b{display:block;font-size:17px;margin:3px 0}
+#recap p{font-size:13px;color:#436168;line-height:1.5}
+#recap .ledger{overflow:auto}
+#recap table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+#recap th,#recap td{padding:8px 6px;border-bottom:1px solid #dcd5c1}
+#recap tr th:first-child{position:sticky;left:0;background:#fff9e9;text-align:left}
+#recap footer{justify-content:end}
+@media(max-width:710px){.reportGrid{grid-template-columns:1fr}#recap header{position:sticky;top:-14px;background:#fff9e9;z-index:2}}
+#recap header{margin:0;text-align:left}
+#recap header h2{overflow-wrap:anywhere}
+#recap footer{margin:12px 0 0}

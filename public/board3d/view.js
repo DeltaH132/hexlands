@@ -1,6 +1,9 @@
 // This module owns only the view preference, camera controls and renderer.
 // A failed graphics import must leave the game's normal SVG fully usable.
+import {preferences,style,chime} from './harbor.js';
 const svg=document.getElementById('board'), wrap=svg.parentElement;
+import {insights} from './insights.js';
+const inspect=insights(svg);
 const canvas=document.createElement('canvas');
 canvas.className='modelCanvas';
 canvas.setAttribute('aria-hidden','true');
@@ -8,7 +11,7 @@ canvas.hidden=true;
 wrap.prepend(canvas);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=round1',import.meta.url);
+css.href=new URL('./view.css?v=harbor1',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -36,7 +39,9 @@ quality.onchange=()=>{
   try{localStorage.setItem('hexlands-detail',quality.value)}catch{}
   try{scene?.quality(+quality.value);sync(view)}catch(error){fail(error)}
 };
+const decorate=preferences(picker,()=>{scene?.restyle();sync(view)});
 function mode(on){
+  decorate(view,on);
   picker.hidden=!on;
   active=on;
   canvas.hidden=controls.hidden=!on;
@@ -44,7 +49,7 @@ function mode(on){
   toggle.textContent=on?'2D':'3D';
   toggle.title='Switch to '+toggle.textContent+' board';
   toggle.setAttribute('aria-label',toggle.title);
-  if(!on){scene?.stop();drag=null}
+  if(!on){inspect(null);scene?.stop();drag=null}
 }
 function fail(error){
   console.warn('3D board unavailable. Using standard board.',error);
@@ -58,8 +63,8 @@ export function sync(v,botMove=false){
   view=v;
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=botpacing2')]).then(([,module])=>{
-      scene=module.create(canvas,svg,fail,+quality.value);
+    loading=Promise.all([styled,import('./scene.js?v=harbor1')]).then(([,module])=>{
+      scene=module.create(canvas,svg,fail,+quality.value,style,chime);
       loading=null;
       sync(view);
     }).catch(error=>{loading=null;fail(error)});
@@ -67,6 +72,8 @@ export function sync(v,botMove=false){
   }
   try{
     if(!active)mode(true);
+    decorate(view,true);
+    inspect(view);
     scene.sync(view,botMove);
   }catch(error){fail(error)}
 }

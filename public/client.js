@@ -787,6 +787,7 @@
   if ($('kickedLeave')) $('kickedLeave').onclick = () => { $('kicked')?.classList.add('hidden'); leave(); };
   function lobbyMsg(m) { $('lobbyMsg').textContent = m; }
   function leave() {
+    window.MatchRecap?.close();
     document.querySelectorAll('.confetti').forEach(bit=>bit.remove());
     clearInterval(offerClock);
     offerUntil=0;
@@ -1194,7 +1195,7 @@
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    svg.modelLayer ??= import('./board3d/view.js?v=botpacing2').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=harbor1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
   }
@@ -1281,11 +1282,12 @@
       const photo=bot?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
       const online = bot || mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
+      const crown=p.vp>Math.max(...V.players.filter(q=>q!==p).map(q=>q.vp))?'<span class="leaderMark" title="Public points leader">♛</span> ':'';
       const tags=(i === me && mode === 'online' ? '<small>(you)</small> ' : '')+(online ? '' : '<span class="offline">offline</span>');
       return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}">
         ${photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div class="pinfo" style="flex:1;min-width:0">
-          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>
+          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}">✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
@@ -1379,7 +1381,7 @@
     });
     const action=(a,label,cls='primary')=>`<button class="${cls}" data-a="${a}">${label}</button>`;
     let h='';
-    if (V.phase==='over') h=action('backMenu','Back to menu','')+(mode==='online'?action('rematch','Rematch'):action('newLocal','New game'));
+    if (V.phase==='over') h=(V.chronicle?action('recap','Match report'):'')+action('backMenu','Back to menu','')+(mode==='online'?action('rematch','Rematch'):action('newLocal','New game'));
     else if (build) h=action('cancelBuild','Cancel placement','');
     else if (V.phase==='main' && myTurn() && !V.trade) {
       const pd=V.pending;
@@ -2069,6 +2071,7 @@
     }
     if (modalKind !== 'pick') renderDiscardModal();
     if(V.phase!=='over'){
+      window.MatchRecap?.close();
       if(modalKind==='over'){closeModal();modalKind=null;}
       render.shownWin=null;
       return;
@@ -2082,7 +2085,7 @@
       openModal(`<div class="victory"><small>TURN ${finish.turn} · ${V.vpTarget} VP TARGET</small><h2>🏆 ${esc(V.players[V.winner].name)} wins!</h2>
         <div class="winningMove"><b>Winning move</b>${finish.actions.map(msg=>'<p>'+esc(msg)+'</p>').join('')}
         ${finish.reveal?`<p>Revealed ${finish.reveal} victory point ${finish.reveal===1?'card':'cards'} · +${finish.reveal} VP</p>`:''}</div>
-        <ul>${rows}</ul></div><div class="row victoryActions"><button data-a="backMenu">Back to menu</button><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
+        <ul>${rows}</ul>${V.chronicle?'<button class="wide primary" data-a="recap">Match report & replay</button>':''}</div><div class="row victoryActions"><button data-a="backMenu">Back to menu</button><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
     }
   }
 
@@ -2170,6 +2173,7 @@
         const res={...ui.discard}; ui.discard=E.emptyRes();closeModal();modalKind=null;
         send({type:'discard',res});break;
       }
+      case 'recap': window.MatchRecap?.open(V,esc); break;
       case 'closeModal': closeModal(); modalKind = null; break;
       case 'backMenu': leave(); break;
       case 'rematch': closeModal(); modalKind = null; if (ws) ws.send(JSON.stringify({ t: 'rematch' })); break;

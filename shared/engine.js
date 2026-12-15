@@ -442,18 +442,18 @@
   function pay(s, p, cost) { addRes(s.players[p].res, cost, -1); addRes(s.bank, cost); }
 
   function produce(s, roll) {
-    const owed = s.players.map(() => emptyRes()),sources=[];
-    const credit=(h,p,r)=>{owed[p][r]++;sources.push({h,p,r});};
+    const owed = s.players.map(() => emptyRes()),sources=[],sites=[],goldSites=[];
+    const credit=(h,p,r,v)=>{owed[p][r]++;sources.push({h,p,r});sites.push([v,p]);};
     s.board.hexes.forEach((h, hi) => {
       if (h.num !== roll || hi === s.robber) return;
       h.verts.forEach((v) => {
         const b = s.buildings[v];
         if (!b) return;
-        if(h.res==='gold'){s.sea.gold[b.owner]+=b.type==='city'?2:1;return;}
-        credit(hi,b.owner,h.res);
+        if(h.res==='gold'){goldSites.push([v,b.owner]);if(b.type==='city')goldSites.push([v,b.owner]);s.sea.gold[b.owner]+=b.type==='city'?2:1;return;}
+        credit(hi,b.owner,h.res,v);
         if (b.type==='city') {
           const second = s.ck && cities.product[h.res];
-          credit(hi,b.owner,second||h.res);
+          credit(hi,b.owner,second||h.res,v);
         }
       });
     });
@@ -479,7 +479,13 @@
     if(s.sea?.gold.some(Boolean)) log(s,'Gold produced · choose resources.');
     else if (!any) log(s, 'No one produces anything.');
     const remaining=owed.map(cards=>({...cards}));
-    s.harvest={turn:s.turnNo,owed,sources:sources.filter(({p,r})=>remaining[p][r]-- > 0)};
+    const paid=sources.filter(({p,r},i)=>{
+      if(remaining[p][r]--<=0)return false;
+      goldSites.push(sites[i]);
+      return true;
+    });
+    s.harvest={turn:s.turnNo,owed,sources:paid};
+    Object.defineProperty(s.harvest,'sites',{value:goldSites});
     goldChoice(s);
     return owed;
   }
@@ -842,8 +848,60 @@
     checkWin(s);
   }
 
+  // The journal is capped and some lines are private. Keep a separate compact
+  // series of public board changes and numeric totals, delivered only at game end.
+  function tableau(s) {
+    return {turn:s.turnNo,points:s.players.map((_,i)=>publicVP(s,i)),
+      homes:Object.entries(s.buildings).map(([v,b])=>[+v,b.owner,b.metro?3:b.type==='city'?2:1]),
+      routes:Object.entries(s.roads).map(([e,p])=>[+e,p,Number(s.sea?.ships[e]!=null)]),
+      units:Object.entries(s.ck?.units||{}).map(([v,u])=>[+v,u.owner,u.rank]),
+      robber:s.robber,pirate:s.sea?.pirate,numbers:s.board.hexes.map(h=>h.num||0)};
+  }
+  function record(s,p,a,before,trade,rolled,harvest) {
+    const book=s.chronicle ??= {frames:[before],partial:s.seq>0,stats:s.players.map(()=>({
+      made:0,expected:0,sites:{},deals:0,paid:0,received:0,bank:0,spent:0,targets:0,stolen:0,blocked:0
+    }))};
+    const {frames,stats}=book;
+    const after=tableau(s), last=frames.at(-1);
+    if (s.phase==='over'||Object.keys(after).some(k=>k!=='turn'&&JSON.stringify(after[k])!==JSON.stringify(last[k])))
+      frames.push(after);
+    if (a.type==='respondTrade' && a.accept && trade) {
+      const given=sumRes(trade.give),got=sumRes(trade.get);
+      for(const [seat,n,m] of [[trade.from,given,got],[p,got,given]]){
+        stats[seat].deals++;stats[seat].paid+=n;stats[seat].received+=m;
+      }
+    }
+    if (a.type==='bankTrade') {
+      stats[p].bank++;stats[p].spent+=tradeRatio(s,p,a.give);
+    }
+    if (a.type==='moveRobber') {
+      const h=s.board.hexes[Number(a.h)];
+      const owners=h.res==='sea'?s.board.edges.flatMap((e,i)=>e.hexes.includes(+a.h)&&s.sea.ships[i]!=null?[s.roads[i]]:[])
+        :h.verts.map(v=>s.buildings[v]?.owner);
+      for(const i of new Set(owners)) if(i!=null && i!==p) stats[i].targets++;
+    }
+    const theft=s.log.find(e=>e.seq===s.seq+1 && e.steal)?.steal;
+    if(theft && stats[theft.from])stats[theft.from].stolen++;
+    // Price the pre-roll position with ordinary 2d6 odds, including gold.
+    if(!rolled && s.rolled){
+      for(const [v,i,size] of before.homes)for(const h of s.board.vertices[v].hexes){
+        const number=before.numbers[h];
+        if(!number)continue;
+        const amount=Math.min(2,size);
+        if(h===before.robber){
+          if(number===s.dice[0]+s.dice[1]) stats[i].blocked+=amount;
+        }else stats[i].expected+=amount*(6-Math.abs(7-number))/36;
+      }
+    }
+    if(s.harvest && harvest!==s.harvest) {
+      for(const [v,i] of s.harvest.sites||[]){
+        const row=stats[i];
+        row.made++;row.sites[v]=(row.sites[v]||0)+1;
+      }
+    }
+  }
   function act(s, p, a) {
-    const rolled=s.rolled;
+    const rolled=s.rolled, before=tableau(s), trade=s.trade, harvest=s.harvest;
     try {
       doAct(s,p,a);
       // Includes Alchemy in roll totals, but only actual stack draws use cards.
@@ -855,6 +913,7 @@
         else if(st.sinceSeven!=null) st.sinceSeven++;
         if(s.stats.lastReset===s.stats.rolls) log(s,`Dice stack reshuffled · full 36 pairs restored (reset ${s.stats.resets}).`);
       }
+      record(s,p,a,before,trade,rolled,harvest);
       s.seq++;
       return {ok:true};
     }
@@ -941,7 +1000,7 @@
 
   // What player p is allowed to see.
   function view(s, p) {
-    const v = JSON.parse(JSON.stringify(s));
+    const v = JSON.parse(JSON.stringify(s.phase==='over'?s:{...s,chronicle:undefined}));
     v.players.forEach((pl, i) => {
       const real = s.players[i];
       pl.vp = publicVP(s, i);

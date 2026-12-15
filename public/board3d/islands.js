@@ -166,12 +166,46 @@ export function life(scene,board,level){
       });
     }
   }
+  // Small coastal schooners stay outside the playable shipping lanes.
+  let traffic=1;
+  const rx=(right-left)/2+.63,rz=Math.max(...board.vertices.map(v=>Math.abs(v.y)))+1.26;
+  for(let j=0;j<(level>1?3:1);j++){
+    const boat=vessel([0xc25c32,0x197275,0x764158][j]);
+    boat.scale.multiplyScalar(.71);
+    add(boat,left,-.064,0,(o,t)=>{
+      const a=t*.095+j*2.094;
+      o.visible=j<traffic;
+      o.position.x=(left+right)/2+rx*Math.cos(a);
+      o.position.z=rz*Math.sin(a);
+      o.rotation.y=Math.atan2(-rz*Math.cos(a),-rx*Math.sin(a));
+      o.rotation.z=.06*Math.sin(2.8*t+j);
+    });
+  }
+  const carts=[];
+  if(level>=2)for(let i=0;i<5;i++){
+    const m=new Model();
+    m.box(0x80402c,0,.055,0,.122,.075,.083);
+    m.ball(0xffdf9a,0,.08,0,.066,.056,.045);
+    for(const side of [-1,1])m.ball(0x352b23,0,.034,.05*side,.034,.034,.018);
+    const cart=add(m.mesh(),0,0,0,(o,t)=>{
+      if(!o.userData.path){o.visible=false;return}
+      const [a,b]=o.userData.path,f=.5-.5*Math.cos(.85*t+i);
+      o.visible=f>.12&&f<.88;
+      o.position.set(a.x+(b.x-a.x)*f,.205+.014*Math.sin(13*t),a.y+(b.y-a.y)*f);
+      o.rotation.y=Math.atan2(a.y-b.y,b.x-a.x);
+    });
+    carts.push(cart);
+  }
   let lastTurn,raids,harvestAt=-1e5,raidAt=-1e5;
   function clear(list){
     for(const o of list){root.remove(o);o.geometry.dispose()}
     list.length=0;
   }
   function sync(v,now){
+    traffic=1+Math.floor(Object.keys(v.buildings).length/5);
+    const busy=Object.keys(v.roads).filter(i=>v.sea?.ships[i]==null &&
+      board.edges[i].v.some(k=>v.buildings[k]?.type==='city'));
+    carts.forEach((o,i)=>o.userData.path=board.edges[busy[i]]?.v.map(k=>board.vertices[k]));
     if(lastTurn!==v.harvest?.turn&&v.harvest?.turn===v.turnNo){
       clear(crew);
       harvestAt=now;

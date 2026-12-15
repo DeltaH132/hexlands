@@ -1,6 +1,6 @@
 import {clearings} from './landscape.js';
 import {life} from './islands.js';
-import {sea} from './water.js?v=botpacing2';
+import {sea} from './water.js?v=harbor1';
 import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
@@ -12,7 +12,7 @@ export function cameraDrag(x,y,zoom,orbit){
   return {dx:0,dy:0,yaw:-x*.007,tilt:-y*.006};
 }
 
-export function pieces(v){
+export function pieces(v,trim='classic'){
   const pieces=new Map(), {vertices,edges,hexes}=v.board;
   const color=i=>v.players[i].color;
   function put(key,p,mesh,heading=0,height=.018){
@@ -21,7 +21,8 @@ export function pieces(v){
     pieces.set(key,mesh);
   }
   for(const [i,b] of Object.entries(v.buildings)){
-      const model=building(color(b.owner),b);
+      const links=vertices[i].edges.filter(e=>v.roads[e]===b.owner).length;
+      const model=building(color(b.owner),b,links,trim);
       model.geometry.scale(1.23,1.24,1.23);
       put('home'+i+JSON.stringify(b),vertices[i],model,-.32);
     }
@@ -31,7 +32,7 @@ export function pieces(v){
     const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const yaw=Math.atan2(a.y-b.y,b.x-a.x);
     if(v.sea?.ships[i]!=null){
-      put('ship'+owner+'-'+i,p,vessel(color(owner)),yaw,-.069);
+      put('ship'+owner+'-'+i,p,vessel(color(owner),false,trim),yaw,-.069);
     }else{
       const m=new Model();
       m.box(0x512d1b,0,.048,0,.859,.09,.187);
@@ -87,7 +88,8 @@ export function pieces(v){
   return pieces;
 }
 
-export function create(canvas,svg,fail,quality){
+export function create(canvas,svg,fail,quality,style={},chime=()=>{}){
+  let focus,restyling=false;
   let level=quality,world,worldTime=0,previousTick=-Infinity,watching=false,flyStart=null;
   const rates=[0,8,16,24];
   const pixels=()=>Math.min(devicePixelRatio||1,[1,1.25,1.75,2][level]);
@@ -97,6 +99,45 @@ export function create(canvas,svg,fail,quality){
   renderer.shadowMap.type=G.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
   const scene=new G.Scene(), camera=new G.OrthographicCamera(-1,1,1,-1,.1,80);
+  // One additive draw for all lanterns. Projected radius follows board zoom.
+  const lampGeo=new G.BufferGeometry();
+  const lanterns=new G.Points(lampGeo,new G.ShaderMaterial({
+    transparent:true,depthTest:false,depthWrite:false,blending:G.AdditiveBlending,
+    uniforms:{fade:{value:0},radius:{value:1},time:{value:0}},
+    vertexShader:`
+      uniform float radius,time;
+      varying float flame;
+      void main(){
+        flame=.92+.08*sin(time*6.+position.x*13.+position.z*4.);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_PointSize=radius*flame;
+      }`,
+    fragmentShader:`
+      uniform float fade;
+      varying float flame;
+      void main(){
+        float d=length(gl_PointCoord-.5);
+        float halo=pow(max(0.,1.-d*2.),3.);
+        gl_FragColor=vec4(vec3(1.4,.61,.075)+vec3(.15,.45,.36)*(1.-smoothstep(.035,.1,d)),fade*flame*halo);
+      }`
+  }));
+  lanterns.frustumCulled=false;
+  lanterns.visible=false;
+  scene.add(lanterns);
+  function lights(v){
+    const points=[];
+    for(const [k,b] of Object.entries(v.buildings)){
+      const {x,y}=v.board.vertices[k];
+      const city=b.type==='city';
+      for(const side of [-1,1]){
+        points.push(x+side*(city ? .19:.12)-.055,.34,y+(city ? .29:.23));
+        if(city)points.push(x+side*.118-.08,b.metro ? .74:.57,y+.045);
+      }
+    }
+    if(world)points.push(world.shore.right,1.81,-.84);
+    lampGeo.dispose();
+    lampGeo.setAttribute('position',new G.Float32BufferAttribute(points,3));
+  }
   const sun=new G.DirectionalLight(0xffebc3,2.66);
   sun.position.set(-6,8,-4);
   sun.castShadow=true;
@@ -127,6 +168,15 @@ export function create(canvas,svg,fail,quality){
     if(!active||!canvas.clientWidth)return;
     try{
       if(!motion.matches&&lastTime!=null)worldTime+=Math.min(500,now-lastTime);
+      if(focus){
+        const f=Math.min(1,(now-focus.start)/1650);
+        const ease=motion.matches?0:Math.sin(f*Math.PI)**2;
+        zoom=1+.19*ease;
+        dx=-focus.x*svg.clientWidth*.085*ease;
+        dy=-focus.y*svg.clientHeight*.085*ease;
+        if(motion.matches||f>=1){zoom=1;dx=dy=0;focus=null}
+        layout();
+      }
       if(flyStart!=null){
         const f=Math.min(1,(now-flyStart.time)/5800);
         yaw=flyStart.yaw+1.42*(.5-.5*Math.cos(f*Math.PI));
@@ -139,7 +189,8 @@ export function create(canvas,svg,fail,quality){
         previousTick=worldTime;
         const storm=world.tick(worldTime);
         uniforms.storm.value=storm?1:0;
-        const cycle=.5-.5*Math.cos(worldTime*Math.PI/65000);
+        const cycle=({night:1,day:0,dusk:.74})[style.sky]??(.5-.5*Math.cos(worldTime*Math.PI/85000));
+        sun.color.setRGB(1,1-.28*cycle,.93-.42*cycle);
         uniforms.night.value=G.MathUtils.smoothstep(cycle,.77,1);
         if(island.material.userData.wind)island.material.userData.wind.value=worldTime*.001;
         uniforms.sunset.value=cycle;
@@ -150,12 +201,41 @@ export function create(canvas,svg,fail,quality){
         dirty=true;
       }
       if(!running){uniforms.night.value=uniforms.sunset.value=uniforms.storm.value=0;sun.intensity=2.15}
-      moves=moves.filter(({obj,start,from,to,construct,botMove})=>{
-        const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/(botMove?700:500)));
+      const weather=style.weather;
+      uniforms.weather.value=level===0?0:weather==='auto'?G.MathUtils.smoothstep(Math.sin(worldTime*.000067-1),.8,.99):Number(weather==='rain');
+      uniforms.mist.value=level&&weather==='mist'?1:0;
+      uniforms.season.value=!level?0:weather==='snow'?1:weather==='autumn'?-1:0;
+      if(!running&&level){
+        uniforms.night.value=style.sky==='night'?1:0;
+        uniforms.sunset.value=style.sky==='dusk' ? .76 : 0;
+      }
+      const lamps=lanterns.material.uniforms;
+      lamps.fade.value=uniforms.night.value+.37*uniforms.sunset.value;
+      lamps.time.value=worldTime*.001;
+      lanterns.visible=lamps.fade.value>.04;
+      if(moves.length)dirty=true;
+      moves=moves.filter(({obj,start,from,to,construct,botMove,kind,original})=>{
+        const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/(construct?940:botMove?700:500)));
         obj.position.lerpVectors(from,to,1-(1-f)**3);
         if(construct){
-          obj.position.y=to.y+(botMove ? .68*(1-f)**3 : 0);
-          obj.scale.y=.04+.96*(1-(1-f)**3)+.085*Math.sin(f*3*Math.PI);
+          const t=1-(1-f)**2;
+          obj.position.copy(to);
+          if(kind==='road'){
+            obj.scale.x=.01+.99*t;
+            obj.translateX(-.43*(1-obj.scale.x));
+          }else if(kind==='ship'){
+            obj.translateX(-.58*(1-t));
+            obj.position.y+=.17*Math.sin(f*Math.PI);
+            obj.rotation.z=.23*Math.sin(2*Math.PI*f);
+          }else{
+            // Raise each course from the foundation, leaving finished floors still.
+            const pos=obj.geometry.attributes.position;
+            for(let j=0;j<pos.count;j++){
+              const y=original[j*3+1];
+              pos.setY(j,y*G.MathUtils.smoothstep(t,Math.max(0,y*.55-.05),Math.min(1,y*.55+.26)));
+            }
+            pos.needsUpdate=true;
+          }
         }else obj.position.y+=Math.sin(Math.PI*f)*.32;
         return f<1;
       });
@@ -175,7 +255,7 @@ export function create(canvas,svg,fail,quality){
       water.material.uniforms.phase.value=(elapsed%12000)*Math.PI/6000;
       water.material.uniforms.shorePhase.value=elapsed*Math.PI/12000;
       renderer.render(water,camera);
-      if(moves.length||running)draw();
+      if(moves.length||running||focus||flyStart)draw();
     }catch(error){fail(error)}
   }
   function draw(){if(active&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
@@ -203,6 +283,7 @@ export function create(canvas,svg,fail,quality){
       top=Math.min(top,Y-r);bottom=Math.max(bottom,Y+r);
     }
     const scale=zoom*Math.min(W/(right-left+.34),H/(bottom-top+.45));
+    lanterns.material.uniforms.radius.value=scale*.68*renderer.getPixelRatio();
     const wrapStyle=getComputedStyle(svg.parentElement);
     const midX=parseFloat(wrapStyle.paddingLeft)+W/2, midY=parseFloat(wrapStyle.paddingTop)+H/2;
     dx=G.MathUtils.clamp(dx,-W*(zoom-1)/2,W*(zoom-1)/2);
@@ -280,41 +361,54 @@ export function create(canvas,svg,fail,quality){
       }
       scene.add(island);
       bounds=[...b.vertices.map(p=>({...p,r:.14})),...b.ports.map(p=>({...p,r:.42}))];
-      signature=key;
+      focus=flyStart=null;signature=key;
       reset();
     }
     if(!motion.matches)world?.sync(v,worldTime);
-    if(!fresh&&v.phase==='over'&&!watching&&!motion.matches&&level){
-      flyStart={time:performance.now(),yaw};
+    if(style.camera&&!fresh&&v.phase==='over'&&!watching&&!motion.matches&&level){
+      focus=null;flyStart={time:performance.now(),yaw};
     }
     watching=v.phase==='over';
     const stamp=JSON.stringify([v.buildings,v.roads,v.sea?.ships,v.robber,v.sea?.pirate,
       v.ck?.raids,v.ck?.units,v.ck?.merchant,v.players.map(p=>[p.color,p.landings])]);
     if(fresh||stamp!==lastPieces){
       shadowDirty=true;
+      lights(v);
       clearings(island,v);
-      const next=pieces(v);
+      const next=pieces(v,style.trim);
       moves=[];
       for(const [id,obj] of next){
         scene.add(obj);
-        if(fresh||motion.matches)continue;
+        if(fresh||motion.matches||restyling)continue;
         const source=objects.get(id)||(id.startsWith('ship')&&[...objects].find(([k])=>k.startsWith(id.split('-')[0]+'-')&&!next.has(k))?.[1]);
         const to=obj.position.clone(),from=source?source.position.clone():to.clone().add(new G.Vector3(0,.42,0));
-        if(from.distanceTo(to)>.001)moves.push({obj,from,to,botMove,start:performance.now(),construct:id.startsWith('home')||id.startsWith('road')});
+        if(from.distanceTo(to)>.001){
+          const kind=id.match(/^[a-z]+/)[0];
+          const construct=['home','road','ship'].includes(kind);
+          const start=performance.now();
+          moves.push({obj,from,to,botMove,start,kind,construct,original:kind==='home'?obj.geometry.attributes.position.array.slice():null});
+          if(construct)chime(kind==='ship');
+          if(style.camera && v.phase!=='setup' && !watching && zoom===1 && level && !v.pending && !v.trade &&
+            (kind==='home' || kind==='pirate' || kind==='ship' || kind==='bandit')){
+            const span=Math.max(1,...bounds.map(b=>Math.hypot(b.x,b.y)));
+            focus={start,x:(to.x*Math.cos(yaw)-to.z*Math.sin(yaw))/span,y:(to.x*Math.sin(yaw)+to.z*Math.cos(yaw))/span};
+          }
+        }
       }
       objects.forEach(dispose);
       objects=next;
-      lastPieces=stamp;
+      lastPieces=stamp;restyling=false;
     }
     layout();
   }
   function adjust(factor,x=0,y=0){
+    focus=null;
     flyStart=null;
     const next=G.MathUtils.clamp(zoom*factor,1,3.5);
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;
     zoom=next;layout();
   }
-  return {sync,layout,adjust,reset(){flyStart=null;reset();layout()},
+  return {sync,layout,adjust,restyle(){lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
     quality(value){
       level=value;
       flyStart=null;
@@ -326,12 +420,12 @@ export function create(canvas,svg,fail,quality){
       uniforms.detail.value=level;
     },
     drag(x,y,orbit){
-      flyStart=null;
+      focus=flyStart=null;
       const delta=cameraDrag(x,y,zoom,orbit);
       dx+=delta.dx;dy+=delta.dy;yaw+=delta.yaw;
       tilt=G.MathUtils.clamp(tilt+delta.tilt,0,.94);
       layout();
     },
-    stop(){flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
+    stop(){focus=flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
   };
 }

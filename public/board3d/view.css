@@ -25,7 +25,7 @@
 .modelBoard:before{display:none}
 .modelBoard #board{transform-origin:50% 50%;transform:var(--projection)!important;
   animation:none!important;filter:none;overflow:visible;user-select:none}
-.modelBoard #board > :not(defs,[data-token],.harbour,.v-target,.e-target,.hex-target,.blocked,
+.modelBoard #board > :not(defs,#oddsOverlay,[data-token],.harbour,.v-target,.e-target,.hex-target,.blocked,
   .swapFirst,.swapTag,.swapArrow,.swapPreview,#swapFx,[stroke="#fff6c8"],[stroke="#ff705c"],[fill="#001d32"]){
   opacity:0!important;pointer-events:none!important;animation:none!important
 }
@@ -60,3 +60,16 @@
 /* Highlight production without painting a bright stripe through the rooftops. */
 .modelBoard #board > polygon[stroke="#fff6c8"]{stroke:#fff7af;stroke-width:.033px;stroke-dasharray:.085 .034;opacity:.85}
 .modelBoard #board [data-token] > circle:first-child{stroke:#80501e;stroke-width:.031px}
+.harborPrefs:not([hidden]){display:grid;gap:7px;margin:10px 0 14px}
+.harborPrefs label{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}
+.harborPrefs select{margin-left:auto;width:65%;padding:6px}
+.harborPrefs input{width:auto}
+[data-harbor=royal] .pcard{outline:2px solid #e4b450;outline-offset:-2px}
+[data-harbor=jade] .pcard{outline:2px solid #54d8ae;outline-offset:-2px}
+#yieldHint{position:absolute;bottom:20%;left:50%;transform:translateX(-50%);background:#073949ed;color:#fff6d9;padding:8px 14px;font-size:13px;font-weight:650;border-radius:18px;pointer-events:none;white-space:nowrap}
+.modelBoard #board #oddsOverlay{pointer-events:none}
+body[data-harbor]:not([data-harbor=""]) #players .leaderMark{color:#c07b12;font-size:18px;line-height:.8;text-shadow:0 1px #fff}
+@media(prefers-reduced-motion:no-preference){
+  .leaderMark{animation:crownLift 2.5s ease-in-out infinite;display:inline-block}
+  @keyframes crownLift{50%{transform:translateY(-2px) rotate(-8deg)}}
+}

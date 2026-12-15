@@ -42,7 +42,7 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    uniforms:{weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;
     void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
@@ -53,7 +53,7 @@ export function sea(){
       return texture2D(lattice,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
     }
     uniform sampler2D coast,board;
-    uniform float span,phase,shorePhase,sunset,storm,detail,night;
+    uniform float weather,mist,season,span,phase,shorePhase,sunset,storm,detail,night;
     void main(){
       vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
       vec3 c=tile.rgb;
@@ -102,11 +102,37 @@ export function sea(){
         float cloud=smoothstep(.51,.83,noise(world*.29+vec2(cos(shorePhase),sin(shorePhase))*.42));
         c*=1.-cloud*(.106+.21*storm);
       }
+      if(season<0. && tile.a>.5){
+        float green=smoothstep(.01,.13,c.g-c.r)*(1.-smoothstep(.07,.23,c.b));
+        c=mix(c,vec3(c.g*1.55,.49*c.g,.08*c.g),green*(.4+.54*noise(world*4.)));
+      }
+      if(season>0. && tile.a>.5){
+        float dust=smoothstep(.04,.45,c.g+noise(world*7.)*.22-c.r*.33);
+        c=mix(c,vec3(.73,.87,.98),dust*.71);
+      }
       c*=mix(vec3(1.),vec3(1.1,.77,.62),sunset);
       float glow=smoothstep(.52,.86,c.r)*(1.-smoothstep(.06,.21,c.b))*smoothstep(.16,.33,c.g);
       c=mix(c,c*vec3(.41,.64,1.17)+vec3(.006,.014,.042),night);
       c+=vec3(.41,.24,.03)*glow*night*(.94+.06*sin(phase*19.));
       c=mix(c,c*vec3(.4,.47,.67),storm);
+      if(weather>0. || mist>0.){
+        float veil=smoothstep(.16,.84,noise(world*.72+vec2(cos(shorePhase),sin(shorePhase))));
+        c=mix(c,vec3(.56,.68,.74),(.06+.32*veil)*(mist+.26*weather));
+        if(weather>0.){
+          vec2 rain=vec2(gl_FragCoord.x-.26*gl_FragCoord.y,gl_FragCoord.y)/vec2(13.,69.);
+          rain.y+=phase*12./6.2831853;
+          float seed=noise(floor(rain)*5.33);
+          float line=1.-smoothstep(.008,.065,abs(fract(rain.x)-seed));
+          float pulse=pow(max(0.,cos(phase*2.+.2)),130.)*.085;
+          c*=mix(vec3(1.),vec3(.62,.76,.89),weather);
+          c+=vec3(.68,.8,.97)*weather*(pulse+line*.33*smoothstep(.35,.7,seed)*(1.-smoothstep(.0,.18,abs(fract(rain.y)-.5))));
+        }
+      }
+      if(season>0.){
+        vec2 snow=gl_FragCoord.xy/32.+vec2(.33*sin(phase+world.y),phase*6./6.2831853);
+        float seed=noise(floor(snow)*3.1);
+        c+=.58*step(.41,seed)*(1.-smoothstep(.018,.083,length(fract(snow)-vec2(seed,1.-seed))));
+      }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
