@@ -1,4 +1,4 @@
-// Cities & Knights for two seats. Engine hooks are shared by Node and pass-and-play.
+// Cities & Knights for two to four seats. Engine hooks are shared by Node and pass-and-play.
 function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalCities,publicVP}) {
   const product={wood:'paper',sheep:'cloth',ore:'coin'};
   const tracks={Science:'paper',Trade:'cloth',Politics:'coin'};
@@ -10,7 +10,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
   const fields=Object.keys(tracks);
   const fieldOf=card=>fields.find(k=>lists[k][card]);
   const keys=o=>Object.keys(o).map(Number);
-  const seats=s=>[s.current,1-s.current];
+  const seats=s=>s.players.map((_,i)=>(i+s.current)%s.players.length);
   const cities=(s,p)=>keys(s.buildings).filter(v=>s.buildings[v].type==='city' && (p==null || s.buildings[v].owner===p));
   const army=(s,p)=>keys(s.ck.units).filter(v=>s.ck.units[v].owner===p);
   const power=(s,p)=>army(s,p).reduce((n,v)=>n+(s.ck.units[v].active?s.ck.units[v].rank:0),0);
@@ -57,22 +57,23 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       log(s,`${pl.name} reveals ${card} (+1 point).`);
     } else {
       pl.dev.push(card);
-      log(s,`${pl.name} draws a ${k} card.`,[1-p]);
+      log(s,`${pl.name} draws a ${k} card.`,seats(s).filter(i=>i!==p));
       log(s,`You drew ${card}.`,[p]);
       if(p!==s.current && pl.dev.length>4) s.ck.queue.unshift({kind:'Return a progress card',p});
     }
   }
   function raid(s) {
     const ck=s.ck, strength=s.players.map((_,p)=>power(s,p)), attack=cities(s).length;
-    const defense=strength[0]+strength[1], won=defense>=attack;
+    const defense=strength.reduce((a,b)=>a+b,0), won=defense>=attack;
     ck.ship=0; ck.raids++;
     const battle=ck.battle={attack,defense,won,round:ck.raids};
     if(won) {
-      if(strength[0]===strength[1]) {
-        battle.detail='Equal contributions · each player chooses a progress deck';
-        for(const p of seats(s)) ck.queue.push({kind:'Choose a progress deck',p});
+      const leaders=seats(s).filter(i=>strength[i]===Math.max(...strength));
+      if(leaders.length>1) {
+        battle.detail=leaders.map(i=>s.players[i].name).join(' & ')+' tied · choose progress decks';
+        for(const p of leaders) ck.queue.push({kind:'Choose a progress deck',p});
       } else {
-        const leader=s.players[strength[0]>strength[1]?0:1];
+        const leader=s.players[leaders[0]];
         leader.defender++;
         battle.detail=leader.name+' earns a defense point';
       }
@@ -137,7 +138,10 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
   }
   // Generate legal, seat-specific choices. Only plain labels and targets leave the server.
   function options(s,p) {
-    const ck=s.ck, pl=s.players[p], q=1-p, other=s.players[q], own=pl.res, theirs=other.res;
+    const ck=s.ck,pl=s.players[p],own=pl.res;
+    const rivals=seats(s).filter(i=>i!==p),q=s.pending?.task?.other??rivals[0];
+    const other=s.players[q],theirs=other.res;
+    const targetName=i=>rivals.length===1?'':' · '+s.players[i].name+' (#'+(i+1)+')';
     const V=s.board.vertices, H=s.board.hexes, U=ck.units;
     const choices=[];
     function add(label,run,target=null,kind='v',detail='') {
@@ -154,7 +158,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     const take=(from,to,kind,count,resources)=>{
       for(const r of resources) if(from[r]) add(r,()=>{
         moveCard(from,to,r);
-        if(count>1) ck.queue.unshift({kind,p,count:count-1});
+        if(count>1) ck.queue.unshift({...order,count:count-1});
       },null,'v',from[r]+' available');
     };
     if(order) {
@@ -179,6 +183,12 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         case 'Guild Dues · take a card': take(theirs,own,kind,count,ALL);break;
         case 'Wedding · give a card': take(own,theirs,kind,count,ALL);break;
         case 'Sabotage · discard a card': take(own,s.bank,kind,count,ALL);break;
+        case 'Harbor · next player':
+          for(const i of order.remaining)for(const r of RES)if(own[r])add('Offer '+r+targetName(i),()=>{
+            ck.queue.unshift({kind:'Harbor · choose a commodity',p:i,other:p,r},
+              {...order,remaining:order.remaining.filter(j=>j!==i)});
+          });
+          add('Done',()=>{});break;
         case 'Harbor · choose a commodity':
           for(const r of GOODS) if(own[r]) add(r,()=>{moveCard(own,theirs,r);moveCard(theirs,own,order.r);});
           break;
@@ -224,7 +234,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         const owns=old!=null && s.buildings[old].owner===p;
         const vacant=ownCities.filter(v=>!s.buildings[v].metro);
         if(n>=4 && !owns && !vacant.length) continue;
-        const gain=n>=4 && !owns && n>other.levels[k];
+        const gain=n>=4 && !owns && rivals.every(i=>n>s.players[i].levels[k]);
         for(const v of gain?vacant:[null]) add(k+' · level '+n,()=>{
           pay(s,p,{[r]:cost});pl.levels[k]=n;
           if(gain) {if(old!=null) delete s.buildings[old].metro;s.buildings[v].metro=k;}
@@ -295,12 +305,26 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         case 'Merchant Fleet':
           for(const r of ALL) add(r+' at 2:1',()=>ck.fleet.push(r));break;
         case 'Trade Monopoly':case 'Resource Monopoly':
-          for(const r of name==='Trade Monopoly'?GOODS:RES) add(r,()=>moveCard(theirs,own,r,Math.min(theirs[r],GOODS.includes(r)?1:2)));break;
+          for(const r of name==='Trade Monopoly'?GOODS:RES) add(r,()=>{
+            for(const i of rivals){
+              const hand=s.players[i].res;
+              moveCard(hand,own,r,Math.min(hand[r],GOODS.includes(r)?1:2));
+            }
+          });break;
         case 'Commercial Harbor':
-          for(const r of RES) if(own[r]) add('Offer '+r,()=>ck.queue.push({kind:'Harbor · choose a commodity',p:q,r}));break;
+          for(const i of rivals)for(const r of RES)if(own[r])add('Offer '+r+targetName(i),()=>{
+            ck.queue.push({kind:'Harbor · choose a commodity',p:i,other:p,r});
+            if(rivals.length>1)ck.queue.push({kind:'Harbor · next player',p,remaining:rivals.filter(j=>j!==i)});
+          });break;
         case 'Guild Dues':case 'Wedding':
-          if(publicVP(s,q)>publicVP(s,p)) add('Claim two cards',()=>ck.queue.push(name==='Wedding'?
-            {kind:'Wedding · give a card',p:q,count:2}:{kind:'Guild Dues · take a card',p,count:2}));break;
+          for(const i of rivals.filter(i=>publicVP(s,i)>publicVP(s,p))){
+            if(name==='Wedding'){
+              add('Claim two cards',()=>rivals.filter(j=>publicVP(s,j)>publicVP(s,p)).forEach(j=>
+                ck.queue.push({kind:'Wedding · give a card',p:j,other:p,count:2})));
+              break;
+            }
+            add('Claim two cards'+targetName(i),()=>ck.queue.push({kind:'Guild Dues · take a card',p,other:i,count:2}));
+          }break;
         case 'Diplomacy':
           for(const e of keys(s.roads)) {
             const owner=s.roads[e];
@@ -313,14 +337,17 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         case 'Encouragement':
           if(army(s,p).some(v=>!U[v].active)) add('Activate all',()=>army(s,p).forEach(v=>{if(!U[v].active) actv(U[v]);}));break;
         case 'Espionage':
-          if(other.dev.length) add('Inspect progress cards',()=>ck.queue.push({kind:'Espionage · take a progress card',p}));break;
+          for(const i of rivals)if(s.players[i].dev.length)add('Inspect progress cards'+targetName(i),()=>ck.queue.push({kind:'Espionage · take a progress card',p,other:i}));break;
         case 'Intrigue':
-          for(const v of army(s,q)) if(hasRoad(s,p,v)) add('Displace knight',()=>displace(s,v),v);break;
+          for(const i of rivals)for(const v of army(s,i)) if(hasRoad(s,p,v)) add('Displace knight',()=>displace(s,v),v);break;
         case 'Sabotage':
-          if(publicVP(s,q)>=publicVP(s,p)&&sumRes(theirs)>1)
-            add('Force discards',()=>ck.queue.push({kind:'Sabotage · discard a card',p:q,count:Math.floor(sumRes(theirs)/2)}));break;
+          {
+            const affected=rivals.filter(i=>publicVP(s,i)>=publicVP(s,p)&&sumRes(s.players[i].res)>1);
+            if(affected.length)add('Force discards',()=>affected.forEach(i=>ck.queue.push({
+              kind:'Sabotage · discard a card',p:i,count:Math.floor(sumRes(s.players[i].res)/2)})));
+          }break;
         case 'Treason':
-          if(army(s,q).length) add('Demand a knight',()=>ck.queue.push({kind:'Treason · remove a knight',p:q}));break;
+          for(const i of rivals)if(army(s,i).length)add('Demand a knight'+targetName(i),()=>ck.queue.push({kind:'Treason · remove a knight',p:i,other:p}));break;
         case 'Taxation':
           if(ck.raids) add('Move bandit',()=>{s.pending={type:'robber'};});break;
       }
