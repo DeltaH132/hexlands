@@ -1089,6 +1089,9 @@
     }
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
+    // The optional model layer shares this exact view and the SVG's legal targets.
+    svg.modelLayer ??= import('./board3d/view.js').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer.then(layer => layer?.sync(V));
   }
 
   // The bandit and pirate glide from their old tile to the new one instead of popping in.

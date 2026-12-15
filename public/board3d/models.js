@@ -1,0 +1,162 @@
+import * as G from './three.js';
+
+// Each miniature is one draw call. Coordinates are x, elevation, board y.
+const cube = new G.BoxGeometry(), rock = new G.DodecahedronGeometry(),
+  orb = new G.SphereGeometry(1, 8, 5), cylinders = new Map();
+const material = new G.MeshLambertMaterial({vertexColors:true, side:G.DoubleSide, flatShading:true});
+const point = new G.Vector3(), transform = new G.Matrix4(), tint = new G.Color();
+const tau = 2*Math.PI;
+export class Model {
+  xyz = []; rgb = [];
+  add(geo, color, x,y,z, w,h,d, yaw=0, roll=0, pitch=0) {
+    transform.makeRotationFromEuler(new G.Euler(pitch,yaw,roll,'YXZ'));
+    transform.scale(point.set(w,h,d)).setPosition(x,y,z);
+    const p=geo.attributes.position, index=geo.index;
+    tint.set(color);
+    for(let i=0;i<(index||p).count;i++){
+      point.fromBufferAttribute(p,index?index.getX(i):i).applyMatrix4(transform);
+      this.xyz.push(point.x,point.y,point.z);
+      this.rgb.push(tint.r,tint.g,tint.b);
+    }
+  }
+  box(c,...args){this.add(cube,c,...args)}
+  stone(c,...args){this.add(rock,c,...args)}
+  ball(c,...args){this.add(orb,c,...args)}
+  drum(c,x,y,z,r,h,top=r,n=12,yaw=0){
+    const k=n+'/'+(top/r).toFixed(4);
+    if(!cylinders.has(k)) cylinders.set(k,new G.CylinderGeometry(top/r,1,1,n));
+    this.add(cylinders.get(k),c,x,y,z,r,h,r,yaw);
+  }
+  beam(c,a,b,width,height=width){
+    this.box(c,(a.x+b.x)/2,height/2,(a.y+b.y)/2,
+      Math.hypot(a.x-b.x,a.y-b.y),height,width,Math.atan2(a.y-b.y,b.x-a.x));
+  }
+  mesh(){
+    const geo=new G.BufferGeometry();
+    geo.setAttribute('position',new G.Float32BufferAttribute(this.xyz,3));
+    geo.setAttribute('color',new G.Float32BufferAttribute(this.rgb,3));
+    geo.computeVertexNormals();
+    const mesh=new G.Mesh(geo,material);
+    mesh.castShadow=mesh.receiveShadow=true;
+    return mesh;
+  }
+}
+
+const brass=0xfdbd49, ink=0x282434, timber=0x663820, cream=0xffedc3, slate=0x414665;
+export function pennant(m,c,x=0,y=0,z=0){
+  m.drum(timber,x,y+.14,z,.013,.3);
+  m.ball(brass,x,y+.3,z,.025,.025,.025);
+  m.box(c,x+.089,y+.222,z,.18,.11,.019,0,-.08);
+  m.box(c,x+.18,y+.21,z-.018,.056,.1,.02,.65,-.1);
+}
+export function building(c,b){
+  const m=new Model(), city=b.type==='city', castle=b.metro, r=castle ? .34 : city ? .29 : .238;
+  m.drum(ink,0,.047,0,r,.094,r,8,Math.PI/8);
+  m.drum(c,0,.107,0,r,.054,r*.94,8,Math.PI/8);
+  function house(x,z,w,h){
+    m.box(cream,x,.1+h/2,z,w,h,w*.86);
+    for(const s of [-1,1]){
+      m.box(c,x+s*w*.275,.1+h+w*.18,z,w*.72,.05,w*1.08,0,-s*.64);
+      m.box(timber,x+s*w*.45,.1+h/2,z+w*.43,.025,h,.02);
+      m.box(slate,x+s*w*.31,.12+h*.56,z+w*.44,.038,.065,.018);
+    }
+    m.box(timber,x,.1+h*.31,z+w*.44,w*.28,h*.62,.02);
+    m.box(0x935342,x+w*.29,.1+h+w*.32,z-w*.22,.055,.14,.06);
+    m.box(cream,x+w*.29,.17+h+w*.32,z-w*.22,.069,.028,.072);
+  }
+  function tower(x,z,h,r,roof){
+    m.drum(0xc49d74,x,h/2+.09,z,r,h,r*.85,8);
+    m.drum(cream,x,h/2+.11,z,r*.94,h-.05,r*.85,8);
+    m.drum(brass,x,h+.08,z,r*1.06,.052,r*1.1,8);
+    for(let i=0;i<6;i++){
+      const a=i*tau/6;
+      m.box(ink,x+r*.88*Math.sin(a),h-.015,z+r*.88*Math.cos(a),r*.38,.087,.019,a);
+    }
+    m.drum(roof,x,h+.1+r,z,r*1.37,r*2.3,0,8);
+    m.ball(brass,x,h+.11+r*2.1,z,.027,.032,.027);
+  }
+  if(castle){
+    const jewel={trade:0xffbc23,politics:0x3677ec,science:0x289461}[String(castle).toLowerCase()]||brass;
+    tower(0,-.05,.56,.14,jewel);
+    for(const s of [-1,1]){
+      tower(.18*s,-.14,.39,.088,c);
+      tower(.18*s,.13,.31,.083,c);
+    }
+    m.box(cream,0,.207,.17,.23,.233,.13);
+    m.box(ink,0,.197,.24,.096,.154,.02);
+    m.box(jewel,0,.322,.245,.078,.078,.02,0,.785);
+    pennant(m,c,0,.89,-.05);
+  }else if(city){
+    house(.055,.055,.265,.24);
+    tower(-.104,-.096,.38,.117,c);
+    pennant(m,c,-.104,.71,-.096);
+  }else house(0,0,.31,.202);
+  if(b.wall){
+    for(let i=0;i<12;i++){
+      const a=i*tau/12,x=Math.sin(a)*(r+.006),z=Math.cos(a)*(r+.006);
+      m.box(0xa39988,x,.128,z,.178,.172,.057,a);
+      m.box(cream,x,.226,z,.09,.06,.063,a);
+    }
+  }
+  return m.mesh();
+}
+
+export function vessel(c,pirate=false){
+  const m=new Model(), s=pirate?1.38:1;
+  // Tapered clinker hull and two billowing sails cut into curved strips.
+  for(let i=0;i<4;i++){
+    const w=.48+i*.054,d=.112+i*.026;
+    m.box([timber,0x91512c,pirate?ink:c,brass][i],0,.027+i*.035,0,w,.038,d);
+  }
+  m.box(timber,-.252,.157,0,.122,.075,.18);
+  m.box(timber,.316,.155,0,.174,.042,.052,0,.32);
+  const sails=new Model();
+  for(const [x,w,h] of [[-.086,.294,.388],[.184,.166,.26]]){
+    m.drum(timber,x,.21+h/2,0,.016,h+.17);
+    sails.box(brass,0,.18+h,0,w+.045,.023,.025);
+    for(let j=0;j<9;j++){
+      const a=(j+.5)/9;
+      sails.box(j===0||j===8?(pirate?0xc73928:cream):c,0,.18+a*h,.06*Math.sin(a*Math.PI),
+        w*(1-.18*a),h/8,.018,0,0,.55*Math.cos(a*Math.PI));
+    }
+    if(pirate){
+      sails.ball(cream,0,.2+h/2,.079,.047,.048,.018);
+      for(const sign of [-1,1])sails.ball(ink,sign*.02,.206+h/2,.095,.011,.013,.007);
+    }
+    // Set the canvas across the hull so even a northbound ship shows its colours.
+    for(let i=0;i<sails.xyz.length;i+=3){
+      const [u,v,w]=sails.xyz.slice(i,i+3);
+      m.xyz.push(x+.866*u+.5*w,v,-.5*u+.866*w);
+      m.rgb.push(sails.rgb[i],sails.rgb[i+1],sails.rgb[i+2]);
+    }
+    sails.xyz.length=sails.rgb.length=0;
+  }
+  pennant(m,pirate?0xde3933:c,-.086,.43,0);
+  const obj=m.mesh();obj.scale.setScalar(s);return obj;
+}
+export function figure(c,unit){
+  const m=new Model(), knight=!!unit, metal=unit?.active?brass:0x9faabe;
+  m.drum(ink,0,.042,0,.196,.084,.18);
+  m.drum(knight?c:0x514557,0,.174,0,.173,.225,.084);
+  m.ball(knight?metal:ink,0,.351,0,.144,.159,.134);
+  m.box(0x151420,0,.357,.121,.18,.046,.043);
+  if(knight){
+    m.drum(metal,0,.4,0,.158,.043,.138);
+    m.ball(c,0,.512,-.044,.042,.085,.126);
+    m.box(c,0,.193,.157,.224,.194,.058);
+    for(let i=0;i<unit.rank;i++)m.box(cream,(i-(unit.rank-1)/2)*.057,.2,.19,.03,.108,.013);
+    if(unit.active)m.drum(brass,0,.06,0,.21,.038);
+  }else{
+    m.drum(0x392f43,0,.48,0,.139,.186,.016,8);
+    m.ball(0xbb8a47,.12,.146,.091,.089,.119,.085);
+    for(const s of [-1,1])m.ball(brass,s*.045,.356,.145,.018,.014,.009);
+  }
+  return m.mesh();
+}
+export function merchant(c){
+  const m=new Model();
+  m.drum(c,0,.054,0,.17,.108);
+  for(let i=0;i<3;i++) m.drum(brass,0,.13+i*.046,0,.126,.04);
+  m.stone(0x52ecac,0,.282,0,.101,.122,.098);
+  return m.mesh();
+}

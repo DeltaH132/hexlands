@@ -27,6 +27,7 @@ const server = http.createServer((req, res) => {
   try { url = decodeURIComponent(req.url.split('?')[0]); } catch { url = '/'; }
   if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
   if (url === '/engine.js') return sendFile(res, path.join(__dirname, 'shared', 'engine.js'));
+  if (url === '/board3d/three.js') return sendFile(res, path.join(__dirname, 'node_modules/three/build/three.module.min.js'));
   if (url === '/') url = '/index.html';
   const fp = path.join(PUBLIC, path.normalize(url));
   if (!fp.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }

@@ -1,0 +1,97 @@
+// This module owns only the view preference, camera controls and renderer.
+// A failed graphics import must leave the game's normal SVG fully usable.
+const svg=document.getElementById('board'), wrap=svg.parentElement;
+const canvas=document.createElement('canvas');
+canvas.className='modelCanvas';
+canvas.setAttribute('aria-hidden','true');
+canvas.hidden=true;
+wrap.prepend(canvas);
+const css=document.createElement('link');
+css.rel='stylesheet';
+css.href=new URL('./view.css',import.meta.url);
+const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
+styled.catch(()=>{});
+document.head.append(css);
+
+const bar=document.createElement('div');
+bar.id='boardCamera';
+bar.innerHTML='<button type="button" class="switchView">2D</button><div hidden><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Reset camera">⟲</button></div>';
+document.getElementById('tools').append(bar);
+const [toggle,plus,minus,home]=bar.querySelectorAll('button');
+const controls=bar.lastElementChild;
+const preference='hexlands-board-view';
+let view,scene,loading,drag,blocked=false,wanted=true,active=false;
+try{wanted=localStorage.getItem(preference)!=='2D'}catch{}
+function mode(on){
+  active=on;
+  canvas.hidden=controls.hidden=!on;
+  wrap.classList.toggle('modelBoard',on);
+  toggle.textContent=on?'2D':'3D';
+  toggle.title='Switch to '+toggle.textContent+' board';
+  toggle.setAttribute('aria-label',toggle.title);
+  if(!on){scene?.stop();drag=null}
+}
+function fail(error){
+  console.warn('3D board unavailable. Using standard board.',error);
+  wanted=false;
+  mode(false);
+  toggle.title='3D needs WebGL 2 and the 3D files. Click to retry.';
+  toggle.setAttribute('aria-label',toggle.title);
+}
+mode(false);
+export function sync(v){
+  view=v;
+  if(!wanted||!view?.board||loading)return;
+  if(!scene){
+    loading=Promise.all([styled,import('./scene.js')]).then(([,module])=>{
+      scene=module.create(canvas,svg,fail);
+      loading=null;
+      sync(view);
+    }).catch(error=>{loading=null;fail(error)});
+    return;
+  }
+  try{
+    if(!active)mode(true);
+    scene.sync(view);
+  }catch(error){fail(error)}
+}
+toggle.onclick=()=>{
+  wanted=!active;
+  try{localStorage.setItem(preference,wanted?'3D':'2D')}catch{}
+  if(wanted)sync(view);else mode(false);
+};
+plus.onclick=()=>scene.adjust(1.25);
+minus.onclick=()=>scene.adjust(.8);
+home.onclick=()=>scene.reset();
+home.title='Reset view · Drag to rotate · Drag when zoomed to pan · Shift-drag to rotate';
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('Lost graphics context')});
+canvas.addEventListener('webglcontextrestored',()=>{toggle.title='Switch to 3D board'});
+const observer=new ResizeObserver(()=>{if(active)scene.layout()});
+observer.observe(svg);
+observer.observe(wrap);
+wrap.addEventListener('wheel',e=>{
+  if(!active||e.ctrlKey)return;
+  e.preventDefault();
+  const rect=wrap.getBoundingClientRect();
+  scene.adjust(Math.exp(-Math.sign(e.deltaY)*.13),e.clientX-rect.left-parseFloat(getComputedStyle(svg.parentElement).paddingLeft)-svg.clientWidth/2,
+    e.clientY-rect.top-parseFloat(getComputedStyle(svg.parentElement).paddingTop)-svg.clientHeight/2);
+},{passive:false});
+wrap.addEventListener('pointerdown',e=>{
+  if(!active||e.button!==0||!e.isPrimary)return;
+  blocked=false;
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
+wrap.addEventListener('pointermove',e=>{
+  if(!active||drag?.id!==e.pointerId||!(e.buttons&1))return;
+  const x=e.clientX-drag.x,y=e.clientY-drag.y;
+  if(!blocked&&Math.hypot(x,y)<6)return;
+  if(!blocked)wrap.setPointerCapture(e.pointerId);
+  blocked=true;
+  scene.drag(x,y,e.shiftKey);
+  drag.x=e.clientX;drag.y=e.clientY;
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])
+  wrap.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null});
+wrap.addEventListener('click',e=>{
+  if(active&&blocked&&e.detail){e.stopPropagation();blocked=false}
+},true);

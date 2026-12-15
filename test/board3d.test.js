@@ -1,0 +1,53 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const engine=require('../shared/engine.js');
+
+// Match the server's module path in a temporary ES module package, including on Node 18.
+test('3D miniatures use finite geometry and never write to game state',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'hexlands-3d-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  fs.cpSync(path.join(__dirname,'../public/board3d'),dir,{recursive:true});
+  fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
+  fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
+  const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
+  const {pieces}=await import(pathToFileURL(path.join(dir,'scene.js')));
+  function validate(mesh){
+    const {position,color,normal}=mesh.geometry.attributes;
+    assert.ok(position.count>3);
+    assert.equal(position.count,color.count);
+    assert.equal(position.count,normal.count);
+    for(const a of [position,color,normal])assert.ok(a.array.every(Number.isFinite));
+    assert.ok(mesh.position.toArray().every(Number.isFinite));
+    mesh.geometry.dispose();
+  }
+  for(const mode of ['classic','cities',...Object.keys(engine.maps)]){
+    const sea=!!engine.maps[mode];
+    const s=engine.createGame(['A','B','C','D'],sea?{mode:'sea',map:mode}:{mode});
+    s.buildings[0]={owner:0,type:'settlement'};
+    s.buildings[3]={owner:1,type:'city'};
+    s.roads[1]=0;
+    if(s.ck){
+      s.buildings[5]={owner:2,type:'city',metro:'Science',wall:true};
+      s.ck.units[7]={rank:3,active:true,owner:3};
+      s.ck.merchant={p:2,h:3};
+    }
+    if(s.sea){
+      s.sea.ships[2]=0;
+      s.roads[2]=3;
+      if(mode==='chase')s.players[2].landings.push(1);
+    }
+    const before=JSON.stringify(s);
+    validate(terrain(s.board));
+    const all=pieces(s);
+    assert.ok(all.has('road1'));
+    if(s.sea)assert.ok(all.has('ship3-2')&&all.has('pirate'));
+    if(s.ck)assert.ok(all.has('merchant'));
+    if(mode==='chase')assert.ok(all.has('claim1-2'));
+    all.forEach(validate);
+    assert.equal(JSON.stringify(s),before);
+  }
+});
