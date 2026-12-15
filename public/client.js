@@ -815,7 +815,23 @@
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:m.mode==='cities'?'Cities & Knights':'Classic')+(m.diceMode==='stack'?' · Card stack':'');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
-          $('roster').textContent=m.players.map(p=>p.name+(p.online?'':' (offline)')).join(' · ');
+          const host = me===0, full = m.players.length===m.capacity;
+          const bots = m.players.some(p=>p.bot);
+          $('botPicker').hidden=!host || full || m.mode!=='classic';
+          $('botSoon').hidden=m.mode==='classic';
+          $('startBots').hidden=!host || !full || !bots;
+          $('waitHint').textContent=bots ? (host ? 'Start the game when all seats are filled.' : 'Waiting for the host to start.') :
+            'Keep this tab open. The game starts when everyone joins.';
+          $('roster').innerHTML=m.players.map((p,i)=>p.bot ?
+            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)}</small>
+            ${host?`<button class="tiny" data-remove="${i}">Remove</button>`:''}</div>` :
+            `<div>${esc(p.name)}${p.online?'':' (offline)'}</div>`).join('');
+          $('roster').onclick=e=>{
+            if (e.target.dataset.remove!=null) ws.send(JSON.stringify({t:'removeBot',seat:Number(e.target.dataset.remove)}));
+          };
+          $('addBot').onclick=()=>ws.send(JSON.stringify({t:'addBot',
+            personality:$('botPersonality').value.toLowerCase(),difficulty:$('botDifficulty').value.toLowerCase()}));
+          $('startBots').onclick=()=>ws.send(JSON.stringify({t:'startBots'}));
           $('roomCode').textContent = m.code;
           show('waiting');
         } else {
@@ -1090,7 +1106,7 @@
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    svg.modelLayer ??= import('./board3d/view.js?v=water4').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=bots1').catch(error => console.warn('Using 2D', error));
     svg.modelLayer.then(layer => layer?.sync(V));
   }
 
@@ -1171,12 +1187,13 @@
 
   function renderPlayers() {
     $('players').innerHTML = V.players.map((p, i) => {
-      const photo=(mode==='online'?extras.remote:extras.local)[i];
-      const online = mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
+      const bot=mode==='online' && roomPlayers[i]?.bot;
+      const photo=bot?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
+      const online = bot || mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
       const tags=(i === me && mode === 'online' ? '<small>(you)</small> ' : '')+(online ? '' : '<span class="offline">offline</span>');
       return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}">
-        ${photo?`<img src="${photo}" alt="" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
+        ${photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div class="pinfo" style="flex:1;min-width:0">
           <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${esc(p.name)}</span>${tags?` <span class="ptags">${tags}</span>`:''}</div>
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}">✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>

@@ -1,4 +1,4 @@
-import {sea} from './water.js?v=water4';
+import {sea} from './water.js?v=bots1';
 import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
