@@ -18,18 +18,28 @@ function table(mode='sea',map='horizon'){
   }
   return s;
 }
-for(const mode of ['classic','cities','sea'])test(mode+' stack deals 36 unique ordered pairs, then refills privately',()=>{
+for(const mode of ['classic','cities','sea'])test(mode+' reshuffles all 36 pairs immediately after each 18 draws',()=>{
   const s=table(mode),pairs=new Set();
   for(let i=0;i<37;i++){
     s.rolled=false;s.pending=null;
     for(const pl of s.players)pl.res=E.emptyRes();
     doMove(s,{type:'roll'});
-    if(i<36)pairs.add(s.dice.join());
+    pairs.add(s.dice.join());
+    const used=(i+1)%18;
+    assert.equal(pairs.size,used||18);
+    if(!used){
+      pairs.clear();
+      assert.equal(new Set(s.stack.map(d=>d.join())).size,36);
+    }
     const view=E.view(s,1);
     assert.equal(view.stack,undefined);
-    assert.equal(view.stackLeft,35-i%36);
+    assert.equal(view.stackLeft,36-used);
+    assert.equal(view.stats.resets,Math.floor((i+1)/18));
+    assert.equal(view.stats.rolls,i+1);
+    assert.equal(view.stats.totals.reduce((a,b)=>a+b),i+1);
+    assert.deepEqual(view.stats,E.view(s,0).stats);
   }
-  assert.equal(pairs.size,36);
+  assert.equal(s.stats.lastReset,36);
 });
 for(const map of Object.keys(E.maps))test(map+' supports real crossings and first landings',()=>{
   const s=table('sea',map);
@@ -112,4 +122,23 @@ test('trade events include terms and turn, while private draws stay private',()=
   assert.equal(events.at(-1).seq,s.seq);
   assert.match(events.at(-1).msg,/offers.*wood.*brick/);
   assert.ok(!events.some(e=>e.msg.includes('You drew')));
+});
+
+test('Alchemy and rejected duplicate rolls do not consume stack cards',()=>{
+  const s=table('cities');
+  s.players[0].dev=['Alchemy'];
+  const c=E.view(s,0).ck.choices.find(x=>x.card==='Alchemy');
+  doMove(s,{type:'cities',seq:s.seq,id:c.id});
+  assert.equal(E.act(s,0,{type:'roll'}).ok,false);
+  assert.equal(s.stats.rolls,1);
+  assert.equal(s.stats.draws,0);
+  assert.equal(s.stack.length,36);
+});
+test('random dice track totals without stack resets',()=>{
+  const s=table('classic');
+  delete s.stack;
+  doMove(s,{type:'roll'});
+  assert.equal(s.stats.totals[s.dice[0]+s.dice[1]-2],1);
+  assert.equal(s.stats.resets,0);
+  assert.equal(E.view(s,1).stackLeft,undefined);
 });
