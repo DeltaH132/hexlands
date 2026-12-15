@@ -48,6 +48,14 @@
   let build = null;         // 'road' | 'settlement' | 'city'
   const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bankGive: 'wood', bankGet: 'brick', discard: E.emptyRes() };
 
+  const extras=window.TableExtras;
+  extras.init(store,key=>{
+    if(!V)return;
+    if(mode==='online'){
+      if(ws?.readyState===1)ws.send(JSON.stringify({t:'emote',key}));
+    }else extras.react(me,key,V.players[me].name);
+  });
+  $('reactionBar').innerHTML=extras.buttons();
   // ---------- lobby ----------
   $('nameInput').value = store.get('hx-name') || '';
   const params = new URLSearchParams(location.search);
@@ -78,7 +86,7 @@
     $('chart').hidden=document.querySelector('label[for=chart]').hidden=!sea;
     document.querySelector('#lobby .eyebrow').textContent='◆  Two players · First to '+points+'  ◆';
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:classicHelp;
-    $('editionHint').textContent=(sea?'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · Each pair once per shuffle':'');
+    $('editionHint').textContent=(sea?'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · 36 pairs, reshuffled halfway':'');
   };
   const cardText={
     Alchemy:'Set both production dice before rolling. The event stays random.',
@@ -205,7 +213,8 @@
     for(const [v,b] of Object.entries(V.buildings)){
       const {x,y}=V.board.vertices[v];
       if(b.wall) out+=`<path data-piece="wall${v}" d="M${x-.27} ${y+.09}v.14h.54v-.14" fill="#b0cad3" stroke="#183f4a" stroke-width=".045"/>`;
-      if(b.metro) out+=`<g transform="translate(${x} ${y-.2})"><path data-piece="crown${v}" d="M-.2 0L-.24 -.22L-.08 -.1L0 -.28L.08 -.1L.24 -.22L.2 0Z" fill="#ffda58" stroke="#7f4d13" stroke-width=".03"/></g>`;
+      if(b.metro)out+=extras.metropolis(x,y,V.players[b.owner].color,b.metro,v);
+
     }
     if(c.merchant){
       const h=V.board.hexes[c.merchant.h];
@@ -265,6 +274,7 @@
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
+    extras.remote.length=0;
     mode = null; V = null; localState = null; build = null;
     store.del('hx-active');
     history.replaceState(null, '', location.pathname);
@@ -281,7 +291,13 @@
     ws.onopen = () => { ws.send(JSON.stringify(first)); };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
-      if (m.t === 'joined') {
+      if(m.t==='portrait'){
+        extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
+        if(V){renderPlayers();$('scores').innerHTML=$('players').innerHTML;}
+      }else if(m.t==='emote'){
+        if(V?.players[m.seat])extras.react(m.seat,m.key,V.players[m.seat].name);
+      }else if (m.t === 'joined') {
+        ws.send(JSON.stringify({t:'portrait',data:extras.local[0]}));
         mode = 'online'; roomCode = m.code; me = m.you;
         store.set('hx-token-' + m.code, m.token);
         store.set('hx-active', m.code);
@@ -462,7 +478,12 @@
     const rb = B.hexes[V.robber];
     if(!V.ck || V.ck.raids) h += `<g data-piece="bandit${V.robber}" filter="url(#sh)"><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g>`;
     // hex targets
-    T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target glow" data-h="${i}" points="${hexPoints(hx.x, hx.y, .95)}"/>`; });
+    const picking=T.kind==='moveRobber';
+    $('game').classList.toggle('banditPick',picking);
+    if(picking) B.hexes.forEach((hx,i)=>{
+      if(!T.h.includes(i))h+=`<polygon points="${hexPoints(hx.x,hx.y,1)}" fill="#001d32" opacity=".62" pointer-events="none"/>`;
+    });
+    T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target ${picking?'destination':'glow'}" data-h="${i}" points="${hexPoints(hx.x, hx.y, .95)}"/>`; });
     // roads
     for (const k in V.roads) {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
@@ -482,6 +503,7 @@
     // buildings
     for (const k in V.buildings) {
       const b = V.buildings[k], vx = B.vertices[k], col = V.players[b.owner].color;
+      if(b.metro)continue;
       const d = b.type === 'city' ? cityPath(vx.x, vx.y, .2) : housePath(vx.x, vx.y, .17);
       h += `<path data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".035" stroke-linejoin="round" filter="url(#sh)"/>`;
     }
@@ -539,7 +561,7 @@
       if (pd.type === 'roadBuilding' && mine && V.sea) return ['Free '+(seaShip?'ship':'road')+' · '+pd.left+' left',true];
       if (pd.type === 'roadBuilding') return mine ? [`Place ${pd.left} free road${pd.left > 1 ? 's' : ''}`, true] : [`${cur} is building roads…`, false];
     }
-    if (V.trade) return V.trade.from === me ? ['Waiting for a response to your offer…', false] : [`${V.players[V.trade.from].name} offers you a trade`, true];
+    if (V.trade) return [offerStatus(V.trade),V.trade.from!==me];
     if (mine) {
       if (!V.rolled) return ['Your turn — roll the dice', true];
       if (build) return [`Click where to build a ${build}`, true];
@@ -550,10 +572,11 @@
 
   function renderPlayers() {
     $('players').innerHTML = V.players.map((p, i) => {
+      const photo=(mode==='online'?extras.remote:extras.local)[i];
       const online = mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
       return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}">
-        <span class="pdot" style="background:${p.color}"></span>
+        ${photo?`<img src="${photo}" alt="" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div style="flex:1;min-width:0">
           <div class="pname">${esc(p.name)} ${i === me && mode === 'online' ? '<small>(you)</small>' : ''} ${online ? '' : '<span class="offline">offline</span>'}</div>
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}" >✦ ${p.devCount}</span><span title="${V.ck?'Active strength':'Knights played'}" >⚔ ${p.knights}</span><span title="Longest road">🛤 ${p.roadLen}</span>
@@ -721,6 +744,7 @@
     $('devBox').innerHTML = h + '</div>';
   }
 
+  const offerStatus=t=>V.players[t.from].name+(t.counter?' countered':' offered')+' · Waiting for '+V.players[1-t.from].name;
   const market = $('market');
   let countering = false;
   let tab = 'player', previousDeal = '', submitting = false;
@@ -802,7 +826,7 @@
     const missing = RES.filter(k=>give[k]>pl.res[k]).map(k=>(give[k]-pl.res[k])+' '+k).join(', ');
     let content;
     if (t) {
-      content = `<p>${mine?'Waiting for '+name+' to respond.':'Offer from '+name}</p>${summary(fmt(give),fmt(get))}
+      content = `<div class="pendingDeal"><b>${esc(V.players[t.from].name)} · ${t.counter?'Counteroffer':'Trade offer'}</b><span>Waiting for ${esc(V.players[1-t.from].name)} to respond</span></div>${summary(fmt(give),fmt(get))}
       <h4>In your hand now</h4><div class="after">${RES.map(k=>`<span>${icon(k)} ${pl.res[k]}</span>`).join('')}</div>
       <p>${missing?'You need '+missing+' more.':'Your hand after trading'}</p>
       ${missing?'':`<div class="after">${RES.map(k=>`<span>${icon(k)} ${pl.res[k]-give[k]+get[k]}</span>`).join('')}</div>`}
@@ -820,7 +844,7 @@
         <div aria-live="polite">${bank ? summary(g?fmt({[g]:rate}):'',r?fmt({[r]:1}):''):summary(fmt(give),fmt(get))}</div>
         <footer>${countering ? btn('backOffer','Back',false,'ghost') : btn('clearOffer','Reset',false,'ghost')}${btn(bank?'bankTrade':'offer',bank?'Confirm trade':countering?'Send counter':'Send offer',!ready || submitting)}</footer>`;
     }
-    market.innerHTML = `<div class="row"><h2 class="grow">${t?(mine?'Offer sent':t.counter?'Counteroffer':'Trade offer'):countering?'Counteroffer':'Trade resources'}</h2><button aria-label="Close trade" class="ghost" data-a="closeMarket">✕</button></div>${content}<div id="tradeError" role="alert"></div>`;
+    market.innerHTML = `<div class="row"><h2 class="grow">${t?(mine?'Offer sent':t.counter?'Counteroffer':'Trade offer'):countering?'Counteroffer':'Trade resources'}</h2><button aria-label="Close trade" class="ghost" data-a="closeMarket">✕</button></div>${content}${t?extras.buttons():''}<div id="tradeError" role="alert"></div>`;
     market.querySelectorAll('.chosen button:first-child').forEach(el=>{
       if(chosen.get(el.dataset.key)!==el.textContent) el.parentElement.classList.add('changed');
     });
@@ -829,6 +853,7 @@
   }
   let lastLogLen = 0;
   function renderLog() {
+    extras.stats(V);
     const el = $('log');
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
     const feed=V.events.map(e=>({...e,system:true}));
@@ -936,7 +961,7 @@
     if ((!prev?.trade && V.trade) || (!prev?.pending && V.pending) || (prev?.phase!==V.phase && V.phase==='over') || prev?.me!==me) closePopups();
     previousView=V;
     if (build && (!canBuildNow() || V.trade)) build = null;
-    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of 4' : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+V.stackLeft+' left':'');
+    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of 4' : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
     drawBoard();
     const [st, mine] = statusText();
     $('status').textContent = st;
