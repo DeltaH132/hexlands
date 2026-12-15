@@ -3,11 +3,28 @@
   'use strict';
   const E = window.HexEngine;
   const RES = E.RES;
-  const EMOJI = { wood: '🌲', brick: '🧱', sheep: '🐑', wheat: '🌾', ore: '🪨', desert: '🏜️', any: '❓' };
   const TILE = {
-    wood: ['#2f7a3a', '#25622e'], brick: ['#c2643a', '#a3502b'], sheep: ['#8fc45a', '#76a948'],
-    wheat: ['#e8c048', '#d1a733'], ore: ['#8d96a0', '#737c86'], desert: ['#dcc48e', '#c9ae74'],
+    wood: ['#68b688', '#318168'], brick: ['#f39f70', '#c55b42'], sheep: ['#bddd77', '#85b653'],
+    wheat: ['#ffe088', '#e9ae37'], ore: ['#b9cbd9', '#8093aa'], desert: ['#dcc48e', '#c9ae74'],
   };
+  const art = {
+    wood: '<path fill="#814329" d="M21 27h6v19h-6z"/><path fill="#115849" d="M24 1L9 23h6L4 38h40L33 23h6Z"/><path fill="#359966" d="M24 1L9 23h6L4 38h20Z"/>',
+    brick: '<path fill="#943c2f" d="M3 21L28 9l17 8v13L20 42 3 34Z"/><path fill="#ffac71" d="M3 21L28 9l17 8L20 29Z"/><path fill="#db633e" d="M3 21l17 8v13L3 34Z"/><path stroke="#ac533b" stroke-width="4" stroke-linecap="round" d="M16 22l3 1m4-5 3 1m4-5 3 1"/>',
+    wheat: '<path stroke="#885320" stroke-width="3" d="M8 46L37 6"/><path fill="#ffcf43" stroke="#ac6818" stroke-width="1.5" d="M16 35Q2 32 6 18Q18 21 16 35M23 25Q10 19 16 8Q26 12 23 25M31 16Q28 3 41 2Q43 13 31 16M28 21Q39 15 46 22Q37 31 28 21M21 31Q31 25 39 32Q31 41 21 31M14 40Q24 34 31 42Q22 49 14 40"/>',
+    ore: '<path fill="#465572" d="M2 34L10 15 27 6 41 17 46 33 26 42Z"/><path fill="#b6c6d3" d="M2 34L10 15 27 6 41 17 23 20Z"/><path fill="#7488a0" d="M2 34L23 20 26 42Z"/><path fill="#eef5f4" d="M10 15L27 6 23 20Z"/>',
+    sheep: '<path stroke="#374248" stroke-width="5" d="M13 25v18m17-18v18"/><path stroke="#637367" stroke-width="1.6" fill="#fffbed" d="M9 33Q-2 31 5 20Q2 10 14 11Q21 0 29 10Q40 6 41 20Q41 33 30 34Q23 42 17 34Z"/><path fill="#303f43" d="M23 15Q30 19 36 15Q42 19 47 15Q44 23 42 23Q43 34 36 34Q28 34 29 23Z"/><circle cx="34" cy="24" r="1.6" fill="white"/>',
+    desert:'<path fill="#dc9142" d="M0 39L17 14 29 25 36 19 48 39Z"/>'
+  };
+  const icon = k => `<svg class="resource" role="img" aria-label="${k}" viewBox="0 0 48 48">${art[k]}</svg>`;
+  const stamp = (k,x,y,size) => `<g transform="translate(${x-size/2} ${y-size/2}) scale(${size/48})">${art[k]}</g>`;
+  function terrain(k,x,y) {
+    const group = k==='wood'||k==='ore';
+    return `<g transform="translate(${x} ${y})">
+      <path d="M-.78 .29Q-.34 .03 0 .31T.78 .28L.78 .5L0 .94L-.78 .5Z" fill="#172e3e" opacity=".09"/>
+      <path d="M-.6 .51Q-.3 .38 0 .53T.6 .52" fill="none" stroke="#fff" stroke-width=".038" opacity=".24"/>
+      ${group?stamp(k,-.32,-.42,.37)+stamp(k,.33,-.4,.34):''}
+      ${stamp(k,0,-.54,.5)}</g>`;
+  }
   const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,6 +49,15 @@
   const params = new URLSearchParams(location.search);
   if (params.get('room')) $('codeInput').value = params.get('room').toUpperCase();
 
+  function chooseMode(local) {
+    $('onlinePane').classList.toggle('hidden', local);
+    $('localPane').classList.toggle('hidden', !local);
+    $('onlineTab').setAttribute('aria-pressed', !local);
+    $('localTab').setAttribute('aria-pressed', local);
+    lobbyMsg('');
+  }
+  $('localTab').onclick = () => chooseMode(true);
+  $('onlineTab').onclick = () => chooseMode(false);
   function myName() {
     const n = $('nameInput').value.trim() || 'Player';
     store.set('hx-name', n);
@@ -49,6 +75,7 @@
   $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
   $('localBtn').onclick = () => {
     const a = myName(), b = $('p2Input').value.trim() || 'Player 2';
+    if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); ws = null; }
     mode = 'local';
     localState = E.createGame([a, b]);
     lastLocalActor = null;
@@ -69,6 +96,8 @@
   function leave() {
     if (ws) { ws.onclose = null; ws.close(); ws = null; }
     clearTimeout(reconnectTimer);
+    market.close(); resetDraft(); previousDeal = ''; submitting = false;
+    modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
     mode = null; V = null; localState = null; build = null;
     store.del('hx-active');
     history.replaceState(null, '', location.pathname);
@@ -104,7 +133,7 @@
         }
       } else if (m.t === 'error') {
         if (m.fatal) { lobbyMsg(m.msg); if (!V) { store.del('hx-active'); show('lobby'); } }
-        else toast(m.msg);
+        else if (market.open) { submitting=false; drawMarket(); $('tradeError').textContent=m.msg; } else toast(m.msg);
       } else if (m.t === 'kicked') {
         ws.onclose = null; toast(m.msg); lobbyMsg(m.msg);
       }
@@ -122,6 +151,7 @@
   }
 
   function send(action) {
+    if (V?.trade) action.offerId = V.trade.id;
     if (mode === 'local') {
       const p = E.actor(localState);
       const r = E.act(localState, p, action);
@@ -129,6 +159,8 @@
       refreshLocal();
     } else if (ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ t: 'act', action }));
+    } else if (market.open) {
+      submitting=false; drawMarket(); $('tradeError').textContent='Reconnecting… Try again in a moment.';
     } else toast('Not connected');
   }
 
@@ -138,13 +170,16 @@
     V = E.view(localState, a);
     if (localState.phase === 'over') { V = E.view(localState, a); $('pass').classList.add('hidden'); }
     else if (lastLocalActor !== null && a !== lastLocalActor) {
-      $('passTitle').textContent = `${localState.players[a].name}'s turn`;
+      market.close();
+      $('passTitle').textContent = 'Pass to ' + localState.players[a].name;
+      $('game').inert=true;
       $('pass').classList.remove('hidden');
+      $('passBtn').focus();
     }
     lastLocalActor = a;
     render();
   }
-  $('passBtn').onclick = () => $('pass').classList.add('hidden');
+  $('passBtn').onclick = () => { $('game').inert=false; $('pass').classList.add('hidden'); if (V.trade) openMarket(); };
 
   // ---------- toast ----------
   let toastT;
@@ -158,7 +193,7 @@
   const myTurn = () => V && V.current === me;
   const canBuildNow = () => V && V.phase === 'main' && myTurn() && V.rolled && !V.pending;
   const myPl = () => V.players[me];
-  const costStr = (c) => RES.filter((k) => c[k]).map((k) => EMOJI[k].repeat(c[k])).join('');
+  const costStr = (c) => RES.filter((k) => c[k]).map((k) => icon(k).repeat(c[k])).join('');
 
   function targets() {
     const t = { v: [], e: [], h: [], kind: null };
@@ -196,12 +231,16 @@
   function drawBoard() {
     const svg = $('board');
     const B = V.board, T = targets();
+    const old = new Set([...svg.querySelectorAll('[data-piece]')].map(el=>el.dataset.piece));
     let h = '';
     h += `<defs>
       <radialGradient id="tok" cx="40%" cy="35%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#eadbb8"/></radialGradient>
       <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy=".04" stdDeviation=".04" flood-opacity=".5"/></filter>
       ${Object.entries(TILE).map(([k, [a, b]]) => `<linearGradient id="g-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')}
     </defs>`;
+    for (const [size,fill] of [[1.26,'#a1ebda66'],[1.19,'#a1ebdaaa'],[1.15,'#b59163']]) {
+      B.hexes.forEach(hx=> h+=`<polygon points="${hexPoints(hx.x,hx.y+.045,size)}" fill="${fill}"/>`);
+    }
     // island shore
     B.hexes.forEach((hx) => { h += `<polygon points="${hexPoints(hx.x, hx.y, 1.13)}" fill="#e6d3a0"/>`; });
     // ports
@@ -211,14 +250,14 @@
       h += `<circle cx="${pt.x}" cy="${pt.y}" r=".33" fill="#f6efe1" stroke="#8a6a3a" stroke-width=".04" filter="url(#sh)"/>`;
       if (pt.type === 'any') h += `<text x="${pt.x}" y="${pt.y + .09}" font-size=".26" font-weight="700" text-anchor="middle" fill="#5a4426">3:1</text>`;
       else {
-        h += `<text x="${pt.x}" y="${pt.y - .01}" font-size=".24" text-anchor="middle">${EMOJI[pt.type]}</text>`;
+        h += stamp(pt.type,pt.x,pt.y-.105,.33);
         h += `<text x="${pt.x}" y="${pt.y + .22}" font-size=".16" font-weight="700" text-anchor="middle" fill="#5a4426">2:1</text>`;
       }
     });
     // tiles
     B.hexes.forEach((hx, i) => {
       h += `<polygon class="hex" points="${hexPoints(hx.x, hx.y, .985)}" fill="url(#g-${hx.res})"/>`;
-      h += `<text x="${hx.x}" y="${hx.y - .5}" font-size=".34" text-anchor="middle" opacity=".9">${EMOJI[hx.res]}</text>`;
+      h += terrain(hx.res,hx.x,hx.y);
       if (hx.num) {
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';
@@ -234,15 +273,15 @@
     });
     // bandit
     const rb = B.hexes[V.robber];
-    h += `<g filter="url(#sh)"><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g>`;
+    h += `<g data-piece="bandit${V.robber}" filter="url(#sh)"><ellipse cx="${rb.x - .52}" cy="${rb.y + .25}" rx=".2" ry=".27" fill="#2b2b33"/><circle cx="${rb.x - .52}" cy="${rb.y - .1}" r=".14" fill="#2b2b33"/><ellipse cx="${rb.x - .52}" cy="${rb.y + .5}" rx=".24" ry=".07" fill="#1c1c22"/></g>`;
     // hex targets
     T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target glow" data-h="${i}" points="${hexPoints(hx.x, hx.y, .95)}"/>`; });
     // roads
     for (const k in V.roads) {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
       const sx = a.x + (b.x - a.x) * .14, sy = a.y + (b.y - a.y) * .14, ex = b.x - (b.x - a.x) * .14, ey = b.y - (b.y - a.y) * .14;
-      h += `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#1d150d" stroke-width=".2" stroke-linecap="round"/>`;
-      h += `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${V.players[V.roads[k]].color}" stroke-width=".13" stroke-linecap="round"/>`;
+      h += `<line data-piece="e${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#1d150d" stroke-width=".2" stroke-linecap="round"/>`;
+      h += `<line data-piece="e${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${V.players[V.roads[k]].color}" stroke-width=".13" stroke-linecap="round"/>`;
     }
     // edge targets
     T.e.forEach((k) => {
@@ -254,14 +293,20 @@
     for (const k in V.buildings) {
       const b = V.buildings[k], vx = B.vertices[k], col = V.players[b.owner].color;
       const d = b.type === 'city' ? cityPath(vx.x, vx.y, .2) : housePath(vx.x, vx.y, .17);
-      h += `<path d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".035" stroke-linejoin="round" filter="url(#sh)"/>`;
+      h += `<path data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".035" stroke-linejoin="round" filter="url(#sh)"/>`;
     }
     // vertex targets
     T.v.forEach((v) => {
       const vx = B.vertices[v];
       h += `<circle class="v-target" data-v="${v}" cx="${vx.x}" cy="${vx.y}" r="${T.kind === 'buildCity' ? .27 : .14}" ${T.kind === 'buildCity' ? 'fill-opacity=".35"' : ''}/>`;
     });
-    svg.innerHTML = h;
+    if (svg.lastMarkup !== h) {
+      svg.innerHTML = h;
+      svg.lastMarkup = h;
+      svg.querySelectorAll('[data-piece]').forEach(el=>{
+        if (!old.has(el.dataset.piece)) el.classList.add('land');
+      });
+    }
     svg.dataset.kind = T.kind || '';
   }
 
@@ -270,6 +315,7 @@
     if (!kind) return;
     const el = ev.target.closest('[data-v],[data-e],[data-h]');
     if (!el) return;
+    if (/^build/.test(kind)) build = null;
     if (el.dataset.v !== undefined) send({ type: kind, v: +el.dataset.v });
     else if (el.dataset.e !== undefined) send({ type: kind, e: +el.dataset.e });
     else if (el.dataset.h !== undefined) send({ type: kind, h: +el.dataset.h });
@@ -281,7 +327,7 @@
   function statusText() {
     if (V.phase === 'over') return [`🏆 ${V.players[V.winner].name} wins!`, V.winner === me];
     const cur = V.players[V.current].name, mine = myTurn();
-    if (V.phase === 'setup') return mine ? [V.setup.need === 'settlement' ? 'Place a settlement (click a glowing corner)' : 'Place a road next to it', true] : [`${cur} is placing a ${V.setup.need}…`, false];
+    if (V.phase === 'setup') return mine ? [V.setup.need === 'settlement' ? 'Place a settlement on a glowing corner' : 'Place a road next to it', true] : [`${cur} is placing a ${V.setup.need}…`, false];
     const pd = V.pending;
     if (pd) {
       if (pd.type === 'discard') return pd.need[me] ? [`Discard ${pd.need[me]} cards`, true] : ['Waiting for discards…', false];
@@ -318,14 +364,15 @@
     let h = '<div class="row">';
     if (V.dice) {
       const sev = V.dice[0] + V.dice[1] === 7 ? ' seven' : '';
-      h += `<div class="dice"><div class="die${sev}">${V.dice[0]}</div><div class="die${sev}">${V.dice[1]}</div></div>`;
+      const dots = [[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
+      h += `<div class="dice">${V.dice.map(n=>`<div class="die${sev}" role="img" aria-label="Rolled ${n}">${dots[n].map(i=>`<i style="grid-area:${Math.ceil(i/3)}/${(i-1)%3+1}"></i>`).join('')}</div>`).join('')}<b>= ${V.dice[0]+V.dice[1]}</b></div>`;
     }
     h += '<div class="grow"></div>';
     if (V.phase === 'over') {
       h += mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>';
     } else if (V.phase === 'main' && myTurn()) {
       const pd = V.pending;
-      if (!V.rolled) h += `<button class="primary" data-a="roll" ${pd ? 'disabled' : ''}>🎲 Roll</button>`;
+      if (!V.rolled) h += `<button class="primary" data-a="roll" ${pd ? 'disabled' : ''}>Roll dice</button>`;
       else h += `<button class="primary" data-a="endTurn" ${pd || V.trade ? 'disabled' : ''}>End turn</button>`;
       if (pd && pd.type === 'roadBuilding') h += '<button data-a="endRoadBuilding">Done</button>';
     }
@@ -339,7 +386,7 @@
   function renderHand() {
     const pl = myPl();
     if (!pl.res) { $('hand').innerHTML = ''; return; }
-    $('hand').innerHTML = `<div class="section"><h4>Your cards</h4><div class="hand">${RES.map((r) => `<div class="card ${pl.res[r] ? '' : 'zero'}"><div class="em">${EMOJI[r]}</div><div class="n">${pl.res[r]}</div><div class="lbl">${r}</div></div>`).join('')}</div></div>`;
+    $('hand').innerHTML = `<div class="section"><h4>Your cards</h4><div class="hand">${RES.map((r) => `<div class="card ${pl.res[r] ? '' : 'zero'}"><div class="em">${icon(r)}</div><div class="n">${pl.res[r]}</div><div class="lbl">${r}</div></div>`).join('')}</div></div>`;
   }
 
   function renderBuild() {
@@ -369,7 +416,7 @@
     const canPlay = V.phase === 'main' && myTurn() && !V.pending && !V.devPlayed && !V.trade;
     const desc = { knight: 'Move the bandit & steal', vp: '+1 point (kept secret)', roadBuilding: 'Build 2 free roads', yearOfPlenty: 'Take any 2 resources', monopoly: 'Take all of one resource' };
     let h = '<div class="section"><h4>Development cards</h4>';
-    if (!keys.length) h += '<div class="empty">None yet.</div>';
+    if (!keys.length) { $('devBox').innerHTML=''; return; }
     else h += '<div class="devs">' + keys.map((c) => {
       const n = counts[c];
       const playable = c !== 'vp' && n.ready > 0;
@@ -379,43 +426,110 @@
     $('devBox').innerHTML = h + '</div>';
   }
 
-  function stepper(side, r) {
-    return `<div class="step"><button data-a="step" data-side="${side}" data-r="${r}" data-d="1">▲</button><span>${ui.offer[side][r]}</span><button data-a="step" data-side="${side}" data-r="${r}" data-d="-1">▼</button></div>`;
+  const market = $('market');
+  let countering = false;
+  let tab = 'player', previousDeal = '', submitting = false;
+  function resetDraft() {
+    ui.offer = {give:E.emptyRes(), get:E.emptyRes()};
+    ui.bankGive = ui.bankGet = null;
   }
+  function openMarket() {
+    if (!$('pass').classList.contains('hidden')) return;
+    if (!market.open) {
+      countering = false;
+      if (!V.trade) {
+        ui.bankGive = RES.find(r=>myPl().res[r] >= myPl().ratios[r]) || null;
+        tab = ui.bankGive ? 'bank' : 'player';
+      }
+      drawMarket();
+      market.showModal();
+    } else drawMarket();
+  }
+  market.addEventListener('click', e => {
+    if (e.target === market) {
+      const b = market.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) market.close();
+    }
+  });
+  market.onclose = () => { if (!market.open) { countering=false; resetDraft(); } };
 
   function renderTrade() {
-    const pl = myPl();
-    let h = '';
-    if (V.trade) {
-      const t = V.trade;
-      const fmt = (r) => RES.filter((k) => r[k]).map((k) => `${r[k]} ${EMOJI[k]}`).join(' ');
-      if (t.from === me) h += `<div class="offer">You offer <b>${fmt(t.give)}</b> for <b>${fmt(t.get)}</b><div class="row" style="margin-top:6px"><button data-a="cancelTrade">Withdraw</button></div></div>`;
-      else {
-        const can = pl.res && E.hasRes(pl.res, t.get);
-        h += `<div class="offer"><b>${esc(V.players[t.from].name)}</b> gives you <b>${fmt(t.give)}</b> for your <b>${fmt(t.get)}</b>
-          <div class="row" style="margin-top:6px"><button class="primary" data-a="accept" ${can ? '' : 'disabled'}>Accept</button><button data-a="decline">Decline</button>${can ? '' : '<small>You don\'t have enough</small>'}</div></div>`;
-      }
+    const deal = JSON.stringify(V.trade || null);
+    const changed = deal !== previousDeal;
+    const resolved = changed && previousDeal && previousDeal !== 'null' && !V.trade;
+    previousDeal = deal;
+    if (changed) countering = false;
+    if (resolved || submitting && V.seq !== submitting.seq) {
+      market.close();
+      resetDraft();
+      toast(V.log.at(-1));
+      submitting = false;
     }
-    if (pl.res && canBuildNow() && !V.trade) {
-      const ratio = pl.ratios[ui.bankGive];
-      const opt = (sel) => RES.map((r) => `<option value="${r}" ${r === sel ? 'selected' : ''}>${EMOJI[r]} ${r}</option>`).join('');
-      h += `<div class="section"><h4>Trade with the bank</h4><div class="row">
-        <select id="bankGive">${opt(ui.bankGive)}</select><span>×${ratio} →</span><select id="bankGet">${opt(ui.bankGet)}</select>
-        <button data-a="bankTrade" ${pl.res[ui.bankGive] >= ratio && ui.bankGive !== ui.bankGet ? '' : 'disabled'}>Trade</button></div>
-        <div class="empty" style="margin-top:4px">Your rates: ${RES.map((r) => `${EMOJI[r]}${pl.ratios[r]}:1`).join(' ')}</div></div>`;
-      const opp = V.players.findIndex((_, i) => i !== me);
-      h += `<div class="section"><h4>Offer ${esc(V.players[opp].name)} a trade</h4>
-        <div class="stepgrid"><span></span>${RES.map((r) => `<span class="h">${EMOJI[r]}</span>`).join('')}
-        <span>You give</span>${RES.map((r) => stepper('give', r)).join('')}
-        <span>You get</span>${RES.map((r) => stepper('get', r)).join('')}</div>
-        <div class="row" style="margin-top:6px"><button data-a="offer">Send offer</button><button class="ghost tiny" data-a="clearOffer">Clear</button></div></div>`;
+    $('tradeBox').innerHTML = V.trade || canBuildNow()
+      ? `<button class="exchange" data-a="market">⇄ &nbsp; ${V.trade ? 'View offer' : 'Trade resources'}</button>` : '';
+    if (V.trade && changed) { build=null; openMarket(); }
+    else if (market.open) {
+      if (!V.trade && !canBuildNow()) market.close();
+      else drawMarket();
     }
-    $('tradeBox').innerHTML = h ? `<div class="trade">${h}</div>` : '';
-    const g = $('bankGive'), t = $('bankGet');
-    if (g) g.onchange = () => { ui.bankGive = g.value; renderTrade(); };
-    if (t) t.onchange = () => { ui.bankGet = t.value; renderTrade(); };
   }
 
+  function drawMarket() {
+    const focus = document.activeElement?.dataset.key;
+    const chosen = new Map([...market.querySelectorAll('.chosen button:first-child')].map(el=>[el.dataset.key,el.textContent]));
+    const scroll = market.scrollTop;
+    const pl = myPl(), t = countering ? null : V.trade, mine = t?.from === me;
+    const bank = !t && tab === 'bank';
+    const other = V.players[1-me];
+    const name = esc(other.name);
+    const give = t ? (mine ? t.give : t.get) : ui.offer.give;
+    const get = t ? (mine ? t.get : t.give) : ui.offer.get;
+    const g = ui.bankGive, r = ui.bankGet;
+    const rate = pl.ratios[g];
+    const fmt = obj => RES.filter(k=>obj[k]).map(k=>`<span>${icon(k)} ${obj[k]} ${k}</span>`).join('');
+    const summary = (a,b) => `<div class="receipt"><div><small>You give</small>${a || '—'}</div><b>→</b><div><small>You receive</small>${b || '—'}</div></div>`;
+    const btn = (action,label,off=false,cls='primary') => `<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
+    function choices(side) {
+      const pay = side === 'give';
+      return `<h4>${pay?'You give':'You receive'}<small>${pay?'Cards in hand':bank?'Bank stock':other.resCount+' opponent cards'}</small></h4><div class="options">` + RES.map(k=>{
+        const n = bank ? Number((pay?g:r) === k) : ui.offer[side][k];
+        const stock = pay ? pl.res[k] : V.bank[k];
+        const cap = pay ? stock : 19;
+        const locked = bank ? (pay ? stock < pl.ratios[k] : !stock || g===k)
+          : n >= cap || ui.offer[pay?'get':'give'][k] > 0;
+        const label = bank ? (pay ? stock+' / '+pl.ratios[k] : stock+' left') : (pay ? n+' / '+stock : '+'+n);
+        const key = side+k;
+        return `<div class="option ${n?'chosen':''}"><button data-key="${key}" aria-label="${pay?'Give':'Receive'} ${k}, ${label}" data-a="${bank?'selectBank':'step'}" data-r="${k}" data-side="${side}" data-d="1" ${locked?'disabled':''}>${icon(k)}${k}<strong>${label}</strong></button>
+        ${bank?'':`<button class="minus" aria-label="Remove ${k} from ${side}" data-key="minus${key}" data-a="step" data-r="${k}" data-side="${side}" data-d="-1" ${!n?'disabled':''}>−</button>`}</div>`;
+      }).join('')+'</div>';
+    }
+    const missing = RES.filter(k=>give[k]>pl.res[k]).map(k=>(give[k]-pl.res[k])+' '+k).join(', ');
+    let content;
+    if (t) {
+      content = `<p>${mine?'Waiting for '+name+' to respond.':'Offer from '+name}</p>${summary(fmt(give),fmt(get))}
+      <p>${missing?'You need '+missing+' more.':'Your hand after trading'}</p>
+      ${missing?'':`<div class="after">${RES.map(k=>`<span>${icon(k)} ${pl.res[k]-give[k]+get[k]}</span>`).join('')}</div>`}
+      <footer>${mine?btn('cancelTrade','Withdraw offer'):btn('decline','Decline',false,'')+btn('counter','Counter',false,'')+btn('accept','Accept trade',!!missing)}</footer>`;
+    } else {
+      const hint = bank ? (g ? (rate<4?'Harbor':'Bank')+' rate · '+rate+' for 1' : 'Choose a card you can afford. Counts show held / required.')
+        : 'Tap a card to add it. Use − to remove one.';
+      const ready = bank ? g && r && g!==r && V.bank[r] && pl.res[g]>=rate :
+        E.sumRes(give) && E.sumRes(get) && !missing && E.sumRes(get)<=other.resCount;
+      const reason = bank && !RES.some(k=>pl.res[k]>=pl.ratios[k]) ? 'You need more matching cards to trade with the bank.' :
+        !bank && E.sumRes(get)>other.resCount ? name+' only has '+other.resCount+' cards.' : hint;
+      content = (countering ? `<p>Revise the offer for ${name}.</p>` : `<nav><button data-key="player"  data-a="player" aria-pressed="${!bank}">${name}</button><button data-key="bank" data-a="bank" aria-pressed="${bank}">Bank &amp; ports</button></nav>`) + `
+        ${choices('give')}${choices('get')}
+        <p class="hint">${reason}</p>
+        <div aria-live="polite">${bank ? summary(g?fmt({[g]:rate}):'',r?fmt({[r]:1}):''):summary(fmt(give),fmt(get))}</div>
+        <footer>${countering ? btn('backOffer','Back',false,'ghost') : btn('clearOffer','Reset',false,'ghost')}${btn(bank?'bankTrade':'offer',bank?'Confirm trade':countering?'Send counter':'Send offer',!ready || submitting)}</footer>`;
+    }
+    market.innerHTML = `<div class="row"><h2 class="grow">${t?(mine?'Offer sent':t.counter?'Counteroffer':'Trade offer'):countering?'Counteroffer':'Trade resources'}</h2><button aria-label="Close trade" class="ghost" data-a="closeMarket">✕</button></div>${content}<div id="tradeError" role="alert"></div>`;
+    market.querySelectorAll('.chosen button:first-child').forEach(el=>{
+      if(chosen.get(el.dataset.key)!==el.textContent) el.parentElement.classList.add('changed');
+    });
+    if (focus) market.querySelector('[data-key="'+focus+'"]')?.focus({preventScroll:true});
+    market.scrollTop = scroll;
+  }
   let lastLogLen = 0;
   function renderLog() {
     const el = $('log');
@@ -442,7 +556,7 @@
     RES.forEach((r) => { ui.discard[r] = Math.min(ui.discard[r], pl.res[r]); });
     const chosen = E.sumRes(ui.discard);
     openModal(`<h3>Discard ${amt} cards</h3><p>You rolled into a seven with too many cards. Choose ${amt} to give back.</p>
-      <div class="stepgrid" style="grid-template-columns:repeat(5,1fr)">${RES.map((r) => `<span class="h">${EMOJI[r]}<br><small>${pl.res[r]}</small></span>`).join('')}
+      <div class="stepgrid" style="grid-template-columns:repeat(5,1fr)">${RES.map((r) => `<span class="h">${icon(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
       ${RES.map((r) => `<div class="step"><button data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>
       <div class="row" style="margin-top:12px"><span class="grow">${chosen} / ${amt} selected</span><button class="primary" data-a="discard" ${chosen === amt ? '' : 'disabled'}>Discard</button></div>`);
   }
@@ -451,8 +565,8 @@
     modalKind = 'pick';
     const picked = [];
     const draw = () => {
-      openModal(`<h3>${title}</h3><div class="respick">${RES.map((r) => `<button data-pick="${r}" title="${r}">${EMOJI[r]}</button>`).join('')}</div>
-        <p>${picked.length ? 'Chosen: ' + picked.map((r) => EMOJI[r]).join(' ') : `Pick ${count}.`}</p><div class="row"><div class="grow"></div><button data-a="closeModal">Cancel</button></div>`);
+      openModal(`<h3>${title}</h3><div class="respick">${RES.map((r) => `<button data-pick="${r}" title="${r}">${icon(r)}</button>`).join('')}</div>
+        <p>${picked.length ? 'Chosen: ' + picked.map((r) => icon(r)).join(' ') : `Pick ${count}.`}</p><div class="row"><div class="grow"></div><button data-a="closeModal">Cancel</button></div>`);
       $('modalCard').querySelectorAll('[data-pick]').forEach((b) => {
         b.onclick = () => { picked.push(b.dataset.pick); if (picked.length >= count) { closeModal(); modalKind = null; cb(picked); } else draw(); };
       });
@@ -463,12 +577,22 @@
   // ---------- master render ----------
   function render() {
     if (!V) return;
-    if (build && !canBuildNow()) build = null;
+    if (build && (!canBuildNow() || V.trade)) build = null;
+    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of 4' : 'Turn '+V.turnNo+' · First to 10';
+    const oldHand = [...document.querySelectorAll('.card .n')].map(el=>el.textContent);
+    const roll = V.dice && V.turnNo+'-'+V.dice.join('');
     drawBoard();
     const [st, mine] = statusText();
     $('status').textContent = st;
     $('status').classList.toggle('mine', !!mine);
     renderPlayers(); renderActions(); renderHand(); renderBuild(); renderDev(); renderTrade(); renderLog();
+    if (roll && render.roll !== roll) $('actions').querySelectorAll('.die').forEach(el=>el.classList.add('toss'));
+    render.roll = roll;
+    document.querySelectorAll('.card .n').forEach((el,i)=>{ if(oldHand[i]!==el.textContent) el.parentNode.classList.add('gain'); });
+    if ($('status').dataset.last !== st) {
+      $('status').dataset.last=st;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('status').animate([{opacity:.4,transform:'translateY(4px)'},{}],{duration:240});
+    }
     if (modalKind !== 'pick') renderDiscardModal();
     if (V.phase !== 'over') return;
     if (!render.shownWin || render.shownWin !== V.seq) {
@@ -503,18 +627,36 @@
         else send({ type: 'playDev', card: c });
         break;
       }
-      case 'bankTrade': send({ type: 'bankTrade', give: ui.bankGive, get: ui.bankGet }); break;
+      case 'market': build=null; render(); openMarket(); break;
+      case 'closeMarket': market.close(); break;
+      case 'bank': case 'player': tab=a; drawMarket(); break;
+      case 'selectBank':
+        if (b.dataset.side === 'give') {
+          ui.bankGive=b.dataset.r;
+          if (ui.bankGet===ui.bankGive) ui.bankGet=null;
+        } else ui.bankGet=b.dataset.r;
+        drawMarket(); break;
+      case 'bankTrade': submitting={seq:V.seq}; b.disabled=true; send({ type: 'bankTrade', give: ui.bankGive, get: ui.bankGet }); break;
       case 'step': {
         const s = b.dataset.side, r = b.dataset.r, d = +b.dataset.d;
         const max = s === 'give' ? myPl().res[r] : 19;
         ui.offer[s][r] = Math.max(0, Math.min(max, ui.offer[s][r] + d));
         const other = s === 'give' ? 'get' : 'give';
         if (ui.offer[s][r] > 0) ui.offer[other][r] = 0;
-        renderTrade();
+        drawMarket();
         break;
       }
-      case 'clearOffer': ui.offer = { give: E.emptyRes(), get: E.emptyRes() }; renderTrade(); break;
-      case 'offer': send({ type: 'offerTrade', give: ui.offer.give, get: ui.offer.get }); ui.offer = { give: E.emptyRes(), get: E.emptyRes() }; break;
+      case 'clearOffer': resetDraft(); drawMarket(); break;
+      case 'counter':
+        countering=true; tab='player';
+        ui.offer={give:{...V.trade.get},get:{...V.trade.give}};
+        for (const r of RES) ui.offer.give[r]=Math.min(ui.offer.give[r],myPl().res[r]);
+        drawMarket(); break;
+      case 'backOffer': countering=false; drawMarket(); break;
+      case 'offer':
+        b.disabled=true;
+        send({type:countering?'counterTrade':'offerTrade',give:ui.offer.give,get:ui.offer.get});
+        break;
       case 'cancelTrade': send({ type: 'cancelTrade' }); break;
       case 'accept': send({ type: 'respondTrade', accept: true }); break;
       case 'decline': send({ type: 'respondTrade', accept: false }); break;
