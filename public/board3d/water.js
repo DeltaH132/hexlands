@@ -42,7 +42,7 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},board:{value:null}},
+    uniforms:{lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;
     void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
@@ -52,7 +52,7 @@ export function sea(){
       return texture2D(lattice,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
     }
     uniform sampler2D coast,board;
-    uniform float span,phase;
+    uniform float span,phase,shorePhase;
     void main(){
       vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
       vec3 c=tile.rgb;
@@ -67,8 +67,10 @@ export function sea(){
         water+=vec3(.28,.55,.55)*smoothstep(1.,1.14,glint);
         float d=texture2D(coast,world*vec2(1.,-1.)/span+.5).r;
         if(d<1.){
-          float chop=noise(world*7.+orbit);
-          float crest=.34+.17*sin(phase*3.+4.*swell)+.21*(chop-.5);
+          vec2 shoreOrbit=vec2(cos(shorePhase),sin(shorePhase));
+          float shoreSwell=noise(p*.26+.15*shoreOrbit);
+          float chop=noise(world*7.+shoreOrbit);
+          float crest=.34+.17*sin(shorePhase*3.+4.*shoreSwell)+.21*(chop-.5);
           float foam=1.-smoothstep(.022,.13,abs(d-crest));
           float wash=1.-smoothstep(0.,.88,d);
           water=mix(water,vec3(.16,.85,.78),wash*.53);

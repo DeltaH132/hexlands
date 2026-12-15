@@ -1,4 +1,4 @@
-import {sea} from './water.js?v=water3';
+import {sea} from './water.js?v=water4';
 import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
@@ -116,9 +116,11 @@ export function create(canvas,svg,fail){
         renderer.setRenderTarget(null);
         dirty=moves.length>0;
       }
-      if(!motion.matches&&lastTime!=null)elapsed=(elapsed+now-lastTime)%12000;
+      if(!motion.matches&&lastTime!=null)elapsed=(elapsed+now-lastTime)%24000;
       lastTime=now;
-      water.material.uniforms.phase.value=elapsed*Math.PI/6000;
+      // Open water repeats twice per full shoreline cycle.
+      water.material.uniforms.phase.value=(elapsed%12000)*Math.PI/6000;
+      water.material.uniforms.shorePhase.value=elapsed*Math.PI/12000;
       renderer.render(water,camera);
       if(moves.length||!motion.matches)draw();
     }catch(error){fail(error)}
