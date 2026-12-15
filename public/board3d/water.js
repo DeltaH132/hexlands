@@ -69,10 +69,10 @@ export function sea(){
         if(d<1.){
           float chop=noise(world*7.+orbit);
           float crest=.34+.17*sin(phase*3.+4.*swell)+.21*(chop-.5);
-          float foam=1.-smoothstep(.025,.145,abs(d-crest));
+          float foam=1.-smoothstep(.022,.13,abs(d-crest));
           float wash=1.-smoothstep(0.,.88,d);
           water=mix(water,vec3(.16,.85,.78),wash*.53);
-          water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.85);
+          water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.64);
         }
         c+=water*(1.-tile.a);
       }
