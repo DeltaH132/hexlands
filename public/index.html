@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="table.css">
 <link rel="stylesheet" href="cities.css">
+<link rel="stylesheet" href="voyage.css">
 </head>
 <body>
 
@@ -21,7 +22,9 @@
     <h2>Start a game</h2>
     <nav><button id="onlineTab" aria-pressed="true">Online</button><button id="localTab" aria-pressed="false">Pass &amp; play</button></nav>
     <div class="edition"><label for="edition">Game mode</label>
-      <select id="edition"><option value="classic">Classic</option><option value="cities">Cities &amp; Knights</option></select>
+      <select id="edition"><option value="classic">Classic</option><option value="cities">Cities &amp; Knights</option><option value="sea">Seafarers</option></select>
+      <label for="chart" hidden>Map</label><select id="chart" hidden></select>
+      <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Card stack · 36 pairs</option></select>
       <small id="editionHint">Settle and trade • 10 points</small></div>
     <label>Your name<input id="nameInput" maxlength="20" placeholder="Player 1"></label>
     <div id="onlinePane">
@@ -84,6 +87,7 @@
     <button data-popup="journal" id="historyBtn" aria-label="Activity and chat" title="Activity and chat">Activity</button>
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>
+  <div id="fleet"></div><div id="safety" role="status"></div>
   <div id="hand" aria-label="Your hand"></div>
   <div id="dock">
     <button data-popup="cards" id="devBtn" hidden>Cards</button>
@@ -124,7 +128,7 @@
   <div class="row"><h2 class="grow">Hexlands</h2><button data-close aria-label="Close game menu">✕</button></div>
   <p id="codeTag"></p><p id="goal">First to 10 points wins.</p>
   <div id="scores"></div>
-  <button id="menuBtn" class="wide">Leave game</button>
+  <div id="scenario"></div><button id="menuBtn" class="wide">Leave game</button>
 </dialog>
 <dialog id="market" aria-label="Trade"></dialog>
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
