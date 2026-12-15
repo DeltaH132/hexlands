@@ -740,15 +740,17 @@
     return out;
   }
 
-  function chooseMode(local) {
-    $('onlinePane').classList.toggle('hidden', local);
-    $('localPane').classList.toggle('hidden', !local);
-    $('onlineTab').setAttribute('aria-pressed', !local);
-    $('localTab').setAttribute('aria-pressed', local);
+  function chooseMode(tab) {
+    const local=tab==='localTab', screen=tab==='tvTab';
+    $('lobby').classList.toggle('tvSetup',screen);
+    $('tvHint').hidden=!screen;
+    $('onlinePane').classList.toggle('hidden',local);
+    $('localPane').classList.toggle('hidden',!local);
+    $('createBtn').textContent=screen?'Start TV room →':'Create room  →';
+    for(const id of ['onlineTab','localTab','tvTab']) $(id).setAttribute('aria-pressed',id===tab);
     lobbyMsg('');
   }
-  $('localTab').onclick = () => chooseMode(true);
-  $('onlineTab').onclick = () => chooseMode(false);
+  for(const id of ['onlineTab','localTab','tvTab']) $(id).onclick=()=>chooseMode(id);
   function myName() {
     const n = $('nameInput').value.trim() || 'Player';
     store.set('hx-name', n);
@@ -757,7 +759,15 @@
   function show(id) {
     ['lobby', 'waiting', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
   }
-  $('createBtn').onclick = () => { connect({ t: 'create', tv, ...settings(), name: myName() }); };
+  $('createBtn').onclick = () => {
+    if ($('lobby').classList.contains('tvSetup')) {
+      // Hand off this tab's options once, keeping the host token on /tv.
+      sessionStorage.setItem('hx-start-tv',JSON.stringify(settings()));
+      location.assign('/tv');
+      return;
+    }
+    connect({ t: 'create', tv, ...settings(), name: myName() });
+  };
   $('joinBtn').onclick = () => {
     const code = $('codeInput').value.trim().toUpperCase();
     if (code.length !== 4) return lobbyMsg('Enter the 4-letter code.');
@@ -2345,7 +2355,11 @@
   // Only let a restored room deliver views once every control and handler exists.
   if (boot) boot.phase='ready';
   const active = store.get(prefix+'active');
-  if (active && store.get(prefix+'token-' + active) && (!params.get('room') || params.get('room').toUpperCase() === active)) {
+  const startTV=tv && sessionStorage.getItem('hx-start-tv');
+  if (startTV) {
+    sessionStorage.removeItem('hx-start-tv');
+    connect({ ...JSON.parse(startTV), t:'create', tv:true });
+  } else if (active && store.get(prefix+'token-' + active) && (!params.get('room') || params.get('room').toUpperCase() === active)) {
     connect({ t: 'join', code: active, token: store.get(prefix+'token-' + active), rejoinOnly: true });
   }
 })();
