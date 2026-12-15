@@ -267,7 +267,7 @@ footer button:last-child{flex:1}
 }
 .dice{align-items:center}
 .die{display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:5px;gap:2px}
-.die i{border-radius:50%;background:currentColor}
+.die i{width:100%;height:100%;border-radius:50%;background:currentColor}
 .dice b{margin:0 6px;font-size:18px}
 @media(max-width:385px){dialog footer button{padding:10px 7px;font-size:14px}}
 @media(min-width:821px) and (max-aspect-ratio:4/3){header{margin-top:13vh}}
