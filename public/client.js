@@ -157,7 +157,47 @@
       `<span class="${t.track}${tier(t.level)}${t.metropolis?' metro':''}"><b>${t.level}</b>${pips(t.level,'steps')}</span>`).join('')}</div>`;
   }
   // Keep the masonry in place across renders so only newly earned layers move.
-  function districtArt(track) {
+  // The same silhouettes as the hand strip, with a village behind the keep.
+  function village(t) {
+    const house=(x,y,h)=>`<g transform="translate(${x} ${y})" stroke-width="1.1">
+      <path fill="#ffe3ad" d="M-6 0V-${h}H6V0Z"/>
+      <path fill="currentColor" d="M-8 -${h}l8 -8 8 8Z"/>
+      <path d="M-2 -${h-3}v3M2 -${h-3}v3" class="lamps"/></g>`;
+    const landmark={
+      Science:`<g transform="translate(12 48)" stroke-width="1">
+        <path fill="#ffe9c2" d="M-5 20L-3 0H3L5 20Z"/>
+        <path fill="currentColor" d="M-5 0L0 -7L5 0Z"/>
+        <g transform="rotate(32)" fill="#fff0b6">${[0,90,180,270].map(a=>`<path transform="rotate(${a})" d="M0 0V-12H3V-4H0Z"/>`).join('')}</g>
+        <circle r="1.6" fill="#ed955a"/></g>`,
+      Trade:`<g stroke-width="1"><path fill="#eed19c" d="M6 81V69H21V81Z"/>
+        <path fill="#b66e44" d="M5 81V76H22V81Z"/>
+        <path fill="#fff0b6" d="M3 71L6 65H20L23 71Z"/>
+        <path fill="currentColor" d="M7 71L9 65H12L11 71ZM15 71V65H18L20 71Z"/>
+        <circle cx="10" cy="75" r="1.6" fill="#f97649"/><circle cx="14" cy="75" r="1.6" fill="#87c55c"/></g>`,
+      Politics:`<g transform="translate(68 72)" stroke-width="1"><path fill="currentColor" d="M-5 -5L0 -7L5 -5V1Q5 5 0 8Q-5 5 -5 1Z"/>
+        <path fill="#ffda72" d="M0 -4L3 0L0 5L-3 0Z"/></g>`
+    }[t.track];
+    const villager=(x,color)=>`<g transform="translate(${x} 81)" stroke-width=".85">
+      <path d="M-1 0v2M1 0v2"/><path d="M-2 0l1 -5h2l1 5Z" fill="${color}"/>
+      <circle cy="-6" r="1.65" fill="#f8bf88"/><path d="M-2 -7l2 -2 2 2Z" fill="${color}"/></g>`;
+    return {
+      back:`<path fill="#33796f" stroke="none" d="M0 67Q15 48 41 64T80 60V81H0Z"/>
+        ${house(22,76,12)}${house(58,76,9)}
+        ${t.level?house(11,73,17)+house(68,73,19):''}
+        ${t.perk?house(22,67,24)+house(57,67,21):''}
+        ${t.track==='Science'?landmark:''}`,
+      front:`<g stroke-width="1.25">
+        ${t.perk?'<path class="lamps" d="M34 54v4M40 54v4M46 54v4"/>':''}
+        ${t.level>=CR.METRO?'<path class="lamps" d="M14 60v6M66 60v6"/>':''}
+        ${t.level?'<path d="M3 80V55l11 3 -11 5M77 80V55l-11 3 11 5" fill="currentColor"/>':''}
+        <path d="M37 80L27 90H55L43 80Z" fill="#daae78" stroke="none"/>
+        ${t.track!=='Science'?landmark:''}
+        ${villager(23,'#ffbb56')}${villager(57,'currentColor')}
+        ${t.perk?villager(29,'currentColor')+villager(50,'#ed7850'):''}
+      </g>`
+    };
+  }
+  function districtArt(track,detail) {
     const [foundation,wall]=CR.book.find(t=>t.track===track).levels;
     const roof={
       Science:'M24 48 Q25 35 40 27 Q55 35 56 48Z',
@@ -170,6 +210,7 @@
       <circle cy="33" r="2" fill="#ffd360"/></g>`;
     return `<svg class="district" viewBox="0 0 80 90" aria-hidden="true" stroke="#102f40" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
       <path fill="#387a70" stroke="none" d="M0 78Q20 67 40 73T80 78V85H0Z"/>
+      ${detail?.back||''}
       <ellipse cx="40" cy="81" rx="36" ry="5" fill="#052b39" stroke="none"/>
       <path fill="#478975" d="M2 78L9 61L16 78ZM66 78L73 57L79 78Z"/>
       <path fill="#bc936c" d="M14 79L21 73H59L66 79L59 83H21Z"/>
@@ -198,6 +239,7 @@
         <path d="M26 47L40 32L54 47Z"/><circle cx="40" cy="43" r="4" fill="currentColor"/>
         <path d="M30 79V72Q40 55 50 72V79H46V73Q40 64 34 73V79Z"/>
       </g>
+      ${detail?.front||''}
       <g class="diadem" fill="#ffd24e">
         <path d="M26 22L21 6L33 13L40 2L47 13L59 6L54 22Z"/>
         <path d="M26 20H54V25H26Z" fill="#ffac32"/>
@@ -212,7 +254,7 @@
     if(box.hidden || box.dataset.seat!==String(me) || V.seq<Number(box.dataset.seq)){
       box.dataset.seat=me;
       box.innerHTML=`<span class="mtHead">City improvements<em>Improve ▸</em></span>`+st.levels.map(t=>
-        `<span class="mt">${districtArt(t.track)}<span class="mtTop"><b>${t.track}</b><b class="mtLvl"></b></span>
+        `<span class="mt" data-district="${t.track}">${districtArt(t.track)}<span class="mtTop"><b>${t.track}</b><b class="mtLvl"></b></span>
           <small class="mtNext"></small></span>`).join('');
     }
     box.hidden=false;
@@ -234,35 +276,117 @@
     box.setAttribute('aria-label',st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', metropolis':''}`).join('. ')+'. Open city improvements and rulebook.');
     box.classList.toggle('ready',ready);
   }
+  let focusedDistrict=null;
+  function districtHTML(t,i) {
+    const nx=t.next,orders=upgrades(t.track);
+    const paid=orders.find(o=>o.group==='Cities'),crane=orders.find(o=>o.card==='Crane');
+    const next=nx.level==null?null:bookLevel(t.track,nx.level);
+    const benefit=!next?'All improvements built.':nx.metropolis?metroText[nx.metropolis]:
+      next.unlocks.join(' ')||`Draw on red 1–${next.drawUpTo}.`;
+    const reason=!myTurn()?'On your turn':!V.rolled?'Roll first':blockText[nx.blocked]||
+      (nx.have<nx.cost?`Need ${nx.cost-nx.have} more ${t.good}`:'Unavailable now');
+    const action=(order,label)=>`<button data-order="${order.id}">${label}<small>${esc(order.detail)}</small></button>`;
+    return `<section class="ward ${t.track}" data-ward="${t.track}" data-level="${t.level}" tabindex="-1" aria-label="${t.track} level ${t.level}">
+      <div class="sky">${districtArt(t.track,village(t))}</div>
+      <h3>${t.track} <span>${t.level} / ${CR.MAX}</span></h3>
+      <div class="wardBody">
+        <small>${badges(t).join(' · ')||'Level '+t.level} · ${t.drawUpTo?'Red 1–'+t.drawUpTo:'No draws'} · ${V.ck.sizes[i]} in deck</small>
+        ${next?`<strong>${icon(t.good)} ${nx.cost} ${t.good} <small>have ${nx.have}</small></strong>`:''}
+        <p>${next?`<b>Level ${nx.level}</b> · `:''}${esc(benefit)}</p>
+        ${next?`<div class="buildWard">${paid?action(paid,'Upgrade'):crane?'':`<button disabled>${reason}</button>`}${crane?action(crane,'Use Crane'):''}</div>`:''}
+      </div></section>`;
+  }
   function statusHTML() {
     const st=V.ck.status;
-    const mine=st[me].levels.map((t,i)=>{
-      const nx=t.next,got=badges(t),orders=upgrades(t.track);
-      const paid=orders.find(o=>o.group==='Cities'),crane=orders.find(o=>o.card==='Crane');
-      const next=nx.level==null?'<p>Top level reached. Every benefit on this track is yours.</p>':
-        `<p><b>Next · level ${nx.level}</b> for ${nx.cost} ${t.good} <small>(you have ${nx.have}${nx.crane?' · Crane saves 1':''})</small>.
-          ${esc(nx.level<CR.PERK?'Draws on red 1–'+bookLevel(t.track,nx.level).drawUpTo+'.':nx.metropolis?metroText[nx.metropolis]:bookLevel(t.track,nx.level).unlocks.join(' '))}
-          ${nx.blocked?`<small class="blocked">${blockText[nx.blocked]}</small>`:''}</p>`;
-      const buttons=nx.level==null?'':`<div class="ck-actions">${paid?`<button data-order="${paid.id}">Improve to level ${nx.level}<small>${esc(paid.detail)}</small></button>`:
-        `<button disabled>Improve to level ${nx.level}<small>${!V.rolled&&myTurn()?'Roll first':!myTurn()?'On your turn, after rolling':nx.blocked?blockText[nx.blocked]:'Need '+nx.cost+' '+t.good}</small></button>`}${crane?`<button data-order="${crane.id}">Use Crane<small>${esc(crane.detail)}</small></button>`:''}</div>`;
-      return `<section class="track mine ${t.track}${tier(t.level)}"><div>${icon(t.good)} <b>${t.track}</b> <small class="good">${t.good}</small> ${pips(t.level)} <small class="lvl">Level ${t.level} / ${CR.MAX}</small></div>
-        <div class="perks">${got.map(b=>`<span>${b}</span>`).join('')}<small>${t.drawUpTo?'Draws a '+t.track+' card on red 1–'+t.drawUpTo:'No progress draws yet'}${got.length?'':' · ability at level '+CR.PERK} · ${V.ck.sizes[i]} in deck</small></div>${next}${buttons}</section>`;
-    }).join('');
+    const mine=st[me].levels.map(districtHTML).join('');
     const table=`<table class="trackTable"><thead><tr><th></th>${CR.book.map(t=>`<th class="${t.track}">${icon(t.good)}<span>${t.track}</span></th>`).join('')}</tr></thead>
       <tbody>${V.players.map((p,i)=>`<tr${i===me?' class="me"':''}><th><i style="background:${p.color}"></i>${esc(p.name)}</th>${st[i].levels.map(t=>
         `<td class="${t.track}${tier(t.level)}"><b>${t.level}</b>${pips(t.level)}<small>${badges(t).join(' · ')||(t.drawUpTo?'Red 1–'+t.drawUpTo:'–')}</small></td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    return `<h4>Your tracks</h4>${mine}<h4>Everyone</h4>${table}`;
+    return `<div class="wards">${mine}</div><h4>Everyone</h4>${table}`;
   }
   function renderTracks() {
     const live=!!V?.ck?.status && !$('game').classList.contains('hidden');
     if(!live) tracksTab='book';
     $('tracksTabs').hidden=!live;
     document.querySelectorAll('[data-tracks]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tracks===tracksTab)));
-    $('tracksBody').innerHTML=tracksTab==='status'&&live?statusHTML():rulebookHTML();
+    const body=$('tracksBody'),castle=tracksTab==='status'&&live;
+    $('tracks').classList.toggle('castle',castle);
+    const old=new Map([...body.querySelectorAll('.ward')].map(d=>[d.dataset.ward,d]));
+    body.innerHTML=castle?statusHTML():rulebookHTML();
+    if(!castle) return;
+    for(const t of V.ck.status[me].levels){
+      const ward=body.querySelector('.'+t.track+'.ward'),prior=old.get(t.track);
+      ward.classList.toggle('focusedWard',focusedDistrict===t.track);
+      ward.querySelectorAll('[data-stage]').forEach(g=>{
+        const stage=Number(g.dataset.stage);
+        g.classList.toggle('built',stage<=t.level);
+        g.classList.toggle('preview',stage===t.next.level);
+        g.classList.toggle('raising',!!prior && stage>Number(prior.dataset.level) && stage<=t.level);
+      });
+      const crown=ward.querySelector('.diadem');
+      crown.classList.toggle('held',t.metropolis);
+      if(prior && t.metropolis && !prior.querySelector('.held')) crown.classList.add('raising');
+    }
   }
+  function focusWard(track) {
+    focusedDistrict=track;
+    $('tracksBody').querySelectorAll('.ward').forEach(d=>{
+      d.classList.toggle('focusedWard',d.dataset.ward===track);
+      if(d.dataset.ward===track) d.focus({preventScroll:true});
+    });
+  }
+  // Fly copies in the dialog's top layer, outside its scrolling frame. Each
+  // district follows its own bounds, including in the compact phone strip.
+  let flight=null;
+  function flyCastle(back=false) {
+    const dialog=$('tracks'),frame=$('castleFrame');
+    if(flight) flight();
+    const finish=()=>{if(back) dialog.close();};
+    if(!dialog.open || !dialog.classList.contains('castle') || $('myTracks').hidden ||
+       matchMedia('(prefers-reduced-motion: reduce)').matches || !dialog.animate) return finish();
+    const duration=back?380:520;
+    const copies=[],moves=[];
+    for(const ward of dialog.querySelectorAll('.ward')){
+      const art=ward.querySelector('.district'),mini=$('myTracks').querySelector('.'+ward.dataset.ward+' .district');
+      const a=mini.getBoundingClientRect(),b=art.getBoundingClientRect();
+      if(!a.width||!b.width) continue;
+      const copy=art.cloneNode(true);
+      copy.classList.add('inFlight');
+      Object.assign(copy.style,{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px',color:getComputedStyle(mini).color});
+      dialog.append(copy);
+      copies.push(copy);
+      const scale=Math.min(a.width/80,a.height/90)/Math.min(b.width/80,b.height/90);
+      const from=`translate(${a.left+a.width/2-b.left-b.width/2}px,${a.top+a.height/2-b.top-b.height/2}px) scale(${scale})`;
+      moves.push(copy.animate([{transform:from},{transform:'none'}],{
+        duration,direction:back?'reverse':'normal',easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}));
+    }
+    dialog.classList.add('flying');
+    moves.push(frame.animate([{opacity:0},{opacity:0,offset:.52},{opacity:1}],{
+      duration,direction:back?'reverse':'normal',fill:'both'}));
+    const cleanup=()=>{
+      moves.forEach(m=>m.cancel());
+      copies.forEach(c=>c.remove());
+      dialog.classList.remove('flying');
+      flight=null;
+    };
+    flight=cleanup;
+    moves.at(-1).onfinish=()=>{if(flight===cleanup){cleanup();finish();}};
+  }
+  function dismissPopup(dialog) {
+    if(dialog!==$('tracks') || !dialog.classList.contains('fromCastle') || $('myTracks').hidden || !V?.ck) return dialog.close();
+    if(tracksTab!=='status'){tracksTab='status';renderTracks();}
+    $('castleFrame').scrollTop=0;
+    flyCastle(true);
+  }
+  $('tracks')?.addEventListener('cancel',e=>{e.preventDefault();dismissPopup(e.currentTarget);});
+  $('tracks')?.addEventListener('close',()=>{if(!$('tracks').open) flight?.();});
+  $('tracksBody')?.addEventListener('click',e=>{
+    const ward=e.target.closest('.ward');
+    if(ward && !e.target.closest('button')) focusWard(ward.dataset.ward);
+  });
   $('tracksTabs')?.addEventListener('click',e=>{
     const b=e.target.closest('[data-tracks]');
-    if(b){tracksTab=b.dataset.tracks;renderTracks();}
+    if(b){tracksTab=b.dataset.tracks;renderTracks();$('castleFrame').scrollTop=0;}
   });
   function choiceButtons(list) {
     const seen=new Set();
@@ -273,15 +397,18 @@
       return `<button data-order="${c.id}">${E.ALL.includes(c.label)?icon(c.label):''}${esc(c.label)}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
     }).join('');
   }
-  function cityOrder(id) {
+  let returningWard=null;
+  function cityOrder(id,ward) {
     const c=V.ck.choices[id];
     if(!c) return;
-    closePopups();
+    if(ward) focusWard(ward);
+    if(!ward) closePopups();
     if(c.target==null) return send({type:'cities',id,seq:V.seq});
     const options=V.ck.choices.filter(x=>x.label===c.label && x.group===c.group && x.card===c.card);
     // A metropolis with only one city to go on needs no pick: the server places it and logs where.
     if(c.metro && options.length===1) return send({type:'cities',id,seq:V.seq});
-    selection={seq:V.seq,kind:c.kind,label:c.prompt||c.label,metro:c.metro,options};
+    if(ward) closePopups();
+    selection={ward,seq:V.seq,kind:c.kind,label:c.prompt||c.label,metro:c.metro,options};
     render();
   }
   function placeOrder(target) {
@@ -292,6 +419,7 @@
       selection.label='Choose destination';
       render();return;
     }
+    if(selection.ward) returningWard={track:selection.ward,seq:V.seq,seat:me};
     const id=valid[0].id;selection=null;send({type:'cities',id,seq:V.seq});
   }
   // ---------- knight popover: tap a knight to see its state and what it can do now ----------
@@ -356,7 +484,7 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&knightAt!=null) closeKnight();});
   document.addEventListener('click',e=>{
     const trigger=e.target.closest('[data-order]');
-    if(trigger && V?.ck) cityOrder(+trigger.dataset.order);
+    if(trigger && V?.ck) cityOrder(+trigger.dataset.order,trigger.closest('.ward')?.dataset.ward);
   });
   function progressView(pl) {
     const actions=V.ck.choices.filter(c=>c.group==='Progress');
@@ -389,6 +517,18 @@
       <details class="rules"><summary>Expansion rules</summary><ul>${cityHelp}</ul></details>`;
     guard('improvements',()=>{
       renderMyTracks();
+      if(returningWard && returningWard.seq!==V.seq){
+        const {track,seat}=returningWard;
+        returningWard=null;
+        const row=V.ck.status?.[me]?.levels.find(t=>t.track===track);
+        if(me===seat && row?.metropolis && V.phase==='main' && !V.pending && !V.trade){
+          tracksTab='status';
+          renderTracks();
+          if(!$('tracks').open) openPopup($('tracks'));
+          focusWard(track);
+          return;
+        }
+      }
       if($('tracks').open) renderTracks();
     });
     document.getElementById("devBtn").dataset.count=pl.devCount;
@@ -528,7 +668,7 @@
     window.GateCards?.reset();
     window.ProgressPlays?.reset();
     closeKnight();
-    selection=null; document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
+    returningWard=null; selection=null; document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
@@ -892,17 +1032,28 @@
       const dialog=$(trigger.dataset.popup);
       if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
-      if (dialog===$('tracks')) { if(trigger.id==='myTracks'||trigger.classList.contains('tracksLink')) tracksTab='status'; if(trigger.dataset.tracksTab) tracksTab=trigger.dataset.tracksTab; renderTracks(); }
+      if (dialog===$('tracks')) {
+        tracksTab=trigger.dataset.tracksTab||(trigger.id==='myTracks'||trigger.classList.contains('tracksLink')?'status':'book');
+        dialog.classList.toggle('fromCastle',trigger.id==='myTracks');
+        focusedDistrict=e.target.closest('[data-district]')?.dataset.district;
+        $('tracksBody').replaceChildren();
+        renderTracks();
+      }
       openPopup(dialog);
+      if(dialog===$('tracks')){
+        $('castleFrame').scrollTop=0;
+        if(focusedDistrict) focusWard(focusedDistrict);
+        if(trigger.id==='myTracks') flyCastle();
+      }
       if (dialog===$('journal')) {
         $('historyBtn').classList.remove('unread');
         $('log').scrollTop=$('log').scrollHeight;
       }
     }
-    if (e.target.closest('[data-close]')) e.target.closest('dialog').close();
+    if (e.target.closest('[data-close]')) dismissPopup(e.target.closest('dialog'));
     if (popups.includes(e.target)) {
       const {left,right,top,bottom}=e.target.getBoundingClientRect();
-      if (e.clientX<left || e.clientX>right || e.clientY<top || e.clientY>bottom) e.target.close();
+      if (e.clientX<left || e.clientX>right || e.clientY<top || e.clientY>bottom) dismissPopup(e.target);
     }
   });
 
