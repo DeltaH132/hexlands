@@ -96,7 +96,6 @@
       s.stack=stack();
       s.stats.resets++;
       s.stats.lastReset=s.stats.rolls+1;
-      log(s,`Dice stack reshuffled · full 36 pairs restored (reset ${s.stats.resets}).`);
     }
     return dice;
   }
@@ -723,6 +722,7 @@
       if(!rolled && s.rolled){
         s.stats.rolls++;
         s.stats.totals[s.dice[0]+s.dice[1]-2]++;
+        if(s.stats.lastReset===s.stats.rolls) log(s,`Dice stack reshuffled · full 36 pairs restored (reset ${s.stats.resets}).`);
       }
       s.seq++;
       return {ok:true};
