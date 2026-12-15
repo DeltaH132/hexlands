@@ -757,7 +757,7 @@
       const m = JSON.parse(ev.data);
       if(m.t==='portrait'){
         extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
-        if(V){renderPlayers();$('scores').innerHTML=$('players').innerHTML;}
+        if(V){renderPlayers();$('scores').innerHTML=$('players').innerHTML;window.TurnPic?.update($('turnPic'),V,extras.remote,true);}
       }else if(m.t==='emote'){
         if(V?.players[m.seat])extras.react(m.seat,m.key,V.players[m.seat].name);
       }else if (m.t === 'joined') {
@@ -1701,6 +1701,7 @@
       $('status').textContent = st;
       $('status').classList.toggle('mine', !!mine);
     });
+    guard('turn picture',()=>window.TurnPic?.update($('turnPic'),V,mode==='online'?extras.remote:extras.local,matchMedia('(prefers-reduced-motion: reduce)').matches));
     guard('players',()=>{ renderPlayers(); $('scores').innerHTML=$('players').innerHTML; });
     guard('awards',renderAwards);
     guard('progress plays',showPlays);
