@@ -42,12 +42,13 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    uniforms:{convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;
     void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
     uniform sampler2D lattice;
     uniform vec2 skerries;
+    uniform vec4 convoy[3];
     float noise(vec2 p){
       vec2 f=fract(p);
       return texture2D(lattice,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
@@ -77,13 +78,44 @@ export function sea(){
           float glimmer=abs(noise(uv+noise(uv*.8))-noise(uv.yx+orbit));
           water+=vec3(.082,.215,.17)*reef*(1.-smoothstep(.01,.085,glimmer));
           float path=exp(-.22*pow(abs(world.x+4.7-world.y*.24),2.))*smoothstep(-2.,3.,world.y);
-          water+=vec3(.98,.62,.28)*path*smoothstep(.61,1.15,glint+.21*ripples)*(.58+sunset);
+          water+=(detail>2.5?.3:1.)*vec3(.98,.62,.28)*path*smoothstep(.61,1.15,glint+.21*ripples)*(.58+sunset);
         }
         water+=vec3(.28,.55,.55)*smoothstep(1.,1.14,glint);
         float d=texture2D(coast,world*vec2(1.,-1.)/span+.5).r;
         float rock=min(length((world-vec2(skerries.x,-.25))*vec2(1.,1.19)),
                        length((world-vec2(skerries.y,.84))*vec2(1.,1.19)));
         d=min(d,clamp((rock-1.02)*2.+.22*swell,0.,1.));
+        if(detail>2.5){
+          // Dark channels, shallow turquoise shelves and a broken sunset path.
+          float shoal=smoothstep(.42,.92,noise(world*1.17)+noise(p*.49)*.24);
+          float facets=noise(world*8.1+2.*wind+orbit*.018);
+          float surface=noise(p*vec2(3.,2.)+2.*ripples+1.3*orbit);
+          float lace=abs(noise(world*7.+orbit*.45+swell)-facets);
+          float delta=world.x+6.85-.18*world.y;
+          float path=exp(-.25*delta*delta)*smoothstep(-.5,4.7,world.y);
+          water*=mix(vec3(.65,.34,.49),vec3(.92,.54,.69),shoal);
+          water+=vec3(.001,.014,.03);
+          water+=vec3(.005,.099,.095)*shoal*shoal*(.28+facets)*(1.-.63*night);
+          water+=vec3(.02,.13,.12)*shoal*(1.-smoothstep(.015,.065,lace));
+          water+=vec3(.1,.18,.23)*smoothstep(.67,.91,surface)*ripples;
+          water+=vec3(1.,.407,.104)*path*(.095+1.37*smoothstep(.66,1.19,glint+surface*.39));
+          if(d<.99){
+            float froth=clamp(1.-d*1.3,0.,1.);
+            water+=froth*vec3(.017,.31,.24)*facets;
+            water+=vec3(.66,.89,.95)*froth*smoothstep(.41,.83,surface+facets*.26);
+          }
+          for(int i=0;i<3;i++){
+            vec4 boat=convoy[i];
+            vec2 rel=world-boat.xy;
+            if(dot(boat.zw,boat.zw)<.5)continue;
+            float aft=-dot(rel,boat.zw);
+            float across=dot(rel,vec2(-boat.w,boat.z));
+            float ribbon=abs(abs(across+.085*aft*aft)-(.12+.14*aft+.065*(surface-.5)));
+            float strength=smoothstep(-.17,.22,aft)*(1.-smoothstep(.54,1.83,aft));
+            water+=vec3(.024,.76,.97)*strength*exp(-12.*ribbon)*(.6+surface);
+            water+=vec3(.62,1.,1.)*strength*(1.-smoothstep(.005,.038,ribbon))*smoothstep(.28,.65,facets);
+          }
+        }
         if(d<1.){
           vec2 shoreOrbit=vec2(cos(shorePhase),sin(shorePhase));
           float shoreSwell=noise(p*.26+.15*shoreOrbit);
@@ -132,6 +164,17 @@ export function sea(){
         vec2 snow=gl_FragCoord.xy/32.+vec2(.33*sin(phase+world.y),phase*6./6.2831853);
         float seed=noise(floor(snow)*3.1);
         c+=.58*step(.41,seed)*(1.-smoothstep(.018,.083,length(fract(snow)-vec2(seed,1.-seed))));
+      }
+      if(detail>2.5){
+        vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
+        vec2 lightDir=vec2(screen.x+.06,1.06-screen.y);
+        float angle=atan(lightDir.y,lightDir.x);
+        float rays=noise(vec2(angle*17.,sin(shorePhase)*.5))*.6+noise(vec2(angle*84.,cos(shorePhase)*.52))*.4;
+        float sun=exp(-4.7*length(lightDir));
+        vec3 haze=vec3(1.,.49,.17)*(1.-night)*(1.-weather*.75)*(1.-storm*.8);
+        c*=.83+.26*smoothstep(.015,.46,max(c.r,c.g));
+        c+=haze*(sun*(.29+.61*rays)+.073*smoothstep(.54,.88,rays)*smoothstep(.4,1.,screen.y));
+        c*=1.-.22*smoothstep(.28,.72,length(screen-.5));
       }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>

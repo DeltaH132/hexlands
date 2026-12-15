@@ -49,7 +49,7 @@ export function pennant(m,c,x=0,y=0,z=0){
   m.box(c,x+.089,y+.222,z,.18,.11,.019,0,-.08);
   m.box(c,x+.18,y+.21,z-.018,.056,.1,.02,.65,-.1);
 }
-export function building(c,b,growth=0,trim='classic'){
+export function building(c,b,growth=0,trim='classic',ultra=false){
   const m=new Model(), city=b.type==='city', castle=b.metro, r=castle ? .34 : city ? .29 : .238;
   m.drum(ink,0,.047,0,r,.094,r,8,Math.PI/8);
   m.drum(c,0,.107,0,r,.054,r*.94,8,Math.PI/8);
@@ -68,6 +68,17 @@ export function building(c,b,growth=0,trim='classic'){
       m.box(0xffad32,x+s*w*.31,.12+h*.56,z+w*.44,.038,.065,.018);
     }
     m.box(timber,x,.1+h*.31,z+w*.44,w*.28,h*.62,.02);
+    if(ultra){
+      // Cross timbers and deep eaves leave the player's roof colour visible.
+      for(const side of [-1,1]){
+        m.box(0x452a1e,x+side*.17*w,.1+h*.51,z+w*.447,.014,h,.018);
+        m.box(0x452a1e,x+side*.32*w,.1+h*.235,z+w*.45,.012,h*.48,.02,0,-side*.61);
+        m.box(0xffbd42,x+side*w*.46,.1+h*.6,z,.035,h*.26,w*.27);
+        for(let j=-2;j<=2;j++)m.box(0x693526,x+side*w*.57,.1+h-.011,z+j*w*.2,.06,.036,.023);
+      }
+      m.box(0x533222,x,.1+h*.4,z+w*.445,w,.018,.021);
+      m.box(0xffbe40,x,.1+h+.055,z+w*.424,.055,.055,.022,0,.785);
+    }
     m.box(0x935342,x+w*.29,.1+h+w*.32,z-w*.22,.055,.14,.06);
     m.box(cream,x+w*.29,.17+h+w*.32,z-w*.22,.069,.028,.072);
   }
@@ -154,6 +165,21 @@ export function building(c,b,growth=0,trim='classic'){
   if(trim!=='classic'){
     m.drum(accent,0,.092,0,r+.018,.028,r+.018,12);
     pennant(m,accent,-r*.74,city ? .36 : .25,0);
+  }
+  if(ultra){
+    if(!city){
+      pennant(m,c,-.145,.32,-.09);
+      m.drum(0x87522c,-.145,.28,-.09,.019,.21);
+    }else if(!castle){
+      tower(.15,-.14,.274,.075,c);
+      tower(-.192,.119,.231,.065,c);
+    }else{
+      for(const side of [-1,1])tower(side*.244,-.052,.506,.074,c);
+    }
+    for(let j=0;j<14;j++){
+      const t=j*tau/14;
+      m.box(0xab8662,Math.cos(t)*r,.073,Math.sin(t)*r,.045,.077,r*.41,-t);
+    }
   }
   if(b.wall){
     for(let i=0;i<12;i++){

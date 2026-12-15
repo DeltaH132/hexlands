@@ -65,6 +65,7 @@ test('3D miniatures use finite geometry and never write to game state',async t=>
     if(s.ck)assert.ok(all.has('merchant'));
     if(mode==='chase')assert.ok(all.has('claim1-2'));
     all.forEach(validate);
+    pieces(s,"classic",3).forEach(validate);
     assert.equal(JSON.stringify(s),before);
   }
 });
@@ -154,4 +155,25 @@ test('occupied spaces clear relief locally and restore the exact terrain when va
   clearings(model,s);
   assert.deepEqual(pos.array,before);
   model.geometry.dispose();
+});
+
+test('Ultra wakes follow moving ships and disappear when traffic falls',async t=>{
+  const {Scene,life}=await loadScene(t);
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase',rng:()=>.314});
+  const scene=new Scene();
+  const world=life(scene,v.board,3);
+  function active(now){
+    world.sync(v,now);
+    world.tick(now);
+    return world.convoy.filter(w=>w.z||w.w).length;
+  }
+  assert.equal(active(5000),1);
+  const start=world.convoy[0].x;
+  for(let i=0;i<5;i++)v.buildings[i]={owner:i%2,type:'settlement'};
+  assert.equal(active(7000),2);
+  assert.notEqual(world.convoy[0].x,start);
+  delete v.buildings[4];
+  assert.equal(active(8000),1);
+  world.dispose();
+  assert.equal(scene.children.length,0);
 });

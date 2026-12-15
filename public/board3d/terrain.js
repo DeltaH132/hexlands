@@ -1,3 +1,4 @@
+import {rockyShore} from './miniatures.js';
 import {Model} from './models.js';
 
 import {landscape} from './landscape.js';
@@ -29,6 +30,7 @@ export function terrain(board,level=0){
       const edge=board.edges[h.edges[j]];
       if(edge.hexes.some(k=>k!==i&&board.hexes[k].res!=='sea'))continue;
       const a=j*Math.PI/3,c=Math.cos(a),s=Math.sin(a);
+      if(level===3){rockyShore(m,x,y,a,i*7+j);continue}
       for(let k=-4;k<=4;k++){
         const q=(i+1)*17+j*9+k,r=.884+.055*Math.sin(q*51);
         const px=x+c*r-s*k*.099,pz=y+s*r+c*k*.099;

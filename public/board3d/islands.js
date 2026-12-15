@@ -1,3 +1,4 @@
+import {headlands,mineCart} from './miniatures.js';
 import {Model,vessel} from './models.js';
 import * as G from './three.js';
 
@@ -9,7 +10,7 @@ function tree(m,x,y,z,h){
 }
 
 // Keep decorative skerries outside the playable footprint, including ports.
-export function islands(board){
+export function islands(board,level=0){
   const m=new Model(), points=[...board.vertices,...board.ports];
   const right=Math.max(...points.map(p=>p.x))+1.6;
   const left=Math.min(...points.map(p=>p.x))-1.61;
@@ -87,6 +88,17 @@ export function islands(board){
       m.ball(0xffbf35,x,2.205,z,.046,.057,.046);
     }
   }
+  if(level===3){
+    headlands(m,left,right);
+    for(const [X,Z] of [[left,.25],[right,-.84]])for(let i=0;i<100;i++){
+      const a=i*2.399,r=.68+.205*Math.sin(i*3.8);
+      const y=(1-r)*(X===left?1.69:1.11);
+      const x=X+r*Math.cos(a),z=Z+r*.92*Math.sin(a);
+      if(X===left && z>.47 && Math.abs(x-X)<.4)continue;
+      m.stone(stone[i%5],x,y*.31-.134,z,.126,y*.65,.123,a);
+      if(i%3===0)m.stone(0x5c832b,x,y*.91-.133,z,.128,.049,.135,a);
+    }
+  }
   const mesh=m.mesh();
   mesh.userData={left,right};
   return mesh;
@@ -115,7 +127,27 @@ export function life(scene,board,level){
     if(fn)animated.push(t=>fn(o,t));
     return o;
   }
-  const coast=islands(board);
+  const coast=islands(board,level);
+  if(level===3){
+    // The falling water is part of the skerry mesh. Animate the turquoise
+    // strips in place, leaving its rock faces and the lighthouse still.
+    const time={value:0};
+    coast.material=coast.material.clone();
+    coast.material.onBeforeCompile=shader=>{
+      shader.uniforms.flow=time;
+      shader.vertexShader='varying vec3 skerry;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n skerry=position;');
+      shader.fragmentShader='varying vec3 skerry; uniform float flow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        if(skerry.x<0. && diffuseColor.b>diffuseColor.r*1.35 && diffuseColor.g>.35){
+          float streak=sin(skerry.x*151.+skerry.y*2.);
+          float rush=sin(skerry.y*22.+flow*12.+skerry.x*38.+streak);
+          diffuseColor.rgb*=.87+.13*streak+.19*rush;
+        }
+      `);
+    };
+    animated.push(t=>{time.value=t});
+  }
   root.add(coast);
   const {left,right}=coast.userData;
   const lamp=new Model();
@@ -132,12 +164,24 @@ export function life(scene,board,level){
     o.position.z=.86+i*.35+.028*f;
   });
   for(const [i,h] of board.hexes.entries()){
+    if(level===3 && h.res==='ore'){
+      add(mineCart(),h.x+.46,.163,h.y+.37,(o,t)=>{
+        const f=.5+.5*Math.sin(t*.93+i);
+        o.position.x=h.x+.46-.205*f;
+        o.position.z=h.y+.37+.279*f;
+        o.rotation.y=-.62;
+      });
+    }
     if(h.res==='wheat'){
       const m=new Model();
       for(let k=0;k<4;k++){
         const a=k*Math.PI/2;
         m.box(0x603316,.15*Math.cos(a),.15*Math.sin(a),0,.31,.03,.024,0,a);
         m.box(0xfff3cc,.21*Math.cos(a),.21*Math.sin(a),.017,.182,.073,.019,0,a);
+      }
+      if(level===3)for(let j=0;j<4;j++){
+        const a=j*Math.PI/2;
+        for(const r of [.139,.186,.23,.28])m.box(0x75462c,r*Math.cos(a),r*Math.sin(a),.031,.009,.078,.012,0,a);
       }
       m.ball(0x8d4324,0,0,.037,.04,.04,.024);
       add(m.mesh(),h.x-.28,.392,h.y-.245,(o,t)=>o.rotation.z=i+t*.88);
@@ -168,10 +212,11 @@ export function life(scene,board,level){
   }
   // Small coastal schooners stay outside the playable shipping lanes.
   let traffic=1;
+  const convoy=Array.from({length:3},()=>new G.Vector4(100,100,0,0));
   const rx=(right-left)/2+.63,rz=Math.max(...board.vertices.map(v=>Math.abs(v.y)))+1.26;
   for(let j=0;j<(level>1?3:1);j++){
     const boat=vessel([0xc25c32,0x197275,0x764158][j]);
-    boat.scale.multiplyScalar(.71);
+    boat.scale.multiplyScalar(level===3 ? .92 : .71);
     add(boat,left,-.064,0,(o,t)=>{
       const a=t*.095+j*2.094;
       o.visible=j<traffic;
@@ -179,6 +224,10 @@ export function life(scene,board,level){
       o.position.z=rz*Math.sin(a);
       o.rotation.y=Math.atan2(-rz*Math.cos(a),-rx*Math.sin(a));
       o.rotation.z=.06*Math.sin(2.8*t+j);
+      if(level===3){
+        if(o.visible)convoy[j].set(o.position.x,-o.position.z,Math.cos(o.rotation.y),Math.sin(o.rotation.y));
+        else convoy[j].set(100,100,0,0);
+      }
     });
   }
   const carts=[];
@@ -246,7 +295,8 @@ export function life(scene,board,level){
     return fleet.length>0;
   }
   tick(0);
-  return {tick,sync,shore:coast.userData,dispose(){
+  return {tick,sync,convoy,shore:coast.userData,dispose(){
+    if(level===3)coast.material.dispose();
     root.children.forEach(o=>o.geometry.dispose());
     scene.remove(root);
   }};

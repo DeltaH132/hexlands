@@ -1,3 +1,4 @@
+import {wildwood,grain,finishTile} from './miniatures.js';
 import * as G from './three.js';
 
 // Continuous coloured relief. The playable surface tapers to the same elevation
@@ -68,7 +69,7 @@ export function landscape(m,h,index,level){
 
   // A single mineral formation carries the same fault lines all the way up.
   function formation(u,v,H,R,alpine){
-    const count=level?16:8;
+    const count=level===3?25:level?16:8;
     const ribs=Array.from({length:count},(_,i)=>[i*tau/count+rand()*.18,.66+rand()*.48,rand()]);
     const layers=alpine?[0,.26,.48,.66,.78,.91,1]:[0,.22,.29,.48,.54,.72,.79,.96,1];
     let prev;
@@ -92,7 +93,8 @@ export function landscape(m,h,index,level){
   }
 
   if(res==='wood'){
-    for(let i=0;i<23;i++){
+    if(level===3)wildwood(m,x,z,altitude,rand);
+    else for(let i=0;i<23;i++){
       const a=i*2.4+phase,r=.34+rand()*.38;
       const u=r*cos(a),v=r*sin(a);
       const size=(.33+rand()*.37)*(.77-.33*sin(a));
@@ -124,7 +126,8 @@ export function landscape(m,h,index,level){
   }else if(res==='wheat'){
     // Crops follow the contour of each field, with a gap for the mill.
     const a=.34*sin(phase);
-    for(let k=-11;k<=11;k++)for(let j=-5;j<=5;j++){
+    if(level===3)grain(m,x,z,altitude,rand,phase);
+    else for(let k=-11;k<=11;k++)for(let j=-5;j<=5;j++){
       const u=.065*k,v=.141*j,dx=u*cos(a)+v*sin(a),dz=v*cos(a)-u*sin(a);
       if(max(abs(dx),abs(dx)*.5+.866*abs(dz))>.72||hypot(dx+.28,dz+.4)<.172)continue;
       const y=altitude(dx,dz);
@@ -175,7 +178,8 @@ export function landscape(m,h,index,level){
 
     }
   }
-  if(level)for(let k=0;k<95;k++){
+  if(level===3)finishTile(m,h,altitude,rand);
+  if(level)for(let k=0;k<(level===3?310:95);k++){
     const a=rand()*tau,r=.366+rand()*.412,u=r*cos(a),v=r*sin(a);
     const y=altitude(u,v);
     if(res==='sheep'||res==='wood'){

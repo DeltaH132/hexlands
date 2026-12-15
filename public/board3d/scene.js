@@ -1,3 +1,4 @@
+import {air} from './air.js';
 import {clearings} from './landscape.js';
 import {life} from './islands.js';
 import {sea} from './water.js?v=duel1';
@@ -12,7 +13,7 @@ export function cameraDrag(x,y,zoom,orbit){
   return {dx:0,dy:0,yaw:-x*.007,tilt:-y*.006};
 }
 
-export function pieces(v,trim='classic'){
+export function pieces(v,trim='classic',level=0){
   const pieces=new Map(), {vertices,edges,hexes}=v.board;
   const color=i=>v.players[i].color;
   function put(key,p,mesh,heading=0,height=.018){
@@ -22,7 +23,7 @@ export function pieces(v,trim='classic'){
   }
   for(const [i,b] of Object.entries(v.buildings)){
       const links=vertices[i].edges.filter(e=>v.roads[e]===b.owner).length;
-      const model=building(color(b.owner),b,links,trim);
+      const model=building(color(b.owner),b,links,trim,level===3);
       model.geometry.scale(1.23,1.24,1.23);
       put('home'+i+JSON.stringify(b),vertices[i],model,-.32);
     }
@@ -53,6 +54,11 @@ export function pieces(v,trim='classic'){
         m.drum(0x4c3421,t*.25,.212,-.079,.018,.25);
         m.box(color(owner),t*.25,.299,-.079,.091,.105,.034);
         m.ball(0xffcb52,t*.25,.369,-.079,.022,.027,.022);
+      }
+      if(level===3){
+        for(let j=-4;j<=4;j++)for(const side of [-1,1]){
+          m.box(j%2?0xc69a62:0xd9bd84,j*.091,.202-.053*j*j/16,side*.024,.085,.025,.039);
+        }
       }
       put('road'+i,p,m.mesh(),yaw);
     }
@@ -89,7 +95,7 @@ export function pieces(v,trim='classic'){
 }
 
 export function create(canvas,svg,fail,quality,style={},chime=()=>{}){
-  let focus,restyling=false;
+  let atmosphere,focus,restyling=false;
   let level=quality,world,worldTime=0,previousTick=-Infinity,watching=false,flyStart=null;
   const rates=[0,8,16,24];
   const pixels=()=>Math.min(devicePixelRatio||1,[1,1.25,1.75,2][level]);
@@ -135,6 +141,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{}){
       }
     }
     if(world)points.push(world.shore.right,1.81,-.84);
+    if(level===3)for(const {x,y,res} of v.board.hexes){
+      if(res==='brick')points.push(x-.43,.135,y+.48,x+.31,.135,y+.26);
+      if(res==='ore')points.push(x+.46,.2,y+.38);
+    }
     lampGeo.dispose();
     lampGeo.setAttribute('position',new G.Float32BufferAttribute(points,3));
   }
@@ -188,13 +198,15 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{}){
       if(world&&running&&worldTime-previousTick>=1000/rates[level]){
         previousTick=worldTime;
         const storm=world.tick(worldTime);
+        atmosphere?.tick(worldTime);
         uniforms.storm.value=storm?1:0;
         const cycle=({night:1,day:0,dusk:.74})[style.sky]??(.5-.5*Math.cos(worldTime*Math.PI/85000));
-        sun.color.setRGB(1,1-.28*cycle,.93-.42*cycle);
+        if(level===3)sun.color.setRGB(1,.826-.19*cycle,.58-.2*cycle);
+        else sun.color.setRGB(1,1-.28*cycle,.93-.42*cycle);
         uniforms.night.value=G.MathUtils.smoothstep(cycle,.77,1);
         if(island.material.userData.wind)island.material.userData.wind.value=worldTime*.001;
         uniforms.sunset.value=cycle;
-        sun.intensity=2.75-cycle*.41;
+        sun.intensity=level===3?3.54-cycle*.56:2.75-cycle*.41;
         for(const [id,o] of objects){
           if(id.startsWith('ship')||id==='pirate')o.rotation.z=.045*Math.sin(worldTime*.002+o.position.x);
         }
@@ -210,7 +222,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{}){
         uniforms.sunset.value=style.sky==='dusk' ? .76 : 0;
       }
       const lamps=lanterns.material.uniforms;
-      lamps.fade.value=uniforms.night.value+.37*uniforms.sunset.value;
+      lamps.fade.value=uniforms.night.value+.37*uniforms.sunset.value+(level===3 ? .36 : 0);
       lamps.time.value=worldTime*.001;
       lanterns.visible=lamps.fade.value>.04;
       if(moves.length)dirty=true;
@@ -283,7 +295,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{}){
       top=Math.min(top,Y-r);bottom=Math.max(bottom,Y+r);
     }
     const scale=zoom*Math.min(W/(right-left+.34),H/(bottom-top+.45));
-    lanterns.material.uniforms.radius.value=scale*.68*renderer.getPixelRatio();
+    atmosphere?.resize(scale*renderer.getPixelRatio());
+    lanterns.material.uniforms.radius.value=scale*(level===3 ? .49 : .68)*renderer.getPixelRatio();
     const wrapStyle=getComputedStyle(svg.parentElement);
     const midX=parseFloat(wrapStyle.paddingLeft)+W/2, midY=parseFloat(wrapStyle.paddingTop)+H/2;
     dx=G.MathUtils.clamp(dx,-W*(zoom-1)/2,W*(zoom-1)/2);
@@ -313,16 +326,20 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{}){
     const b=v.board, key=JSON.stringify([b.hexes.map(h=>[h.x,h.y,h.res]),b.ports]);
     const fresh=signature!==key;
     if(fresh){
+      sun.position.set(-6,level===3?5.65:8,-4);
       if(island){
         if(island.material.userData.wind)island.material.dispose();
         dispose(island);
       }
       water.setCoast(b.hexes);
       world?.dispose();
+      atmosphere?.dispose();
+      atmosphere=level===3?air(scene):null;
       world=level?life(scene,b,level):null;
       if(world){
         const {left,right}=world.shore;
         uniforms.skerries.value.set(left,right);
+        if(level===3)uniforms.convoy.value=world.convoy;
       }else uniforms.skerries.value.set(-100,100);
       island=terrain(b,level);
       if(level>=2){
@@ -374,8 +391,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{}){
     if(fresh||stamp!==lastPieces){
       shadowDirty=true;
       lights(v);
+      atmosphere?.sync(v,world.shore.left,world.shore.right);
       clearings(island,v);
-      const next=pieces(v,style.trim);
+      const next=pieces(v,style.trim,level);
       moves=[];
       for(const [id,obj] of next){
         scene.add(obj);

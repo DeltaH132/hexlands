@@ -1,0 +1,82 @@
+import * as G from './three.js';
+
+// One transparent draw for kiln smoke, chimney trails, pollen and waterfall mist.
+export function air(scene){
+  const material=new G.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{clock:{value:0},pixels:{value:1}},
+    vertexShader:`
+      attribute vec2 plume;
+      uniform float clock,pixels;
+      varying float kind,age;
+      void main(){
+        kind=plume.x;
+        float seed=plume.y;
+        age=fract(seed+clock*(kind==2.?1.65:kind==1.?.19:.38));
+        vec3 p=position;
+        float size;
+        if(kind==2.){
+          p.x+=age*.116*sin(seed*139.);
+          p.y+=age*(.29-age*.56);
+          p.z+=age*.27;
+          size=.06+.086*age;
+        }else if(kind==1.){
+          p.x+=.14*sin(seed*22.+clock*.71);
+          p.z+=.1*cos(seed*32.+clock*.6);
+          p.y+=.33*age;
+          size=.027;
+        }else{
+          p.y+=.53*age;
+          p.x+=age*(.27+.12*sin(clock+seed*3.));
+          p.z+=.074*age*sin(seed*167.);
+          size=.085+.291*age;
+        }
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_PointSize=max(1.,pixels*size);
+      }`,
+    fragmentShader:`
+      varying float kind,age;
+      void main(){
+        float d=length(gl_PointCoord-.5);
+        float alpha=(1.-smoothstep(.045,.5,d))*sin(3.14159*age);
+        vec3 color=kind==0.?vec3(.74,.71,.67):kind==1.?vec3(1.,.79,.17):vec3(.7,.97,1.);
+        gl_FragColor=vec4(color,alpha*(kind==0.?.23:.88));
+      }`
+  });
+  const mesh=new G.Points(new G.BufferGeometry(),material);
+  mesh.frustumCulled=false;
+  scene.add(mesh);
+  function sync(v,left,right){
+    const points=[],params=[];
+    function emit(x,y,z,kind,count){
+      for(let j=0;j<count;j++){
+        points.push(x,y,z);
+        params.push(kind,j/count+Math.abs(Math.sin(x*13+z*7)));
+      }
+    }
+    for(const {x,y:z,res} of v.board.hexes){
+      if(res==='brick'){
+        emit(x-.43,.63,z+.26,0,12);
+        emit(x+.31,.55,z+.04,0,10);
+      }
+      if(['wood','sheep','wheat'].includes(res))for(let i=0;i<12;i++)
+        emit(x+.58*Math.sin(i*2.4),.18+.2*Math.cos(i),z+.58*Math.cos(i*2.4),1,1);
+    }
+    for(const id of Object.keys(v.buildings)){
+      const {x,y}=v.board.vertices[id];
+      emit(x+.125,.558,y-.016,0,9);
+    }
+    emit(right+.49,1,-.64,0,8);
+    for(let i=-7;i<=7;i++){
+      emit(left+.05*i,.577,.92,2,7);
+      emit(left+.06*i,-.035,1.31,2,8);
+    }
+    mesh.geometry.dispose();
+    mesh.geometry=new G.BufferGeometry();
+    mesh.geometry.setAttribute('position',new G.Float32BufferAttribute(points,3));
+    mesh.geometry.setAttribute('plume',new G.Float32BufferAttribute(params,2));
+  }
+  return {sync,tick(t){material.uniforms.clock.value=t*.001},
+    resize(px){material.uniforms.pixels.value=px},
+    dispose(){scene.remove(mesh);mesh.geometry.dispose();material.dispose()}};
+}
