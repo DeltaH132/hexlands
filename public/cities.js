@@ -1,5 +1,5 @@
 // Cities & Knights for two seats. Engine hooks are shared by Node and pass-and-play.
-function createCities({RES,GOODS,ALL,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalCities,publicVP}) {
+function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalCities,publicVP}) {
   const product={wood:'paper',sheep:'cloth',ore:'coin'};
   const tracks={Science:'paper',Trade:'cloth',Politics:'coin'};
   const lists={
@@ -88,7 +88,7 @@ function createCities({RES,GOODS,ALL,shuffle,log,need,produce,pay,hasRes,sumRes,
   }
   function roll(s,dice) {
     const ck=s.ck;
-    s.dice=dice||[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];
+    s.dice=dice||dicePair(s);
     s.rolled=true;
     ck.event=['Ship','Ship','Ship',...fields][Math.floor(Math.random()*6)];
     const total=s.dice[0]+s.dice[1];
