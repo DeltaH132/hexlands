@@ -49,7 +49,7 @@ function broadcast(room) {
   room.touched = Date.now();
   room.sockets.forEach((ws, i) => {
     sendTo(ws, {
-      t: 'room', mode:room.mode,map:room.map,diceMode:room.diceMode, code: room.code, you: i,
+      t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,diceMode:room.diceMode, code: room.code, you: i,
       players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j] })),
       view: room.state ? E.view(room.state, i) : null,
       chat: room.chat.slice(-40),
@@ -68,7 +68,7 @@ function seat(ws, room, i) {
 }
 
 function startGame(room) {
-  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,diceMode:room.diceMode, first: room.games % 2 });
+  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,diceMode:room.diceMode, first: room.games % room.capacity });
   room.games++;
 }
 
@@ -79,7 +79,7 @@ function handle(ws, m) {
     case 'create': {
       const code = newCode();
       const token = crypto.randomBytes(12).toString('hex');
-      const r = { code, mode:['cities','sea'].includes(m.mode)?m.mode:'classic',map:Object.hasOwn(E.maps,m.map)?m.map:'horizon',diceMode:m.diceMode==='stack'?'stack':'random', players: [{ name: clean(m.name) || 'Player 1', token }], sockets: [], state: null, chat: [], games: 0, touched: Date.now() };
+      const r = { code, capacity:[3,4].includes(m.capacity)?m.capacity:2, mode:['cities','sea'].includes(m.mode)?m.mode:'classic',map:Object.hasOwn(E.maps,m.map)?m.map:'horizon',diceMode:m.diceMode==='stack'?'stack':'random', players: [{ name: clean(m.name) || 'Player 1', token }], sockets: [], state: null, chat: [], games: 0, touched: Date.now() };
       rooms.set(code, r);
       seat(ws, r, 0);
       sendTo(ws, { t: 'joined', code, token, you: 0 });
@@ -96,12 +96,13 @@ function handle(ws, m) {
         return broadcast(r);
       }
       if (m.rejoinOnly) return sendTo(ws, { t: 'error', msg: 'Could not rejoin that game.', fatal: true });
-      if (r.players.length >= 2) return sendTo(ws, { t: 'error', msg: 'That game already has two players.', fatal: true });
+      if (r.players.length >= r.capacity) return sendTo(ws, { t: 'error', msg: 'That table is full.', fatal: true });
       const token = crypto.randomBytes(12).toString('hex');
-      r.players.push({ name: clean(m.name) || 'Player 2', token });
-      seat(ws, r, 1);
-      sendTo(ws, { t: 'joined', code, token, you: 1 });
-      startGame(r);
+      const index=r.players.length;
+      r.players.push({ name: clean(m.name) || 'Player '+(index+1), token });
+      seat(ws, r, index);
+      sendTo(ws, { t: 'joined', code, token, you: index });
+      if(r.players.length===r.capacity) startGame(r);
       return broadcast(r);
     }
     case 'portrait': {
