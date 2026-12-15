@@ -37,13 +37,7 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 #waiting button{margin:4px}
 
 /* game layout */
-#game{display:flex;height:100vh;height:100dvh}
-.board-wrap{flex:1;position:relative;min-width:0;background:radial-gradient(circle at 50% 50%,#2b7bb0 0,var(--sea) 45%,var(--sea2) 100%)}
 #board{width:100%;height:100%;display:block}
-.panel{width:370px;flex:none;background:var(--paper);overflow-y:auto;padding:12px 14px 16px;display:flex;flex-direction:column;gap:10px;border-left:3px solid #c9a96a}
-.panel-head{display:flex;align-items:center;gap:8px}
-.logo{font-family:Georgia,serif;font-weight:700;font-size:20px;color:var(--accent);flex:1}
-.code-tag{font-family:ui-monospace,monospace;font-size:12px;background:var(--paper2);padding:3px 7px;border-radius:6px}
 
 .pcard{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);margin-bottom:6px}
 .pcard.cur{border-color:var(--accent);box-shadow:0 0 0 2px rgba(181,84,44,.2)}
@@ -56,8 +50,6 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 .badge{font-size:10px;font-weight:700;background:#f4d58d;color:#5a4100;padding:1px 6px;border-radius:10px}
 .offline{color:#b33;font-size:11px;font-weight:600}
 
-.status{background:var(--ink);color:#fff;padding:9px 12px;border-radius:10px;font-weight:600;font-size:14px}
-.status.mine{background:var(--accent)}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .dice{display:flex;gap:6px}
 .die{width:38px;height:38px;border-radius:8px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
@@ -65,16 +57,6 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 .grow{flex:1}
 
 .section h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.9px;color:var(--muted)}
-.hand{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.card{background:#fff;border:1px solid var(--line);border-radius:9px;text-align:center;padding:6px 2px 5px}
-.card .em{font-size:20px;line-height:1.1}
-.card .n{font-weight:800;font-size:17px}
-.card .lbl{font-size:10px;color:var(--muted);text-transform:capitalize}
-.card.zero{opacity:.45}
-
-.builds{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.builds button{text-align:left;padding:6px 9px;font-size:13px;line-height:1.25}
-.builds button .cost{display:block;font-size:12px;letter-spacing:1px}
 .devs{display:flex;flex-direction:column;gap:5px}
 .dev{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:5px 9px;font-size:13px}
 .dev b{flex:1}
@@ -96,7 +78,6 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 .chat-row input{flex:1;min-width:0;padding:5px 8px;font-size:13px}
 .chat-row button{padding:5px 10px;font-size:13px}
 
-.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(30,20,10,.9);color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:5;max-width:90%;text-align:center}
 
 /* svg */
 .hex{stroke:#e8d9b0;stroke-width:.06}
@@ -158,35 +139,17 @@ nav button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 
 .rules summary{text-align:center;color:var(--accent)}
 .msg:empty{display:none}
 #lobbyMsg,#tradeError{color:#a54127}
-.board-wrap{background:radial-gradient(ellipse,#36b4af,#0a647b 72%,#094b66);overflow:hidden}
 .board-wrap:before{content:'';position:absolute;inset:-80px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='76'%3E%3Cpath fill='none' stroke='%23b5fcff' stroke-width='2' d='M5 20q6 5 12 0t12 0M62 56q5 4 10 0t10 0t10 0'/%3E%3C/svg%3E");opacity:.17;animation:drift 9s infinite alternate ease-in-out}
 #board{position:relative;filter:drop-shadow(0 12px 11px #07334566)}
 .hex{stroke:#fae4b2;stroke-width:.045}
 .v-target{stroke-width:.045;stroke:#164d53}
 .v-target:hover,.e-target:hover{animation:none;opacity:1}
-.panel{width:clamp(360px,30vw,450px);padding:18px;gap:12px;border:0;box-shadow:-6px 0 20px #01344736;z-index:1}
-.panel>*{flex-shrink:0}
-.panel>*:empty,#actions:has(.grow:only-child){display:none}
-.panel-head{padding-bottom:10px;border-bottom:1px solid var(--line)}
-.logo{font-size:26px;letter-spacing:-1.4px;color:var(--ink)}
-.pcard{margin:0;gap:8px}
-.pcard.cur{background:#e4f4ec;box-shadow:0 0 0 1px #09675e}
-#players{display:grid;gap:6px}
-#phase{color:var(--muted);margin:3px 0 -6px}
-.status{padding:12px 14px;overflow-wrap:anywhere}
-#actions .primary{flex:1}
-#actions .grow{display:none}
-.exchange{width:100%;background:#ffda80;border-color:#d8a84d;box-shadow:0 2px #cc963e}
-.card.zero,.builds button:disabled{opacity:.68}
 .resource{width:28px;height:28px;vertical-align:middle}
 .cost .resource{width:19px;height:19px;margin-top:3px}
-.card .lbl{font-size:11px}
-.logbox{min-height:0;flex:1 0 120px;background:#f3eee1;padding:12px}
 #log{flex:1;color:#47605e;overflow-wrap:anywhere}
 h4{margin:0;color:var(--muted)}
 .modal-card,dialog{max-height:93dvh;overflow:auto;overflow-wrap:anywhere}
 .pass{z-index:30}
-.toast{z-index:3;pointer-events:none}
 .step button{padding:9px}
 dialog{width:min(94vw,510px);color:var(--ink);padding:24px}
 dialog::backdrop,.modal:not(.pass){background:#032533ad;backdrop-filter:blur(5px)}
@@ -219,7 +182,6 @@ footer button:last-child{flex:1}
 @keyframes pop{from{scale:.76;opacity:.3}65%{scale:1.08}}
 @keyframes drift{to{translate:38px 0}}
 @keyframes bob{to{translate:0 -6px}}
-@keyframes spinDie{from{rotate:-150deg;scale:.6}70%{rotate:12deg;scale:1.15}}
 @keyframes arrive{from{opacity:0;scale:.91}}
 .cloud{animation:drift 15s ease-in-out infinite alternate}
 .ripples{animation:drift 6s ease-in-out infinite alternate}
@@ -227,15 +189,7 @@ footer button:last-child{flex:1}
 .lobby-card,header,.modal-card,dialog[open],#onlinePane,#localPane,.toast,.rules[open] ul{animation:rise .32s ease-out}
 #game:not(.hidden) #board{animation:arrive .6s ease-out}
 .land,.gain{transform-box:fill-box;transform-origin:center;animation:pop .38s ease-out}
-.toss{animation:spinDie .46s ease-out}
-.toss:last-child{animation-duration:.58s}
 @media(max-width:820px){
-  #game{flex-direction:column;height:auto;min-height:100dvh}
-  .board-wrap{height:min(96vw,58dvh);flex:none}
-  .panel{width:100%;padding:14px;gap:10px}
-  .panel-head{padding-bottom:6px}
-  .logbox{flex-basis:170px}
-  #players{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pcard{padding:7px;gap:5px;font-size:14px}
   .pdot{width:10px;height:10px}
   .pstats{gap:4px;font-size:10px}
