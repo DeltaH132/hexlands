@@ -330,33 +330,3 @@
 @media (max-width: 540px), (max-height: 560px) {
   #board .wallJoints { display:none }
 }
-/* Progress cards on player cards: the name gets its own line and this row sits under it. */
-#game #players .pcard:has(.psub) .pname{-webkit-line-clamp:1;display:block;white-space:nowrap;text-overflow:ellipsis}
-#game #players .psub{display:flex;align-items:center;gap:5px;min-width:0;line-height:1.1;margin-top:1px;white-space:nowrap;overflow:hidden}
-#game #players .psub small{font-size:11px;font-weight:400;color:var(--muted)}
-#game #players .psub .offline,#game #players .psub small{min-width:0;overflow:hidden;text-overflow:ellipsis}
-#game #players .pstats .dv{display:none}
-.prog{display:inline-flex;align-items:center;gap:4px;flex:none;padding:1px 4px 1px 3px;border-radius:7px;font:800 11px/1 Arial,sans-serif;color:#173847;background:#0d3a4a12}
-.prog .pb{display:inline-flex;align-items:center;gap:1px;color:var(--tone,#173847)}
-.prog .pb i{width:8px;height:11px;border-radius:2px;background:var(--tone,#6d7f86);box-shadow:inset 0 0 0 1px #ffffffaa,0 0 0 1px #0d3a4a33;
-  background-image:linear-gradient(135deg,transparent 42%,#ffffff66 42% 58%,transparent 58%);background-color:var(--tone,#6d7f86)}
-.prog.none{opacity:.55}
-.prog.none .pb i{background-color:transparent;box-shadow:inset 0 0 0 1px #6d7f86}
-.prog b{font-size:10px;color:#a3241a}
-.prog.full{background:#ffd264;box-shadow:0 0 0 1px #e0a72c}
-.prog.over{background:#ffd9d2;box-shadow:0 0 0 1px #c9472f}
-@keyframes progPop{0%{transform:scale(1)}30%{transform:scale(1.2);box-shadow:0 0 0 3px #ffd26499}100%{transform:scale(1)}}
-.prog.bump{animation:progPop .7s ease-out both;transform-origin:left center}
-@media(prefers-reduced-motion:reduce){.prog.bump{animation:none}}
-@media(max-width:820px),(max-height:520px){
-  .prog{font-size:10px;gap:3px;padding:1px 3px 1px 2px}
-  .prog .pb i{width:6px;height:9px}
-  #game #players .pcard:has(.psub) .pname{letter-spacing:-.2px}
-  #game #players .psub{gap:3px}
-  #game #players .psub small,#game #players .psub .offline{font-size:10px}
-}
-/* The 2-player phone cards match the tighter 3-4 player spacing so names keep their room. */
-@media(max-width:820px) and (min-height:521px){
-  #game #players .pcard:has(.psub){gap:4px}
-  #game #players .pcard:has(.psub) .pvp{padding-inline:4px}
-}

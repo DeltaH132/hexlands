@@ -14,6 +14,7 @@
 - Buying a development card, drawing a progress card at a city gate, stealing a card or being robbed shows the card's face to the players allowed to see it. Everyone else still sees only that a card moved.
 - **What the cards do** lists every card for the current mode: under How to play in the lobby, in the game menu, and at the end of the Cities & Knights rulebook.
 - Card pictures are empty frames for now. Drop pictures into `public/art/cards/` and list them in its `manifest.json`; `public/art/cards/README.md` lists every card id and the sizes. A card back and board tile pictures are supported too.
+- Every player card has a small arc of face-down cards above the name: one card per card in that player's hand (resources, plus commodities in Cities & Knights), squeezing tighter past seven, with the exact number on a badge. The arc turns gold at the robber limit and red over it, like your hand warning. A second, smaller arc shows progress cards (Cities & Knights, Island Chase) or development cards (base game). Cards slide into or out of the arcs when someone gains, spends, trades, discards or is robbed; a stolen card lands on the thief's arc. With reduced motion the counts just change.
 
 ## Bandit and pirate
 
@@ -32,7 +33,7 @@
 - Follow Science (paper), Trade (cloth) and Politics (coin) on the table. Tap the meters to open **Improve**, see what the next level costs and compare everyone’s levels. Building pieces stays in **Build**.
 - The improvement rulebook explains gate rolls, level bonuses and metropolises. You can read it before starting a game or during play.
 - On a gate roll, the banner explains the red die threshold. The summary shows who qualified and who missed. Progress cards fly towards their owners and new cards stay marked until you open your hand or play them. Only you see the name of a hidden draw. Point cards are revealed to everyone.
-- Every player card shows how many progress cards that player holds, as coloured card backs per track (Trade, Politics, Science), like the backs on the table. The card names stay hidden. The count turns gold at the limit of four and red with **!** over it, and it pops briefly when someone draws, plays or returns a card.
+- Every player card shows how many progress cards that player holds as a small fan of card backs coloured by track (Trade, Politics, Science), with the count on a badge. The card names stay hidden. The badge turns gold at the limit of four and red over it.
 
 ## Getting back into a game
 

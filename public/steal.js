@@ -64,7 +64,8 @@
     const item = face(steal, v.me);
     const mine = v.me === steal.to, robbed = v.me === steal.from;
     const handCard = (r) => (r && ui.hand.querySelector('.card.' + r)) || null;
-    const seat = (p) => ui.players.children[p];
+    // A player card's hand fan (handFans.js) when it is drawn, else the whole card.
+    const seat = (p) => root.HandFans?.anchor(p) || ui.players.children[p];
     const dest = (mine && (center(handCard(item)) || center(ui.hand))) || center(seat(steal.to)) ||
       { x: innerWidth * (steal.to + 0.5) / v.players.length, y: 40 };
     const leave = (robbed && center(handCard(item))) || center(seat(steal.from));
@@ -111,7 +112,11 @@
     // Wait for the bandit or pirate to finish gliding to its new tile (620 ms in drawBoard).
     const moved = prev && (prev.robber !== v.robber || prev.sea?.pirate !== v.sea?.pirate);
     const wait = reduced ? 0 : moved ? 660 : 80;
-    steals.forEach((s, i) => later(() => play(v, s, ui, reduced), wait + i * 250));
+    steals.forEach((s, i) => {
+      // The fans on the player cards change as the card leaves the victim and lands on the thief.
+      if (!reduced) { root.HandFans?.hold(s.from, wait + i * 250 + 150); root.HandFans?.hold(s.to, wait + i * 250 + 1080); }
+      later(() => play(v, s, ui, reduced), wait + i * 250);
+    });
   }
 
   const api = { fresh, face, source, sync, reset };

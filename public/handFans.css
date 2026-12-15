@@ -1,0 +1,57 @@
+/* Card fans on the player cards (handFans.js): a row above the name with an arc of card backs
+   for the hand and a smaller one for progress (or development) cards, each with its count.
+   --fwh is the hand card width; the second fan is a little smaller. --fx squeezes the spread. */
+#players .pfan{display:flex;align-items:flex-end;min-width:0;height:var(--frow);margin-bottom:1px}
+/* The name keeps its room; "(you)" and "offline" shrink first. */
+#game #players .pname{display:flex;align-items:baseline;gap:4px;-webkit-line-clamp:unset;white-space:nowrap;overflow:hidden;line-height:1.15}
+#players .pname .pn{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#players .ptags{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px}
+#players .ptags small{font-size:inherit;font-weight:400;color:var(--muted)}
+#players .pstats{display:none}
+#game{--fwh:16px;--fx:1;--frow:28px}
+#scores .pfan{display:none}
+
+.fans{display:inline-flex;align-items:flex-end;gap:calc(var(--fwh)*.55);flex:none}
+.fan{display:inline-flex;align-items:flex-end;flex:none;--fw:var(--fwh)}
+.extraFan{--fw:calc(var(--fwh)*.8)}
+.fanCards{position:relative;display:block;flex:none;width:calc((var(--span,0)*var(--fx) + 1)*var(--fw));height:calc(var(--fw)/.72 + var(--fw)*.1)}
+.fanCard{position:absolute;left:0;top:0;width:var(--fw);transform-origin:50% 100%;
+  transform:translate(calc(var(--x)*var(--fx)*var(--fw)),calc(var(--y)*var(--fw))) rotate(calc(var(--r)*1deg))}
+.fanCard .cf-fan{width:100%;padding:0;border-width:1px;border-radius:calc(var(--fw)*.15);box-shadow:inset 0 0 0 1px #fff7e2aa,0 1px 2px #0d3a4a66}
+.fanCard .cfBackMark{width:50%}
+.fan.empty .fanCards:before{content:'';position:absolute;left:0;top:0;box-sizing:border-box;width:var(--fw);height:calc(var(--fw)/.72);
+  border:1px dashed #6d7f86;border-radius:calc(var(--fw)*.15);opacity:.6}
+.fanN{position:relative;z-index:30;flex:none;align-self:flex-end;margin-left:calc(var(--fw)*-.35);min-width:1.45em;box-sizing:border-box;padding:2px 3px;
+  border-radius:8px;text-align:center;font:800 10px/1 Arial,sans-serif;color:#fffbe8;background:#0b4a50;box-shadow:0 0 0 1.5px #fffaf0}
+.extraFan .fanN{font-size:9px;background:#5a6b70}
+.fan.empty .fanN{background:#8b9a9e}
+.extraFan:not(.devFan):not(.empty) .fanN{background:#173847}
+/* Hand at or over the robber limit: the same gold and red as the hand warning above your fan. */
+.handFan.limit .cf-back{--cf:#e9ae37!important}
+.handFan.limit .fanN{background:#ffe09c;color:#603209;box-shadow:0 0 0 1.5px #e0a72c}
+.handFan.over .cf-back{--cf:#b5302a!important;box-shadow:inset 0 0 0 1px #ffbea5,0 1px 2px #5a0f0866}
+.handFan.over .fanN{background:#b5302a;color:#fff;box-shadow:0 0 0 1.5px #ffbea5}
+/* Progress cards: gold at the limit of 4, red over it (you must give one back). */
+.extraFan.fan.limit .fanN{background:#ffd264;color:#5b3a00;box-shadow:0 0 0 1.5px #e0a72c}
+.extraFan.fan.over .fanN{background:#c9472f;color:#fff;box-shadow:0 0 0 1.5px #ffd9d2}
+.extraFan.over .fanCards{filter:drop-shadow(0 0 2px #e0553b)}
+.extraFan.limit .fanCards{filter:drop-shadow(0 0 1.5px #f2b632)}
+
+@media(max-width:1000px){#game{--fwh:12px;--frow:22px}}
+@media(max-width:820px) and (min-height:521px){
+  #game{--fwh:9px;--fx:.8;--frow:17px}
+  #game.party{--fwh:8px;--frow:15px}
+  #players .ptags{font-size:10px}
+  .fanN{font-size:9px;padding:1px 2px}
+  .extraFan .fanN{font-size:8px}
+  /* Two-player cards use the tighter 3-4 player spacing so names keep their room. */
+  #game #players .pcard{gap:4px}
+  #game #players .pcard .pvp{padding-inline:4px}
+}
+@media(max-height:520px){
+  #game{--fwh:8px;--fx:.8;--frow:15px}
+  #game.party{--fwh:7px;--frow:13px}
+  #players .ptags{font-size:10px}
+  .fanN{font-size:8.5px;padding:1px 2px}
+  .extraFan .fanN{font-size:8px}
+}
