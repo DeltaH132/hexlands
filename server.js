@@ -47,6 +47,7 @@ function sendTo(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify
 
 function broadcast(room) {
   room.touched = Date.now();
+  dirty = true;
   room.sockets.forEach((ws, i) => {
     sendTo(ws, {
       t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,diceMode:room.diceMode, code: room.code, you: i,
@@ -110,6 +111,7 @@ function handle(ws, m) {
       const data=m.data;
       if(typeof data!=='string'||data.length>12000||(data&&!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(data)))return;
       room.players[ws.seat].photo=data;
+      dirty=true;
       for(const socket of room.sockets)sendTo(socket,{t:'portrait',seat:ws.seat,data});
       return;
     }
@@ -173,5 +175,69 @@ setInterval(() => {
   const cutoff = Date.now() - 12 * 3600 * 1000;
   for (const [code, r] of rooms) if (r.touched < cutoff && r.sockets.every((s) => !s)) rooms.delete(code);
 }, 10 * 60 * 1000);
+
+// ---------- persistence ----------
+// Rooms are written to disk (without sockets) every 15 s while anything changed and on
+// SIGTERM/SIGINT, and read back at startup, so a restart keeps games in progress: clients
+// rejoin on their own with the token they keep in localStorage.
+const ROOMS_FILE = path.resolve(process.env.HEXLANDS_ROOMS_FILE || path.join(__dirname, 'data', 'rooms.json'));
+const RESTORE_MAX_IDLE = 24 * 3600 * 1000;
+let dirty = false;
+
+function roomRecord(r) {
+  const { code, capacity, mode, map, diceMode, players, state, chat, games, touched } = r;
+  return { code, capacity, mode, map, diceMode, players, state, chat, games, touched };
+}
+function saveRooms() {
+  const data = JSON.stringify({ version: 1, saved: Date.now(), rooms: [...rooms.values()].map(roomRecord) });
+  fs.mkdirSync(path.dirname(ROOMS_FILE), { recursive: true });
+  const tmp = `${ROOMS_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, data);
+  fs.renameSync(tmp, ROOMS_FILE);
+  dirty = false;
+}
+// A room saved by any earlier version: fill in what newer code expects.
+function restoreRoom(r) {
+  if (!r || typeof r.code !== 'string' || !Array.isArray(r.players) || !r.players.length) return null;
+  if (!r.players.every((p) => p && typeof p.token === 'string')) return null;
+  const capacity = [2, 3, 4].includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
+  return {
+    code: r.code, capacity,
+    mode: ['cities', 'sea'].includes(r.mode) ? r.mode : 'classic',
+    map: Object.hasOwn(E.maps, r.map) ? r.map : 'horizon',
+    diceMode: r.diceMode === 'stack' ? 'stack' : 'random',
+    players: r.players.map((p, i) => ({ ...p, name: clean(p.name) || 'Player ' + (i + 1) })),
+    sockets: [],
+    state: r.state ? E.upgrade(r.state) : null,
+    chat: Array.isArray(r.chat) ? r.chat : [],
+    games: Number.isInteger(r.games) ? r.games : (r.state ? 1 : 0),
+    touched: Number(r.touched) || Date.now(),
+  };
+}
+function loadRooms() {
+  let data;
+  try { data = JSON.parse(fs.readFileSync(ROOMS_FILE, 'utf8')); } catch (e) {
+    if (e.code !== 'ENOENT') console.error(`could not read ${ROOMS_FILE}: ${e.message}`);
+    return;
+  }
+  const cutoff = Date.now() - RESTORE_MAX_IDLE;
+  for (const saved of Array.isArray(data?.rooms) ? data.rooms : []) {
+    try {
+      const r = restoreRoom(saved);
+      if (r && r.touched >= cutoff && !rooms.has(r.code)) rooms.set(r.code, r);
+    } catch (e) { console.error(`skipped saved room ${saved?.code}: ${e.message}`); }
+  }
+  console.log(`restored ${rooms.size} room(s) from ${ROOMS_FILE}`);
+}
+loadRooms();
+setInterval(() => {
+  if (!dirty) return;
+  try { saveRooms(); } catch (e) { console.error(`could not save rooms: ${e.message}`); }
+}, 15 * 1000).unref();
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+  try { saveRooms(); console.log(`saved ${rooms.size} room(s) to ${ROOMS_FILE}`); }
+  catch (e) { console.error(`could not save rooms: ${e.message}`); }
+  process.exit(0);
+});
 
 server.listen(PORT, () => console.log(`Hexlands running on http://localhost:${PORT}`));

@@ -796,6 +796,12 @@
     if(st.sinceSeven===undefined) st.sinceSeven=st.sevens?null:st.rolls;
     return st;
   }
+  // State saved by an older version (rooms restored after a restart): fill in fields
+  // that newer code expects. Safe to call on current state; returns s.
+  function upgrade(s) {
+    diceStats(s);
+    return s;
+  }
   // Public dice summary: raw counts plus expected counts and extremes.
   function statsView(s) {
     const st=diceStats(s),{rolls,totals}=st,n=(x)=>totals.map((c,i)=>c===x?i+2:0).filter(Boolean);
@@ -845,7 +851,7 @@
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
-    createGame, act, view, actor, rollOnly, handWarning, maps, legalShips, movable,
+    createGame, act, view, actor, rollOnly, handWarning, upgrade, maps, legalShips, movable,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

@@ -1,0 +1,185 @@
+// Rooms survive a server restart: saved on SIGTERM, restored at startup, rejoined by token.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const WebSocket = require('ws');
+const E = require('../shared/engine');
+
+const SERVER = path.join(__dirname, '..', 'server.js');
+let nextPort = 31700 + Math.floor(Math.random() * 500);
+
+function startServer(file) {
+  const port = nextPort++;
+  const proc = spawn(process.execPath, [SERVER], {
+    env: { ...process.env, PORT: String(port), HEXLANDS_ROOMS_FILE: file },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let out = '';
+  proc.stdout.on('data', (d) => { out += d; });
+  proc.stderr.on('data', (d) => { out += d; });
+  const ready = new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('server did not start: ' + out)), 5000);
+    proc.stdout.on('data', () => { if (out.includes('running on')) { clearTimeout(t); resolve(); } });
+    proc.on('exit', (c) => reject(new Error(`server exited ${c}: ${out}`)));
+  });
+  const stop = () => new Promise((resolve) => { proc.on('exit', resolve); proc.kill('SIGTERM'); });
+  return { port, proc, ready, stop, log: () => out };
+}
+
+// A websocket client that remembers every message and can wait for one.
+function client(port) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  const msgs = [];
+  const waiters = [];
+  ws.on('message', (raw) => {
+    const m = JSON.parse(raw);
+    msgs.push(m);
+    for (const w of waiters.slice()) if (w.pred(m)) { waiters.splice(waiters.indexOf(w), 1); w.resolve(m); }
+  });
+  const open = new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+  return {
+    ws, msgs, open,
+    send: (m) => ws.send(JSON.stringify(m)),
+    wait: (pred) => new Promise((resolve, reject) => {
+      const hit = msgs.find(pred);
+      if (hit) return resolve(hit);
+      const w = { pred, resolve };
+      waiters.push(w);
+      setTimeout(() => reject(new Error('timed out; got ' + JSON.stringify(msgs.map((m) => m.t)))), 4000);
+    }),
+    close: () => ws.close(),
+  };
+}
+
+const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hx-rooms-')), 'data', 'rooms.json');
+
+test('rooms are saved on SIGTERM and restored with tokens, board, hands, turn and phase', async () => {
+  const file = tmpFile();
+  const a = startServer(file);
+  await a.ready;
+  const p0 = client(a.port); await p0.open;
+  p0.send({ t: 'create', name: 'Ann', capacity: 2 });
+  const j0 = await p0.wait((m) => m.t === 'joined');
+  const p1 = client(a.port); await p1.open;
+  p1.send({ t: 'join', code: j0.code, name: 'Bo' });
+  const j1 = await p1.wait((m) => m.t === 'joined');
+  // first setup move so the state has something on the board
+  const started = await p0.wait((m) => m.t === 'room' && m.view);
+  const seat = started.view.current;
+  const mover = seat === 0 ? p0 : p1;
+  const v = E.legalSettlements(started.view, seat, true)[0];
+  mover.send({ t: 'act', action: { type: 'setupSettlement', v } });
+  const after = await mover.wait((m) => m.t === 'room' && m.view && m.view.buildings[v]);
+  p0.send({ t: 'chat', msg: 'hello' });
+  await p0.wait((m) => m.t === 'room' && m.chat.some((c) => c.msg === 'hello'));
+  const lastP1 = p1.msgs.filter((m) => m.t === 'room' && m.view).pop();
+  p0.close(); p1.close();
+  await a.stop();
+  assert.match(a.log(), /saved 1 room/);
+
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.rooms.length, 1);
+  assert.equal(saved.rooms[0].code, j0.code);
+  assert.equal(saved.rooms[0].sockets, undefined);
+  assert.deepEqual(saved.rooms[0].players.map((p) => p.token), [j0.token, j1.token]);
+  assert.equal(fs.readdirSync(path.dirname(file)).filter((f) => f.endsWith('.tmp')).length, 0);
+
+  const b = startServer(file);
+  await b.ready;
+  assert.match(b.log(), /restored 1 room/);
+  const r1 = client(b.port); await r1.open;
+  r1.send({ t: 'join', code: j0.code, token: j1.token, rejoinOnly: true });
+  const back = await r1.wait((m) => m.t === 'joined');
+  assert.equal(back.you, 1);
+  const room = await r1.wait((m) => m.t === 'room' && m.view);
+  assert.equal(room.code, j0.code);
+  assert.deepEqual(room.players.map((p) => p.name), ['Ann', 'Bo']);
+  assert.deepEqual(room.view.board, after.view.board);
+  assert.deepEqual(room.view.buildings, after.view.buildings);
+  assert.equal(room.view.current, after.view.current);
+  assert.equal(room.view.phase, after.view.phase);
+  assert.equal(room.view.turnNo, after.view.turnNo);
+  assert.deepEqual(room.view.players.map((p) => p.res), lastP1.view.players.map((p) => p.res));
+  assert.deepEqual(room.view.players[1].dev, lastP1.view.players[1].dev);
+  assert.ok(room.chat.some((c) => c.msg === 'hello'));
+  // the restored game keeps going: the same player places their road
+  const r0 = client(b.port); await r0.open;
+  r0.send({ t: 'join', code: j0.code, token: j0.token, rejoinOnly: true });
+  await r0.wait((m) => m.t === 'joined' && m.you === 0);
+  const moverAgain = seat === 0 ? r0 : r1;
+  const e = room.view.board.vertices[v].edges.find((x) => room.view.roads[x] === undefined);
+  moverAgain.send({ t: 'act', action: { type: 'setupRoad', e } });
+  await moverAgain.wait((m) => m.t === 'room' && m.view && m.view.roads[e] === seat);
+  // an unknown token still cannot rejoin
+  const x = client(b.port); await x.open;
+  x.send({ t: 'join', code: j0.code, token: 'nope', rejoinOnly: true });
+  assert.equal((await x.wait((m) => m.t === 'error')).fatal, true);
+  r0.close(); r1.close(); x.close();
+  await b.stop();
+});
+
+test('startup drops rooms idle for more than a day and skips broken entries', async () => {
+  const file = tmpFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const state = E.createGame(['A', 'B']);
+  const room = (code, touched) => ({ code, capacity: 2, mode: 'classic', diceMode: 'random', players: [{ name: 'A', token: 't' + code }, { name: 'B', token: 'u' + code }], state, chat: [], games: 1, touched });
+  fs.writeFileSync(file, JSON.stringify({ version: 1, rooms: [room('NEWR', Date.now() - 3600e3), room('OLDR', Date.now() - 25 * 3600e3), { code: 'BAD1' }] }));
+  const s = startServer(file);
+  await s.ready;
+  assert.match(s.log(), /restored 1 room/);
+  const c = client(s.port); await c.open;
+  c.send({ t: 'join', code: 'OLDR', token: 'tOLDR', rejoinOnly: true });
+  assert.match((await c.wait((m) => m.t === 'error')).msg, /No game/);
+  c.send({ t: 'join', code: 'NEWR', token: 'uNEWR', rejoinOnly: true });
+  assert.equal((await c.wait((m) => m.t === 'joined')).you, 1);
+  c.close();
+  await s.stop();
+});
+
+test('a missing or corrupt rooms file starts an empty server', async () => {
+  const file = tmpFile();
+  const s = startServer(file);
+  await s.ready;
+  await s.stop();
+  fs.writeFileSync(file, '{not json');
+  const t = startServer(file);
+  await t.ready;
+  assert.match(t.log(), /could not read/);
+  await t.stop();
+});
+
+test('engine.upgrade fills in dice stats for state saved before they existed', () => {
+  const s = E.createGame(['A', 'B']);
+  s.stats = { rolls: 9, totals: [0, 1, 1, 1, 2, 2, 1, 1, 0, 0, 0], draws: 0, resets: 0, lastReset: null };
+  const old = JSON.parse(JSON.stringify(s));
+  E.upgrade(old);
+  assert.equal(old.stats.sevens, 2);
+  assert.equal(old.stats.sinceSeven, null);
+  const fresh = JSON.parse(JSON.stringify(E.createGame(['A', 'B'])));
+  delete fresh.stats.sevens; delete fresh.stats.sinceSeven;
+  E.upgrade(fresh);
+  assert.equal(fresh.stats.sevens, 0);
+  assert.equal(fresh.stats.sinceSeven, 0);
+  const v = E.view(old, 0);
+  assert.equal(v.stats.sevens, 2);
+});
+
+test('a JSON round trip mid-game keeps the game playable in every mode', () => {
+  for (const mode of ['classic', 'sea', 'cities']) for (const diceMode of ['random', 'stack']) {
+    let s = E.createGame(['A', 'B', 'C'], { mode, diceMode });
+    for (let i = 0; i < 6; i++) {
+      const p = E.actor(s);
+      assert.ok(E.act(s, p, { type: 'setupSettlement', v: E.legalSettlements(s, p, true)[0] }).ok);
+      assert.ok(E.act(s, p, { type: 'setupRoad', e: E.legalRoads(s, p)[0] }).ok);
+    }
+    s = E.upgrade(JSON.parse(JSON.stringify(s)));
+    assert.equal(s.phase, 'main', mode);
+    const p = E.actor(s);
+    const r = E.act(s, p, { type: 'roll' });
+    assert.ok(r.ok, mode + ' ' + diceMode + ' ' + r.error);
+    assert.ok(E.view(s, 1));
+  }
+});
