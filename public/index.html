@@ -6,6 +6,7 @@
 <title>Hexlands — 2-Player Island Game</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="table.css">
 </head>
 <body>
 
@@ -65,36 +66,57 @@
 <section id="game" class="screen hidden">
   <div class="board-wrap">
     <svg id="board" viewBox="-5.3 -5.0 10.6 10.0" preserveAspectRatio="xMidYMid meet"></svg>
-    <div id="toast" role="status" class="toast hidden"></div>
   </div>
-  <aside class="panel">
-    <div class="panel-head">
-      <span class="logo">Hexlands</span>
-      <span id="codeTag" class="code-tag"></span>
-      <button id="menuBtn" class="ghost tiny" title="Leave game">Leave</button>
-    </div>
-    <div id="players"></div>
-    <div id="phase" class="eyebrow"></div><div role="status" id="status" class="status"></div>
+  <div id="players"></div>
+  <div class="turn">
+    <div id="phase" class="eyebrow"></div>
+    <div role="status" id="status"></div>
+    <div id="result" class="dice"></div>
+  </div>
+  <div id="tools">
+    <button data-popup="journal" id="historyBtn" aria-label="Activity and chat" title="Activity and chat">Activity</button>
+    <button data-popup="tableMenu" aria-label="Game menu">☰</button>
+  </div>
+  <div id="hand" aria-label="Your hand"></div>
+  <div id="dock">
+    <button data-popup="cards" id="devBtn" hidden>Cards</button>
+    <button data-popup="workshop" id="buildBtn" hidden>Build</button>
+    <div id="tradeBox"></div>
     <div id="actions"></div>
-    <div id="hand"></div>
-    <div id="tradeBox"></div><div id="buildBox"></div>
-    <div id="devBox"></div>
-    
-    <div class="logbox">
-      <h4>Activity</h4><div id="log"></div>
-      <form id="chatForm" class="chat-row hidden">
-        <input id="chatInput" maxlength="200" placeholder="Say something…" autocomplete="off">
-        <button>Send</button>
-      </form>
-    </div>
-  </aside>
+  </div>
+  <div id="toast" role="status" class="toast hidden"></div>
 </section>
-
+<div id="throw" hidden aria-hidden="true"></div>
+<dialog id="workshop" aria-labelledby="buildTitle">
+  <div class="row"><h2 id="buildTitle" class="grow">Build</h2><button data-close aria-label="Close build menu">✕</button></div>
+  <p id="builder"></p><div id="buildBox"></div>
+</dialog>
+<dialog id="cards" aria-label="Development cards">
+  <div class="row"><h2 class="grow">Development</h2><button data-close aria-label="Close cards">✕</button></div>
+  <div id="devBox"></div>
+</dialog>
+<dialog id="journal" aria-label="Activity and chat">
+  <div class="row"><h2 class="grow">Activity</h2><button data-close aria-label="Close activity">✕</button></div>
+  <div class="logbox">
+    <div id="log"></div>
+    <form id="chatForm" class="chat-row hidden">
+      <input id="chatInput" maxlength="200" aria-label="Message" placeholder="Say something…" autocomplete="off">
+      <button>Send</button>
+    </form>
+  </div>
+</dialog>
+<dialog id="tableMenu" aria-label="Game menu">
+  <div class="row"><h2 class="grow">Hexlands</h2><button data-close aria-label="Close game menu">✕</button></div>
+  <p id="codeTag"></p><p>First to 10 points wins.</p>
+  <div id="scores"></div>
+  <button id="menuBtn" class="wide">Leave game</button>
+</dialog>
 <dialog id="market" aria-label="Trade"></dialog>
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
 <script src="engine.js"></script>
+<script src="dice.js"></script>
 <script src="client.js"></script>
 </body>
 </html>
