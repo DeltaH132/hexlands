@@ -107,3 +107,6 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
 @media(max-width:520px){
   .victoryActions [data-a="backMenu"]{flex-basis:100%}
 }
+/* The lobby reflows under the pointer when the final seat fills. */
+#waiting button:hover{transform:none}
+#waiting .botSeat{flex-wrap:wrap;row-gap:1px;margin:6px 0}

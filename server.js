@@ -134,7 +134,7 @@ function handle(ws, m) {
     case 'addBot':
     case 'removeBot':
     case 'startBots': {
-      if (!room || room.state || room.mode !== 'classic' || room.sockets[0] !== ws) return;
+      if (!room || room.state || room.sockets[0] !== ws) return;
       if (m.t === 'addBot') {
         if (room.players.length >= room.capacity || typeof m.difficulty !== 'string' ||
             !Object.hasOwn(difficulty,m.difficulty)) return;
@@ -252,7 +252,7 @@ function saveRooms() {
 // A room saved by any earlier version: fill in what newer code expects.
 function restoreRoom(r) {
   if (!r || typeof r.code !== 'string' || !Array.isArray(r.players) || !r.players.length) return null;
-  if (!r.players.every((p) => p && (p.bot ? r.mode==='classic' && validBot(p.bot) && !p.token : typeof p.token === 'string'))) return null;
+  if (!r.players.every((p) => p && (p.bot ? ['classic','sea','cities'].includes(r.mode) && validBot(p.bot) && !p.token : typeof p.token === 'string'))) return null;
   const capacity = [2, 3, 4].includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
   return {
     code: r.code, capacity,

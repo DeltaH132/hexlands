@@ -16,7 +16,7 @@ const lines={
 
 function banter(room,type,actor,previous,accepted,now=Date.now(),random=Math.random) {
   const s=room.state;
-  if (!type || !s || room.mode!=='classic' || !room.players.some(p=>p.bot)) return;
+  if (!type || !s || !room.players.some(p=>p.bot)) return;
   const last=room.talk;
   const over=s.phase==='over';
   if (last && !over && (now-last.time<20000 || s.turnNo-last.turn<2)) return;

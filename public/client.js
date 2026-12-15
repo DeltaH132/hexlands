@@ -846,13 +846,15 @@
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = me===0, full = m.players.length===m.capacity;
           const bots = m.players.some(p=>p.bot);
-          $('botPicker').hidden=!host || full || m.mode!=='classic';
-          $('botSoon').hidden=m.mode==='classic';
+          $('botPicker').hidden=!host || full;
           $('startBots').hidden=!host || !full || !bots;
           $('waitHint').textContent=bots ? (host ? 'Start the game when all seats are filled.' : 'Waiting for the host to start.') :
             'Keep this tab open. The game starts when everyone joins.';
+          const hints={...botHints};
+          if(m.mode==='sea')hints.explorer='Island routes';
+          if(m.mode==='cities'||(m.mode==='sea'&&E.maps[m.map]?.cities))hints.warlord='Knights';
           $('roster').innerHTML=m.players.map((p,i)=>p.bot ?
-            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${botHints[p.bot.personality]}</small>
+            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${hints[p.bot.personality]}</small>
             ${host?`<button class="tiny" data-remove="${i}">Remove</button>`:''}</div>` :
             `<div>${esc(p.name)}${p.online?'':' (offline)'}</div>`).join('');
           $('roster').onclick=e=>{

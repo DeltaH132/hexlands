@@ -185,7 +185,7 @@ test('a JSON round trip mid-game keeps the game playable in every mode', () => {
   }
 });
 
-test('Classic bots have no rejoin token and resume pending setup after a restart', async t => {
+for(const key of ['classic','cities','chase']) test(key+' bots have no rejoin token and resume pending setup after a restart', async t => {
   const file = tmpFile();
   let server = startServer(file);
   t.after(async () => {
@@ -194,7 +194,7 @@ test('Classic bots have no rejoin token and resume pending setup after a restart
   await server.ready;
   const host = client(server.port);
   await host.open;
-  host.send({t:'create',name:'Morgan',capacity:2});
+  host.send({t:'create',name:'Morgan',capacity:2,mode:E.lobbyMaps[key].mode,map:E.lobbyMaps[key].map});
   const joined = await host.wait(m=>m.t==='joined');
   host.send({t:'addBot',personality:'builder',difficulty:'hard'});
   const lobby = await host.wait(m=>m.players?.[1]?.bot);
@@ -223,6 +223,8 @@ test('Classic bots have no rejoin token and resume pending setup after a restart
   await rejoined.open;
   rejoined.send({t:'join',token:joined.token,code:joined.code,rejoinOnly:true});
   const resumed = await rejoined.wait(m=>m.view?.seq>saved.state.seq);
+  assert.equal(!!resumed.view.ck,key!=='classic');
+  assert.equal(resumed.view.sea?.map,key==='chase'?'chase':undefined);
   assert.equal(resumed.view.players[1].name,'Builder Bot');
   assert.equal(resumed.view.seq,saved.state.seq+1);
   assert.equal(resumed.view.setup.need,'road');

@@ -5,8 +5,8 @@ const {step} = require('./bot');
 // 1.8 s. A human roll keeps its longer overlay before bot discards.
 const delays = {setup: 1300, beforeRoll: 1650, afterRoll: 3900, afterSteal: 3000, action: 1250};
 
-function nextBot({state:s,mode,players}) {
-  if (!s || s.phase === 'over' || mode !== 'classic') return;
+function nextBot({state:s,players}) {
+  if (!s || s.phase === 'over') return;
   const pending = s.trade?.pending ?? (s.pending?.type === 'discard'
     ? Object.keys(s.pending.need).map(Number) : [E.actor(s)]);
   return pending.find(i => players[i]?.bot);
@@ -60,9 +60,9 @@ function scheduler(rooms, broadcast, clock=globalThis) {
       if (p == null) return;
       try {
         const away=room.players.flatMap((pl,i)=>room.sockets && !pl.bot && !room.sockets[i] ? [i] : []);
-        const previous=room.state.trade;
+        const previous=room.state.trade,rolled=room.state.rolled;
         const action = step(room.state,p,room.players[p].bot,room.memory ??= {},console.error,away);
-        broadcast(room,action.type,{actor:p,previous,accepted:action.accept});
+        broadcast(room,!rolled && room.state.rolled?'roll':action.type,{actor:p,previous,accepted:action.accept});
       } catch (err) {
         console.error('Bot fallback failed',room.code,p,err);
       }

@@ -1,6 +1,8 @@
 const E = require('../engine');
 const {mindset} = require('./directives');
 const {evaluate,pips} = require('./evaluate');
+const {choose}=require('./council');
+const {reposition}=require('./navigation');
 const {propose,respond} = require('./trade');
 
 function best(items, score, noise=0, random=Math.random) {
@@ -15,7 +17,7 @@ function best(items, score, noise=0, random=Math.random) {
 function discard(me, amount, cost={}) {
   const res = E.emptyRes();
   while (amount-- > 0) {
-    const r = best(E.RES.filter(k=>me.res[k]>res[k]),k=>me.res[k]-res[k]-(cost[k]||0));
+    const r = best(E.ALL.filter(k=>me.res[k]>res[k]),k=>me.res[k]-res[k]-(cost[k]||0));
     res[r]++;
   }
   return {type:'discard',res};
@@ -25,13 +27,18 @@ function discard(me, amount, cost={}) {
 function decide(s, config={}, random=Math.random, mind=mindset(s,config,random)) {
   const p = s.me, me = s.players[p], pending = s.pending?.type;
   const noise = 45*mind.m**1.6;
-  if (s.phase==='main' && !s.rolled && !pending && !s.trade && (s.devPlayed || !me.dev.includes('knight')))
+  if (!s.ck && s.phase==='main' && !s.rolled && !pending && !s.trade && (s.devPlayed || !me.dev.includes('knight')))
     return {type:'roll'};
   if (pending==='steal') return {type:'steal',target:best(s.pending.cands,i=>s.players[i].vp,noise/4,random)};
-  const {plans,routes,spot,w,production} = evaluate(s,mind);
+  const {plans,routes,spot,w,production,nav} = evaluate(s,mind);
   if (pending==='robber') {
-    const h = best(s.board.hexes.map((_,i)=>i).filter(i=>i!==s.robber),i=>{
+    const h = best(E.robberHexes(s),i=>{
       const tile = s.board.hexes[i];
+      if(tile.res==='sea')return tile.edges.reduce((n,e)=>{
+        const owner=s.roads[e];
+        if(s.sea.ships[e]==null)return n;
+        return n+(owner===p?-100:10+s.players[owner].vp*w.disrupt);
+      },0);
       return tile.verts.reduce((score,v)=>{
         const b = s.buildings[v];
         if (!b) return score;
@@ -44,16 +51,25 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
   }
   if (s.phase==='setup' && s.setup.need==='settlement')
     return {type:'setupSettlement',v:best(E.legalSettlements(s,p,true),v=>spot(v),noise,random)};
-  if (s.phase==='setup' || pending==='roadBuilding')
-    return {type:pending?'buildRoad':'setupRoad',e:best(routes,r=>r.score,noise,random).e};
+  if (s.phase==='setup' || pending==='roadBuilding'){
+    const route=best(routes,r=>r.score,noise,random);
+    if(!route)return {type:'endRoadBuilding'};
+    return {type:pending?'buildRoad':'setupRoad',e:route.e,...(route.ship&&{ship:true})};
+  }
   const goal = best(plans,x=>x.value/(1+x.gap*.6));
   const cost = goal?.cost || E.COST.city;
+  if (pending==='gold')return {type:'gold',r:best(E.RES.filter(r=>s.bank[r]>0),
+    r=>10*((cost[r]||0)-me.res[r])-production[r])};
+  if (pending==='choice')return choose(s,mind,cost,spot,random);
   if (pending==='discard') return discard(me,s.pending.need[p],cost);
   if (s.trade) return respond(s,plans,cost,mind.m,w.disrupt);
   const winning = plans.find(x=>x.winning);
   if (winning && s.rolled) return winning.next;
   // Victory point cards count automatically, including on the purchase turn.
-  if (!s.devPlayed) {
+  if(s.ck){
+    const choice=choose(s,mind,cost,spot,random);
+    if(choice)return choice;
+  }else if (!s.devPlayed) {
     const cards = [];
     for (const card of new Set(me.dev)) {
       const play = {type:'playDev',card};
@@ -79,6 +95,10 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
     }
   }
   if (!s.rolled) return {type:'roll'};
+  if(nav){
+    const move=reposition(s,nav);
+    if(move)return move;
+  }
   const offer = propose(s,plans,production,mind,random);
   if (offer) return offer;
   return best(plans.filter(x=>x.score>=0),x=>x.score,noise,random)?.next || {type:'endTurn'};
@@ -88,10 +108,12 @@ function fallback(s) {
   const p = s.me;
   if (s.trade) return {type:'respondTrade',offerId:s.trade.id,accept:false};
   if (s.phase==='setup') return s.setup.need==='road' ?
-    {type:'setupRoad',e:E.legalRoads(s,p)[0]} : {type:'setupSettlement',v:E.legalSettlements(s,p,true)[0]};
+    (E.legalRoads(s,p).length?{type:'setupRoad',e:E.legalRoads(s,p)[0]}:{type:'setupRoad',e:E.legalShips(s,p)[0],ship:true}) : {type:'setupSettlement',v:E.legalSettlements(s,p,true)[0]};
   switch (s.pending?.type) {
     case 'discard': return discard(s.players[p],s.pending.need[p]);
-    case 'robber': return {type:'moveRobber',h:s.robber===0?1:0};
+    case 'robber': return {type:'moveRobber',h:E.robberHexes(s)[0]};
+    case 'gold': return {type:'gold',r:E.RES.find(r=>s.bank[r])};
+    case 'choice': return {type:'cities',seq:s.seq,id:s.ck.choices[0].id};
     case 'steal': return {type:'steal',target:s.pending.cands[0]};
     case 'roadBuilding': return {type:'endRoadBuilding'};
     default: return {type:s.rolled?'endTurn':'roll'};
