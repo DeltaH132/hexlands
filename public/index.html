@@ -9,27 +9,29 @@
 </head>
 <body>
 
-<!-- Lobby -->
+<div id="coast" aria-hidden="true"></div>
+<script src="island.js"></script>
 <section id="lobby" class="screen">
+  <header><div class="eyebrow">◆ &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; ◆</div>
+    <h1>Hexlands</h1><p>Settle the coast. Trade. Build your island.</p>
+  </header>
   <div class="lobby-card">
-    <h1>Hexlands</h1>
-    <p class="tag">Settle, trade and build across a hex island. Two players, first to 10 points wins.</p>
-    <label>Your name <input id="nameInput" maxlength="20" placeholder="Your name"></label>
-    <div class="lobby-block">
-      <h3>Play online</h3>
-      <button id="createBtn" class="primary">Create a game</button>
+    <h2>Start a game</h2>
+    <nav><button id="onlineTab" aria-pressed="true">Online</button><button id="localTab" aria-pressed="false">Pass &amp; play</button></nav>
+    <label>Your name<input id="nameInput" maxlength="20" placeholder="Player 1"></label>
+    <div id="onlinePane">
+      <button id="createBtn" class="primary wide">Create room &nbsp; →</button>
+      <div class="divider">or join a friend</div>
       <div class="join-row">
-        <input id="codeInput" maxlength="4" placeholder="CODE" autocomplete="off">
-        <button id="joinBtn">Join</button>
+        <input id="codeInput" maxlength="4" aria-label="Room code" placeholder="Code" autocomplete="off">
+        <button id="joinBtn">Join room</button>
       </div>
     </div>
-    <div class="lobby-block">
-      <h3>Same device</h3>
-      <div class="join-row">
-        <input id="p2Input" maxlength="20" placeholder="Second player's name">
-        <button id="localBtn">Pass &amp; play</button>
-      </div>
+    <div id="localPane" class="hidden">
+      <label>Second player<input id="p2Input" maxlength="20" placeholder="Player 2"></label>
+      <button id="localBtn" class="primary wide">Play on this device &nbsp; →</button>
     </div>
+    <p id="lobbyMsg" role="status" class="msg"></p>
     <details class="rules">
       <summary>How to play</summary>
       <ul>
@@ -43,7 +45,7 @@
         <li>Settlement = 1 point, City = 2, Victory Point cards = 1. First to <b>10</b> wins.</li>
       </ul>
     </details>
-    <p id="lobbyMsg" class="msg"></p>
+
   </div>
 </section>
 
@@ -63,7 +65,7 @@
 <section id="game" class="screen hidden">
   <div class="board-wrap">
     <svg id="board" viewBox="-5.3 -5.0 10.6 10.0" preserveAspectRatio="xMidYMid meet"></svg>
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" role="status" class="toast hidden"></div>
   </div>
   <aside class="panel">
     <div class="panel-head">
@@ -72,14 +74,14 @@
       <button id="menuBtn" class="ghost tiny" title="Leave game">Leave</button>
     </div>
     <div id="players"></div>
-    <div id="status" class="status"></div>
+    <div id="phase" class="eyebrow"></div><div role="status" id="status" class="status"></div>
     <div id="actions"></div>
     <div id="hand"></div>
-    <div id="buildBox"></div>
+    <div id="tradeBox"></div><div id="buildBox"></div>
     <div id="devBox"></div>
-    <div id="tradeBox"></div>
+    
     <div class="logbox">
-      <div id="log"></div>
+      <h4>Activity</h4><div id="log"></div>
       <form id="chatForm" class="chat-row hidden">
         <input id="chatInput" maxlength="200" placeholder="Say something…" autocomplete="off">
         <button>Send</button>
@@ -88,6 +90,7 @@
   </aside>
 </section>
 
+<dialog id="market" aria-label="Trade"></dialog>
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
