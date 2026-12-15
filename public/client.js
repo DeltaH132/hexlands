@@ -1,6 +1,8 @@
 /* Hexlands web client */
 (() => {
   'use strict';
+  const tv=location.pathname==='/tv', phone=['/play','/play/'].includes(location.pathname);
+  const prefix=tv?'hx-tv-':phone?'hx-phone-':'hx-';
   const boot=window.HexBoot;
   if (boot) boot.phase='initialization';
   const E = window.HexEngine;
@@ -66,7 +68,7 @@
   const extras=window.TableExtras || {
     local:[], remote:[], valid:()=>false, buttons:()=>'', metropolis:()=>'', react(){}, stats(){}
   };
-  guard('profiles',()=>{
+  if(!phone&&!tv) guard('profiles',()=>{
     extras.init?.(store,key=>{
       if(!V)return;
       if(mode==='online'){
@@ -755,11 +757,11 @@
   function show(id) {
     ['lobby', 'waiting', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
   }
-  $('createBtn').onclick = () => { connect({ t: 'create', ...settings(), name: myName() }); };
+  $('createBtn').onclick = () => { connect({ t: 'create', tv, ...settings(), name: myName() }); };
   $('joinBtn').onclick = () => {
     const code = $('codeInput').value.trim().toUpperCase();
     if (code.length !== 4) return lobbyMsg('Enter the 4-letter code.');
-    connect({ t: 'join', code, name: myName(), token: store.get('hx-token-' + code) });
+    connect({ t: 'join', code, name: myName(), token: store.get(prefix+'token-' + code) });
   };
   $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
   $('localBtn').onclick = () => {
@@ -783,7 +785,7 @@
   $('menuBtn').onclick = () => { if (confirm('Leave this game? (Online games can be rejoined with the code.)')) leave(); };
   if ($('kickedBack')) $('kickedBack').onclick = () => {
     $('kicked')?.classList.add('hidden');
-    connect({ t: 'join', code: roomCode, token: store.get('hx-token-' + roomCode), rejoinOnly: true });
+    connect({ t: 'join', code: roomCode, token: store.get(prefix+'token-' + roomCode), rejoinOnly: true });
   };
   if ($('kickedLeave')) $('kickedLeave').onclick = () => { $('kicked')?.classList.add('hidden'); leave(); };
   function lobbyMsg(m) { $('lobbyMsg').textContent = m; }
@@ -809,7 +811,8 @@
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
     extras.remote.length=0;
     mode = null; V = null; localState = null; build = null;
-    store.del('hx-active');
+    manualBoard=false;
+    store.del(prefix+'active');
     history.replaceState(null, '', location.pathname);
     $('pass').classList.add('hidden'); closeModal();
     show('lobby');
@@ -817,40 +820,50 @@
 
   // ---------- networking ----------
   const botHints={builder:'Cities',trader:'Ports',warlord:'Largest Army',explorer:'Long roads'};
-  function wsURL() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
+  function wsURL() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + (phone?'/play/ws':'/ws'); }
   function connect(first) {
+    if (tv && first.t==='join') first.host=true;
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); }
     lobbyMsg('Connecting…');
     ws = new WebSocket(wsURL());
     ws.onopen = () => { ws.send(JSON.stringify(first)); };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
+      if(tv && m.t==='tvPick' && V && V.seq===m.seq && V.actor===m.seat) {
+        tvTargets=m;
+        drawBoard();
+        return;
+      }
+      if(tv && (m.t==='portrait'||m.t==='emote')) return;
       if(m.t==='portrait'){
         extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
         if(V){renderPlayers();$('scores').innerHTML=$('players').innerHTML;window.TurnPic?.update($('turnPic'),V,extras.remote,true);}
       }else if(m.t==='emote'){
         if(V?.players[m.seat])extras.react(m.seat,m.key,V.players[m.seat].name);
       }else if (m.t === 'joined') {
-        ws.send(JSON.stringify({t:'portrait',data:extras.local[0]}));
+        if(!tv&&!phone) ws.send(JSON.stringify({t:'portrait',data:extras.local[0]}));
         mode = 'online'; roomCode = m.code; me = m.you;
         $('kicked')?.classList.add('hidden');
-        store.set('hx-token-' + m.code, m.token);
-        store.set('hx-active', m.code);
+        store.set(prefix+'token-' + m.code, m.token);
+        store.set(prefix+'active', m.code);
         history.replaceState(null, '', `?room=${m.code}`);
         lobbyMsg('');
       } else if (m.t === 'room') {
         roomPlayers = m.players; chat = m.chat || []; me = m.you;
+        if(tv) return screenRoom(m);
+        if(phone) document.body.classList.toggle('hostReplay',!m.guestRematch);
         if (!m.view) {
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
-          const host = me===0, full = m.players.length===m.capacity;
+          const host = !m.tv && me===0, full = m.players.length===m.capacity;
           const bots = m.players.some(p=>p.bot);
           $('botPicker').hidden=!host || full;
           $('startBots').hidden=!host || !full || !bots;
           $('waitHint').textContent=bots ? (host ? 'Start the game when all seats are filled.' : 'Waiting for the host to start.') :
             'Keep this tab open. The game starts when everyone joins.';
+          if(m.tv) $('waitHint').textContent='Waiting for the TV host to start.';
           const hints={...botHints};
           if(m.mode==='sea')hints.explorer='Island routes';
           if(m.mode==='cities'||(m.mode==='sea'&&E.maps[m.map]?.cities))hints.warlord='Knights';
@@ -899,7 +912,7 @@
     ws.onclose = () => {
       if (mode !== 'online' || !roomCode) { lobbyMsg('Could not reach the server.'); return; }
       toast('Connection lost — reconnecting…');
-      reconnectTimer = setTimeout(() => connect({ t: 'join', code: roomCode, token: store.get('hx-token-' + roomCode), rejoinOnly: true }), 1500);
+      reconnectTimer = setTimeout(() => connect({ t: 'join', code: roomCode, token: store.get(prefix+'token-' + roomCode), rejoinOnly: true }), 1500);
     };
   }
   function send(action) {
@@ -1056,7 +1069,8 @@
 
   function drawBoard(prev) {
     const svg = $('board');
-    const B = V.board, T = targets();
+    const B = V.board, T = tv ? (tvTargets||{v:[],e:[],h:[]}) : targets();
+    if(phone) guard('phone',()=>phoneTable(T));
     const botMove=!!(prev && V.seq>prev.seq && isBot(E.actor(prev)));
     svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):V.duel?'-4.4 -5 8.8 10':'-5.3 -5.0 10.6 10.0');
     const old = new Set([...svg.querySelectorAll('[data-piece]')].map(el=>el.dataset.piece));
@@ -1198,6 +1212,7 @@
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
+    if(tv||phone) return;
     svg.modelLayer ??= import('./board3d/view.js?v=kingdoms1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
@@ -1220,12 +1235,14 @@
   }
 
   $('board').addEventListener('click', (ev) => {
+    if(tv) return;
     const kind = $('board').dataset.kind;
     const el = ev.target.closest('[data-v],[data-e],[data-h]');
     const knight = ev.target.closest('[data-knight]');
     if (knight && !el && !kind && V?.ck) { openKnight(+knight.dataset.knight, knight); return; }
     if (!kind) return;
     if (!el) return;
+    if(phone && !confirm('Confirm this location?')) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if(kind==='moveShip'){
       if(origin==null){origin=+el.dataset.e;render();return;}
@@ -1823,7 +1840,7 @@
       countering?'Counter to '+esc(other.name):'';
     $('tradeBar').innerHTML=(status?`<div class="dealStatus">${status} <small id="offerClock"></small></div>`:'')+
       `<div class="tradeActions">${controls}<button data-key="closeMarket" aria-label="Close trade" data-a="closeMarket">✕</button></div>`+
-      (t?extras.buttons():'');
+      (t&&!phone?extras.buttons():'');
     $('tradeError').textContent=spectator?'':missing?'You need '+missing+' more.':excessive?'Recipient holds at most '+other.resCount+' cards.':'';
     const fmt=obj=>RES.filter(k=>obj[k]).map(k=>obj[k]+' '+k).join(', ')||'—';
     $('receipt').textContent=(spectator?V.players[t.from].name+' gives ':'Give ')+fmt(give)+' → Get '+fmt(get);
@@ -1936,7 +1953,7 @@
     window.ProgressPlays?.sync(V,{...gateUI,stamp,icon,cardText:text,resources:E.ALL,art:CF&&(n=>CF.find(n)&&CF.art(CF.find(n).id))},!$('pass').classList.contains('hidden'));
   }
   function render() {
-    if (!V || rolling) return;
+    if (tv || !V || rolling) return;
     try { renderTable(); }
     catch (e) {
       reportError('table',e);
@@ -2230,10 +2247,105 @@
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (build||selection) { selection=null; build = null; render(); } }
   });
 
+  // Both companion layouts use the existing SVG and the phone uses the normal
+  // player controls. The shared screen never enters the private hand renderer.
+  let tvTargets, manualBoard=false, lastPick='';
+  const emitTV = data => ws?.readyState===1 && ws.send(JSON.stringify(data));
+  let inviteCode, inviteMarkup;
+  function invite(code) {
+    if(code===inviteCode) return inviteMarkup;
+    const qr=window.qrcode(0,'M');
+    qr.addData(location.origin+'/play/?room='+code);
+    qr.make();
+    inviteCode=code;
+    return inviteMarkup='<div class="invite">'+qr.createSvgTag(4,16)+'<div>Scan to join<br><strong>'+code+'</strong><br>'+esc(location.host)+'/play</div></div>';
+  }
+  function screenRoom(m) {
+    const focused=document.activeElement;
+    const focusSelector=focused?.dataset.drop!=null?'[data-drop="'+focused.dataset.drop+'"]':null;
+    const oldId=focused?.id;
+    const prev=V;
+    V=m.view;
+    if(!V || V.seq!==prev?.seq) tvTargets=null;
+    show(V?'game':'waiting');
+    const panel=$('tvPanel');
+    const seats=m.players.map((p,i)=> {
+      const pl=V?.players[i];
+      return `<div class="tvSeat" style="border-color:${pl?.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>
+        <b>${esc(p.name)}</b> ${p.open?'Open':p.bot?'Bot':p.online?'':'Offline'}
+        ${pl?`<br>${pl.vp} VP · ${pl.resCount} resources · ${pl.devCount} cards`:''}</div>`;
+    }).join('');
+    const controls=`<label><input type="checkbox" id="allowReplay" ${m.guestRematch?'checked':''}> Phones may start a rematch</label>`;
+    if(!V){
+      $('roomCode').innerHTML=invite(m.code);
+      $('roster').innerHTML=seats+controls;
+      $('seatsFilled').textContent=m.players.length+' / '+m.capacity+' seated';
+      $('botPicker').hidden=m.players.length>=m.capacity;
+      $('startBots').hidden=m.players.length<2;
+      $('addBot').onclick=()=>emitTV({t:'addBot',difficulty:$('botDifficulty').value.toLowerCase()});
+      $('startBots').onclick=()=>emitTV({t:'startBots'});
+      $('waitHint').textContent='Start with two or more players.';
+    } else {
+      const turn=V.phase==='over'?V.players[V.winner].name+' wins!':V.players[V.actor].name+' · '+(V.pending?.type|| (V.trade?'Trade':V.phase==='setup'?'Place '+V.setup.need:'Turn '+V.turnNo));
+      panel.innerHTML=invite(m.code)+seats+controls+
+        (V.phase==='over'?'<button id="tvAgain">Rematch</button>':'')+
+        '<button id="tvExit">Leave</button><div class="tvLog">'+V.log.slice().reverse().map(line=>'<p>'+esc(line)+'</p>').join('')+'</div>';
+      $('tvAgain')?.addEventListener('click',()=>emitTV({t:'rematch'}));
+      $('tvExit').onclick=leave;
+      $('tvTurn').textContent=turn+(V.dice?'   ·   '+V.dice.join(' + ')+' = '+(V.dice[0]+V.dice[1])+(V.ck?.event?' · '+V.ck.event:''):'');
+      if(m.speech || prev?.seq!==V.seq) $('tvCaption').textContent=m.speech?m.players[m.speech.seat].name+' · '+m.speech.msg:V.log.at(-1)||'';
+      drawBoard();
+    }
+    if(focusSelector) document.querySelector(focusSelector)?.focus({preventScroll:true});
+    else if(oldId && !focused.isConnected) $(oldId)?.focus({preventScroll:true});
+    $('allowReplay').onchange=e=>emitTV({t:'tvConfig',guestRematch:e.target.checked});
+    document.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{
+      const seat=+b.dataset.drop;
+      if(confirm('Remove '+m.players[seat].name+'?')) emitTV({t:'kick',seat,bot:V&&confirm('Replace with a bot? Cancel leaves the seat open.')?'normal':null});
+    });
+  }
+  function phoneTable(T) {
+    const required=!!T.kind;
+    const msg=JSON.stringify({t:'tvPick',seq:V.seq,...T,route:undefined});
+    if(msg!==lastPick || V!==previousPhoneView){
+      if(required || lastPick) emitTV(JSON.parse(msg));
+      lastPick=required?msg:'';
+      previousPhoneView=V;
+    }
+    if(required) manualBoard=false;
+    if(!required && !manualBoard){
+      $('game').classList.remove('zoomMap');
+      $('magnify').textContent='2×';
+    }
+    $('game').classList.toggle('showMap',required||manualBoard);
+    $('mapToggle').hidden=required;
+    $('mapToggle').textContent=manualBoard?'Hand':'Board';
+    if (required || manualBoard) return;
+    const pl=myPl();
+    const rows=Object.values(buildRows()).flat().filter(row=>row.cost && Object.keys(row.cost).length);
+    $('pocket').innerHTML=`<h2>${myTurn()?'Your turn':esc(V.players[E.actor(V)].name)+'’s turn'} <span>${pl.totalVP} / ${V.vpTarget} VP</span></h2>
+      ${rows.map(({cost,label})=>'<div>'+label+'<span>'+Object.entries(cost).map(([k,n])=>icon(k).repeat(n)).join('')+'</span><b>'+(E.hasRes(pl.res,cost)?'✓':'')+'</b></div>').join('')}
+      <section>${V.log.slice(-3).reverse().map(line=>'<p>'+esc(line)+'</p>').join('')}</section>`;
+  }
+  let previousPhoneView;
+  if(tv || phone){
+    document.body.classList.add(tv?'tv':'phone');
+    document.querySelector('#lobby h2').textContent=tv?'Host on TV':'Join the TV game';
+    if(tv){
+      $('game').insertAdjacentHTML('beforeend','<aside id="tvPanel"></aside><div id="tvTurn"></div><div id="tvCaption"></div>');
+    } else {
+      $('game').insertAdjacentHTML('beforeend','<aside id="pocket"></aside>');
+      $('tools').insertAdjacentHTML('beforeend','<button id="mapToggle">Board</button><button id="magnify">2×</button>');
+      $('mapToggle').onclick=()=>{manualBoard=!manualBoard;phoneTable(targets());};
+      $('magnify').onclick=()=>{$('magnify').textContent=$('game').classList.toggle('zoomMap')?'1×':'2×';};
+      $('historyBtn').textContent='Chat & log';
+    }
+  }
+
   // Only let a restored room deliver views once every control and handler exists.
   if (boot) boot.phase='ready';
-  const active = store.get('hx-active');
-  if (active && store.get('hx-token-' + active) && (!params.get('room') || params.get('room').toUpperCase() === active)) {
-    connect({ t: 'join', code: active, token: store.get('hx-token-' + active), rejoinOnly: true });
+  const active = store.get(prefix+'active');
+  if (active && store.get(prefix+'token-' + active) && (!params.get('room') || params.get('room').toUpperCase() === active)) {
+    connect({ t: 'join', code: active, token: store.get(prefix+'token-' + active), rejoinOnly: true });
   }
 })();

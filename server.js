@@ -33,6 +33,16 @@ function sendFile(res, fp) {
 const server = http.createServer((req, res) => {
   let url;
   try { url = decodeURIComponent(req.url.split('?')[0]); } catch { url = '/'; }
+  // TV mode. /tv is the shared screen and /play/ is the phone door: the same client, with every
+  // phone asset under the one /play/ prefix so a proxy can open that path alone to guests.
+  if (url === '/play') {
+    const query = req.url.indexOf('?');
+    res.writeHead(302,{Location:'/play/'+(query<0?'':req.url.slice(query))});
+    return res.end();
+  }
+  if (url === '/qr.js') return sendFile(res, require.resolve('qrcode-generator'));
+  if (url.startsWith('/play/')) url = url.slice(5);
+  if (url === '/tv') url = '/';
   if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
   if (url === '/engine.js') return sendFile(res, path.join(__dirname, 'shared', 'engine.js'));
   if (url === '/board3d/three.js') return sendFile(res, path.join(__dirname, 'node_modules/three/build/three.module.min.js'));
@@ -56,6 +66,50 @@ function sendTo(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify
 
 const schedule = scheduler(rooms,broadcast);
 const {banter}=require('./shared/ai/banter');
+// ---------- TV rooms ----------
+// A TV room has a host screen that is not a seat: it gets the spectator view and the host
+// controls. Phones join by code and get a per-seat token. room.tv marks the room, room.host is
+// the screen's socket, room.hostToken lets the screen come back after a reload.
+const TV_IDLE = Number(process.env.HEXLANDS_TV_IDLE_MS) || 2 * 3600 * 1000;
+// What a connection through the phone door (/play/ws) may send. Everything else is refused.
+const GUEST_TYPES = new Set(['join', 'act', 'chat', 'ping', 'rematch', 'tvPick']);
+const PICK_KINDS = new Set(['setupSettlement','setupRoad','moveRobber','buildRoad','buildSettlement','buildCity','moveShip','cities']);
+const isHost = (room, ws) => room.tv ? room.host === ws : room.sockets[0] === ws;
+const seated = (room, ws) => ws.seat >= 0 && room.sockets[ws.seat] === ws;
+function roomOptions(m) {
+  const mode=['cities','sea'].includes(m.mode)?m.mode:'classic';
+  const duel=mode==='classic' && m.map==='duel';
+  return {
+    mode, friendlyRobber:typeof m.friendlyRobber==='boolean'?m.friendlyRobber:duel,
+    capacity:!duel && [3,4].includes(m.capacity)?m.capacity:2,
+    map:duel?'duel':Object.hasOwn(E.maps,m.map)?m.map:'horizon',
+    diceMode:m.diceMode==='stack'?'stack':'random',
+  };
+}
+function hostSeat(ws, room) {
+  if (room.host && room.host !== ws) {
+    sendTo(room.host, { t: 'kicked', msg: 'This TV room was opened on another screen.' });
+    room.host.room = null;
+  }
+  room.host = ws;
+  ws.room = room.code; ws.seat = -1;
+  room.players.forEach((pl,seat)=>{if(pl.photo)sendTo(ws,{t:'portrait',seat,data:pl.photo});});
+}
+function unseat(room, i, msg) {
+  const socket = room.sockets[i];
+  if (!socket) return;
+  sendTo(socket, { t: 'error', msg, fatal: true });
+  socket.room = null;
+  room.sockets[i] = null;
+}
+function closeRoom(room, msg) {
+  for (const socket of [...room.sockets, room.host]) if (socket) { sendTo(socket, { t: 'error', msg, fatal: true }); socket.room = null; }
+  if (room.timer) clearTimeout(room.timer);
+  if (room.expiry) clearTimeout(room.expiry.timer);
+  rooms.delete(room.code);
+  dirty = true;
+}
+
 function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
   const speech=message || banter(room,lastAction,actor,previous,accepted);
   if (speech) {
@@ -67,14 +121,17 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
   schedule(room,lastAction);
   room.touched = Date.now();
   dirty = true;
-  room.sockets.forEach((ws, i) => {
-    sendTo(ws, {
-      t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, code: room.code, you: i,
-      players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j], bot: p.bot })),
-      view: room.state ? E.view(room.state, i) : null,
-      chat: room.chat.slice(-40), speech, offerMs:room.expiry ? Math.max(0,room.expiry.until-Date.now()) : undefined,
-    });
+  const players = room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j], bot: p.bot, ...(p.open && { open: true }) }));
+  const roomFor = (i) => ({
+    t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, code: room.code, you: i,
+    ...(room.tv && { tv: true, guestRematch: !!room.guestRematch }),
+    players,
+    // The host screen is no player: it gets the view that holds nobody's cards.
+    view: room.state ? (i < 0 ? E.spectate(room.state) : E.view(room.state, i)) : null,
+    chat: room.chat.slice(-40), speech, offerMs:room.expiry ? Math.max(0,room.expiry.until-Date.now()) : undefined,
   });
+  room.sockets.forEach((ws, i) => sendTo(ws, roomFor(i)));
+  if (room.host) sendTo(room.host, { ...roomFor(-1), host: true });
 }
 
 function seat(ws, room, i) {
@@ -88,7 +145,7 @@ function seat(ws, room, i) {
 }
 
 function startGame(room) {
-  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, first: room.games % room.capacity });
+  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, first: room.games % room.players.length });
   room.memory = {};
   room.talk=room.ping=null;
   room.games++;
@@ -97,39 +154,60 @@ function startGame(room) {
 const reactions={hurry:'⏳ Hurry up!',happy:'😄',cry:'😭',laugh:'😂',skull:'💀',eyes:'👀',fire:'🔥',deal:'🤝',rage:'😤',clown:'🤡',heart:'❤️',gg:'🏆'};
 function handle(ws, m) {
   const room = ws.room ? rooms.get(ws.room) : null;
+  // The phone door only joins and plays. A proxy in front enforces the same list; this keeps it
+  // true when the game runs on its own.
+  if (ws.guest && !GUEST_TYPES.has(m.t))
+    return sendTo(ws, { t: 'error', msg: 'Phones can only join a TV game with its code.', fatal: m.t === 'create' });
+  if (room && ['create','join'].includes(m.t)) return sendTo(ws,{t:'error',msg:'Already connected.'});
   switch (m.t) {
     case 'create': {
       const code = newCode();
       const token = crypto.randomBytes(12).toString('hex');
-      const mode=['cities','sea'].includes(m.mode)?m.mode:'classic';
-      const duel=mode==='classic' && m.map==='duel';
-      const friendlyRobber=typeof m.friendlyRobber==='boolean'?m.friendlyRobber:duel;
+      const tv = m.tv === true;
       const r = {
-        code, mode, friendlyRobber,
-        capacity:!duel && [3,4].includes(m.capacity)?m.capacity:2,
-        map:duel?'duel':Object.hasOwn(E.maps,m.map)?m.map:'horizon',
-        diceMode:m.diceMode==='stack'?'stack':'random',
-        players:[{name:clean(m.name)||'Player 1',token}],
-        sockets:[],state:null,chat:[],games:0,touched:Date.now()
+        code, ...roomOptions(m),
+        players:tv?[]:[{name:clean(m.name)||'Player 1',token}],
+        sockets:[],state:null,chat:[],games:0,touched:Date.now(),
+        ...(tv && { tv: true, hostToken: token, host: null, guestRematch: false }),
       };
       rooms.set(code, r);
-      seat(ws, r, 0);
-      sendTo(ws, { t: 'joined', code, token, you: 0 });
+      if (tv) hostSeat(ws, r); else seat(ws, r, 0);
+      sendTo(ws, { t: 'joined', code, token, you: tv ? -1 : 0, ...(tv && { tv: true }) });
       return broadcast(r);
     }
     case 'join': {
       const code = clean(m.code, 8).toUpperCase();
       const r = rooms.get(code);
-      if (!r) return sendTo(ws, { t: 'error', msg: `No game with code ${code}. It may have expired.`, fatal: true });
+      // m.tv: join only if this is a TV room. The phone door always asks for that.
+      const tvOnly = ws.guest || m.tv === true;
+      if (!r || (tvOnly && !r.tv) || (m.host && !r.tv)) return sendTo(ws, { t: 'error', msg: `No ${tvOnly ? 'TV ' : ''}game with code ${code}. It may have expired.`, fatal: true });
+      const tag = r.tv ? { tv: true } : {};
+      if (r.tv && m.host === true && !tvOnly && typeof m.token === 'string' && m.token === r.hostToken) {
+        hostSeat(ws, r);
+        sendTo(ws, { t: 'joined', code, token: m.token, you: -1, ...tag });
+        return broadcast(r);
+      }
       const existing = r.players.findIndex((p) => m.token && p.token === m.token);
       if (existing >= 0) {
         seat(ws, r, existing);
-        sendTo(ws, { t: 'joined', code, token: m.token, you: existing });
+        sendTo(ws, { t: 'joined', code, token: m.token, you: existing, ...tag });
         return broadcast(r);
       }
-      if (m.rejoinOnly) return sendTo(ws, { t: 'error', msg: 'Could not rejoin that game.', fatal: true });
-      if (r.players.length >= r.capacity) return sendTo(ws, { t: 'error', msg: 'That table is full.', fatal: true });
+      if (m.host || m.rejoinOnly) return sendTo(ws, { t: 'error', msg: 'Could not rejoin that game.', fatal: true });
       const token = crypto.randomBytes(12).toString('hex');
+      if (r.tv && r.state) {
+        // A TV game in progress: only a seat the host opened can be taken.
+        const open = r.players.findIndex((p) => p.open);
+        if (open < 0) return sendTo(ws, { t: 'error', msg: 'That game has already started.', fatal: true });
+        const name = clean(m.name) || 'Player '+(open+1);
+        r.players[open] = { name, token };
+        r.state.players[open].name = name;
+        seat(ws, r, open);
+        for (const socket of [...r.sockets, r.host]) sendTo(socket, { t: 'portrait', seat: open, data: '' });
+        sendTo(ws, { t: 'joined', code, token, you: open, ...tag });
+        return broadcast(r);
+      }
+      if (r.players.length >= r.capacity) return sendTo(ws, { t: 'error', msg: 'That table is full.', fatal: true });
       const index=r.players.length;
       const name = clean(m.name) || 'Player '+(index+1);
       for (const p of r.players) {
@@ -137,14 +215,63 @@ function handle(ws, m) {
       }
       r.players.push({ name, token });
       seat(ws, r, index);
-      sendTo(ws, { t: 'joined', code, token, you: index });
-      if(r.players.length===r.capacity && !r.players.some(p=>p.bot)) startGame(r);
+      sendTo(ws, { t: 'joined', code, token, you: index, ...tag });
+      // A TV room waits for its host to press start.
+      if(!r.tv && r.players.length===r.capacity && !r.players.some(p=>p.bot)) startGame(r);
       return broadcast(r);
+    }
+    // TV host: change the options before the game starts, or whether phones may start a rematch.
+    case 'tvConfig': {
+      if (!room?.tv || !isHost(room, ws)) return;
+      if (typeof m.guestRematch === 'boolean') room.guestRematch = m.guestRematch;
+      if (!room.state && m.options && typeof m.options === 'object') {
+        const options = roomOptions(m.options);
+        if (options.capacity < room.players.length)
+          return sendTo(ws, { t: 'error', msg: `That setup seats ${options.capacity}. Remove a player first.` });
+        Object.assign(room, options);
+      }
+      return broadcast(room);
+    }
+    // TV host: take a seat away. Before the game the seat is removed. During a game a bot takes
+    // over (m.bot is its difficulty), or the seat opens for the next phone that joins by code.
+    case 'kick': {
+      if (!room?.tv || !isHost(room, ws) || !Number.isInteger(m.seat) || !room.players[m.seat]) return;
+      const old = room.players[m.seat];
+      unseat(room, m.seat, 'The host removed you from this game.');
+      if (!room.state) {
+        room.players.splice(m.seat,1);
+        room.sockets.splice(m.seat,1);
+        room.sockets.forEach((socket,i)=>{ if (socket) socket.seat=i; });
+        for (const socket of [...room.sockets, room.host]) {
+          for (let i=m.seat;i<=room.players.length;i++)
+            sendTo(socket,{t:'portrait',seat:i,data:room.players[i]?.photo || ''});
+        }
+      } else {
+        if (typeof m.bot === 'string' && Object.hasOwn(difficulty,m.bot)) {
+          const all = Object.keys(personalities);
+          room.players[m.seat] = { name: old.name, bot: { personality: all[crypto.randomInt(all.length)], difficulty: m.bot } };
+        } else room.players[m.seat] = { name: old.name, token: crypto.randomBytes(12).toString('hex'), open: true };
+        for (const socket of [...room.sockets, room.host]) sendTo(socket, { t: 'portrait', seat: m.seat, data: '' });
+      }
+      return broadcast(room);
+    }
+    // A phone tells the TV which spots it is choosing between, so the big board can light them.
+    case 'tvPick': {
+      if (!room?.tv || !room.state || !seated(room, ws) || !room.host || E.actor(room.state)!==ws.seat || m.seq!==room.state.seq) return;
+      const now = Date.now();
+      if (now - (ws.pickFrom || 0) > 1000) { ws.pickFrom = now; ws.picks = 0; }
+      if (++ws.picks > 20) return;
+      const B = room.state.board, out = { t: 'tvPick', seat: ws.seat, seq: room.state.seq, kind: PICK_KINDS.has(m.kind) ? m.kind : '' };
+      for (const [key, limit] of [['v', B.vertices.length], ['e', B.edges.length], ['h', B.hexes.length]]) {
+        const list = Array.isArray(m[key]) ? m[key].slice(0, 200) : [];
+        out[key] = [...new Set(list.filter((n) => Number.isInteger(n) && n >= 0 && n < limit))];
+      }
+      return sendTo(room.host, out);
     }
     case 'addBot':
     case 'removeBot':
     case 'startBots': {
-      if (!room || room.state || room.sockets[0] !== ws) return;
+      if (!room || room.state || !isHost(room, ws)) return;
       if (m.t === 'addBot') {
         if (room.players.length >= room.capacity || typeof m.difficulty !== 'string' ||
             !Object.hasOwn(difficulty,m.difficulty)) return;
@@ -159,12 +286,13 @@ function handle(ws, m) {
         room.players.splice(m.seat,1);
         room.sockets.splice(m.seat,1);
         room.sockets.forEach((socket,i)=>{ if (socket) socket.seat=i; });
-        for (const socket of room.sockets) {
+        for (const socket of [...room.sockets, room.host]) {
           for (let i=m.seat;i<=room.players.length;i++)
             sendTo(socket,{t:'portrait',seat:i,data:room.players[i]?.photo || ''});
         }
       } else {
-        if (room.players.length !== room.capacity || !room.players.some(p=>p.bot)) return;
+        // A TV host starts whenever at least two seats are taken, by people or bots.
+        if (room.tv ? room.players.length < 2 : room.players.length !== room.capacity || !room.players.some(p=>p.bot)) return;
         startGame(room);
       }
       return broadcast(room);
@@ -175,18 +303,19 @@ function handle(ws, m) {
       if(typeof data!=='string'||data.length>12000||(data&&!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(data)))return;
       room.players[ws.seat].photo=data;
       dirty=true;
-      for(const socket of room.sockets)sendTo(socket,{t:'portrait',seat:ws.seat,data});
+      for(const socket of [...room.sockets, room.host])sendTo(socket,{t:'portrait',seat:ws.seat,data});
       return;
     }
     case 'emote': {
       if(!room?.state||room.sockets[ws.seat]!==ws||!Object.hasOwn(reactions,m.key)||typeof m.key!=='string')return;
       if(Date.now()-(ws.lastEmote||0)<1200)return;
       ws.lastEmote=Date.now();
-      for(const socket of room.sockets)sendTo(socket,{t:'emote',seat:ws.seat,key:m.key});
+      for(const socket of [...room.sockets, room.host])sendTo(socket,{t:'emote',seat:ws.seat,key:m.key});
       return;
     }
     case 'act': {
       if (!room || !room.state) return sendTo(ws, { t: 'error', msg: 'Game has not started yet.' });
+      if (!seated(room, ws)) return;
       const previous=room.state.trade;
       const res = E.act(room.state, ws.seat, m.action || {});
       if (!res.ok) return sendTo(ws, { t: 'error', msg: res.error });
@@ -194,12 +323,15 @@ function handle(ws, m) {
     }
     case 'rematch': {
       if (!room || !room.state || room.state.phase !== 'over') return;
+      const host = room.tv && isHost(room, ws);
+      if (!host && !seated(room, ws)) return;
+      if (room.tv && !host && !room.guestRematch) return sendTo(ws, { t: 'error', msg: 'Only the host can start a rematch.' });
       startGame(room);
-      room.chat=[]; room.chat.push({ seq:0, from: '', msg: `${room.players[ws.seat].name} started a rematch.` });
+      room.chat=[]; room.chat.push({ seq:0, from: '', msg: `${host ? 'The host' : room.players[ws.seat].name} started a rematch.` });
       return broadcast(room);
     }
     case 'chat': {
-      if (!room) return;
+      if (!room || !seated(room, ws)) return;
       const msg = clean(m.msg, 200);
       if (!msg) return;
       if (/\bbots?\b/i.test(msg)) room.ping=Date.now();
@@ -210,7 +342,12 @@ function handle(ws, m) {
 }
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
-wss.on('connection', (ws) => {
+// The phone door's websocket is the same endpoint, marked as a guest connection.
+server.prependListener('upgrade', (req) => {
+  if (req.url.split('?')[0] === '/play/ws') { req.url = '/ws'; req.guestDoor = true; }
+});
+wss.on('connection', (ws, req) => {
+  ws.guest = !!req.guestDoor;
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', (raw) => {
@@ -222,6 +359,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     const r = ws.room && rooms.get(ws.room);
     if (r && r.sockets[ws.seat] === ws) { r.sockets[ws.seat] = null; broadcast(r); }
+    else if (r && r.host === ws) r.host = null;
   });
 });
 
@@ -233,11 +371,15 @@ setInterval(() => {
   });
 }, 25000);
 
-// forget rooms idle for 12 hours
+// forget rooms idle for 12 hours; a TV room closes once nothing has happened in it for TV_IDLE,
+// even with its screen and phones still connected
 setInterval(() => {
   const cutoff = Date.now() - 12 * 3600 * 1000;
-  for (const [code, r] of rooms) if (r.touched < cutoff && r.sockets.every((s) => !s)) rooms.delete(code);
-}, 10 * 60 * 1000);
+  for (const [code, r] of rooms) {
+    if (r.tv && r.touched < Date.now() - TV_IDLE) closeRoom(r, 'This TV game closed after sitting idle.');
+    else if (r.touched < cutoff && r.sockets.every((s) => !s) && !r.host) rooms.delete(code);
+  }
+}, Math.min(60 * 1000, TV_IDLE / 2)).unref();
 
 // ---------- persistence ----------
 // Rooms are written to disk (without sockets) every 15 s while anything changed and on
@@ -249,7 +391,8 @@ let dirty = false;
 
 function roomRecord(r) {
   const { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched } = r;
-  return { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched, memory:r.memory };
+  return { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched, memory:r.memory,
+    ...(r.tv && { tv: true, hostToken: r.hostToken, guestRematch: !!r.guestRematch }) };
 }
 function saveRooms() {
   const data = JSON.stringify({ version: 1, saved: Date.now(), rooms: [...rooms.values()].map(roomRecord) });
@@ -261,7 +404,8 @@ function saveRooms() {
 }
 // A room saved by any earlier version: fill in what newer code expects.
 function restoreRoom(r) {
-  if (!r || typeof r.code !== 'string' || !Array.isArray(r.players) || !r.players.length) return null;
+  const tv = r?.tv === true && typeof r.hostToken === 'string' && !!r.hostToken;
+  if (!r || typeof r.code !== 'string' || !Array.isArray(r.players) || (!r.players.length && !tv)) return null;
   if (!r.players.every((p) => p && (p.bot ? ['classic','sea','cities'].includes(r.mode) && validBot(p.bot) && !p.token : typeof p.token === 'string'))) return null;
   const duel=r.mode==='classic' && r.map==='duel';
   const capacity = duel ? 2 : [2, 3, 4].includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
@@ -278,6 +422,7 @@ function restoreRoom(r) {
     chat: Array.isArray(r.chat) ? r.chat : [],
     games: Number.isInteger(r.games) ? r.games : (r.state ? 1 : 0),
     touched: Number(r.touched) || Date.now(),
+    ...(tv && { tv: true, hostToken: r.hostToken, host: null, guestRematch: r.guestRematch === true }),
   };
 }
 function loadRooms() {
@@ -290,7 +435,7 @@ function loadRooms() {
   for (const saved of Array.isArray(data?.rooms) ? data.rooms : []) {
     try {
       const r = restoreRoom(saved);
-      if (r && r.touched >= cutoff && !rooms.has(r.code)) rooms.set(r.code, r);
+      if (r && r.touched >= (r.tv ? Date.now() - TV_IDLE : cutoff) && !rooms.has(r.code)) rooms.set(r.code, r);
     } catch (e) { console.error(`skipped saved room ${saved?.code}: ${e.message}`); }
   }
   console.log(`restored ${rooms.size} room(s) from ${ROOMS_FILE}`);

@@ -29,10 +29,10 @@ function delayFor(room, lastAction) {
 // keep the deadline; an offer withdrawal cancels an obsolete response.
 function scheduler(rooms, broadcast, clock=globalThis) {
   return function schedule(room, lastAction) {
-    // Only bot-originated offers to humans expire. Rejoins and messages
+    // TV offers and bot-originated offers to humans expire. Rejoins and messages
     // must not renew the deadline or cancel a replacement counteroffer.
     const t=room.state?.trade;
-    const timed=t && room.players[t.from]?.bot && t.pending.some(i=>!room.players[i].bot);
+    const timed=t && (room.tv || room.players[t.from]?.bot) && t.pending.some(i=>!room.players[i].bot);
     if (room.expiry && (!timed || room.expiry.trade!==t)) {
       clock.clearTimeout(room.expiry.timer);
       room.expiry=null;

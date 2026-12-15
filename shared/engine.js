@@ -1055,12 +1055,32 @@
     return v;
   }
 
+  // Explicit public projection. New engine fields (including future decks,
+  // prompts and endgame reports) stay private until deliberately included.
+  function spectate(s) {
+    const {board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,ck,sea}=s;
+    const players=s.players.map((pl,i)=>({
+      name:pl.name, color:pl.color, landings:pl.landings, vp:publicVP(s,i),
+      resCount:sumRes(pl.res), devCount:pl.dev.length+pl.newDev.length
+    }));
+    return JSON.parse(JSON.stringify({
+      spectator:true, me:-1, actor:actor(s), players,
+      board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,
+      setup:{need:s.setup.need},
+      pending:s.pending && {type:s.pending.type},
+      trade:s.trade && {from:s.trade.from},
+      ck:ck && {units:ck.units,merchant:ck.merchant,raids:ck.raids,event:ck.event},
+      sea:sea && {map:sea.map,pirate:sea.pirate,ships:sea.ships},
+      log:s.log.filter(e=>!e.only).slice(-100).map(e=>e.msg)
+    }));
+  }
+
   const cities = (typeof module==='object' && module.exports ? require('../public/cities.js') : window.createCities)({
     RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP, pirateStart
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
-    createGame, act, view, actor, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
+    createGame, act, view, spectate, actor, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

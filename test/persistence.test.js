@@ -12,10 +12,10 @@ const {names} = require('../shared/ai/names');
 const SERVER = path.join(__dirname, '..', 'server.js');
 let nextPort = 31700 + Math.floor(Math.random() * 500);
 
-function startServer(file) {
+function startServer(file, env = {}) {
   const port = nextPort++;
   const proc = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, PORT: String(port), HEXLANDS_ROOMS_FILE: file },
+    env: { ...process.env, ...env, PORT: String(port), HEXLANDS_ROOMS_FILE: file },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
@@ -31,8 +31,8 @@ function startServer(file) {
 }
 
 // A websocket client that remembers every message and can wait for one.
-function client(port) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+function client(port, path = '/ws') {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
   const msgs = [];
   const waiters = [];
   ws.on('message', (raw) => {
@@ -281,4 +281,106 @@ test('server assigns distinct personalities even when legacy clients request the
   assert.deepEqual(bots.map(b=>b.difficulty),['easy','normal','hard']);
   assert.equal(new Set(bots.map(b=>b.personality)).size,3);
   host.close();
+});
+
+test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject phones',async t=>{
+  const a=startServer(tmpFile());
+  await a.ready;
+  const host=client(a.port), ordinary=client(a.port);
+  const [one,two,restore,extra]=Array.from({length:4},()=>client(a.port,'/play/ws'));
+  const clients=[host,ordinary,one,two,restore,extra];
+  t.after(async()=>{clients.forEach(c=>c.close());await a.stop();});
+  await Promise.all(clients.map(c=>c.open));
+  ordinary.send({t:'create'});
+  const normal=await ordinary.wait(m=>m.t==='joined');
+  extra.send({t:'join',code:normal.code,tv:false});
+  await extra.wait(m=>m.t==='error' && /No TV/.test(m.msg));
+  extra.send({t:'create',tv:true});
+  await extra.wait(m=>m.t==='error' && /only join/.test(m.msg));
+  host.send({t:'create',tv:true,mode:'cities'});
+  const {code,token:hostToken,you}=await host.wait(m=>m.t==='joined'&&m.tv);
+  assert.equal(you,-1);
+  one.send({t:'join',code,name:'First'});
+  const {token}=await one.wait(m=>m.t==='joined'&&m.you===0);
+  two.send({t:'join',code,name:'Second'});
+  const waiting=await host.wait(m=>m.t==='room'&&m.players.length===2);
+  assert.equal(waiting.view,null);
+  extra.send({t:'join',code,host:true,token:hostToken});
+  await extra.wait(m=>m.t==='error'&&/rejoin/.test(m.msg));
+  extra.send({t:'join',code});
+  await extra.wait(m=>m.t==='error'&&/full/.test(m.msg));
+  host.send({t:'startBots'});
+  const room=await host.wait(m=>m.view?.spectator);
+  assert.equal(JSON.stringify(room).includes(token),false);
+  restore.send({t:'join',code,token,rejoinOnly:true});
+  await one.wait(m=>m.t==='kicked');
+  const seat=await restore.wait(m=>m.view);
+  assert.equal(seat.you,0);
+  assert.ok(seat.view.players[0].res);
+  assert.equal(seat.view.players[1].res,null);
+  const v=E.legalSettlements(seat.view,0,true)[0];
+  two.send({t:'act',seat:0,action:{type:'setupSettlement',v}});
+  await two.wait(m=>m.t==='error');
+  restore.send({t:'act',action:{type:'setupSettlement',v}});
+  await host.wait(m=>m.view?.seq===1);
+  host.send({t:'kick',seat:0});
+  await restore.wait(m=>m.fatal);
+  extra.send({t:'join',code,token,rejoinOnly:true});
+  await extra.wait(m=>m.t==='error'&&/rejoin/.test(m.msg));
+});
+
+test('TV room closes while connected when idle',async t=>{
+  const a=startServer(tmpFile(),{HEXLANDS_TV_IDLE_MS:'150'});
+  await a.ready;
+  const host=client(a.port);
+  t.after(async()=>{host.close();await a.stop();});
+  await host.open;
+  host.send({t:'create',tv:true});
+  await host.wait(m=>m.fatal&&/idle/.test(m.msg));
+});
+
+test('spectator projection omits private data in every map and after victory',()=>{
+  for(const opts of Object.values(E.lobbyMaps)){
+    const s=E.createGame(['North','South'],{...opts,diceMode:'stack'});
+    s.players[0].dev.push('PRIVATE');
+    s.players[1].newDev.push('PRIVATE');
+    s.players[0].res.sheep=3;
+    s.log.push({msg:'PRIVATE',only:[0]});
+    s.chronicle=['PRIVATE'];
+    s.pending={type:'test',task:'PRIVATE'};
+    s.trade={from:1,pending:[0],give:'PRIVATE'};
+    for(const phase of ['setup','main','over']){
+      s.phase=phase;
+      const v=E.spectate(s);
+      assert.equal(v.players[0].resCount,3);
+      assert.equal(v.players[1].devCount,1);
+      assert.doesNotMatch(JSON.stringify(v),/PRIVATE|"(stack|decks|devDeck|choices|chronicle|totalVP)":/);
+      for(const player of v.players) for(const key of ["res","dev","newDev"]) assert.ok(!(key in player));
+    }
+  }
+});
+
+test('TV host and phone keep separate capabilities across a restart',async t=>{
+  const file=tmpFile();
+  const server=startServer(file);
+  await server.ready;
+  const host=client(server.port), phone=client(server.port,'/play/ws');
+  await Promise.all([host.open,phone.open]);
+  host.send({t:'create',tv:true});
+  const tv=await host.wait(m=>m.t==='joined');
+  phone.send({t:'join',code:tv.code});
+  const guest=await phone.wait(m=>m.t==='joined');
+  host.send({t:'tvConfig',guestRematch:true});
+  await phone.wait(m=>m.guestRematch);
+  host.close(); phone.close();
+  await server.stop();
+  const saved=startServer(file);
+  await saved.ready;
+  const display=client(saved.port), restored=client(saved.port,'/play/ws');
+  t.after(async()=>{display.close();restored.close();await saved.stop();});
+  await Promise.all([display.open,restored.open]);
+  display.send({t:'join',host:true,code:tv.code,token:tv.token,rejoinOnly:true});
+  await display.wait(m=>m.tv && m.host && m.you===-1 && m.guestRematch);
+  restored.send({t:'join',code:tv.code,token:guest.token,rejoinOnly:true});
+  await restored.wait(m=>m.tv && m.you===0 && m.guestRematch);
 });
