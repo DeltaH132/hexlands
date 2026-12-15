@@ -328,3 +328,8 @@
   .buildWard button{padding:5px;min-height:34px}
   .buildWard small{display:inline;margin-left:6px}
 }
+
+/* At phone scale retain the broad mortar course and omit fine joints. */
+@media (max-width: 540px), (max-height: 560px) {
+  #board .wallJoints { display:none }
+}

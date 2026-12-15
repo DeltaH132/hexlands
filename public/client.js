@@ -589,6 +589,55 @@
     return `<div class="roster"><b>${mine?'Your knights':esc(pl.name)}</b><span>${pl.army.length-pl.idle} active · ${pl.idle} inactive</span>
       <ul>${pl.army.map(k=>`<li class="${k.active?'on':'off'}">${knightIcon(k,pl.color)}<small>${k.active?'Active':'Inactive'}</small></li>`).join('')}</ul></div>`;
   }
+  // Mirror the two faces around the gate. Keep the old .54-wide base and
+  // leave the top of the city visible even on the smallest board.
+  function cityWall(v,x,y,color) {
+    const side=sign=>`<g transform="scale(${sign} 1)"><g class="wallSection">
+      <path fill="${sign===1?'#db633e':'#943c2f'}" d="M-27 6l8 2v4l5 1V9l8 1v4l6 1v9l-17-1-10-4Z"/>
+      <path fill="#602c22" opacity=".45" stroke="none" d="M-27 9l9 2v12l-9-4Z"/>
+      <path stroke="#ffbc83" stroke-width="1.4" d="M-26 14l9 4 12 1"/>
+      <path class="wallJoints" stroke="#ffbc83" stroke-width="1.2" d="M-22 11v5m5 2v4m6-8v4"/>
+      <path fill="${color}" stroke-width="1.5" d="M-27 5l8 2v5l-8-2ZM-14 8l8 1v5l-8-1Z"/>
+      <path stroke="#ffe1a8" stroke-width="1.5" d="M-26 6l6 1.5M-13 9l6 1"/>
+    </g></g>`;
+    return `<g data-wall="${v}" transform="translate(${x} ${y}) scale(.01)" pointer-events="none"
+        stroke="#351e17" stroke-width="2.5" stroke-linejoin="round" fill="none">
+      ${side(1)}${side(-1)}
+      <g class="wallSection">
+        <path fill="#bf5031" d="M-7 23V8H7v15Z"/>
+        <path fill="${color}" d="M-8 6H8v6H-8Z" stroke-width="1.8"/>
+        <path fill="#271c21" stroke="#ffbc83" stroke-width="1.5" d="M-4 23v-5a4 4 0 0 1 8 0v5"/>
+      </g>
+    </g>`;
+  }
+
+  function wallNodes(svg) {
+    return new Map([...svg.querySelectorAll('[data-wall]')].map(el=>[el.dataset.wall,el]));
+  }
+
+  // Compare rendered boards so a raid still crumbles after the dice overlay
+  // finishes, even when the engine has already advanced to the next view.
+  function animateWalls(svg,oldWalls) {
+    const current=wallNodes(svg);
+    function move(wall,build) {
+      if(!build) {
+        wall.removeAttribute('data-wall');
+        wall.setAttribute('data-crumble','');
+        svg.append(wall);
+      }
+      wall.querySelectorAll('.wallSection').forEach((part,i)=>{
+        const frames=build
+          ? [{transform:'translateY(-12px)',opacity:0},{transform:'translateY(1px)',opacity:1,offset:.8},{}]
+          : [{},{transform:'translateY(-3px)',offset:.25},
+             {transform:i===2?'translateY(12px)':'translate(-6px, 11px) rotate(-16deg)',opacity:0}];
+        const animation=part.animate(frames,{duration:320,delay:i*65,fill:'backwards',easing:build?'ease-out':'ease-in'});
+        if(!build) animation.onfinish=()=>i===2?wall.remove():part.remove();
+      });
+    }
+    for(const [v,wall] of current) if(!oldWalls.has(v)) move(wall,true);
+    for(const [v,wall] of oldWalls) if(!current.has(v)) move(wall,false);
+  }
+
   function pieces() {
     const c=V.ck;
     let out='';
@@ -599,9 +648,9 @@
     }
     for(const [v,b] of Object.entries(V.buildings)){
       const {x,y}=V.board.vertices[v];
-      if(b.wall) out+=`<path data-piece="wall${v}" d="M${x-.27} ${y+.09}v.14h.54v-.14" fill="#b0cad3" stroke="#183f4a" stroke-width=".045"/>`;
       // A track-coloured halo under the castle makes the metropolis and its track readable at a glance.
       if(b.metro)out+=`<circle class="metroHalo ${b.metro}" cx="${x}" cy="${y-.12}" r=".46"/>`+extras.metropolis(x,y,V.players[b.owner].color,b.metro,v);
+      if(b.wall) out+=cityWall(v,x,y,V.players[b.owner].color);
 
     }
     if(c.merchant){
@@ -836,7 +885,7 @@
   function boat(color,size,id){
     return `<g data-piece="${id}" transform="scale(${size})" stroke="#fff5cf" stroke-width=".07" fill="${color}" stroke-linejoin="round"><path d="M-.72 .24H.72L.45 .62H-.45Z M-.08 -.86V.08H-.61Z M.08 -.57L.59 .08H.08Z"/></g>`;
   }
-  function drawBoard() {
+  function drawBoard(prev) {
     const svg = $('board');
     const B = V.board, T = targets();
     svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):'-5.3 -5.0 10.6 10.0');
@@ -932,7 +981,10 @@
       h += `<circle class="v-target ${selection?'ordered':''}${selection?.metro?' metroPick '+selection.metro:''}" data-v="${v}" cx="${vx.x}" cy="${vx.y}" r="${T.kind === 'buildCity' || selection ? .27 : .14}" ${T.kind === 'buildCity' ? 'fill-opacity=".35"' : ''}/>`;
     });
     if (svg.lastMarkup !== h) {
+      const oldWalls=V.ck && prev?.ck && V.seq>=prev.seq && !matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? wallNodes(svg) : null;
       svg.innerHTML = h;
+      if(oldWalls) animateWalls(svg,oldWalls);
       svg.lastMarkup = h;
       svg.querySelectorAll('[data-piece]').forEach(el=>{
         if (!old.has(el.dataset.piece)) el.classList.add('land');
@@ -1602,7 +1654,7 @@
     previousView=V;
     if (build && (!canBuildNow() || V.trade)) build = null;
     $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
-    guard('board',drawBoard);
+    guard('board',()=>drawBoard(prev));
     if(swapped) {
       // After the shared progress-card reveal, so the card is explained before the tokens move.
       const snapshot=V, [h]=swapped.hexes;
