@@ -69,7 +69,7 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
   dirty = true;
   room.sockets.forEach((ws, i) => {
     sendTo(ws, {
-      t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,diceMode:room.diceMode, code: room.code, you: i,
+      t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, code: room.code, you: i,
       players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j], bot: p.bot })),
       view: room.state ? E.view(room.state, i) : null,
       chat: room.chat.slice(-40), speech, offerMs:room.expiry ? Math.max(0,room.expiry.until-Date.now()) : undefined,
@@ -88,7 +88,7 @@ function seat(ws, room, i) {
 }
 
 function startGame(room) {
-  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,diceMode:room.diceMode, first: room.games % room.capacity });
+  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, first: room.games % room.capacity });
   room.memory = {};
   room.talk=room.ping=null;
   room.games++;
@@ -101,7 +101,17 @@ function handle(ws, m) {
     case 'create': {
       const code = newCode();
       const token = crypto.randomBytes(12).toString('hex');
-      const r = { code, capacity:[3,4].includes(m.capacity)?m.capacity:2, mode:['cities','sea'].includes(m.mode)?m.mode:'classic',map:Object.hasOwn(E.maps,m.map)?m.map:'horizon',diceMode:m.diceMode==='stack'?'stack':'random', players: [{ name: clean(m.name) || 'Player 1', token }], sockets: [], state: null, chat: [], games: 0, touched: Date.now() };
+      const mode=['cities','sea'].includes(m.mode)?m.mode:'classic';
+      const duel=mode==='classic' && m.map==='duel';
+      const friendlyRobber=typeof m.friendlyRobber==='boolean'?m.friendlyRobber:duel;
+      const r = {
+        code, mode, friendlyRobber,
+        capacity:!duel && [3,4].includes(m.capacity)?m.capacity:2,
+        map:duel?'duel':Object.hasOwn(E.maps,m.map)?m.map:'horizon',
+        diceMode:m.diceMode==='stack'?'stack':'random',
+        players:[{name:clean(m.name)||'Player 1',token}],
+        sockets:[],state:null,chat:[],games:0,touched:Date.now()
+      };
       rooms.set(code, r);
       seat(ws, r, 0);
       sendTo(ws, { t: 'joined', code, token, you: 0 });
@@ -238,8 +248,8 @@ const RESTORE_MAX_IDLE = 24 * 3600 * 1000;
 let dirty = false;
 
 function roomRecord(r) {
-  const { code, capacity, mode, map, diceMode, players, state, chat, games, touched } = r;
-  return { code, capacity, mode, map, diceMode, players, state, chat, games, touched, memory:r.memory };
+  const { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched } = r;
+  return { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched, memory:r.memory };
 }
 function saveRooms() {
   const data = JSON.stringify({ version: 1, saved: Date.now(), rooms: [...rooms.values()].map(roomRecord) });
@@ -253,11 +263,13 @@ function saveRooms() {
 function restoreRoom(r) {
   if (!r || typeof r.code !== 'string' || !Array.isArray(r.players) || !r.players.length) return null;
   if (!r.players.every((p) => p && (p.bot ? ['classic','sea','cities'].includes(r.mode) && validBot(p.bot) && !p.token : typeof p.token === 'string'))) return null;
-  const capacity = [2, 3, 4].includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
+  const duel=r.mode==='classic' && r.map==='duel';
+  const capacity = duel ? 2 : [2, 3, 4].includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
   return {
     code: r.code, capacity,
     mode: ['cities', 'sea'].includes(r.mode) ? r.mode : 'classic',
-    map: Object.hasOwn(E.maps, r.map) ? r.map : 'horizon',
+    friendlyRobber: r.friendlyRobber===true,
+    map: duel ? 'duel' : Object.hasOwn(E.maps, r.map) ? r.map : 'horizon',
     diceMode: r.diceMode === 'stack' ? 'stack' : 'random',
     players: r.players.map((p, i) => ({ ...p, name: clean(p.name) || 'Player ' + (i + 1) })),
     sockets: [],

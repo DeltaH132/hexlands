@@ -8,7 +8,7 @@
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
   const files=['island.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','steal.js','handFans.js','recap.js','turnPic.js','client.js'];
-  const build='voyagers1';
+  const build='duel1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
   let first='', loaded=false;
@@ -85,27 +85,27 @@
 <meta name="apple-mobile-web-app-title" content="TvT">
 <meta property="og:title" content="Traders VS Traitors">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
-<link rel="stylesheet" href="recap.css?v=voyagers1">
-<link rel="stylesheet" href="style.css?v=voyagers1">
-<link rel="stylesheet" href="table.css?v=voyagers1">
-<link rel="stylesheet" href="cities.css?v=voyagers1">
-<link rel="stylesheet" href="voyage.css?v=voyagers1">
-<link rel="stylesheet" href="extras.css?v=voyagers1">
-<link rel="stylesheet" href="party.css?v=voyagers1">
-<link rel="stylesheet" href="plays.css?v=voyagers1">
-<link rel="stylesheet" href="gates.css?v=voyagers1">
-<link rel="stylesheet" href="pick.css?v=voyagers1">
-<link rel="stylesheet" href="swap.css?v=voyagers1">
-<link rel="stylesheet" href="turn.css?v=voyagers1">
-<link rel="stylesheet" href="ships.css?v=voyagers1">
-<link rel="stylesheet" href="cardFace.css?v=voyagers1">
-<link rel="stylesheet" href="steal.css?v=voyagers1">
-<link rel="stylesheet" href="handFans.css?v=voyagers1">
+<link rel="stylesheet" href="recap.css?v=duel1">
+<link rel="stylesheet" href="style.css?v=duel1">
+<link rel="stylesheet" href="table.css?v=duel1">
+<link rel="stylesheet" href="cities.css?v=duel1">
+<link rel="stylesheet" href="voyage.css?v=duel1">
+<link rel="stylesheet" href="extras.css?v=duel1">
+<link rel="stylesheet" href="party.css?v=duel1">
+<link rel="stylesheet" href="plays.css?v=duel1">
+<link rel="stylesheet" href="gates.css?v=duel1">
+<link rel="stylesheet" href="pick.css?v=duel1">
+<link rel="stylesheet" href="swap.css?v=duel1">
+<link rel="stylesheet" href="turn.css?v=duel1">
+<link rel="stylesheet" href="ships.css?v=duel1">
+<link rel="stylesheet" href="cardFace.css?v=duel1">
+<link rel="stylesheet" href="steal.css?v=duel1">
+<link rel="stylesheet" href="handFans.css?v=duel1">
 </head>
 <body>
 
 <div id="coast" aria-hidden="true"></div>
-<script src="island.js?v=voyagers1"></script>
+<script src="island.js?v=duel1"></script>
 <section id="lobby" class="screen">
   <header><div class="eyebrow">◆ &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; ◆</div>
     <h1 class="logo"><span>Traders</span> <span class="vs">VS</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
@@ -119,6 +119,7 @@
       <label for="capacity">Players</label>
       <select id="capacity"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select>
       <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Stack · 18 rolls</option></select>
+      <label for="friendlyRobber">Friendly robber</label><select id="friendlyRobber"><option value="off">Off</option><option value="on">On · protect ≤ 2 VP</option></select>
       <button type="button" id="rulebookBtn" class="rulebook" data-popup="tracks" hidden><svg class="meter" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="9" rx="1.5" fill="#26785b"/><rect x="9.5" y="7" width="5" height="14" rx="1.5" fill="#ae6427"/><rect x="16" y="3" width="5" height="18" rx="1.5" fill="#345f9d"/></svg> Improvement rulebook</button></div>
     <label>Your name<input id="nameInput" maxlength="20" placeholder="Player 1"></label>
     <div id="onlinePane">
@@ -259,22 +260,22 @@
 <div id="oops" class="hidden" role="alert"><p><b>Something went wrong.</b> <span id="oopsText"></span></p><div class="row"><button id="oopsCopy">Copy</button><button id="oopsReload" class="primary">Reload</button><button id="oopsClose" aria-label="Dismiss">✕</button></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
-<script src="cities.js?v=voyagers1"></script>
-<script src="engine.js?v=voyagers1"></script>
-<script src="cardFace.js?v=voyagers1"></script>
-<script src="gates.js?v=voyagers1"></script>
-<script src="plays.js?v=voyagers1"></script>
-<script src="dice.js?v=voyagers1"></script>
-<script src="rollPrompt.js?v=voyagers1"></script>
-<script src="pick.js?v=voyagers1"></script>
-<script src="tableExtras.js?v=voyagers1"></script>
-<script src="swap.js?v=voyagers1"></script>
-<script src="route.js?v=voyagers1"></script>
-<script src="ships.js?v=voyagers1"></script>
-<script src="steal.js?v=voyagers1"></script>
-<script src="handFans.js?v=voyagers1"></script>
-<script src="recap.js?v=voyagers1"></script>
-<script src="turnPic.js?v=voyagers1"></script>
-<script src="client.js?v=voyagers1"></script>
+<script src="cities.js?v=duel1"></script>
+<script src="engine.js?v=duel1"></script>
+<script src="cardFace.js?v=duel1"></script>
+<script src="gates.js?v=duel1"></script>
+<script src="plays.js?v=duel1"></script>
+<script src="dice.js?v=duel1"></script>
+<script src="rollPrompt.js?v=duel1"></script>
+<script src="pick.js?v=duel1"></script>
+<script src="tableExtras.js?v=duel1"></script>
+<script src="swap.js?v=duel1"></script>
+<script src="route.js?v=duel1"></script>
+<script src="ships.js?v=duel1"></script>
+<script src="steal.js?v=duel1"></script>
+<script src="handFans.js?v=duel1"></script>
+<script src="recap.js?v=duel1"></script>
+<script src="turnPic.js?v=duel1"></script>
+<script src="client.js?v=duel1"></script>
 </body>
 </html>

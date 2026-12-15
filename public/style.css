@@ -264,7 +264,7 @@ footer button:last-child{flex:1}
   #lobby nav button,#lobby input,#lobby .edition select{padding:7px}
   #lobby .edition{grid-template-columns:auto 96px auto 1fr;gap:4px 7px;margin-bottom:5px}
   #lobby .edition select{min-width:0;font-size:13px;padding-inline:4px}
-  #lobby #chart{grid-column:2/-1}
+  #lobby #friendlyRobber,#lobby #chart{grid-column:2/-1}
   #lobby .edition .rulebook{grid-column:1/-1}
   #lobby .wide{padding:9px;margin-top:7px}
   #lobby .divider,#lobby .join-row{margin:7px 0}

@@ -66,9 +66,9 @@ function evaluate(s, mind) {
     if (gap) {
       score = gap <= horizon ? value / (1+gap*.58) : -1;
       // At risk of discarding, prefer spending to saving.
-      if (me.resCount >= (me.safe||7)) score = count ? w.port : -1;
+      if (me.resCount >= (s.handStatus?.limit ?? 7)) score = count ? w.port : -1;
     }
-    const next = count && (!gap || me.resCount >= (me.safe||7) || me.ratios[exchanges[0]]===2)
+    const next = count && (!gap || me.resCount >= (s.handStatus?.limit ?? 7) || me.ratios[exchanges[0]]===2)
       ? {type:'bankTrade',give:exchanges[0],get:wanted[0]}
       : gap ? {type:'endTurn'} : action;
     plans.push({kind,cost,missing,score,next,value,gap,winning});

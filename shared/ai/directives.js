@@ -22,7 +22,7 @@ function weights(s, personality, blocked, blind) {
   else if (me.roadLen + 2 >= Math.max(5,...others.map(p => p.roadLen + 1))) w.road *= 3;
   if (s.largestArmy === s.me) w.army *= .5;
   else if (me.knights + 1 >= Math.max(3,...others.map(p => p.knights + 1))) w.army *= 2;
-  if (me.resCount >= 7) w.port *= 2;
+  if (me.resCount >= (s.handStatus?.limit ?? 7)) w.port *= 2;
   if (blind) w[blind] = 0;
   return w;
 }

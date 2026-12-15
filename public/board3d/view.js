@@ -11,7 +11,7 @@ canvas.hidden=true;
 wrap.prepend(canvas);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=harbor1',import.meta.url);
+css.href=new URL('./view.css?v=duel1',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -63,7 +63,7 @@ export function sync(v,botMove=false){
   view=v;
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=harbor1')]).then(([,module])=>{
+    loading=Promise.all([styled,import('./scene.js?v=duel1')]).then(([,module])=>{
       scene=module.create(canvas,svg,fail,+quality.value,style,chime);
       loading=null;
       sync(view);

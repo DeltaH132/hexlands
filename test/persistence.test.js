@@ -126,6 +126,7 @@ test('startup drops rooms idle for more than a day and skips broken entries', as
   const file = tmpFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const state = E.createGame(['A', 'B']);
+  delete state.friendlyRobber;
   const room = (code, touched) => ({ code, capacity: 2, mode: 'classic', diceMode: 'random', players: [{ name: 'A', token: 't' + code }, { name: 'B', token: 'u' + code }], state, chat: [], games: 1, touched });
   fs.writeFileSync(file, JSON.stringify({ version: 1, rooms: [room('NEWR', Date.now() - 3600e3), room('OLDR', Date.now() - 25 * 3600e3), { code: 'BAD1' }] }));
   const s = startServer(file);
@@ -136,6 +137,9 @@ test('startup drops rooms idle for more than a day and skips broken entries', as
   assert.match((await c.wait((m) => m.t === 'error')).msg, /No game/);
   c.send({ t: 'join', code: 'NEWR', token: 'uNEWR', rejoinOnly: true });
   assert.equal((await c.wait((m) => m.t === 'joined')).you, 1);
+  const restored=await c.wait(m=>m.t==='room');
+  assert.equal(restored.friendlyRobber,false);
+  assert.equal(restored.view.friendlyRobber,false);
   c.close();
   await s.stop();
 });
@@ -185,7 +189,7 @@ test('a JSON round trip mid-game keeps the game playable in every mode', () => {
   }
 });
 
-for(const key of ['classic','cities','chase']) test(key+' bots have no rejoin token and resume pending setup after a restart', async t => {
+for(const key of ['classic','duel','cities','chase']) test(key+' bots have no rejoin token and resume pending setup after a restart', async t => {
   const file = tmpFile();
   let server = startServer(file);
   t.after(async () => {
@@ -194,10 +198,12 @@ for(const key of ['classic','cities','chase']) test(key+' bots have no rejoin to
   await server.ready;
   const host = client(server.port);
   await host.open;
-  host.send({t:'create',name:'Morgan',capacity:2,mode:E.lobbyMaps[key].mode,map:E.lobbyMaps[key].map});
+  host.send({t:'create',name:'Morgan',capacity:key==='duel'?4:2,...(key==='cities' && {friendlyRobber:true}),mode:E.lobbyMaps[key].mode,map:E.lobbyMaps[key].map});
   const joined = await host.wait(m=>m.t==='joined');
   host.send({t:'addBot',personality:'builder',difficulty:'hard'});
   const lobby = await host.wait(m=>m.players?.[1]?.bot);
+  assert.equal(lobby.capacity,2);
+  assert.equal(lobby.friendlyRobber,key==='duel'||key==='cities');
   assert.equal(lobby.players[1].online,false);
   assert.equal(lobby.view,null);
   host.send({t:'removeBot',seat:1});
@@ -223,8 +229,15 @@ for(const key of ['classic','cities','chase']) test(key+' bots have no rejoin to
   await rejoined.open;
   rejoined.send({t:'join',token:joined.token,code:joined.code,rejoinOnly:true});
   const resumed = await rejoined.wait(m=>m.view?.seq>saved.state.seq);
-  assert.equal(!!resumed.view.ck,key!=='classic');
+  assert.equal(!!resumed.view.ck,key==='cities'||key==='chase');
   assert.equal(resumed.view.sea?.map,key==='chase'?'chase':undefined);
+  assert.equal(resumed.friendlyRobber,lobby.friendlyRobber);
+  assert.equal(resumed.view.friendlyRobber,lobby.friendlyRobber);
+  if(key==='duel') {
+    assert.equal(resumed.map,'duel');
+    assert.equal(resumed.view.board.hexes.length,14);
+    assert.equal(resumed.view.vpTarget,8);
+  }
   assert.equal(resumed.view.players[1].name,'Builder Bot');
   assert.equal(resumed.view.seq,saved.state.seq+1);
   assert.equal(resumed.view.setup.need,'road');
@@ -237,6 +250,7 @@ for(const key of ['classic','cities','chase']) test(key+' bots have no rejoin to
 test('lobby choices preserve land defaults and select the correct sea boards', () => {
   assert.deepEqual(Object.entries(E.lobbyMaps).map(([id,m])=>[id,m.section,m.mode,m.map]), [
     ['classic','Classic','classic','horizon'],
+    ['duel','Classic','classic','duel'],
     ['cities','Cities & Knights','cities','horizon'],
     ['horizon','Seafarers','sea','horizon'],
     ['isles','Seafarers','sea','isles'],

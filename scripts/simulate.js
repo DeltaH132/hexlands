@@ -14,7 +14,7 @@ const results = names.map(name=>({name,wins:0,roads:0,cities:0,dev:0,trades:0}))
 let turns=0, stalls=0, errors=0;
 function report(err) { if (++errors<=3) console.error(err); }
 for (let g=0;g<games;g++) {
-  const s = E.createGame(names,{first:g%names.length}), memory=[];
+  const s = E.createGame(names,{map:arg('--map','classic'),first:g%names.length}), memory=[];
   try {
     for (let i=0;s.phase!=='over' && i<4000;i++) {
       const p=E.actor(s), action=step(s,p,seats[p],memory,report);

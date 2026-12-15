@@ -69,6 +69,7 @@
   // Land games historically store horizon as an unused map value.
   const lobbyMaps = {
     classic: {section:'Classic', name:'Settlers’ Coast', mode:'classic', map:'horizon', hint:'Settle and trade on one island'},
+    duel: {section:'Classic', name:'Duel Isle', mode:'classic', map:'duel', hint:'Two players · smaller island · first to 8'},
     cities: {section:'Cities & Knights', name:'Barbarian Bay', mode:'cities', map:'horizon', hint:'Defend cities from barbarian raids'},
     horizon: {section:'Seafarers', name:maps.horizon.name, mode:'sea', map:'horizon', hint:'Sail to two distant shores'},
     isles: {section:'Seafarers', name:maps.isles.name, mode:'sea', map:'isles', hint:'Settle four small islands'},
@@ -95,6 +96,12 @@
   }
   // Cities & Knights: the bandit and the pirate stay put until the first barbarian raid.
   const frozen=s=>!!s.ck&&!s.ck.raids;
+  const protectedPlayer=(s,p)=>s.friendlyRobber && publicVP(s,p)<=2;
+  function protectedTile(s,h) {
+    if(!s.friendlyRobber) return false;
+    if(h.res==='sea') return h.edges.some(e=>s.sea.ships[e]!=null && protectedPlayer(s,s.roads[e]));
+    return h.verts.some(v=>s.buildings[v] && protectedPlayer(s,s.buildings[v].owner));
+  }
   // Tiles the bandit (land) or the pirate (sea) may move to while a move is pending.
   function robberHexes(s) {
     const pd=s.pending;
@@ -102,6 +109,7 @@
     return s.board.hexes.map((_,i)=>i).filter(i=>{
       const sea=s.board.hexes[i].res==='sea';
       if(pd.only && sea!==(pd.only==='pirate')) return false;
+      if(protectedTile(s,s.board.hexes[i])) return false;
       return sea?i!==s.sea?.pirate:i!==s.robber;
     });
   }
@@ -155,16 +163,20 @@
     s.pending=p!=null&&RES.some(r=>s.bank[r])?{type:'gold',player:p}:null;
     if(!s.pending) s.sea.gold.fill(0);
   }
-  function buildBoard(rng = Math.random,map) {
+  function buildBoard(rng = Math.random,map,duel) {
     const S3 = Math.sqrt(3);
     const coords = [];
     for (let q = -2; q <= 2; q++)
-      for (let r = Math.max(-2, -q - 2); r <= Math.min(2, -q + 2); r++) coords.push([q, r]);
+      for (let r = Math.max(-2, -q - 2); r <= Math.min(2, -q + 2); r++) {
+        // At the eastern cutoff keep the middle of three tied hexes.
+        if(duel && 2*q+r>=2 && !(q===1 && r===0)) continue;
+        coords.push([q, r]);
+      }
 
     const islands=map && ocean(coords,map);
     const hexes = [], vertices = [], edges = [], vmap = {}, emap = {};
     coords.forEach(([q, r], hi) => {
-      const x = S3 * (q + r / 2), y = 1.5 * r;
+      const x = S3 * (q + r / 2 + (duel ? .5 : 0)), y = 1.5 * r;
       const h = { q, r, x, y, res: null, num: null, verts: [], edges: [] };
       for (let i = 0; i < 6; i++) {
         const ang = (Math.PI / 180) * (60 * i - 30);
@@ -199,13 +211,13 @@
       if (e.hexes.length === 2) { hadj[e.hexes[0]].add(e.hexes[1]); hadj[e.hexes[1]].add(e.hexes[0]); }
     });
 
-    const tiles = shuffle([
+    const tiles = shuffle(duel ? [...RES,...RES,'wood','sheep','wheat','desert'] : [
       ...Array(4).fill('wood'), ...Array(3).fill('brick'), ...Array(4).fill('sheep'),
       ...Array(4).fill('wheat'), ...Array(3).fill('ore'), 'desert',
     ], rng);
     tiles.forEach((t, i) => { hexes[i].res = t; });
 
-    const nums = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+    const nums = duel ? [2,3,4,5,5,6,8,9,9,10,10,11,12] : [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
     const hot = (n) => n === 6 || n === 8;
     for (let tries = 0; tries < 5000; tries++) {
       shuffle(nums, rng);
@@ -213,6 +225,14 @@
       hexes.forEach((h) => { h.num = !h.res || h.res === 'desert' ? null : nums[k++]; });
       const bad = hexes.some((h, i) => hot(h.num) && [...hadj[i]].some((j) => hot(hexes[j].num)));
       if (!bad) break;
+      if(duel) {
+        // The single 8 can always swap with a numbered tile away from the 6.
+        const six=hexes.findIndex(h=>h.num===6), eight=hexes.find(h=>h.num===8);
+        const choices=hexes.filter((h,i)=>h.num && i!==six && !hadj[six].has(i));
+        const other=choices[Math.floor(rng()*choices.length)];
+        [other.num,eight.num]=[eight.num,other.num];
+        break;
+      }
     }
 
     if(map) {
@@ -231,7 +251,7 @@
         if(h.island) h.num=[5,9,4,10,6,3,8,11,4,5][j++];
       });
     }
-    // ports on 9 coastal edges, evenly spaced around the island
+    // ports on coastal edges, evenly spaced around the island
     const coast = edges.map((_, i) => i).filter((i) => edges[i].hexes.filter(h=>h<19).length === 1);
     const mid = (i) => {
       const [a, b] = edges[i].v;
@@ -239,8 +259,8 @@
     };
     coast.sort((a, b) => { const ma = mid(a), mb = mid(b); return Math.atan2(ma[1], ma[0]) - Math.atan2(mb[1], mb[0]); });
     const shift = Math.floor(rng() * 3);
-    const picks = [0, 3, 6, 10, 13, 16, 20, 23, 26].map((i) => (i + shift) % coast.length);
-    const types = shuffle(['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore'], rng);
+    const picks = (duel ? Array.from({length:7},(_,i)=>Math.floor(i*coast.length/7)) : [0, 3, 6, 10, 13, 16, 20, 23, 26]).map((i) => (i + shift) % coast.length);
+    const types = shuffle(duel ? ['any','any',...RES] : ['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore'], rng);
     const ports = picks.map((ci, k) => {
       const eid = coast[ci], type = types[k], ratio = type === 'any' ? 3 : 2;
       edges[eid].v.forEach((v) => { vertices[v].port = { type, ratio }; });
@@ -256,7 +276,9 @@
   function createGame(names, opts = {}) {
     const rng = opts.rng || Math.random;
     const map=opts.mode==='sea'?(Object.hasOwn(maps,opts.map)?opts.map:'horizon'):null;
-    const board = buildBoard(rng,map && maps[map]);
+    const duel=(opts.mode||'classic')==='classic' && opts.map==='duel';
+    if(duel) need(names.length===2,'Duel Isle requires two players');
+    const board = buildBoard(rng,map && maps[map],duel);
     const n = names.length;
     need(n>=2&&n<=4,'Choose two to four players');
     const first = (opts.first || 0) % n;
@@ -283,7 +305,9 @@
       current: order[0], rolled: false, dice: null, pending: null, devPlayed: false, trade: null,
       stats:{rolls:0,totals:Array(11).fill(0),draws:0,resets:0,lastReset:null,sevens:0,sinceSeven:0},
       largestArmy: null, longestRoad: null, winner: null,
-      vpTarget: opts.vpTarget || 10, turnNo: 0, seq: 0, log: [],
+      ...(duel && {duel:true}),
+      friendlyRobber: opts.friendlyRobber ?? duel,
+      vpTarget: duel ? 8 : opts.vpTarget || 10, turnNo: 0, seq: 0, log: [],
     };
     if(opts.diceMode==='stack') s.stack=stack(rng);
     if (opts.mode==='cities'||maps[map]?.cities) cities.init(s,rng);
@@ -398,7 +422,7 @@
     const set = new Set();
     s.board.hexes[h].verts.forEach((v) => {
       const b = s.buildings[v];
-      if (b && b.owner !== p && sumRes(s.players[b.owner].res) > 0) set.add(b.owner);
+      if (b && b.owner !== p && !protectedPlayer(s,b.owner) && sumRes(s.players[b.owner].res) > 0) set.add(b.owner);
     });
     return [...set];
   }
@@ -607,10 +631,10 @@
         log(s, `${pl.name} rolled ${t}.`);
         if (t === 7) {
           const disc = {};
-          s.players.forEach((q, i) => { const n = sumRes(q.res); if (n > 7) disc[i] = Math.floor(n / 2); });
+          s.players.forEach((q, i) => { const {lose}=handStatus(s,i); if (lose) disc[i]=lose; });
           if (Object.keys(disc).length) {
             s.pending = { type: 'discard', need: disc };
-            log(s, 'Seven! Anyone holding more than 7 cards discards half.');
+            log(s, `Seven! Anyone holding more than ${s.duel?9:7} cards discards half.`);
           } else s.pending = { type: 'robber' };
         } else produce(s, t);
         break;
@@ -634,13 +658,14 @@
         need(!frozen(s), 'The bandit and pirate wait for the first raid');
         const h = Number(a.h);
         need(Number.isInteger(h) && h >= 0 && h < H.length, 'Bad tile');
+        need(!protectedTile(s,H[h]),'Friendly robber protects players with 2 or fewer visible points');
         if(s.pending.only) need(s.pending.only===(H[h].res==='sea'?'pirate':'bandit'),'Move the '+s.pending.only);
         if(H[h].res==='sea'){
           need(h!==s.sea.pirate,'Choose a different sea tile');
           s.sea.pirate=h;
           // Rob one owner of a ship on this tile's edges; the pirate never touches buildings.
           const cands=[...new Set(H[h].edges.filter(e=>s.sea.ships[e]!=null).map(e=>s.roads[e]))]
-            .filter(i=>i!==p&&sumRes(s.players[i].res));
+            .filter(i=>i!==p&&!protectedPlayer(s,i)&&sumRes(s.players[i].res));
           const after=s.pending.after||null;
           if(cands.length===1){
             log(s,pl.name+' moves the pirate and steals from '+s.players[cands[0]].name+'.');
@@ -665,6 +690,7 @@
         need(s.pending && s.pending.type === 'steal', 'Nothing to steal');
         const t = Number(a.target);
         need(s.pending.cands.includes(t), s.pending.pirate?'Pick a player with a ship next to the pirate':'Pick a player next to the bandit');
+        need(!protectedPlayer(s,t),'Friendly robber protects this player');
         steal(s, p, t, false, !!s.pending.pirate);
         s.pending = s.pending.after || null;
         break;
@@ -904,6 +930,11 @@
     const rolled=s.rolled, before=tableau(s), trade=s.trade, harvest=s.harvest;
     try {
       doAct(s,p,a);
+      // A fully protected coast or island must never leave a mandatory move stuck.
+      if(s.friendlyRobber && s.pending?.type==='robber' && !robberHexes(s).length) {
+        s.pending=s.pending.after||null;
+        log(s,'Friendly robber · no legal destination, so the pieces stay put.');
+      }
       // Includes Alchemy in roll totals, but only actual stack draws use cards.
       if(!rolled && s.rolled){
         const st=diceStats(s),t=s.dice[0]+s.dice[1];
@@ -962,6 +993,7 @@
   // State saved by an older version (rooms restored after a restart): fill in fields
   // that newer code expects. Safe to call on current state; returns s.
   function upgrade(s) {
+    s.friendlyRobber ??= false;
     diceStats(s);
     // Saves from before the pirate started at sea (Island Chase kept it off the board until the
     // first raid): place it only while the game is still in setup; later it stays off until moved.
@@ -985,7 +1017,7 @@
   function handStatus(s, p) {
     if (s.phase !== 'main' || !s.players[p] || !s.players[p].res) return null;
     const held = sumRes(s.players[p].res);
-    const limit = s.ck ? cities.handLimit(s, p) : 7;
+    const limit = s.ck ? cities.handLimit(s, p) : s.duel ? 9 : 7;
     const over = held > limit;
     return { held, limit, over, lose: over ? Math.floor(held / 2) : 0, level: over ? 'over' : held === limit ? 'limit' : 'safe' };
   }

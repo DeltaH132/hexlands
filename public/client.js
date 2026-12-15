@@ -115,7 +115,7 @@
   }
   const settings=()=>{
     const {mode,map}=selectedMap();
-    return {capacity:+$('capacity').value,mode,map,diceMode:$('diceMode').value};
+    return {friendlyRobber:$('friendlyRobber').value==='on',capacity:+$('capacity').value,mode,map,diceMode:$('diceMode').value};
   };
   const seaHelp=m=>m.cities?`
     <li><b>Island Chase · Cities &amp; Knights + Seafarers</b> · First to ${m.target} VP on your turn. Start with a settlement, then a city on the mainland. Place a road or coastal ship with each.</li>
@@ -128,20 +128,28 @@
     <li>Move one open end ship per turn, starting the turn after construction. Nobody can build or move a ship on the pirate's edges.</li>
     <li>The bandit starts on the desert and the pirate at sea. On a seven or a knight, move either the bandit to a land tile or the pirate to another sea tile. The bandit robs a neighbouring building, the pirate robs a neighbouring ship.</li>
     <li>Gold produces your choice of resource. Earn ${m.bonus} bonus VP on your first settlement on each new island. Reach ${m.target} VP to win.</li>`;
-  $('capacity').onchange=$('chart').onchange=$('diceMode').onchange=()=>{
+  $('capacity').onchange=$('diceMode').onchange=()=>{
+    const duel=selectedMap().map==='duel';
+    $('capacity').disabled=duel;
+    if(duel) $('capacity').value='2';
     const sea=settings().mode==='sea', m=E.maps[settings().map];
     for(const i of [3,4]) {
       const input=$('p'+i+'Input');
       (input.closest('.profileRow')||input.parentElement).hidden=i>settings().capacity;
     }
-    const points=sea?m.target:cityMode()?13:10;
+    const points=duel?8:sea?m.target:cityMode()?13:10;
     document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
-    document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:classicHelp;
+    document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:
+      duel?classicHelp.replace('more than 7','more than 9').replace('<b>10</b>','<b>8</b>'):classicHelp;
     if ($('rulebookBtn')) $('rulebookBtn').hidden=!cityMode();
     guard('card guide',lobbyCards);
-    $('editionHint').textContent=selectedMap().hint+' · '+points+' VP';
+    $('editionHint').textContent=selectedMap().hint+(duel?'':' · '+points+' VP');
   };
-  guard('lobby', $('capacity').onchange);
+  $('chart').onchange=()=>{
+    $('friendlyRobber').value=selectedMap().map==='duel'?'on':'off';
+    $('capacity').onchange();
+  };
+  guard('lobby', $('chart').onchange);
   const voyageCardText={
     'Road Building':'Build up to two roads or ships for free.',
     Diplomacy:'Remove an open road or ship. If it was yours, replace it with the same type for free.',
@@ -842,7 +850,7 @@
         if (!m.view) {
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
-          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.mode].name)+(m.diceMode==='stack'?' · Card stack':'');
+          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = me===0, full = m.players.length===m.capacity;
           const bots = m.players.some(p=>p.bot);
@@ -1058,7 +1066,7 @@
     const svg = $('board');
     const B = V.board, T = targets();
     const botMove=!!(prev && V.seq>prev.seq && isBot(E.actor(prev)));
-    svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):'-5.3 -5.0 10.6 10.0');
+    svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):V.duel?'-4.4 -5 8.8 10':'-5.3 -5.0 10.6 10.0');
     const old = new Set([...svg.querySelectorAll('[data-piece]')].map(el=>el.dataset.piece));
     const oldShips = window.ShipArt.snapshot(svg);
     let h = '';
@@ -1197,7 +1205,7 @@
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    svg.modelLayer ??= import('./board3d/view.js?v=harbor1').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=duel1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
   }
@@ -1943,7 +1951,7 @@
     document.body.classList.toggle('expansion',!!V.ck);
     $('watch').hidden=!V.ck;
     if(!V.ck && $('myTracks')) $('myTracks').hidden=true;
-    $('goal').textContent=(V.sea?E.maps[V.sea.map].name+' · ':V.ck?'Cities & Knights · ':'Classic · ')+'First to '+V.vpTarget+' points';
+    $('goal').textContent=(V.sea?E.maps[V.sea.map].name+' · ':V.ck?'Cities & Knights · ':V.duel?'Duel Isle · ':'Classic · ')+'First to '+V.vpTarget+' points'+(V.friendlyRobber?' · Friendly robber (≤2 visible VP)':'');
     $('scenario').innerHTML=V.sea?'<ul>'+seaHelp(E.maps[V.sea.map])+'</ul>':V.ck?'<details class="rules"><summary>Expansion rules</summary><ul>'+cityHelp+'</ul></details>':'';
     $('deckName').textContent=V.ck?'Progress cards':'Development';
     const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
@@ -2183,7 +2191,7 @@
         closeModal(); modalKind = null;
         const names = localState.players.map((p) => p.name);
         const first = (localState.setup.order[0] + 1) % names.length;
-        localState = E.createGame(names, { first, mode:V.sea?'sea':V.ck?'cities':'classic',map:V.sea?.map,diceMode:V.stackLeft!=null?'stack':'random' });
+        localState = E.createGame(names, { first, mode:V.sea?'sea':V.ck?'cities':'classic',map:V.duel?'duel':V.sea?.map,friendlyRobber:V.friendlyRobber,diceMode:V.stackLeft!=null?'stack':'random' });
         lastLocalActor = null; render.shownWin = null;
         refreshLocal();
         break;
