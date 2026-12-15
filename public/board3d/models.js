@@ -55,8 +55,15 @@ export function building(c,b){
   m.drum(c,0,.107,0,r,.054,r*.94,8,Math.PI/8);
   function house(x,z,w,h){
     m.box(cream,x,.1+h/2,z,w,h,w*.86);
+    m.box(timber,x,.1+h*.85,z,w*1.02,.017,w*.89);
+    m.box(0xe5ba80,x,.1+h,z,w*.72,w*.59,w*.715,0,Math.PI/4);
+    m.box(0x4e3026,x,.1+h+.033,z+w*.405,.028,w*.29,.02);
+    m.box(0x6b3223,x,.1+h+w*.39,z,.037,.036,w*1.13);
     for(const s of [-1,1]){
       m.box(c,x+s*w*.275,.1+h+w*.18,z,w*.72,.05,w*1.08,0,-s*.64);
+      for(let k=1;k<4;k++){
+        m.box(c,x+s*w*.15*k,.12+h+w*(.39-.11*k),z,w*.204,.016,w*1.139,0,-s*.62);
+      }
       m.box(timber,x+s*w*.45,.1+h/2,z+w*.43,.025,h,.02);
       m.box(0xffad32,x+s*w*.31,.12+h*.56,z+w*.44,.038,.065,.018);
     }
@@ -72,25 +79,45 @@ export function building(c,b){
       const a=i*tau/6;
       m.box(0xffad32,x+r*.88*Math.sin(a),h-.015,z+r*.88*Math.cos(a),r*.38,.087,.019,a);
     }
-    m.drum(roof,x,h+.1+r,z,r*1.37,r*2.3,0,8);
-    m.ball(brass,x,h+.11+r*2.1,z,.027,.032,.027);
+    m.drum(0x653924,x,h+.124,z,r*1.38,.023,r*1.38,10);
+    for(let i=0;i<4;i++){
+      const R=r*(1.48-.345*i);
+      m.drum(roof,x,h+.124+r*(.36+i*.69),z,R,r*.728,Math.max(.001,R-r*.508),10);
+    }
+    m.drum(brass,x,h+.15+r*2.84,z,.018,.094,.008,7);
+    for(const y of [h*.5+.05,h+.042])m.drum(0xc2935b,x,y,z,r*1.018,.017,r,10);
+    for(let j=0;j<8;j++){
+      const a=j*tau/8;
+      m.box(0xffe3a1,x+Math.sin(a)*r,h+.109,z+Math.cos(a)*r,.038,.058,.031,a);
+    }
+    m.ball(brass,x,h+.134+r*2.8,z,.027,.032,.027);
   }
   if(castle){
     const jewel={trade:0xffbc23,politics:0x3677ec,science:0x289461}[String(castle).toLowerCase()]||brass;
-    tower(0,-.05,.56,.14,jewel);
+    tower(0,-.05,.61,.14,c);
+    m.box(jewel,0,.434,.083,.161,.278,.024);
+    m.box(brass,0,.448,.101,.076,.076,.02,0,Math.PI/4);
+    m.box(0x5e3a22,0,.115,.302,.112,.115,.132);
     for(const s of [-1,1]){
       tower(.18*s,-.14,.39,.088,c);
       tower(.18*s,.13,.31,.083,c);
     }
     m.box(cream,0,.207,.17,.23,.233,.13);
+    for(const s of [-1,1]){
+      m.box(c,s*.075,.265,.26,.032,.11,.023);
+      m.box(brass,s*.075,.273,.275,.026,.028,.011,0,.785);
+    }
     m.box(ink,0,.197,.24,.096,.154,.02);
     m.box(jewel,0,.322,.245,.078,.078,.02,0,.785);
-    pennant(m,c,0,.89,-.05);
+    pennant(m,c,0,1.104,-.05);
   }else if(city){
     house(.055,.055,.265,.24);
     tower(-.104,-.096,.38,.117,c);
     pennant(m,c,-.104,.71,-.096);
-  }else house(0,0,.31,.202);
+  }else {
+    house(.034,.022,.316,.22);
+    house(-.132,-.102,.146,.154);
+  }
   if(city){
     for(const side of [-1,1]){
       m.drum(0xc99753,side*.16,.161,.199,.017,.116,.013,6);
@@ -117,22 +144,42 @@ export function building(c,b){
 }
 
 export function vessel(c,pirate=false){
-  const m=new Model(), s=pirate?1.38:1;
-  // Tapered clinker hull and two billowing sails cut into curved strips.
-  for(let i=0;i<4;i++){
-    const w=.48+i*.054,d=.112+i*.026;
-    m.box([timber,0x91512c,pirate?ink:c,brass][i],0,.027+i*.035,0,w,.038,d);
+  const m=new Model(), s=pirate?1.45:1.17;
+  // Planked hull with raised stern, gilded rubbing strakes and a tapered bow.
+  for(let i=0;i<13;i++){
+    const x=(i-6)*.05, width=.244*Math.pow(1-.9*(x/.31)**2,.56)*(1-.72*x);
+    const y=.05+.44*x*x;
+    m.box(i%2?0x61331f:0x743c1e,x,y,0,.052,.131,width);
+    m.box(brass,x,y+.046,0,.052,.021,width+.016);
+    m.box(pirate?ink:c,x,y+.075,0,.052,.042,width+.024);
+    m.box(0xd8a86b,x,y+.104,0,.052,.018,width+.036);
+    if(i%2)for(const side of [-1,1])m.box(0x141320,x,y+.013,side*width*.5,.032,.033,.009);
   }
-  m.box(timber,-.252,.157,0,.122,.075,.18);
-  m.box(timber,.316,.155,0,.174,.042,.052,0,.32);
+  m.box(timber,-.255,.202,0,.125,.096,.193);
+  m.box(brass,-.255,.257,0,.141,.018,.222);
+  m.box(timber,.313,.206,0,.211,.026,.037,0,.47);
+  for(const side of [-1,1])m.box(0xffbd40,-.272,.229,side*.107,.056,.034,.018);
+  for(const side of [-1,1]){
+    for(let i=0;i<13;i++){
+      const t=i/12;
+      const z=side*(.075+.19*Math.pow(t,.65));
+      m.stone(i%3?0x88c7ce:0xdcffff,.305-.76*t,-.036,z,.056,.012,.011+.011*t,side*.27);
+    }
+  }
   const sails=new Model();
-  for(const [x,w,h] of [[-.086,.294,.388],[.184,.166,.26]]){
+  for(const [x,w,h] of [[-.072,.373,.472],[.19,.203,.31]]){
     m.drum(timber,x,.21+h/2,0,.016,h+.17);
     sails.box(brass,0,.18+h,0,w+.045,.023,.025);
     for(let j=0;j<9;j++){
       const a=(j+.5)/9;
-      sails.box(j===0||j===8?(pirate?0xc73928:cream):c,0,.18+a*h,.06*Math.sin(a*Math.PI),
+      sails.box(pirate?(j===0||j===8?0xc73928:c):(j<2||j===8?c:cream),0,.18+a*h,.06*Math.sin(a*Math.PI),
         w*(1-.18*a),h/8,.018,0,0,.55*Math.cos(a*Math.PI));
+    }
+    if(!pirate){
+      for(const side of [-1,1]){
+        sails.box(c,0,.2+.49*h,.06+.016*side,w*.336,h*.27,.018,0,.785);
+        sails.box(brass,0,.2+.49*h,.06+.03*side,w*.114,h*.108,.014,0,.785);
+      }
     }
     if(pirate){
       sails.ball(cream,0,.2+h/2,.079,.047,.048,.018);
@@ -146,7 +193,7 @@ export function vessel(c,pirate=false){
     }
     sails.xyz.length=sails.rgb.length=0;
   }
-  pennant(m,pirate?0xde3933:c,-.086,.43,0);
+  pennant(m,pirate?0xde3933:c,-.072,.51,0);
   const obj=m.mesh();obj.scale.setScalar(s);return obj;
 }
 export function figure(c,unit){

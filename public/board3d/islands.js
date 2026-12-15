@@ -17,7 +17,7 @@ export function islands(board){
     const tall=x===left;
     for(let i=0;i<45;i++){
       const a=i*2.4,r=.16+Math.sqrt(i/45)*.79;
-      const h=(1-r)*(tall?1.58:.98)+.07*Math.sin(7*i);
+      const h=(1-r)*(tall?1.32:.98)+.07*Math.sin(7*i);
       const X=x+r*Math.sin(a),Z=z+r*.76*Math.cos(a);
       m.stone(stone[i%5],X,h*.42-.16,Z,.23,h*.74+.1,.22,a);
       if(i%3===1&&r<.72){
@@ -26,25 +26,53 @@ export function islands(board){
       }
     }
     for(let i=0;i<22;i++){
-      const a=i*2.4,r=1.05+.41*Math.sin(a*3);
+      const a=i*2.4,r=1.02+.4*Math.sin(a*3)+.16*Math.sin(4*i);
       const X=x+r*Math.sin(a),Z=z+r*Math.cos(a);
       m.stone(stone[i%5],X,-.167,Z,.063+i%4*.032,.058+i%5*.032,.12,a);
-      m.drum(0x94ded4,X,-.155,Z,.145,.009,.14,9);
+
     }
     if(tall){
+      for(let k=0;k<23;k++){
+        const X=x+(k%2?1:-1)*(.29+.41*Math.abs(Math.sin(k*.79)));
+        const Z=z+.12+Math.cos(k*4.7)*.52;
+        const H=(1.39-(Z-z)*.91)*(1.35-Math.abs(X-x))+.17*Math.sin(k*2.);
+        m.stone(stone[k%5],X,H*.38-.12,Z,.23,H*.66,.23,k);
+        m.stone(0x4f842d,X,H-.124,Z,.22,.092,.19,k);
+        if(k%3===0)tree(m,X,H-.1,Z,.325+.1*Math.sin(k));
+      }
+      for(let i=-3;i<=3;i++){
+        const X=x+i*.147;
+        m.stone(stone[(i+3)%5],X,.892,z-.32,.22,.49,.277,i);
+        m.stone(0x74a139,X,1.297,z-.32,.217,.093,.266,i);
+        tree(m,X,1.316,z-.32,.404+.119*Math.sin(3.8*i));
+      }
       // Two shelves of water descending from a high pool.
       for(let i=0;i<2;i++){
         const y=1.16-i*.615,Z=z+.34+i*.35;
-        m.stone(0x504854,x,y-.386,Z-.15,.52,.423,.398);
-        m.drum(0x13b7b7,x,y-.012,Z-.079,.32,.037,.34,14);
+        m.stone(0x504854,x,y-.45,Z-.15,.52,.423,.398);
+        m.drum(0x13b7b7,x,y+.006,Z-.079,.32,.044,.34,14);
+        for(let step=0;step<7;step++){
+          const X=x+.29*Math.sin(step*2.6);
+          m.stone(0x9ff5ef,X,y+.021,Z-.092+.108*Math.cos(step*3),.079,.019,.033,step);
+        }
+        for(let k=0;k<20;k++){
+          m.stone(k%3?0xbdeff0:0xffffff,x+.288*Math.cos(2.4*k),y-.653+.072*Math.sin(3*k),Z+.368+.065*Math.cos(k),.095,.077,.117,k);
+        }
         for(let j=-4;j<=4;j++){
-          const X=x+j*.054,H=.71+.078*Math.cos(j);
-          m.box(j%2?0x70e5ef:0x35c2df,X,y-H/2,Z+.23+.016*Math.sin(j*3),.073,H+.074,.108,0,0,-.15);
+          const X=x+j*.052,H=.71+.053*Math.cos(j);
+          for(let k=0;k<4;k++){
+            const f=(k+.5)*.25;
+            m.box([0x4ad0d8,0x86eaf6,0xc6fafa][(j+6+k)%3],X*(1-f)+(X+j*.014)*f,y-H*f,Z+.181+.18*f*f+.031*Math.sin(j*3),.079,H*.321,.083,0,.013*j,-.42*f);
+          }
           m.ball(0xe5ffff,X,y,Z+.177,.061,.043,.07);
           m.ball(0xdaffff,X,y-.64,Z+.35,.093,.085,.104);
         }
       }
     }else{
+      for(let i=0;i<9;i++){
+        const a=2.399*i,r=.63;
+        tree(m,x+r*Math.cos(a),.198,z+.5*Math.sin(a),.22+.15*Math.abs(Math.sin(i)));
+      }
       m.drum(0x554153,x,.56,z,.38,.31,.319,10);
       m.drum(0xffe6b6,x,.71,z,.333,.07,.33);
       for(let j=0;j<5;j++){
@@ -121,7 +149,7 @@ export function life(scene,board,level){
       for(const s of [-1,1])m.box(0x352832,.061*s,.039,0,.032,.078,.082);
       add(m.mesh(),h.x,0,h.y-.49,(o,t)=>{
         o.position.x=h.x+.053+.105*Math.sin(t*.76+i);
-        o.position.y=.11+.012*Math.sin(t*4+i);
+        o.position.y=.157+.012*Math.sin(t*4+i);
         o.rotation.z=-.16-.24*Math.cos(t*1.6+i);
       });
     }
@@ -171,7 +199,7 @@ export function life(scene,board,level){
     if(f>=1)clear(crew);
     for(const o of crew){
       o.rotation.z=.31*Math.sin(12*t);
-      o.position.x=o.userData.x+.54*(f-.5);
+      o.position.x=o.userData.x+.54*(f-.5);o.position.y=.144+.034*Math.abs(Math.sin(11*t));
       o.scale.setScalar(Math.min(1,8*f,8*(1-f)));
     }
     const r=Math.max(0,(now-raidAt)/4800);
@@ -184,7 +212,7 @@ export function life(scene,board,level){
     return fleet.length>0;
   }
   tick(0);
-  return {tick,sync,dispose(){
+  return {tick,sync,shore:coast.userData,dispose(){
     root.children.forEach(o=>o.geometry.dispose());
     scene.remove(root);
   }};

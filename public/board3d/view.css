@@ -57,3 +57,6 @@
   #game:has(.modelBoard) + #throw .die{animation:tableToss 910ms cubic-bezier(.23,.53,.26,1);box-shadow:0 5px 0 #c5a36a,0 12px 24px #04192780}
   @keyframes tableToss{from{rotate:1 .42 .12 537deg}65%{rotate:1 .42 .12 -33deg}85%{rotate:1 .42 .12 12deg}to{rotate:1 .42 .12 0deg}}
 }
+/* Highlight production without painting a bright stripe through the rooftops. */
+.modelBoard #board > polygon[stroke="#fff6c8"]{stroke:#fff7af;stroke-width:.033px;stroke-dasharray:.085 .034;opacity:.85}
+.modelBoard #board [data-token] > circle:first-child{stroke:#80501e;stroke-width:.031px}

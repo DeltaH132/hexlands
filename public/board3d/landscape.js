@@ -1,0 +1,228 @@
+import * as G from './three.js';
+
+// Continuous coloured relief. The playable surface tapers to the same elevation
+// at all six edges so routes can be placed over any two adjacent biomes.
+const palettes={
+  wood:[0x173c29,0x376932,0x83aa42],sheep:[0x548234,0x92bd39,0xc8db51],
+  ore:[0x434255,0x716b72,0xc3ad89],brick:[0x922f1c,0xce5226,0xf18b4a],
+  desert:[0xc68438,0xefbb68,0xffe4a0],wheat:[0xbc6416,0xe7a11c,0xffdc56],
+  gold:[0x9c621b,0xe2a63f,0xffde77]
+};
+const {cos,sin,PI,abs,max,min,hypot}=Math, tau=PI*2;
+const hue=new G.Color();
+function triangle(m,a,b,c,color,k=1){
+  m.xyz.push(...a,...b,...c);
+  hue.set(color).multiplyScalar(k);
+  for(let j=0;j<3;j++)m.rgb.push(hue.r,hue.g,hue.b);
+}
+function patch(m,lo,hi,c,k){
+  for(let i=0;i<lo.length;i++){
+    const j=(i+1)%lo.length;
+    triangle(m,lo[i],hi[i],lo[j],c[i],k);
+    triangle(m,lo[j],hi[i],hi[j],c[i],k*.94);
+  }
+}
+
+export function landscape(m,h,index,level){
+  const {x,y:z,res}=h,colors=palettes[res];
+  let seed=(index+33)*23485;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const choose=a=>a[Math.floor(rand()*a.length)];
+  const phase=rand()*tau;
+  const altitude=(u,v)=>{
+    const edge=max(abs(u),.5*abs(u)+.8660254*abs(v));
+    const w=min(1,max(0,(.825-edge)*4));
+    const swell=.48+.24*sin(u*6+phase)+.19*cos(v*9+phase+2*u)+.09*sin(12*u-13*v);
+    return .027+w*(res==='desert' ? .137*(.5+.5*cos(11*v+3*sin(3*u)+cos(7*u+phase))):
+      (res==='sheep' ? .23 : res==='wood' ? .142 : .074)*swell);
+  };
+  const n=[5,8,11,14][level];
+  const vertex=(u,v)=>[x+u,altitude(u,v),z+v];
+  for(let side=0;side<6;side++){
+    const a=side*PI/3-PI/6,b=a+PI/3;
+    const p=(i,j)=>vertex(.954*(i*cos(a)+j*cos(b))/n,.954*(i*sin(a)+j*sin(b))/n);
+    for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){
+      const A=p(i,j),B=p(i+1,j),C=p(i,j+1);
+      const biome=.46+.22*sin(A[0]*5+A[2]*4)+.21*cos(A[2]*9-A[0]*2)+.13*rand();
+      const c=hue.set(colors[0]).lerp(new G.Color(colors[1]),min(1,biome*2))
+        .lerp(new G.Color(colors[2]),max(0,biome*2-1)).getHex();
+      triangle(m,A,C,B,c,.85+rand()*.22);
+      if(i+j+1<n)triangle(m,B,C,p(i+1,j+1),c,.84+rand()*.23);
+    }
+  }
+
+  function pine(u,v,height){
+    const px=x+u,pz=z+v,Y=altitude(u,v)-.022;
+    m.drum(0x64391a,px,Y+.15*height,pz,.055*height,height*.37,.028*height,5);
+    const green=choose([[0x0a322b,0x155338,0x3b792d,0x80a73b],[0x113631,0x145342,0x237354,0x409655],[0x183427,0x305722,0x64872c,0xafbd43]]);
+    for(let i=0;i<(level?4:3);i++){
+      const r=height*(.344-i*.061),y=Y+height*(.15+i*.161);
+      const tip=[px,y+height*.416,pz];
+      const ring=Array.from({length:9},(_,k)=>{
+        const a=tau*k/9+i;
+        return [px+r*cos(a),y+.067*height*(k%2),pz+r*sin(a)];
+      });
+      for(let k=0;k<9;k++)triangle(m,ring[k],tip,ring[(k+1)%9],green[i],.77+rand()*.5);
+    }
+  }
+
+  // A single mineral formation carries the same fault lines all the way up.
+  function formation(u,v,H,R,alpine){
+    const count=level?16:8;
+    const ribs=Array.from({length:count},(_,i)=>[i*tau/count+rand()*.18,.66+rand()*.48,rand()]);
+    const layers=alpine?[0,.26,.48,.66,.78,.91,1]:[0,.22,.29,.48,.54,.72,.79,.96,1];
+    let prev;
+    for(const [i,t] of layers.entries()){
+      const r=alpine?Math.pow(1-t,.88):1-t*.47-(i%2)*.077+.088*sin(i*.82+phase);
+      const ring=ribs.map(([a,rho,j])=>[
+        x+u+R*(cos(a)*r*rho+.16*t),
+        H*(t+(j-.5)*min(t,1-t)*(alpine ? .82 : .32))+.024,
+        z+v+R*(sin(a)*r*rho-.09*t)]);
+      if(prev){
+        const paints=ribs.map(([a,rho,q])=>alpine?
+          (t>.78||t>.63&&q>.44?choose([0xe9f5ff,0xfffcf4,0xbecfe3]):
+          choose([0x383649,0x514f60,0x76717b,0x868798,0xaaa2a0])):
+          (res==='gold'?choose([0xb37022,0xf5ae1c,0xffe370]):
+          [0,0x88321e,0xe58844,0xaf3821,0xffad58,0xc04120,0xeb7135,0xb13b20,0xf99c57][i]));
+        patch(m,prev,ring,paints,.99);
+      }
+      prev=ring;
+    }
+    if(!alpine)for(let k=0;k<count;k++)triangle(m,prev[k],[x+u+.08*R,H+.024,z+v],prev[(k+1)%count],res==='gold'?0xffd955:0xf78c47);
+  }
+
+  if(res==='wood'){
+    for(let i=0;i<23;i++){
+      const a=i*2.4+phase,r=.34+rand()*.38;
+      const u=r*cos(a),v=r*sin(a);
+      const size=(.33+rand()*.37)*(.77-.33*sin(a));
+      if(i%3||!level)pine(u,v,size);
+      else{
+        const y=altitude(u,v);
+        m.drum(0x704021,x+u,y+.112,z+v,.028,.25,.02,5);
+        for(let k=0;k<3;k++)m.stone([0x3d691c,0x679129,0xb6bf39][k],x+u+.08*cos(k*2),y+.164+k*.056,z+v+.08*sin(k*2),.133,.14,.13);
+      }
+    }
+  }else if(res==='ore'){
+    const bias=.125*sin(phase);
+    formation(-.34,-.262,.49+rand()*.24-bias,.405,true);
+    formation(-.021+bias,-.39,.807+rand()*.201,.438,true);
+    formation(.332,-.302,.65+bias,.37,true);
+    formation(.525,.018,.39,.25,true);
+    for(let k=0;k<6;k++)pine(-.64+k*.07,.027+k*.077,.2+rand()*.13);
+    const X=x+.46,Z=z+.24;
+    m.box(0x211f23,X,.14,Z,.198,.225,.15);
+    for(const s of [-1,1]){
+      m.box(0x945523,X+s*.108,.148,Z+.068,.04,.26,.044);
+      m.box(0x653f26,X+s*.071,.088,Z+.186,.021,.022,.23);
+    }
+    m.box(0xf7b95d,X,.267,Z+.069,.303,.047,.058);
+  }else if(res==='brick'||res==='gold'){
+    for(const [u,v,H,r] of [[-.46,-.2,.33,.266],[-.2,-.46,.54,.328],[.15,-.48,.445,.304],[.426,-.25,.335,.296],[.56,.044,.246,.212]])
+      formation(u+.05*cos(phase+u),v+.06*sin(phase+v),H*(.73+.51*rand()),r,false);
+    for(let k=0;k<7;k++)m.box(res==='gold'?0xffcd25:0x9a2914,x+.425+k%3*.088,.121+.058*Math.floor(k/3),z+.32,.081,.054,.181);
+  }else if(res==='wheat'){
+    // Crops follow the contour of each field, with a gap for the mill.
+    const a=.34*sin(phase);
+    for(let k=-11;k<=11;k++)for(let j=-5;j<=5;j++){
+      const u=.065*k,v=.141*j,dx=u*cos(a)+v*sin(a),dz=v*cos(a)-u*sin(a);
+      if(max(abs(dx),abs(dx)*.5+.866*abs(dz))>.72||hypot(dx+.28,dz+.4)<.172)continue;
+      const y=altitude(dx,dz);
+      m.box(choose([0xe49914,0xffba16,0xffd33f,0xffcb2e]),x+dx,y+.029,z+dz,.049,.063+rand()*.045,.142,a);
+    }
+    for(const sign of [-1,1])m.box(0x462519,x-.28+sign*.074,.246,z-.312,.029,.09,.03);
+    m.drum(0xffe7b3,x-.28,.226,z-.403,.154,.47,.091,10);
+    m.drum(0x754220,x-.28,.294,z-.403,.132,.043,.132,10);
+    m.box(0x30191a,x-.28,.143,z-.275,.068,.164,.029);
+    for(let k=0;k<4;k++){
+      const u=.5+k*.015,v=.17+k*.095;
+      m.drum(0xc47819,x+u,.15,z+v,.063,.162,.076,8);
+      m.drum(0xffde62,x+u,.254,z+v,.089,.087,.005,8);
+    }
+    m.drum(0x993614,x-.28,.527,z-.403,.16,.19,.004,10);
+    if(!level)for(let k=0;k<4;k++){
+      const t=k*PI/2+.42;
+      m.box(0xfff6ce,x-.28+cos(t)*.16,.39+sin(t)*.16,z-.244,.307,.051,.021,0,t);
+    }
+  }else if(res==='sheep'){
+    for(const [u,v] of [[-.42,-.28],[.456,-.141],[-.465,.268]]){
+      const y=altitude(u,v);
+      m.ball(0xfffbe7,x+u,y+.121,z+v,.134,.099,.102);
+      m.ball(0x34292a,x+u+.111,y+.128,z+v+.052,.065,.068,.059);
+      for(const sign of [-1,1])m.box(0x46312d,x+u+.071*sign,y+.038,z+v,.03,.088,.071);
+    }
+    for(let k=-3;k<=3;k++){
+      const u=k*.133,v=.568-.116*u,y=altitude(u,v);
+      m.box(0x90552b,x+u,y+.069,z+v,.033,.163,.032);
+      if(k<3)m.box(0xd19655,x+u+.064,y+.094,z+v-.008,.152,.033,.022,.116);
+    }
+    pine(.39,-.52,.372);
+  }else{
+    for(let i=0;i<18;i++){
+      const t=i*.349;
+      m.stone(i%3?0xcd873e:0xffcd6d,x+.29+.142*sin(t),.066,z+.306+.13*cos(t),.065,.071,.057,t);
+    }
+    m.ball(0x1aadaf,x+.29,.081,z+.306,.164,.04,.144);
+    for(const u of [-.38,.46]){
+      const y=altitude(u,-.24);
+      m.drum(0x78411d,x+u,y+.196,z-.24,.042,.392,.026,7);
+      for(let k=0;k<8;k++){
+        const t=k*.785,ht=y+.405+.035*cos(k*4);
+        m.box(k%2?0x65852c:0x3a7732,x+u+.112*cos(t),ht,z-.24+.112*sin(t),.239,.026,.075,-t,-.29);
+        m.box(0x4c832d,x+u+.221*cos(t),ht-.075,z-.24+.221*sin(t),.104,.019,.05,-t,-.96);
+      }
+
+
+    }
+  }
+  if(level)for(let k=0;k<95;k++){
+    const a=rand()*tau,r=.366+rand()*.412,u=r*cos(a),v=r*sin(a);
+    const y=altitude(u,v);
+    if(res==='sheep'||res==='wood'){
+      const c=choose([0x628527,0xbadc44,0x93b72f,0xffffc0,0x88a826]);
+      triangle(m,[x+u-.019,y-.01,z+v],[x+u,y+.036+rand()*.047,z+v+.022],[x+u+.024,y,z+v],c);
+    }else if(k%3===0&&res!=='wheat'){
+      const r=.029+rand()*.059;
+      m.stone(colors[k%3],x+u,y,z+v,r,r*.78,r*.82,a);
+    }
+  }
+}
+
+// Carve room for newly placed pieces without changing the underlying hexes.
+// Store only the original heights so removing or moving a piece is reversible.
+export function clearings(mesh,v){
+  const attr=mesh.geometry.attributes.position;
+  const heights=mesh.userData.heights??=Float32Array.from({length:attr.count},(_,i)=>attr.getY(i));
+  
+  const sites=[];
+  for(const id of [...Object.keys(v.buildings),...Object.keys(v.ck?.units||{})]){
+    const p=v.board.vertices[id];
+    sites.push([p.x,p.y,.43]);
+  }
+  for(const id in v.roads){
+    if(v.sea?.ships[id]!=null)continue;
+    const [a,b]=v.board.edges[id].v.map(i=>v.board.vertices[i]);
+    for(const t of [.12,.5,.88])sites.push([a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,.255]);
+  }
+  // Spatial bins keep this linear in the terrain size on developed boards.
+  const bins=new Map();
+  for(const [x,z,r] of sites)for(let i=Math.floor(x-r-.3);i<=x+r+.3;i++)
+    for(let j=Math.floor(z-r-.3);j<=z+r+.3;j++){
+      const key=i*64+j;
+      if(!bins.has(key))bins.set(key,[]);
+      bins.get(key).push([x,z,r]);
+    }
+  for(let i=0;i<attr.count;i++){
+    const y=heights[i];
+    if(y<.055)continue;
+    const x=attr.getX(i),z=attr.getZ(i),near=bins.get(Math.floor(x)*64+Math.floor(z));
+    let margin=1;
+    if(near)for(const [a,b,r] of near){
+      const d=(x-a)**2+(z-b)**2;
+      if(d<(r+.3)**2)margin=min(margin,max(.035,(Math.sqrt(d)-r)/.30));
+    }
+    attr.setY(i,.055+(y-.055)*margin);
+  }
+  attr.needsUpdate=true;
+  mesh.geometry.computeVertexNormals();
+}

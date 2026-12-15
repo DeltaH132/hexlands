@@ -42,11 +42,12 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    uniforms:{skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;
     void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
     uniform sampler2D lattice;
+    uniform vec2 skerries;
     float noise(vec2 p){
       vec2 f=fract(p);
       return texture2D(lattice,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
@@ -57,33 +58,42 @@ export function sea(){
       vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
       vec3 c=tile.rgb;
       if(tile.a<1.){
-        vec2 p=world*vec2(2.,8.);
+        vec2 p=world*vec2(4.,14.);
         vec2 orbit=vec2(cos(phase),sin(phase));
         float swell=noise(p*.26+.15*orbit);
         float glint=noise(p+2.*swell+.36*orbit.yx)+.18*noise(3.*p-orbit);
-        float light=exp(-.015*dot(world,world))*(.74+.27*swell);
-        vec3 water=mix(vec3(.002,.04,.08),vec3(.024,.46,.46),light);
-        water*=.78+.39*glint;
+        float light=exp(-.019*dot(world,world))*(.72+.28*swell);
+        vec3 water=mix(vec3(.001,.019,.065),vec3(.004,.28,.345),light);
+        water*=.67+.48*glint;
+        float wind=noise(p*.23+orbit*.28);
+        float ripples=noise(2.7*p+4.*swell+1.5*orbit);
+        water+=vec3(.06,.11,.14)*smoothstep(.6,.97,ripples)*wind;
+        water*=.79+.31*wind;
         if(detail>.5){
           float shelf=noise(world*1.36+orbit*.018);
           float reef=smoothstep(.61,.95,shelf)*smoothstep(.34,.82,noise(world*5.));
-          water=mix(water,vec3(.014,.49,.39),.62*reef);
+          water=mix(water,vec3(.014,.33,.27),.52*reef);
           vec2 uv=world*7.+orbit*.55;
           float glimmer=abs(noise(uv+noise(uv*.8))-noise(uv.yx+orbit));
-          water+=vec3(.24,.46,.39)*reef*(1.-smoothstep(.01,.085,glimmer));
-          float path=exp(-.48*pow(abs(world.x+3.6-world.y*.22),2.));
-          water+=vec3(.98,.62,.28)*path*smoothstep(.69,1.12,glint)*(.33+sunset);
+          water+=vec3(.082,.215,.17)*reef*(1.-smoothstep(.01,.085,glimmer));
+          float path=exp(-.22*pow(abs(world.x+4.7-world.y*.24),2.))*smoothstep(-2.,3.,world.y);
+          water+=vec3(.98,.62,.28)*path*smoothstep(.61,1.15,glint+.21*ripples)*(.58+sunset);
         }
         water+=vec3(.28,.55,.55)*smoothstep(1.,1.14,glint);
         float d=texture2D(coast,world*vec2(1.,-1.)/span+.5).r;
+        float rock=min(length((world-vec2(skerries.x,-.25))*vec2(1.,1.19)),
+                       length((world-vec2(skerries.y,.84))*vec2(1.,1.19)));
+        d=min(d,clamp((rock-1.02)*2.+.22*swell,0.,1.));
         if(d<1.){
           vec2 shoreOrbit=vec2(cos(shorePhase),sin(shorePhase));
           float shoreSwell=noise(p*.26+.15*shoreOrbit);
-          float chop=noise(world*7.+shoreOrbit);
+          float chop=.55*noise(world*9.+shoreOrbit)+.45*noise(world*32.+shoreOrbit*2.);
           float crest=.34+.17*sin(shorePhase*3.+4.*shoreSwell)+.21*(chop-.5);
           float foam=1.-smoothstep(.022,.13,abs(d-crest));
           float wash=1.-smoothstep(0.,.88,d);
-          water=mix(water,vec3(.16,.85,.78),wash*.53);
+          water=mix(water,vec3(.025,.64,.548),wash*(.18+.59*chop));
+          water+=vec3(.49,.85,.91)*smoothstep(.47,.74,chop)*(1.-smoothstep(.1,.42,d));
+          water+=vec3(.1,.22,.23)*smoothstep(.78,.92,ripples)*wash;
           water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.66);
         }
         c+=water*(1.-tile.a);

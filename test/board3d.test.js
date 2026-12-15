@@ -14,7 +14,7 @@ async function loadScene(t){
   fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
   fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
   const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
-  return {terrain,...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  return {terrain,...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('3D pan follows both drag axes while normal and Shift orbit invert yaw and tilt',async t=>{
@@ -137,4 +137,21 @@ test('a harvest or raid animates once per event and leaves the original game unt
   assert.equal(JSON.stringify(v),before);
   world.dispose();
   assert.equal(scene.children.length,0);
+});
+
+test('occupied spaces clear relief locally and restore the exact terrain when vacated',async t=>{
+  const {terrain,clearings}=await loadScene(t);
+  const s=engine.createGame(['A','B'],{mode:'cities'});
+  const model=terrain(s.board,2);
+  const pos=model.geometry.attributes.position;
+  const before=pos.array.slice();
+  const tile=s.board.hexes.find(h=>h.res==='ore');
+  for(const v of tile.verts)s.buildings[v]={owner:1,type:'city'};
+  clearings(model,s);
+  assert.ok(pos.array.some((v,i)=>i%3===1&&before[i]-v>.05));
+  assert.ok(pos.array.every(Number.isFinite));
+  s.buildings={};
+  clearings(model,s);
+  assert.deepEqual(pos.array,before);
+  model.geometry.dispose();
 });

@@ -1,3 +1,4 @@
+import {clearings} from './landscape.js';
 import {life} from './islands.js';
 import {sea} from './water.js?v=bots1';
 import {projectLabels} from './labels.js?v=round1';
@@ -19,8 +20,11 @@ export function pieces(v){
     mesh.rotation.y=heading;
     pieces.set(key,mesh);
   }
-  for(const [i,b] of Object.entries(v.buildings))
-    put('home'+i+JSON.stringify(b),vertices[i],building(color(b.owner),b),-.32);
+  for(const [i,b] of Object.entries(v.buildings)){
+      const model=building(color(b.owner),b);
+      model.geometry.scale(1.23,1.24,1.23);
+      put('home'+i+JSON.stringify(b),vertices[i],model,-.32);
+    }
   for(const [i,u] of Object.entries(v.ck?.units||{}))
     put('knight'+i+JSON.stringify(u),vertices[i],figure(color(u.owner),u));
   for(const [i,owner] of Object.entries(v.roads)){
@@ -37,6 +41,18 @@ export function pieces(v){
         m.box(0x806954,j*.116,.109,-.09,.103,.052,.033);
       }
       for(const s of [-1,1])m.box(0xffcd71,s*.337,.117,0,.046,.099,.16);
+      for(let k=-4;k<=4;k++){
+        const hot=.156+.053*(1-k*k/16);
+        m.box(color(owner),k*.095,hot-.036,0,.097,.083,.152);
+        for(const s of [-1,1]){
+          m.box(k%2?0xf6dba3:0xbe9357,k*.095,hot-.012,s*.087,.09,.087,.038);
+        }
+      }
+      for(const t of [-1,1]){
+        m.drum(0x4c3421,t*.25,.212,-.079,.018,.25);
+        m.box(color(owner),t*.25,.299,-.079,.091,.105,.034);
+        m.ball(0xffcb52,t*.25,.369,-.079,.022,.027,.022);
+      }
       put('road'+i,p,m.mesh(),yaw);
     }
   }
@@ -81,8 +97,8 @@ export function create(canvas,svg,fail,quality){
   renderer.shadowMap.type=G.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
   const scene=new G.Scene(), camera=new G.OrthographicCamera(-1,1,1,-1,.1,80);
-  const sun=new G.DirectionalLight(0xfff0ce,2.18);
-  sun.position.set(-6,10,3);
+  const sun=new G.DirectionalLight(0xffebc3,2.66);
+  sun.position.set(-6,8,-4);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1536,1536);
   Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10});
@@ -99,11 +115,11 @@ export function create(canvas,svg,fail,quality){
   uniforms.board.value=board.texture;
   uniforms.detail.value=level;
   let dirty=true,lastTime,elapsed=0;
-  scene.add(surface,sun,new G.HemisphereLight(0xfffaff,0xffdbc8,1.76));
+  scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let shadowDirty=true, island, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
   let yaw,tilt,zoom,dx,dy,active=false;
-  function reset(){yaw=-.16;tilt=.62;zoom=1;dx=dy=0}
+  function reset(){yaw=-.16;tilt=.777;zoom=1;dx=dy=0}
   reset();
 
   function paint(now){
@@ -127,7 +143,7 @@ export function create(canvas,svg,fail,quality){
         uniforms.night.value=G.MathUtils.smoothstep(cycle,.77,1);
         if(island.material.userData.wind)island.material.userData.wind.value=worldTime*.001;
         uniforms.sunset.value=cycle;
-        sun.intensity=2.15-cycle*.5;
+        sun.intensity=2.75-cycle*.41;
         for(const [id,o] of objects){
           if(id.startsWith('ship')||id==='pirate')o.rotation.z=.045*Math.sin(worldTime*.002+o.position.x);
         }
@@ -186,7 +202,7 @@ export function create(canvas,svg,fail,quality){
       left=Math.min(left,X-r);right=Math.max(right,X+r);
       top=Math.min(top,Y-r);bottom=Math.max(bottom,Y+r);
     }
-    const scale=zoom*Math.min(W/(right-left+.48),H/(bottom-top+.59));
+    const scale=zoom*Math.min(W/(right-left+.34),H/(bottom-top+.45));
     const wrapStyle=getComputedStyle(svg.parentElement);
     const midX=parseFloat(wrapStyle.paddingLeft)+W/2, midY=parseFloat(wrapStyle.paddingTop)+H/2;
     dx=G.MathUtils.clamp(dx,-W*(zoom-1)/2,W*(zoom-1)/2);
@@ -202,7 +218,7 @@ export function create(canvas,svg,fail,quality){
     // mapping to the native SVG so hits, labels and card flights share pixels.
     const box=svg.viewBox.baseVal,k=scale/Math.min(W/box.width,H/box.height);
     svg.style.setProperty('--projection','matrix('+[k*u,k*v*t,-k*v,k*u*t,cx-midX,cy-midY].join(',')+')');
-    const overhead=zoom*Math.min(W/(right-left+.48),H/(high-low+.59));
+    const overhead=zoom*Math.min(W/(right-left+.34),H/(high-low+.59));
     projectLabels(svg,u,v,t,s,scale,overhead);
     draw();
   }
@@ -223,6 +239,10 @@ export function create(canvas,svg,fail,quality){
       water.setCoast(b.hexes);
       world?.dispose();
       world=level?life(scene,b,level):null;
+      if(world){
+        const {left,right}=world.shore;
+        uniforms.skerries.value.set(left,right);
+      }else uniforms.skerries.value.set(-100,100);
       island=terrain(b,level);
       if(level>=2){
         // Move only elevated green foliage. Keep the tile rims and hit plane still.
@@ -231,11 +251,31 @@ export function create(canvas,svg,fail,quality){
         island.material.userData.wind=wind;
         island.material.onBeforeCompile=shader=>{
           shader.uniforms.wind=wind;
-          shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          shader.vertexShader='varying vec3 soil; uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
             #include <begin_vertex>
+            soil=position;
             if(color.g>1.45*max(color.r,color.b)){
               transformed.x+=.044*max(0.,position.y-.16)*sin(1.8*wind+position.x*1.2+position.z);
             }`);
+          shader.fragmentShader=`
+            varying vec3 soil;
+            uniform sampler2D grainMap;
+            float grain(vec2 p){
+              vec2 f=fract(p);
+              return texture2D(grainMap,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
+            }
+          `+shader.fragmentShader.replace('#include <color_fragment>',`
+            #include <color_fragment>
+            vec2 uv=soil.xz+vec2(.43,.83)*soil.y;
+            float chip=grain(uv*16.)*.28+grain(uv*48.)*.32+grain(uv*119.)*.4;
+            float crack=1.-smoothstep(.01,.087,abs(grain(uv*8.+.36*chip)-.49));
+            float cliff=smoothstep(.18,.36,soil.y);
+            float leaf=step(diffuseColor.r*1.12,diffuseColor.g);
+            float grime=cliff*(1.-leaf)*crack;
+            diffuseColor.rgb*=.52+chip*.94-grime*.31;
+            diffuseColor.rgb*=vec3(1.+.06*chip,1.,.95);
+          `);
+          shader.uniforms.grainMap=uniforms.lattice;
         };
       }
       scene.add(island);
@@ -252,6 +292,7 @@ export function create(canvas,svg,fail,quality){
       v.ck?.raids,v.ck?.units,v.ck?.merchant,v.players.map(p=>[p.color,p.landings])]);
     if(fresh||stamp!==lastPieces){
       shadowDirty=true;
+      clearings(island,v);
       const next=pieces(v);
       moves=[];
       for(const [id,obj] of next){
@@ -269,7 +310,7 @@ export function create(canvas,svg,fail,quality){
   }
   function adjust(factor,x=0,y=0){
     flyStart=null;
-    const next=G.MathUtils.clamp(zoom*factor,1,2.7);
+    const next=G.MathUtils.clamp(zoom*factor,1,3.5);
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;
     zoom=next;layout();
   }
