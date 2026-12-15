@@ -74,20 +74,22 @@
     <li>Longest Road still scores 2. Progress cards replace development cards and there is no Largest Army. Play or return progress cards until you have at most four at turn end.</li>`;
   const classicHelp=document.querySelector('.rules ul').innerHTML;
   $('chart').innerHTML=Object.entries(E.maps).map(([id,m])=>`<option value="${id}">${m.name}</option>`).join('');
-  const settings=()=>({mode:$('edition').value,map:$('chart').value,diceMode:$('diceMode').value});
+  const settings=()=>({capacity:+$('capacity').value,mode:$('edition').value,map:$('chart').value,diceMode:$('diceMode').value});
   const seaHelp=m=>`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
     <li>Ships cost one wood and one sheep. Connect roads to ships through your own settlement or city. The longest route of five or more earns 2 VP.</li>
     <li>Move one open end ship per turn, starting the turn after construction. A pirate blocks building and moving ships at its hex.</li>
     <li>On a seven or a knight, choose a land tile for the bandit or water for the pirate. Steal from an adjacent building or ship.</li>
     <li>Gold produces your choice of resource. Earn ${m.bonus} bonus VP on your first settlement on each new island. Reach ${m.target} VP to win.</li>`;
-  $('edition').onchange=$('chart').onchange=$('diceMode').onchange=()=>{
+  $('capacity').onchange=$('edition').onchange=$('chart').onchange=$('diceMode').onchange=()=>{
     const sea=settings().mode==='sea', m=E.maps[settings().map];
+    for(const i of [3,4])$('p'+i+'Input').closest('.profileRow').hidden=i>settings().capacity;
     const points=sea?m.target:cityMode()?13:10;
     $('chart').hidden=document.querySelector('label[for=chart]').hidden=!sea;
-    document.querySelector('#lobby .eyebrow').textContent='◆  Two players · First to '+points+'  ◆';
+    document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:classicHelp;
     $('editionHint').textContent=(sea?'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · 36 pairs, reshuffled halfway':'');
   };
+  $('capacity').onchange();
   const cardText={
     Alchemy:'Set both production dice before rolling. The event stays random.',
     Crane:'Save one commodity on an improvement.',Engineering:'Fortify a city for free.',
@@ -164,7 +166,7 @@
     $('approach').textContent=(7-c.ship)+' to raid';
     $('strength').textContent=defense+' / '+c.attack+' defense';
     const allowed=V.ck.choices.filter(o=>o.group==='Cities'||o.group==='Knights');
-    const other=V.players[1-me];
+    const rivals=V.players.filter((_,i)=>i!==me);
     $('councilBody').innerHTML=`
       <div class="raidinfo"><b>${7-c.ship} ship rolls to attack</b><span>${defense} defense / ${c.attack} cities</span></div>
       <p>Your active strength <b>${pl.knights}</b> · Safe hand <b>${pl.safe}</b> · Defense points <b>${pl.defender}</b></p>
@@ -174,7 +176,7 @@
         const move=allowed.find(o=>o.label.startsWith(track+' ·'));
         return `<section class="track ${track}"><div>${icon(r)} <b>${track}</b>
           <span class="levels">${[1,2,3,4,5].map(j=>`<i class="${j<=n?'filled':''}"></i>`).join('')}</span></div>
-          <small>Rival ${other.levels[track]} · ${n?'Red 1–'+(n+1):'No draws'} · ${c.sizes[i]} in deck</small>
+          <small>Rivals ${rivals.map(p=>p.levels[track]).join(' / ')} · ${n?'Red 1–'+(n+1):'No draws'} · ${c.sizes[i]} in deck</small>
           <p>Level 3 · ${benefit}</p>
           <button ${move?'data-order="'+move.id+'"':'disabled'}>${n===5?'Complete':!pl.cities?'Build a city':next+' '+r+' → Level '+next}</button></section>`;
       }).join('')}
@@ -248,10 +250,10 @@
   };
   $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
   $('localBtn').onclick = () => {
-    const a = myName(), b = $('p2Input').value.trim() || 'Player 2';
+    const names=Array.from({length:settings().capacity},(_,i)=>i?$('p'+(i+1)+'Input').value.trim()||'Player '+(i+1):myName());
     if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); ws = null; }
     mode = 'local';
-    localState = E.createGame([a, b],settings());
+    localState = E.createGame(names,settings());
     lastLocalActor = null;
     $('codeTag').textContent = 'Pass & play';
     $('chatForm').classList.add('hidden');
@@ -307,6 +309,8 @@
         roomPlayers = m.players; chat = m.chat || []; me = m.you;
         if (!m.view) {
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:m.mode==='cities'?'Cities & Knights':'Classic')+(m.diceMode==='stack'?' · Card stack':'');
+          $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
+          $('roster').textContent=m.players.map(p=>p.name+(p.online?'':' (offline)')).join(' · ');
           $('roomCode').textContent = m.code;
           show('waiting');
         } else {
@@ -464,7 +468,7 @@
       if (hx.num) {
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';
-        h += `<g${dim}><circle cx="${hx.x}" cy="${hx.y + .08}" r=".36" fill="url(#tok)" stroke="#b9a172" stroke-width=".025" filter="url(#sh)"/>`;
+        h += `<g data-token="${i}"${dim}><circle cx="${hx.x}" cy="${hx.y + .08}" r=".36" fill="url(#tok)" stroke="#b9a172" stroke-width=".025" filter="url(#sh)"/>`;
         h += `<text x="${hx.x}" y="${hx.y + .17}" font-size="${hot ? .34 : .3}" font-weight="800" text-anchor="middle" fill="${hot ? '#c0392b' : '#2a2118'}" font-family="Georgia,serif">${hx.num}</text>`;
         const n = PIPS[hx.num];
         for (let k = 0; k < n; k++) h += `<circle cx="${hx.x + (k - (n - 1) / 2) * .075}" cy="${hx.y + .3}" r=".026" fill="${hot ? '#c0392b' : '#2a2118'}"/>`;
@@ -547,7 +551,7 @@
     const cur = V.players[V.current].name, mine = myTurn();
     if(selection) return [selection.label+' · choose a highlighted spot',true];
     if(V.pending?.type==='choice') return V.pending.player===me?[V.pending.title,true]:[V.players[V.pending.player].name+' is resolving an event',false];
-    if(V.ck && V.phase==='setup' && V.setup.step>=2 && V.setup.need==='settlement')
+    if(V.ck && V.phase==='setup' && V.setup.step>=V.players.length && V.setup.need==='settlement')
       return mine?['Place your starting city',true]:[cur+' is placing a city',false];
     if(V.pending?.type==='gold')return [V.pending.player===me?'Gold · choose a resource':'Waiting for gold choice',V.pending.player===me];
     if(build==='move')return [origin==null?'Pick an open ship':'Choose a new sea route',true];
@@ -694,7 +698,59 @@
   function army(pl){
     const n=pl.knights;
     return `<div class="muster"><div aria-hidden="true">${Array.from({length:Math.min(6,Math.max(n,3))},(_,i)=>`<i class="${i<n?'ready':''}" style="--i:${i}">${crest('knight')}</i>`).join('')}</div>
-      <b>Army · ${n}</b><small>${V.largestArmy===me?'Largest Army · +2 VP':'Need '+Math.max(3,V.players[1-me].knights+1)+' played knights to lead'}</small></div>`;
+      <b>Army · ${n}</b><small>${V.largestArmy===me?'Largest Army · +2 VP':'Need '+Math.max(3,...V.players.map((p,i)=>i===me?0:p.knights+1))+' played knights to lead'}</small></div>`;
+  }
+  function renderAwards(){
+    const award=(label,seat,stat,min,icon)=>{
+      const owner=seat!=null?V.players[seat]:null;
+      const leader=Math.max(...V.players.map(p=>p[stat]));
+      const required=owner?owner[stat]:min;
+      return `<div class="award ${owner?'held':''}" style="--owner:${owner?.color||'#91d4d0'}">
+        <b>${icon} ${label}</b><span>${owner?esc(owner.name)+' · '+required+' · +2 VP':leader+' / '+min+' · +2 VP'}</span></div>`;
+    };
+    const mark=award(V.sea?'Longest Route':'Longest Road',V.longestRoad,'roadLen',5,'◆')+
+      (V.ck?'':award('Largest Army',V.largestArmy,'knights',3,'♞'));
+    if($('awards').dataset.last!==mark){$('awards').innerHTML=mark;$('awards').dataset.last=mark;}
+    const mine=myPl();
+    $('privateScore').textContent=V.ck?'':'Only you · '+mine.vp+' public + '+(mine.totalVP-mine.vp)+' in cards = '+mine.totalVP+' VP';
+  }
+  function pulseNumbers(view){
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    view.board.hexes.forEach((tile,i)=>{
+      if(i===view.robber||tile.num!==view.dice[0]+view.dice[1])return;
+      $('board').querySelector('[data-token="'+i+'"]')?.animate([
+        {scale:1},{scale:1.52,filter:'drop-shadow(0 0 .08px gold)',offset:.32},
+        {scale:1.15,offset:.6},{scale:1.28,offset:.76},{scale:1}
+      ],{duration:1050,easing:'ease-out'});
+    });
+  }
+  let audio;
+  $('sound').checked=store.get('hx-silent')!=='true';
+  $('sound').onchange=()=>store.set('hx-silent',String(!$('sound').checked));
+  function unlock(){
+    if(!$('sound').checked||!window.AudioContext)return;
+    try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}
+  }
+  document.addEventListener('pointerdown',unlock);
+  document.addEventListener('keydown',unlock);
+  function celebrate(){
+    if(audio&&$('sound').checked){
+      [392,493.88,587.33,783.99,987.77,1174.66].forEach((hz,i)=>{
+        const tone=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime+i*.105;
+        tone.type='sine';tone.frequency.value=hz;
+        vol.gain.setValueAtTime(.001,t);vol.gain.exponentialRampToValueAtTime(.085,t+.025);
+        vol.gain.exponentialRampToValueAtTime(.001,t+.8);
+        tone.connect(vol).connect(audio.destination);tone.start(t);tone.stop(t+.85);
+      });
+    }
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    for(let i=0;i<96;i++){
+      const bit=document.createElement('i');
+      bit.className='confetti';bit.style.background=['#ffc34b','#c0f6db','#ff826d','#72bcff','#ffefaf'][i%5];
+      bit.style.left=Math.random()*100+'vw';document.body.append(bit);
+      bit.animate([{transform:'translate(0,-5vh)'},{transform:`translate(${Math.random()*32-16}vw,108vh) rotate(${i*79}deg)`}],
+        {delay:Math.random()*850,duration:1650+Math.random()*1850,fill:'both'}).onfinish=()=>bit.remove();
+    }
   }
   function gather(snapshot){
     const harvest=snapshot.harvest;
@@ -702,26 +758,24 @@
     const svg=$('board'),matrix=svg.getScreenCTM();
     if(!matrix)return;
     let delay=0;
-    harvest.owed.forEach((cards,p)=>{
-      for(const r of RES){
-        if(!cards[r]) continue;
-        const tile=snapshot.board.hexes.find((h,i)=>i!==snapshot.robber&&h.num===snapshot.dice[0]+snapshot.dice[1]&&
-          (h.res===r||({coin:'ore',paper:'wood',cloth:'sheep'})[r]===h.res)&&h.verts.some(v=>snapshot.buildings[v]?.owner===p));
-        if(!tile)continue;
+    for(const {h,p,r} of harvest.sources){
+        const tile=snapshot.board.hexes[h];
         const start=new DOMPoint(tile.x,tile.y).matrixTransform(matrix);
         const dest=(p===me?$('hand').querySelector('.'+r):$('players').children[p])?.getBoundingClientRect();
         if(!dest) continue;
         const flying=document.createElement('div');
-        flying.className='haul';flying.innerHTML=icon(r)+' +'+cards[r];
+        flying.className='haul';flying.innerHTML=icon(r)+' +1';
         flying.style.borderColor=snapshot.players[p].color;
         document.body.append(flying);
         const x=dest.left+dest.width/2,y=dest.top+dest.height/2;
         flying.animate([{left:start.x+'px',top:start.y+'px',opacity:0,scale:.45},
           {left:start.x+'px',top:start.y-28+'px',opacity:1,scale:1.15,offset:.24},
           {left:(x+start.x)/2+'px',top:(y+start.y)/2-58+'px',opacity:1,scale:1,offset:.6},
-          {left:x+'px',top:y+'px',scale:.65,opacity:0}],{duration:1350,delay:delay++*125,fill:'both',easing:'ease-in-out'}).onfinish=()=>flying.remove();
-      }
-    });
+          {left:x+'px',top:y+'px',scale:.65,opacity:0}],{duration:1350,delay:220+delay++*100,fill:'both',easing:'ease-in-out'}).onfinish=()=>{
+          flying.remove();
+          if(p===me&&V?.turnNo===snapshot.turnNo)$('hand').querySelector('.'+r)?.animate([{scale:1},{scale:1.19},{scale:1}],{duration:320});
+        };
+    }
   }
   function renderDev() {
     if(V.ck) return;
@@ -733,7 +787,8 @@
     const keys = Object.keys(counts);
     const canPlay = V.phase === 'main' && myTurn() && !V.pending && !V.devPlayed && !V.trade;
     const desc = { knight: 'Move the bandit & steal', vp: '+1 point (kept secret)', roadBuilding: 'Build 2 free roads', yearOfPlenty: 'Take any 2 resources', monopoly: 'Take all of one resource' };
-    let h = army(pl)+'<div class="section"><h4>Development cards</h4>';
+    const privatePoints=pl.totalVP-pl.vp;
+    let h = (privatePoints?`<p class="privatePoints">Only you · +${privatePoints} VP in hand · ${pl.totalVP} total</p>`:'')+army(pl)+'<div class="section"><h4>Development cards</h4>';
     if (!keys.length) { $('devBox').innerHTML=army(pl)+'<p>No development cards in hand. Draw one from Build.</p>'; return; }
     else h += '<div class="devs">' + keys.map((c) => {
       const n = counts[c];
@@ -744,7 +799,12 @@
     $('devBox').innerHTML = h + '</div>';
   }
 
-  const offerStatus=t=>V.players[t.from].name+(t.counter?' countered':' offered')+' · Waiting for '+V.players[1-t.from].name;
+  const seatNames=ids=>ids.map(i=>V.players[i].name).join(', ');
+  const offerStatus=t=>V.players[t.from].name+(t.counter?' countered':' offered')+' · Waiting for '+seatNames(t.pending);
+  let recipient=null;
+  $('market').addEventListener('change',e=>{
+    if(e.target.id==='recipient'){recipient=e.target.value===''?null:Number(e.target.value);drawMarket();}
+  });
   const market = $('market');
   let countering = false;
   let tab = 'player', previousDeal = '', submitting = false;
@@ -757,6 +817,7 @@
     if (!market.open) {
       countering = false;
       if (!V.trade) {
+        recipient=null;
         ui.bankGive = RES.find(r=>myPl().res[r] >= myPl().ratios[r]) || null;
         tab = ui.bankGive ? 'bank' : 'player';
       }
@@ -773,7 +834,7 @@
   market.onclose = () => { if (!market.open) { countering=false; resetDraft(); } };
 
   function renderTrade() {
-    const deal = JSON.stringify(V.trade || null);
+    const deal = JSON.stringify(V.trade?.id || null);
     const changed = deal !== previousDeal;
     const resolved = changed && previousDeal && previousDeal !== 'null' && !V.trade;
     previousDeal = deal;
@@ -786,7 +847,8 @@
     }
     $('tradeBox').innerHTML = V.trade || (canBuildNow() && !build)
       ? `<button class="exchange" data-a="market">${V.trade ? 'View offer' : 'Trade'}</button>` : '';
-    if (V.trade && changed) { build=null; openMarket(); }
+    if(V.trade && V.trade.from!==me&&!V.trade.pending.includes(me))market.close();
+    else if (V.trade && changed) { build=null; openMarket(); }
     else if (market.open) {
       if (!V.trade && !canBuildNow()) market.close();
       else drawMarket();
@@ -799,8 +861,15 @@
     const scroll = market.scrollTop;
     const pl = myPl(), t = countering ? null : V.trade, mine = t?.from === me;
     const bank = !t && tab === 'bank';
-    const other = V.players[1-me];
-    const name = esc(other.name);
+    const seats=V.players.map((_,i)=>i).filter(i=>i!==me);
+    const target=countering?V.trade.from:recipient;
+    const other=V.players[target??(seats.length===1?seats[0]:-1)]||
+      {name:'Everyone',resCount:Math.max(...seats.map(i=>V.players[i].resCount))};
+    const name=esc(other.name);
+    const picker=seats.length>1&&!countering&&!bank?`<label class="tradeTo">Offer to
+      <select id="recipient"><option value="">Everyone · first acceptance wins</option>
+      ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select></label>`:'';
+    const spectator=t&&!mine&&!t.pending.includes(me);
     const give = t ? (mine ? t.give : t.get) : ui.offer.give;
     const get = t ? (mine ? t.get : t.give) : ui.offer.get;
     const g = ui.bankGive, r = ui.bankGet;
@@ -810,7 +879,7 @@
     const btn = (action,label,off=false,cls='primary') => `<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
     function choices(side) {
       const pay = side === 'give';
-      return `<h4>${pay?'You give':'You receive'}<small>${pay?'Cards in hand':bank?'Bank stock':other.resCount+' opponent cards'}</small></h4><div class="options">` + RES.map(k=>{
+      return `<h4>${pay?'You give':'You receive'}<small>${pay?'Cards in hand':bank?'Bank stock':other.resCount+(seats.length>1&&target==null?' most held':' opponent cards')}</small></h4><div class="options">` + RES.map(k=>{
         const n = bank ? Number((pay?g:r) === k) : ui.offer[side][k];
         const stock = pay ? pl.res[k] : V.bank[k];
         const cap = pay ? stock : 19;
@@ -826,7 +895,8 @@
     const missing = RES.filter(k=>give[k]>pl.res[k]).map(k=>(give[k]-pl.res[k])+' '+k).join(', ');
     let content;
     if (t) {
-      content = `<div class="pendingDeal"><b>${esc(V.players[t.from].name)} · ${t.counter?'Counteroffer':'Trade offer'}</b><span>Waiting for ${esc(V.players[1-t.from].name)} to respond</span></div>${summary(fmt(give),fmt(get))}
+      const pending=`<div class="pendingDeal"><b>${esc(V.players[t.from].name)} · ${t.counter?'Counteroffer':'Trade offer'}</b><span>Waiting for ${esc(seatNames(t.pending))} to respond</span>${t.declined.length?`<small>Declined · ${esc(seatNames(t.declined))}</small>`:''}</div>`;
+      content=spectator?pending+`<p>${esc(V.players[t.from].name)} offers ${fmt(t.give)} for ${fmt(t.get)}</p>`:pending+`${summary(fmt(give),fmt(get))}
       <h4>In your hand now</h4><div class="after">${RES.map(k=>`<span>${icon(k)} ${pl.res[k]}</span>`).join('')}</div>
       <p>${missing?'You need '+missing+' more.':'Your hand after trading'}</p>
       ${missing?'':`<div class="after">${RES.map(k=>`<span>${icon(k)} ${pl.res[k]-give[k]+get[k]}</span>`).join('')}</div>`}
@@ -839,7 +909,7 @@
       const reason = bank && !RES.some(k=>pl.res[k]>=pl.ratios[k]) ? 'You need more matching cards to trade with the bank.' :
         !bank && E.sumRes(get)>other.resCount ? name+' only has '+other.resCount+' cards.' : hint;
       content = (countering ? `<p>Revise the offer for ${name}.</p>` : `<nav><button data-key="player"  data-a="player" aria-pressed="${!bank}">${name}</button><button data-key="bank" data-a="bank" aria-pressed="${bank}">Bank &amp; ports</button></nav>`) + `
-        ${choices('give')}${choices('get')}
+        ${picker}${choices('give')}${choices('get')}
         <p class="hint">${reason}</p>
         <div aria-live="polite">${bank ? summary(g?fmt({[g]:rate}):'',r?fmt({[r]:1}):''):summary(fmt(give),fmt(get))}</div>
         <footer>${countering ? btn('backOffer','Back',false,'ghost') : btn('clearOffer','Reset',false,'ghost')}${btn(bank?'bankTrade':'offer',bank?'Confirm trade':countering?'Send counter':'Send offer',!ready || submitting)}</footer>`;
@@ -915,6 +985,7 @@
     }
     RES=V.ck?E.ALL:E.RES;
     if(!V.ck || selection?.seq!==V.seq) selection=null;
+    $('game').classList.toggle('party',V.players.length>2);
     $('game').classList.toggle('expanded',!!V.ck);
     document.body.classList.toggle('expansion',!!V.ck);
     $('watch').hidden=$('cityBtn').hidden=!V.ck;
@@ -932,7 +1003,7 @@
       const snapshot=V;
       TableDice.roll($('throw'),V.dice,V.ck?.event,prev.ck?.raids!==V.ck?.raids?V.ck?.battle:null).catch(console.error).finally(()=>{
         rolling=false;
-        previousView=snapshot;
+        previousView={...snapshot,harvest:prev.harvest};
         const pass=mode==='local' && prev.me!==me;
         $('game').inert=pass;
         if (pass) { $('pass').classList.remove('hidden'); $('passBtn').focus(); }
@@ -942,7 +1013,7 @@
           if (start>=0 && gains && !snapshot.pending) toast(gains);
         }
         render();
-        if(!pass)gather(snapshot);
+        if(!pass&&snapshot.turnNo===V.turnNo)pulseNumbers(snapshot);
       });
       return;
     }
@@ -957,16 +1028,19 @@
       toast(message.from+' · '+message.msg);
     }
     lastMessage=JSON.stringify(message);
+    if(V.harvest?.turn===V.turnNo&&prev?.harvest?.turn!==V.turnNo&&prev?.turnNo===V.turnNo&&prev.me===me)
+      requestAnimationFrame(()=>gather(V));
     if (!prev || prev.me!==me || prev.phase!==V.phase) $('hand').replaceChildren();
     if ((!prev?.trade && V.trade) || (!prev?.pending && V.pending) || (prev?.phase!==V.phase && V.phase==='over') || prev?.me!==me) closePopups();
     previousView=V;
     if (build && (!canBuildNow() || V.trade)) build = null;
-    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of 4' : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
+    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
     drawBoard();
     const [st, mine] = statusText();
     $('status').textContent = st;
     $('status').classList.toggle('mine', !!mine);
     renderPlayers();
+    renderAwards();
     $('scores').innerHTML=$('players').innerHTML;
     renderActions(); renderHand(); renderBuild(); renderDev(); renderTrade(); renderLog();
     if(V.ck) renderCouncil();
@@ -983,12 +1057,21 @@
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('status').animate([{opacity:.4,transform:'translateY(4px)'},{}],{duration:240});
     }
     if (modalKind !== 'pick') renderDiscardModal();
-    if (V.phase !== 'over') return;
+    if(V.phase!=='over'){
+      if(modalKind==='over'){closeModal();modalKind=null;}
+      render.shownWin=null;
+      return;
+    }
     if (!render.shownWin || render.shownWin !== V.seq) {
       render.shownWin = V.seq;
-      const rows = V.players.map((p) => `<li><b style="color:${p.color}">${esc(p.name)}</b>: ${p.totalVP} points</li>`).join('');
+      const rows=V.players.slice().sort((a,b)=>b.vp-a.vp).map(p=>`<li><b style="color:${p.color}">${esc(p.name)}</b><strong>${p.vp} VP</strong></li>`).join('');
+      const finish=V.finish;
+      celebrate();
       modalKind = 'over';
-      openModal(`<h2>🏆 ${esc(V.players[V.winner].name)} wins!</h2><ul>${rows}</ul><div class="row"><div class="grow"></div><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
+      openModal(`<div class="victory"><small>TURN ${finish.turn} · ${V.vpTarget} VP TARGET</small><h2>🏆 ${esc(V.players[V.winner].name)} wins!</h2>
+        <div class="winningMove"><b>Winning move</b>${finish.actions.map(msg=>'<p>'+esc(msg)+'</p>').join('')}
+        ${finish.reveal?`<p>Revealed ${finish.reveal} victory point ${finish.reveal===1?'card':'cards'} · +${finish.reveal} VP</p>`:''}</div>
+        <ul>${rows}</ul></div><div class="row"><div class="grow"></div><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
     }
   }
 
@@ -1049,7 +1132,7 @@
       case 'backOffer': countering=false; drawMarket(); break;
       case 'offer':
         b.disabled=true;
-        send({type:countering?'counterTrade':'offerTrade',give:ui.offer.give,get:ui.offer.get});
+        send({type:countering?'counterTrade':'offerTrade',to:recipient,give:ui.offer.give,get:ui.offer.get});
         break;
       case 'cancelTrade': send({ type: 'cancelTrade' }); break;
       case 'accept': send({ type: 'respondTrade', accept: true }); break;
@@ -1069,7 +1152,7 @@
       case 'newLocal': {
         closeModal(); modalKind = null;
         const names = localState.players.map((p) => p.name);
-        const first = (localState.setup.order[0] + 1) % 2;
+        const first = (localState.setup.order[0] + 1) % names.length;
         localState = E.createGame(names, { first, mode:V.sea?'sea':V.ck?'cities':'classic',map:V.sea?.map,diceMode:V.stackLeft!=null?'stack':'random' });
         lastLocalActor = null; render.shownWin = null;
         refreshLocal();
