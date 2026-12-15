@@ -19,55 +19,150 @@ window.GateCards=(()=>{
     return kept;
   }
   const clear=seat=>fresh.delete(seat);
-  const rule=g=>`${g.track} gate · red ${g.red}: players with ${g.track} ${g.min}+ draw`;
+  // Gate numbers come from the rules module (createCities.rules), the same one the engine uses.
+  const rules=()=>window.createCities?.rules||{MAX:5,drawUpTo:n=>n?n+1:0};
+  const covers=(level,red)=>red<=rules().drawUpTo(level);
+  // The lowest level whose draw range reaches this red value.
+  function needLevel(red) {
+    const R=rules();
+    for(let n=1;n<=R.MAX;n++) if(covers(n,red)) return n;
+    return R.MAX;
+  }
+  const range=n=>{ const top=rules().drawUpTo(n); return top?(top>1?'1–'+top:'1'):'none'; };
+  const rule=g=>`${g.track} gate · red ${g.red}: ${g.track} level ${needLevel(g.red)}+ draws a progress card`;
   const bannerLine=g=>g?`<small class="gateLine ${g.track}">${gate}<span>${esc(rule(g))}</span></small>`:'';
   const ofSeq=view=>view.events.filter(e=>e.seq===view.seq);
+  // One plain sentence, tailored to the viewer when they are seated.
+  function explain(g,me) {
+    const need=needLevel(g.red), mine=g.results.find(r=>r.p===me);
+    let line=`${g.track} gate: red ${g.red} needs ${g.track} level ${need} to draw a progress card.`;
+    if(mine) line+=covers(mine.level,g.red)?` You're at ${mine.level}, so you draw one.`:` You're at ${mine.level}.`;
+    else if(!g.results.some(r=>covers(r.level,g.red))) line+=' Nobody draws this time.';
+    return line;
+  }
+  // The history line, built from the structured gate data so it explains itself.
+  function logLine(g,players) {
+    const need=needLevel(g.red), name=p=>players[p]?.name||'Player '+(p+1);
+    const yes=g.results.filter(r=>covers(r.level,g.red)), no=g.results.filter(r=>!covers(r.level,g.red));
+    return `${g.track} gate, red ${g.red}: ${g.track} level ${need} or higher draws a ${g.track} progress card (level n covers red 1 to n+1). `+
+      (yes.length?'Draws: '+yes.map(r=>`${name(r.p)} (level ${r.level})`).join(', ')+'. ':'Nobody qualifies. ')+
+      (no.length?'No card: '+no.map(r=>`${name(r.p)} (level ${r.level})`).join(', ')+'.':'');
+  }
 
   function outcome(r,g,drew,me) {
-    if(r.level<g.min) return `<em class="miss">${g.track} ${r.level} · needed ${g.min}</em>`;
-    if(drew?.empty) return '<em class="miss">Deck empty</em>';
-    if(drew?.points) return `<em class="got"><i class="pc ${g.track}">${gate}</i>${esc(drew.name)} · +1 point</em>`;
-    return `<em class="got"><i class="pc ${g.track}">${gate}</i>${r.p===me?'You drew '+esc(drew?.name||'a card'):'Drew a '+g.track+' card'}</em>`;
+    if(!covers(r.level,g.red)) return 'no card';
+    if(drew?.empty) return 'deck empty';
+    if(drew?.points) return '+1 point card';
+    if(r.p!==me||!drew?.name) return r.p===me?'you drew a card':'drew a card';
+    return 'got '+(drew.name.length>12?drew.name.slice(0,11)+'…':drew.name);
   }
-  let hideT;
+  let hideT, anims=[];
   // The summary may name a private card. Never carry it into another seat's turn.
   function dismiss() {
     clearTimeout(hideT);
+    for(const a of anims) try{a.cancel();}catch{}
+    anims=[];
     document.getElementById('gateNote')?.remove();
   }
   function reset() {
     dismiss();
     fresh.clear();
   }
-  function note(view,g,draws,parent) {
+  // Chart geometry in SVG user units. The red die on the left branches to each player's
+  // threshold (their level and the red values it covers), then on to the player.
+  const W=400,RH=48,DIE=40,PILL=[90,204],PX=302;
+  function chart(view,g,draws,photo) {
+    const n=g.results.length,H=n*RH+8,cy=H/2,need=needLevel(g.red);
+    const pips={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],
+      5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]}[g.red]||[];
+    const die=`<g transform="translate(${DIE/2+4} ${cy})"><g class="gDie"><rect x="-20" y="-20" width="40" height="40" rx="9" class="gRedDie"/>
+      ${pips.map(([x,y])=>`<circle cx="${x*10}" cy="${y*10}" r="4" fill="#fff9e4"/>`).join('')}</g></g>`;
+    const rows=g.results.map((r,i)=>{
+      const pl=view.players[r.p]||{name:'?',color:'#888'}, y=4+RH/2+i*RH, ok=covers(r.level,g.red), me=r.p===view.me;
+      const drew=draws.find(d=>d.p===r.p), top=rules().drawUpTo(r.level);
+      const cells=[1,2,3,4,5,6].map(v=>`<rect x="${PILL[0]+13.5+(v-1)*14.5}" y="${y+1}" width="13" height="12" rx="2.5" class="gCell${v<=top?' on':''}${v===g.red?' red':''}"/>
+        <text x="${PILL[0]+20+(v-1)*14.5}" y="${y+10.5}" class="gCellN${v<=top?' on':''}">${v}</text>`).join('');
+      const pill=`<g class="gPill" data-row="${i}"><rect x="${PILL[0]}" y="${y-18}" width="${PILL[1]-PILL[0]}" height="36" rx="8" class="gPillBox${ok?' ok':''}"/>
+        <text x="${PILL[0]+7}" y="${y-5}" class="gPillT">${esc(g.track)} ${r.level}<tspan class="gPillR">${r.level?': red '+range(r.level):': no draws'}</tspan></text>${cells}</g>`;
+      const branch=`<path class="gBranch${ok?' ok':''}" pathLength="1" d="M${DIE+6} ${cy} C${DIE+30} ${cy} ${PILL[0]-30} ${y} ${PILL[0]} ${y}"/>`;
+      const after=ok?`<path class="gOn" pathLength="1" d="M${PILL[1]} ${y} L${PX-16} ${y}"/>
+        <g transform="translate(${PILL[1]} ${y})"><g class="gCard" data-dx="${PX-PILL[1]-30}" style="transform:translate(${PX-PILL[1]-30}px,0px)"><rect x="-7" y="-10" width="14" height="20" rx="2.5" class="gCardFace"/>
+        <path transform="translate(-5 -5) scale(.25)" d="M4 5h5v5h5V5h5v9h2V5h5v5h5V5h5v12h-3v18h-9v-9a4 4 0 0 0-8 0v9H7V17H4Z" fill="#fff3cf"/></g></g>`:
+        `<g class="gStop"><path d="M${PILL[1]+3} ${y-8} V${y+8}" class="gStopBar"/><text x="${PILL[1]+8}" y="${y+4}" class="gNeedT">needs level ${need}</text></g>`;
+      const nm=String(pl.name||'').length>11?String(pl.name).slice(0,10)+'…':String(pl.name||'');
+      const pic=photo?.(r.p);
+      const avatar=`<circle cx="${PX}" cy="${y}" r="14" fill="${esc(pl.color)}" class="gRing"/>`+(pic?
+        `<clipPath id="gClip${i}"><circle cx="${PX}" cy="${y}" r="12"/></clipPath><image href="${esc(pic)}" x="${PX-12}" y="${y-12}" width="24" height="24" clip-path="url(#gClip${i})" preserveAspectRatio="xMidYMid slice"/>`:
+        `<text x="${PX}" y="${y+4.5}" class="gInit">${esc(nm.slice(0,1).toUpperCase())}</text>`);
+      const who=`<g class="gWho${ok?' ok':' no'}${me?' me':''}" data-seat="${r.p}">${avatar}<text x="${PX+20}" y="${y-2}" class="gNameT">${esc(nm)}${me?' (you)':''}</text>
+        <text x="${PX+20}" y="${y+12}" class="gSubT">${esc(outcome(r,g,drew,view.me))}</text></g>`;
+      return `<g class="gRow${ok?' ok':' no'}${me?' me':''}" data-row="${i}">${me?`<rect x="${PILL[0]-4}" y="${y-RH/2+1}" width="${W-PILL[0]}" height="${RH-2}" rx="10" class="gMeBand"/>`:''}${branch}${pill}${after}${who}</g>`;
+    }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" class="gChart" role="img" aria-label="${esc(explain(g,view.me))}">${die}${rows}</svg>`;
+  }
+  // Animations run on the chart in about 2.5 s. Tap the panel to jump to the end.
+  function animate(el,onDone) {
+    const svg=el.querySelector('svg.gChart');
+    const go=(node,frames,opt)=>{ if(!node) return; const a=node.animate(frames,{fill:'both',easing:'ease-out',...opt}); anims.push(a); return a; };
+    go(svg.querySelector('.gDie'),[{transform:'scale(.3) rotate(-200deg)',opacity:0},{transform:'scale(1.15) rotate(10deg)',opacity:1,offset:.7},{transform:'scale(1) rotate(0deg)',opacity:1}],{duration:480});
+    const rows=[...svg.querySelectorAll('.gRow')], last=[];
+    rows.forEach((row,i)=>{
+      const s=i*120;
+      go(row.querySelector('.gBranch'),[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:450,delay:380+s,easing:'ease-in-out'});
+      go(row.querySelector('.gPill'),[{opacity:0},{opacity:1}],{duration:240,delay:700+s});
+      go(row.querySelector('.gCell.red'),[{strokeWidth:'2.5px'},{strokeWidth:'5px'},{strokeWidth:'2.5px'}],{duration:380,delay:900+s,fill:'none'});
+      go(row.querySelector('.gSubT'),[{opacity:0},{opacity:1}],{duration:260,delay:1750+s});
+      if(row.classList.contains('ok')) {
+        go(row.querySelector('.gOn'),[{strokeDashoffset:1},{strokeDashoffset:0}],{duration:420,delay:1150+s});
+        const card=row.querySelector('.gCard'), dx=+card.dataset.dx;
+        last.push(go(card,[{transform:'translate(0px,0px) scale(.4)',opacity:0},{transform:'translate(0px,-6px) scale(1.25)',opacity:1,offset:.2},
+          {transform:`translate(${dx*.55}px,-20px) scale(1.15)`,opacity:1,offset:.6},{transform:`translate(${dx}px,0px) scale(1)`,opacity:1}],{duration:820,delay:1150+s,easing:'ease-in-out'}));
+        go(row.querySelector('.gRing'),[{r:'14px'},{r:'18px'},{r:'14px'}],{duration:360,delay:1950+s,fill:'none'});
+      } else {
+        go(row.querySelector('.gStop'),[{opacity:0},{opacity:1}],{duration:300,delay:1150+s});
+        go(row.querySelector('.gWho'),[{opacity:1},{opacity:.5}],{duration:300,delay:1300+s});
+      }
+    });
+    let done=false;
+    const end=()=>{ if(done) return; done=true; onDone?.(); };
+    // A cancelled animation (the panel was dismissed) rejects, and nothing more happens.
+    Promise.all(anims.map(a=>a.finished)).then(end,()=>{});
+    // Tap anywhere on the chart to skip to the final picture.
+    el.addEventListener('pointerdown',e=>{
+      if(e.target.closest('button')) return;
+      for(const a of anims) try{a.finish();}catch{}
+      end();
+    });
+  }
+  function note(view,g,draws,parent,ui={}) {
     dismiss();
     const el=document.createElement('div');
     el.id='gateNote';el.className=g.track;el.setAttribute('role','status');
-    el.innerHTML=`<div class="gateHead"><i class="pc ${g.track}">${gate}</i><b>${g.track} gate · red ${g.red}</b><span>${g.track} ${g.min}+ draws</span>
-      <button type="button" aria-label="Close gate summary">✕</button></div>
-      <ul>${g.results.map(r=>{
-        const pl=view.players[r.p], drew=draws.find(d=>d.p===r.p);
-        return `<li class="${r.level>=g.min?'yes':'no'}${r.p===view.me?' me':''}"><span class="dot" style="background:${pl.color}"></span>
-          <b>${esc(pl.name)}${r.p===view.me?' <small>(you)</small>':''}</b>${outcome(r,g,drew,view.me)}</li>`;
-      }).join('')}</ul>`;
+    el.innerHTML=`<div class="gateHead"><i class="pc ${g.track}">${gate}</i><b>${g.track} gate</b><span>red die ${g.red}</span>
+      <button type="button" class="gateX" aria-label="Close gate summary">✕</button></div>
+      ${chart(view,g,draws,ui.photo)}
+      <p class="gateWhy">${esc(explain(g,view.me))} <button type="button" class="gateHow" data-popup="tracks" data-tracks-tab="book">How gates work</button></p>`;
     el.querySelector('button').onclick=dismiss;
     parent.append(el);
-    hideT=setTimeout(()=>{
-      if(reduced()) return el.remove();
+    const fade=()=>{
+      if(reduced()||!el.animate) return el.remove();
       el.animate([{opacity:1},{opacity:0}],{duration:260}).onfinish=()=>el.remove();
-    },7500);
+    };
+    if(reduced()||!el.animate) { ui.onChart?.(); hideT=setTimeout(fade,9000); }
+    else animate(el,()=>{ ui.onChart?.(); clearTimeout(hideT); hideT=setTimeout(fade,6500); });
     return el;
   }
   function centre(el) {
     const r=el.getBoundingClientRect();
     return [r.left+r.width/2,r.top+r.height/2];
   }
-  // A face-down progress card of the track's colour flies from the board's centre.
-  function fly(track,board,dest,big,done) {
+  // A face-down progress card of the track's colour flies from the player's spot in the gate
+  // chart (or the board's centre when the chart is gone) to their Progress button or card.
+  function fly(track,board,dest,big,done,from) {
     if(!dest || !dest.getClientRects().length) return done?.();
     // The middle of the island, in screen pixels (the board's viewBox is centred on 0,0).
-    const m=board.getScreenCTM(), o=m?new DOMPoint(0,0).matrixTransform(m):null;
-    const [sx,sy]=o?[o.x,o.y]:centre(board),[x,y]=centre(dest);
+    const m=!from&&board.getScreenCTM(), o=m?new DOMPoint(0,0).matrixTransform(m):null;
+    const [sx,sy]=from?centre(from):o?[o.x,o.y]:centre(board),[x,y]=centre(dest);
     const card=document.createElement('div');
     card.className='gateFly '+track+(big?' big':'');
     card.innerHTML=gate;
@@ -108,18 +203,25 @@ window.GateCards=(()=>{
     const g=events.find(e=>e.gate)?.gate;
     const draws=events.filter(e=>e.drew).map(e=>e.drew);
     if(!g && !draws.length) return '';
-    if(g) note(view,g,draws,ui.game);
     const mine=draws.find(d=>d.p===me);
     if(mine?.name && !mine.points) fresh.set(me,[...freshFor(me),mine.name]);
-    if(!reduced()) for(const d of draws) if(!d.empty) fly(d.track,ui.board,ui.dest(d.p),d.p===me);
+    const flights=()=>{
+      if(reduced()) return;
+      for(const d of draws) if(!d.empty) {
+        const spot=document.querySelector?.(`#gateNote .gWho[data-seat="${d.p}"] .gRing`);
+        fly(d.track,ui.board,ui.dest(d.p),d.p===me,null,spot?.getClientRects().length?spot:null);
+      }
+    };
+    // With a gate chart, cards leave the chart once its own animation lands (or is skipped).
+    if(g) note(view,g,draws,ui.game,{photo:ui.photo,onChart:flights});
+    else flights();
     if(mine?.empty) return `The ${mine.track} deck is empty, so no card this time`;
     if(mine?.points) return `You drew ${mine.name} · +1 point`;
     if(mine) return `You drew a ${mine.track} progress card · ${mine.name}`;
-    const r=g?.results.find(r=>r.p===me);
-    if(r && r.level && r.level<g.min) return `${g.track} ${r.level}: needed ${g.min} for this gate`;
+    // A missed gate is explained by the chart itself.
     return '';
   }
   // Log lines this module already explains, so the roll's gains toast can skip them.
   const covered=e=>!!(e.gate||e.drew);
-  return {play,sync,clear,dismiss,reset,freshFor,bannerLine,covered,icon:gate};
+  return {play,sync,clear,dismiss,reset,freshFor,bannerLine,covered,explain,logLine,needLevel,icon:gate};
 })();

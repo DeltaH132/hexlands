@@ -135,7 +135,7 @@
   let tracksTab='status';
   const pips=(n,cls='levels')=>`<span class="${cls}">${CR.book[0].levels.map(l=>`<i class="${l.level<=n?'filled':''}"></i>`).join('')}</span>`;
   function rulebookHTML() {
-    return `<p class="trackNote">Spend a track's commodity to raise it one level at a time, up to ${CR.MAX}. You need at least one city to improve. When the event die shows a track's gate, every player at level 1 or more on it draws one of its progress cards if the red die is at or below their number. A Crane card saves 1 commodity. Levels stay if a raid downgrades a city.</p>
+    return `<p class="trackNote">Spend a track's commodity to raise it one level at a time, up to ${CR.MAX}. You need at least one city to improve. <b>City gates.</b> When the event die shows a track's gate, every player draws one of that track's progress cards if their level covers the red die: ${CR.book[0].levels.map(l=>'level '+l.level+' covers red 1–'+l.drawUpTo).join(', ')}. Level 0 never draws. A Crane card saves 1 commodity. Levels stay if a raid downgrades a city.</p>
       <p class="trackNote"><b>Commodity trade rates.</b> Paper, cloth and coin trade ${CR.commodityRates.bank}:1 with the bank, ${CR.commodityRates.harbor}:1 at a ${CR.commodityRates.harbor}:1 harbour you have settled, and ${CR.commodityRates.trade}:1 once your Trade track is level ${CR.PERK} or higher, or for one turn with the Merchant Fleet card.</p>`+
       CR.book.map(t=>`<section class="track book ${t.track}"><div>${icon(t.good)} <b>${t.track}</b> <small class="good">${t.good}</small></div>
         <ol>${t.levels.map(l=>`<li><b>Level ${l.level}</b><span class="cost">${l.cost} ${t.good}</span>
@@ -889,7 +889,7 @@
       const dialog=$(trigger.dataset.popup);
       if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
-      if (dialog===$('tracks')) { if(trigger.id==='myTracks'||trigger.classList.contains('tracksLink')) tracksTab='status'; renderTracks(); }
+      if (dialog===$('tracks')) { if(trigger.id==='myTracks'||trigger.classList.contains('tracksLink')) tracksTab='status'; if(trigger.dataset.tracksTab) tracksTab=trigger.dataset.tracksTab; renderTracks(); }
       openPopup(dialog);
       if (dialog===$('journal')) {
         $('historyBtn').classList.remove('unread');
@@ -1289,7 +1289,9 @@
       const header=e.turn!==turn?`<h5>${e.turn?'Turn '+e.turn:'Setup'}</h5>`:'';
       turn=e.turn;
       const track=e.gate?.track||e.drew?.track||e.play?.track;
-      if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${window.GateCards?.icon||''}</i>${esc(e.msg)}</div>`;
+      // Gate lines are rebuilt from the structured data so the history explains the rule.
+      const text=e.gate&&window.GateCards?.logLine?GateCards.logLine(e.gate,V.players):e.msg;
+      if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${window.GateCards?.icon||''}</i>${esc(text)}</div>`;
       return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${esc(e.msg)}</div>`;
     });
     el.innerHTML = lines.join('');
@@ -1337,7 +1339,8 @@
   // Compare successive public views, so chat and reconnects don't replay a throw.
   let previousView=null, rolling=null, lastMessage=null;
   // Progress-card flights go to the Progress button, or to the player's card when it is hidden.
-  const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat]};
+  const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat],
+    photo:seat=>(mode==='online'?extras.remote:extras.local)?.[seat]};
   $('cards').addEventListener('close',()=>{ if(V?.ck && window.GateCards?.freshFor(me).length){ GateCards.clear(me); renderActions(); } });
   function showPlays() {
     window.ProgressPlays?.sync(V,{...gateUI,stamp,icon,cardText,resources:E.ALL},!$('pass').classList.contains('hidden'));
