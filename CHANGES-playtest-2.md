@@ -18,6 +18,7 @@
 ## Cities & Knights
 
 - Inactive knights look asleep. Tap a knight to check its owner, rank and readiness. Your knights offer legal actions there, including activation for one wheat.
+- **Build** is now the one menu for pieces and knights. It groups Build (road, ship on sea maps, settlement, city, city wall, move ship), Knights (new knight, activate, promote, move or displace, chase the bandit or pirate) and Cards. Each row shows its cost and pieces left, and dim rows say why. The separate knights and walls panel is gone. The barbarian meter opens the castle panel at **Barbarians & knights**, which lists everyone's knights and your defense. The expansion rules moved to the game menu.
 - Follow Science (paper), Trade (cloth) and Politics (coin) on the table. Tap the meters to open **Improve**, see what the next level costs and compare everyone’s levels. Building pieces stays in **Build**.
 - The improvement rulebook explains gate rolls, level bonuses and metropolises. You can read it before starting a game or during play.
 - On a gate roll, the banner explains the red die threshold. The summary shows who qualified and who missed. Progress cards fly towards their owners and new cards stay marked until you open your hand or play them. Only you see the name of a hidden draw. Point cards are revealed to everyone.

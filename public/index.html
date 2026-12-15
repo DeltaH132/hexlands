@@ -8,7 +8,7 @@
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
   const files=['island.js','cities.js','engine.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','turnPic.js','client.js'];
-  const build='pt2-pirate';
+  const build='pt2-build-menu';
   const $=id=>document.getElementById(id);
   const failed=new Set();
   let first='', loaded=false;
@@ -85,22 +85,22 @@
 <meta name="apple-mobile-web-app-title" content="TvT">
 <meta property="og:title" content="Traders VS Traitors">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
-<link rel="stylesheet" href="style.css?v=pt2-pirate">
-<link rel="stylesheet" href="table.css?v=pt2-pirate">
-<link rel="stylesheet" href="cities.css?v=pt2-pirate">
-<link rel="stylesheet" href="voyage.css?v=pt2-pirate">
-<link rel="stylesheet" href="extras.css?v=pt2-pirate">
-<link rel="stylesheet" href="party.css?v=pt2-pirate">
-<link rel="stylesheet" href="plays.css?v=pt2-pirate">
-<link rel="stylesheet" href="gates.css?v=pt2-pirate">
-<link rel="stylesheet" href="pick.css?v=pt2-pirate">
-<link rel="stylesheet" href="swap.css?v=pt2-pirate">
-<link rel="stylesheet" href="turn.css?v=pt2-pirate">
+<link rel="stylesheet" href="style.css?v=pt2-build-menu">
+<link rel="stylesheet" href="table.css?v=pt2-build-menu">
+<link rel="stylesheet" href="cities.css?v=pt2-build-menu">
+<link rel="stylesheet" href="voyage.css?v=pt2-build-menu">
+<link rel="stylesheet" href="extras.css?v=pt2-build-menu">
+<link rel="stylesheet" href="party.css?v=pt2-build-menu">
+<link rel="stylesheet" href="plays.css?v=pt2-build-menu">
+<link rel="stylesheet" href="gates.css?v=pt2-build-menu">
+<link rel="stylesheet" href="pick.css?v=pt2-build-menu">
+<link rel="stylesheet" href="swap.css?v=pt2-build-menu">
+<link rel="stylesheet" href="turn.css?v=pt2-build-menu">
 </head>
 <body>
 
 <div id="coast" aria-hidden="true"></div>
-<script src="island.js?v=pt2-pirate"></script>
+<script src="island.js?v=pt2-build-menu"></script>
 <section id="lobby" class="screen">
   <header><div class="eyebrow">◆ &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; ◆</div>
     <h1 class="logo"><span>Traders</span> <span class="vs">VS</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
@@ -174,7 +174,7 @@
     <div id="routePick" hidden role="group" aria-label="Road or ship"></div>
     <div id="result" class="dice"></div>
   </div>
-  <button id="watch" data-popup="council" hidden aria-label="Cities and knights overview">
+  <button id="watch" data-popup="tracks" data-tracks-tab="status" hidden aria-label="Barbarians and knights: open the castle panel">
     <span id="approach"></span><span class="wake"><i><svg viewBox="0 0 40 40"><path fill="#fff4cd" d="M18 1L5 24H18ZM21 7L35 24H21Z"/><path fill="#ffbb58" d="M1 26H39L32 35H9Z"/></svg></i></span>
     <span id="strength"></span></button>
   <div id="tools">
@@ -193,10 +193,6 @@
   <div id="toast" role="status" class="toast hidden"></div>
 </section>
 <div id="throw" hidden aria-hidden="true"></div>
-<dialog id="council" aria-label="City council">
-  <div class="row"><h2 class="grow">City council</h2><button data-close aria-label="Close council">✕</button></div>
-  <div id="councilBody"></div>
-</dialog>
 <dialog id="tracks" aria-labelledby="tracksTitle">
   <div id="castleFrame">
   <div class="castleHeader">
@@ -213,7 +209,7 @@
 </dialog>
 <dialog id="workshop" aria-labelledby="buildTitle">
   <div class="row"><h2 id="buildTitle" class="grow">Build</h2><button data-close aria-label="Close build menu">✕</button></div>
-  <p id="builder"></p><button data-popup="council" id="cityBtn" hidden>Knights &amp; walls →</button><div id="buildBox"></div>
+  <p id="builder"></p><div id="buildBox"></div>
 </dialog>
 <dialog id="cards" aria-label="Development cards">
   <div class="row"><h2 class="grow" id="deckName">Development</h2><button data-close aria-label="Close cards">✕</button></div>
@@ -242,17 +238,17 @@
 <div id="oops" class="hidden" role="alert"><p><b>Something went wrong.</b> <span id="oopsText"></span></p><div class="row"><button id="oopsCopy">Copy</button><button id="oopsReload" class="primary">Reload</button><button id="oopsClose" aria-label="Dismiss">✕</button></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
-<script src="cities.js?v=pt2-pirate"></script>
-<script src="engine.js?v=pt2-pirate"></script>
-<script src="gates.js?v=pt2-pirate"></script>
-<script src="plays.js?v=pt2-pirate"></script>
-<script src="dice.js?v=pt2-pirate"></script>
-<script src="rollPrompt.js?v=pt2-pirate"></script>
-<script src="pick.js?v=pt2-pirate"></script>
-<script src="tableExtras.js?v=pt2-pirate"></script>
-<script src="swap.js?v=pt2-pirate"></script>
-<script src="route.js?v=pt2-pirate"></script>
-<script src="turnPic.js?v=pt2-pirate"></script>
-<script src="client.js?v=pt2-pirate"></script>
+<script src="cities.js?v=pt2-build-menu"></script>
+<script src="engine.js?v=pt2-build-menu"></script>
+<script src="gates.js?v=pt2-build-menu"></script>
+<script src="plays.js?v=pt2-build-menu"></script>
+<script src="dice.js?v=pt2-build-menu"></script>
+<script src="rollPrompt.js?v=pt2-build-menu"></script>
+<script src="pick.js?v=pt2-build-menu"></script>
+<script src="tableExtras.js?v=pt2-build-menu"></script>
+<script src="swap.js?v=pt2-build-menu"></script>
+<script src="route.js?v=pt2-build-menu"></script>
+<script src="turnPic.js?v=pt2-build-menu"></script>
+<script src="client.js?v=pt2-build-menu"></script>
 </body>
 </html>

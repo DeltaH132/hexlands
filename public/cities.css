@@ -37,14 +37,11 @@
 #throw .battle{background:#fff9e7;color:var(--ink);text-align:center;width:min(420px,90vw);padding:26px;border-radius:22px;box-shadow:0 6px #dbc399,0 15px 42px #012c3977;overflow-wrap:anywhere}
 .battle b{font:700 26px Georgia,serif}
 .battle p{color:var(--accent);font-weight:bold}
-#cityBtn{width:100%;background:#114b53;color:#ffebbf;margin-bottom:10px}
-#council{width:min(680px,96vw)}
-#councilBody p,.progress p{line-height:1.4;font-size:14px}
+.defenseNote,.progress p{line-height:1.4;font-size:14px}
 .raidinfo{display:flex;flex-wrap:wrap;justify-content:space-between;background:#103e46;color:#fff3d3;padding:12px;border-radius:12px;margin-top:15px;gap:5px}
 .track,.progress{position:relative;background:#fff;border:1px solid var(--line);padding:12px;margin-top:9px;border-radius:14px}
 .track{border-left:5px solid var(--tone);padding-right:177px}
 .track small,.ck-actions small{display:block;color:var(--muted);font-size:12px;margin-top:4px;font-weight:400}
-#council .track p{margin:5px 0 0;font-size:13px}
 .track button{position:absolute;right:10px;top:50%;translate:0 -50%;font-size:13px;background:var(--tone);color:white}
 .track button:disabled{background:#eae9de;color:#536060;opacity:1}
 .levels{display:inline-flex;gap:3px;margin-left:8px}

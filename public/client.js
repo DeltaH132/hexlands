@@ -318,7 +318,16 @@
     const table=`<table class="trackTable"><thead><tr><th></th>${CR.book.map(t=>`<th class="${t.track}">${icon(t.good)}<span>${t.track}</span></th>`).join('')}</tr></thead>
       <tbody>${V.players.map((p,i)=>`<tr${i===me?' class="me"':''}><th><i style="background:${p.color}"></i>${esc(p.name)}</th>${st[i].levels.map(t=>
         `<td class="${t.track}${tier(t.level)}"><b>${t.level}</b>${pips(t.level)}<small>${badges(t).join(' · ')||(t.drawUpTo?'Red 1–'+t.drawUpTo:'–')}</small></td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    return `<div class="wards">${mine}</div><h4>Everyone</h4>${table}`;
+    return `<div class="wards">${mine}</div><h4>Everyone</h4>${table}${defenseHTML()}`;
+  }
+  // Barbarians and every player's knights: always readable here, even off turn.
+  function defenseHTML() {
+    const c=V.ck,pl=myPl(),defense=V.players.reduce((a,b)=>a+b.knights,0);
+    return `<h4 id="defense">Barbarians &amp; knights</h4>
+      <div class="raidinfo"><b>${7-c.ship} ship rolls to attack</b><span>${defense} defense / ${c.attack} cities</span></div>
+      <p class="defenseNote">Your active strength <b>${pl.knights}</b> · Safe hand <b>${pl.safe}</b> · Defense points <b>${pl.defender}</b></p>
+      ${V.players.map((p,i)=>roster(p,i===me)).join('')}
+      <p class="defenseNote">Bright shields are active: they defend and can act from your next turn. Faded shields marked zz are inactive. Recruit, activate and promote from the Build menu.</p>`;
   }
   function renderTracks() {
     const live=!!V?.ck?.status && !$('game').classList.contains('hidden');
@@ -501,6 +510,15 @@
   },true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&knightAt!=null) closeKnight();});
   document.addEventListener('click',e=>{
+    const multi=e.target.closest('[data-orders]');
+    if(multi && V?.ck) {
+      const labels=multi.dataset.orders.split('|');
+      const options=V.ck.choices.filter(c=>labels.includes(c.label)&&!c.card);
+      closePopups();
+      if(!options.length) return;
+      selection={seq:V.seq,kind:options[0].kind,label:multi.querySelector('span')?.textContent||labels.join(' or '),options};
+      render();return;
+    }
     const trigger=e.target.closest('[data-order]');
     if(trigger && V?.ck) cityOrder(+trigger.dataset.order,trigger.closest('.ward')?.dataset.ward);
   });
@@ -522,17 +540,6 @@
     watch.style.setProperty('--ship',c.ship/7*100+'%');
     $('approach').textContent=(7-c.ship)+' to raid';
     $('strength').textContent=defense+' / '+c.attack+' defense';
-    const allowed=V.ck.choices.filter(o=>o.group==='Cities'||o.group==='Knights');
-    const rivals=V.players.filter((_,i)=>i!==me);
-    $('councilBody').innerHTML=`
-      <div class="raidinfo"><b>${7-c.ship} ship rolls to attack</b><span>${defense} defense / ${c.attack} cities</span></div>
-      <p>Your active strength <b>${pl.knights}</b> · Safe hand <b>${pl.safe}</b> · Defense points <b>${pl.defender}</b></p>
-      <button data-popup="tracks" class="tracksLink">City improvements · paper, cloth &amp; coin →</button>
-      <h4>Knights &amp; walls</h4>
-      ${roster(pl,true)}${rivals.map(p=>roster(p,false)).join('')}
-      <div class="ck-actions">${choiceButtons(allowed.filter(o=>o.group==='Knights'||o.label==='Build wall'))}</div>
-      <p>Recruit or promote for 1 sheep and 1 ore. Activate for 1 wheat. Bright, glowing shields are active: they defend and can act next turn. Faded shields marked zz are inactive. A wall costs 2 brick.</p>
-      <details class="rules"><summary>Expansion rules</summary><ul>${V.sea?seaHelp(E.maps[V.sea.map]):cityHelp}</ul></details>`;
     guard('improvements',()=>{
       renderMyTracks();
       if(returningWard && returningWard.seq!==V.seq){
@@ -1153,7 +1160,7 @@
     }).join('');
   }
 
-  const popups = ['journal','workshop','cards','tableMenu','council','eventBox','tracks'].map($).filter(Boolean);
+  const popups = ['journal','workshop','cards','tableMenu','eventBox','tracks'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
   // A docked pick sits fully above the hand: the fan's real top (cards are rotated and lifted out of
   // #hand's box), the hand-limit badge, and the castle strip when it sits right above the fan.
@@ -1196,6 +1203,7 @@
         $('castleFrame').scrollTop=0;
         if(focusedDistrict) focusWard(focusedDistrict);
         if(trigger.id==='myTracks') flyCastle();
+        if(trigger.id==='watch') $('defense')?.scrollIntoView({block:'start'});
       }
       if (dialog===$('journal')) {
         $('historyBtn').classList.remove('unread');
@@ -1328,31 +1336,76 @@
     });
   }
 
+  // One Build menu for every mode. Rows are grouped Build / Knights / Cards; each shows its cost,
+  // pieces left and why it is dim. Knight rows only enable when the engine offers that choice now.
+  const CK_COST={wall:{brick:2},knight:{sheep:1,ore:1},promote:{sheep:1,ore:1},activate:{wheat:1}};
+  function buildRows() {
+    const pl=myPl(), rows={Build:[],Knights:[],Cards:[]};
+    const need=cost=>RES.filter(r=>cost[r]>pl.res[r]).map(r=>(cost[r]-pl.res[r])+' '+r);
+    const piece=(k,label,left,legal)=>{
+      const cost=E.COST[k], missing=need(cost);
+      const reason=!left?'Sold out':!legal?'No legal location':missing.length?'Need '+missing.join(', '):!V.rolled?'After rolling':k==='dev'?'Draw card':'Choose location';
+      return {attr:`data-a="build" data-k="${k}"`,label,left:left+' left',cost,reason,ready:!!(left&&legal&&!missing.length&&V.rolled)};
+    };
+    let cityLeft=pl.pieces.city;
+    if(V.ck && Object.values(V.buildings).some(b=>b.owner===me && b.fallen)) cityLeft++;
+    rows.Build.push(piece('road','Road',pl.pieces.road,E.legalRoads(V,me).length));
+    if(V.sea) rows.Build.push(piece('ship','Ship',pl.pieces.ship,E.legalShips(V,me).length));
+    rows.Build.push(piece('settlement','Settlement',pl.pieces.settlement,E.legalSettlements(V,me,false).length),
+      piece('city','City',cityLeft,E.legalCities(V,me).length));
+    if(V.ck) {
+      const choices=V.ck.choices, first=labels=>choices.find(c=>labels.includes(c.label)&&!c.card);
+      // An engine choice decides "enabled"; the reason only explains a dim row. Several labels share
+      // one row (Move or displace, Chase bandit or pirate): the board then offers every matching knight.
+      const order=(labels,name,cost,left,why)=>{
+        labels=[].concat(labels);
+        const c=first(labels), missing=cost?need(cost):[];
+        const reason=c?(c.target==null?'Tap to do it':'Choose on the board'):!V.rolled?'After rolling':why()||(missing.length?'Need '+missing.join(', '):'Not available now');
+        return {attr:c?(labels.length>1?`data-orders="${esc(labels.join('|'))}"`:`data-order="${c.id}"`):'',label:name,left,cost,reason,ready:!!c};
+      };
+      const units=Object.entries(V.ck.units).filter(([,u])=>u.owner===me).map(([v,u])=>({...u,v:+v}));
+      const byRank=r=>units.filter(u=>u.rank===r).length;
+      const cities=Object.values(V.buildings).filter(b=>b.owner===me&&b.type==='city');
+      const walls=cities.filter(b=>b.wall).length;
+      const politics=V.ck.status?.[me]?.levels.find(t=>t.track==='Politics')?.level||0;
+      const ready=units.filter(u=>u.active&&u.activated!==V.turnNo);
+      const near=key=>ready.some(u=>V.board.vertices[u.v].hexes.includes(key));
+      rows.Build.push(order('Build wall','City wall',CK_COST.wall,(3-walls)+' left',()=>
+        !cities.length?'Needs a city':walls>=Math.min(3,cities.length)?(walls>=3?'Sold out':'Every city has a wall'):''));
+      rows.Knights.push(
+        order('Recruit','Knight',CK_COST.knight,(2-byRank(1))+' left',()=>byRank(1)>=2?'Both basic knights are out':need(CK_COST.knight).length?'':'No open road end'),
+        order('Activate','Activate knight',CK_COST.activate,units.filter(u=>!u.active).length+' idle',()=>
+          !units.length?'No knights yet':!units.some(u=>!u.active)?'All knights active':''),
+        order('Promote','Promote knight',CK_COST.promote,'R2 '+(2-byRank(2))+' · R3 '+(2-byRank(3))+' left',()=>
+          !units.length?'No knights yet':need(CK_COST.promote).length?'':units.every(u=>u.rank===3||u.rank===2&&politics<CR.PERK)?'Rank 3 needs Politics '+CR.PERK:'No rank left or promoted this turn'),
+        order(['Move','Displace'],'Move or displace',null,ready.length+' ready',()=>!ready.length?'Needs a knight active since last turn':'No open road in reach'),
+        order(V.sea?['Chase bandit','Chase pirate']:'Chase bandit',V.sea?'Chase bandit or pirate':'Chase bandit',null,'',()=>!V.ck.raids?'After the first raid':!ready.length?'Needs a knight active since last turn':
+          near(V.robber)||(V.sea&&near(V.sea.pirate))?'':'No ready knight next to it'));
+      const held=pl.devCount||0;
+      rows.Cards.push({attr:'data-popup="cards"',label:'Progress cards',left:held+' / 4 held',cost:{},reason:held?'Open to play':'Drawn at city gates',ready:!!held});
+    } else rows.Cards.push(piece('dev','Development card',V.devDeck,true));
+    if(V.sea) rows.Build.push({attr:'data-a="build" data-k="move"',label:'Move ship',left:'',cost:{},
+      reason:!V.rolled?'After rolling':E.movable(V,me).length?'One open end per turn':'No open end to move',ready:!!(V.rolled&&E.movable(V,me).length)});
+    return rows;
+  }
   function renderBuild() {
     const pl=myPl();
     const available=V.phase==='main' && myTurn() && !V.trade && !V.pending && !build;
     $('buildBtn').hidden=!available;
     if (!available) { $('workshop').close(); $('buildBox').replaceChildren(); return; }
     $('builder').textContent=pl.name+' · '+(V.rolled?'Choose what to build':'Roll first to start building');
-    const choices=[
-      ['road','Road',pl.pieces.road,E.legalRoads(V,me).length],
-      ['settlement','Settlement',pl.pieces.settlement,E.legalSettlements(V,me,false).length],
-      ['city','City',pl.pieces.city,E.legalCities(V,me).length],
-      ['dev','Development card',V.devDeck,true]
-    ];
-    if(V.sea)choices.splice(1,0,['ship','Ship',pl.pieces.ship,E.legalShips(V,me).length]);
-    if(V.ck) {
-      choices.pop();
-      if(Object.values(V.buildings).some(b=>b.owner===me && b.fallen)) choices.find(([k])=>k==='city')[2]++;
-    }
-    $('buildBox').innerHTML=choices.map(([k,label,left,legal])=>{
-      const cost=E.COST[k];
-      const missing=RES.filter(r=>cost[r]>pl.res[r]).map(r=>(cost[r]-pl.res[r])+' '+r);
-      const reason=!left?'Sold out':!legal?'No legal location':missing.length?'Need '+missing.join(', '):!V.rolled?'After rolling':k==='dev'?'Draw card':'Choose location';
-      const ready=left && legal && !missing.length && V.rolled;
-      return `<button data-a="build" data-k="${k}" ${ready?'':'disabled'}>
-        <span>${label} <small>· ${left} left</small></span><span class="cost">${costStr(cost)}</span><small>${reason}</small></button>`;
-    }).join('')+(V.sea?`<button data-a="build" data-k="move" ${V.rolled&&E.movable(V,me).length?'':'disabled'}><span>Move ship</span><small>One open end per turn</small></button>`:'');
+    const rows=buildRows();
+    $('buildBox').classList.toggle('compact',!!V.ck);
+    const row=V.ck?r=>`<button ${r.attr} ${r.ready?'':'disabled'}>
+        <span>${r.label}</span><span class="cost">${costStr(r.cost||{})}${r.left?`<small>${r.left}</small>`:''}</span><small>${r.reason}</small></button>`:
+      r=>`<button ${r.attr} ${r.ready?'':'disabled'}>
+        <span>${r.label}${r.left?` <small>· ${r.left}</small>`:''}</span><span class="cost">${costStr(r.cost||{})}</span><small>${r.reason}</small></button>`;
+    const strength=V.ck?`<small class="kstrength">${knightStrip(pl)} Strength ${pl.knights} · barbarians ${V.ck.attack} · ${7-V.ck.ship} to raid</small>`:'';
+    $('buildBox').innerHTML=Object.entries(rows).filter(([,list])=>list.length).map(([name,list])=>
+      `<h4>${name}${name==='Knights'?strength:''}</h4><div class="buildGroup">${list.map(row).join('')}</div>`).join('');
+  }
+  function knightStrip(pl) {
+    return pl.army?.length?`<span class="kstrip">${pl.army.map(k=>knightIcon(k,pl.color)).join('')}</span>`:'';
   }
 
   const emblems={
@@ -1689,10 +1742,10 @@
     $('game').classList.toggle('party',V.players.length>2);
     $('game').classList.toggle('expanded',!!V.ck);
     document.body.classList.toggle('expansion',!!V.ck);
-    $('watch').hidden=$('cityBtn').hidden=!V.ck;
+    $('watch').hidden=!V.ck;
     if(!V.ck && $('myTracks')) $('myTracks').hidden=true;
     $('goal').textContent=(V.sea?E.maps[V.sea.map].name+' · ':V.ck?'Cities & Knights · ':'Classic · ')+'First to '+V.vpTarget+' points';
-    $('scenario').innerHTML=V.sea?'<ul>'+seaHelp(E.maps[V.sea.map])+'</ul>':'';
+    $('scenario').innerHTML=V.sea?'<ul>'+seaHelp(E.maps[V.sea.map])+'</ul>':V.ck?'<details class="rules"><summary>Expansion rules</summary><ul>'+cityHelp+'</ul></details>':'';
     $('deckName').textContent=V.ck?'Progress cards':'Development';
     const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
     if (newThrow) {
@@ -1782,7 +1835,7 @@
     // The controls first: if anything below fails, the player can still act.
     guard('actions',renderActions); guard('hand',renderHand); guard('build',renderBuild); placeDocks();
     guard('cards',renderDev); guard('trade',renderTrade); guard('log',renderLog);
-    if(V.ck) guard('council',renderCouncil);
+    if(V.ck) guard('cities',renderCouncil);
     {
       if(prev?.me===me && myPl().devCount>prev.players[me].devCount &&
          !matchMedia('(prefers-reduced-motion: reduce)').matches) {
