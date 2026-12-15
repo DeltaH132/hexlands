@@ -71,7 +71,7 @@
   #game.expanded #hand{--card:min(12.9vw,8.8dvh)}
   #game button#watch:not([hidden]){top:calc(var(--edge) + 99px);left:50%;translate:-50% 0;width:min(94vw,460px);display:flex;gap:6px;justify-content:space-between;padding:6px 11px;font-size:11px}
   .wake{flex:1;margin:0 10px}
-  .expanded #result:not(:empty){position:absolute;top:calc(100% + 37px);left:50%;translate:-50% 0;padding:2px 7px;margin:0}
+  .expanded #result:not(:empty){position:absolute;top:calc(100% + 40px);left:50%;translate:-50% 0;padding:2px 7px;margin:0}
   .expanded #result .die{width:19px;height:19px}
   #game.expanded:has(#result:not(:empty)){--head:180px}
   #game.expanded .toast{top:calc(var(--edge) + 137px);font-size:12px;padding:5px 10px}
@@ -113,7 +113,7 @@
 #players .pstats .idle{font-style:normal;opacity:.75}
 #board [data-knight]{cursor:pointer}
 /* Knight popover, anchored to the tapped knight and clamped inside the screen. */
-#knightPop{position:fixed;z-index:60;width:min(280px,calc(100vw - 16px));background:#fffdf6;color:#173847;border-radius:16px;padding:10px;box-shadow:0 10px 28px #00253466;font-size:14px}
+#knightPop{position:fixed;max-height:calc(100dvh - 16px);overflow:auto;z-index:60;width:min(280px,calc(100vw - 16px));background:#fffdf6;color:#173847;border-radius:16px;padding:10px;box-shadow:0 10px 28px #00253466;font-size:14px}
 #knightPop .khead{text-align:left;display:flex;gap:9px;align-items:center}
 #knightPop .khead .kn{width:40px;height:41px;flex:none}
 #knightPop .khead span{display:block;font-size:12px;font-weight:700;margin-top:2px}

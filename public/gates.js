@@ -30,8 +30,17 @@ window.GateCards=(()=>{
     return `<em class="got"><i class="pc ${g.track}">${gate}</i>${r.p===me?'You drew '+esc(drew?.name||'a card'):'Drew a '+g.track+' card'}</em>`;
   }
   let hideT;
+  // The summary may name a private card. Never carry it into another seat's turn.
+  function dismiss() {
+    clearTimeout(hideT);
+    document.getElementById('gateNote')?.remove();
+  }
+  function reset() {
+    dismiss();
+    fresh.clear();
+  }
   function note(view,g,draws,parent) {
-    parent.querySelector('#gateNote')?.remove();
+    dismiss();
     const el=document.createElement('div');
     el.id='gateNote';el.className=g.track;el.setAttribute('role','status');
     el.innerHTML=`<div class="gateHead"><i class="pc ${g.track}">${gate}</i><b>${g.track} gate · red ${g.red}</b><span>${g.track} ${g.min}+ draws</span>
@@ -41,9 +50,8 @@ window.GateCards=(()=>{
         return `<li class="${r.level>=g.min?'yes':'no'}${r.p===view.me?' me':''}"><span class="dot" style="background:${pl.color}"></span>
           <b>${esc(pl.name)}${r.p===view.me?' <small>(you)</small>':''}</b>${outcome(r,g,drew,view.me)}</li>`;
       }).join('')}</ul>`;
-    el.querySelector('button').onclick=()=>el.remove();
+    el.querySelector('button').onclick=dismiss;
     parent.append(el);
-    clearTimeout(hideT);
     hideT=setTimeout(()=>{
       if(reduced()) return el.remove();
       el.animate([{opacity:1},{opacity:0}],{duration:260}).onfinish=()=>el.remove();
@@ -113,5 +121,5 @@ window.GateCards=(()=>{
   }
   // Log lines this module already explains, so the roll's gains toast can skip them.
   const covered=e=>!!(e.gate||e.drew);
-  return {play,sync,clear,freshFor,bannerLine,covered,icon:gate};
+  return {play,sync,clear,dismiss,reset,freshFor,bannerLine,covered,icon:gate};
 })();

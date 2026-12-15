@@ -50,6 +50,7 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
  #game.expanded:has(#result:not(:empty)) #awards{top:calc(var(--edge) + 162px)}
  #game.expanded.party:has(#result:not(:empty)) #awards{top:calc(var(--edge) + 192px)}
  #game.party.expanded button#watch:not([hidden]){top:calc(var(--edge) + 130px)}
+ #game.party.expanded #result:not(:empty){top:calc(100% + 45px)}
  #game:not(.expanded){--head:136px}
  #game:not(.expanded):has(#result:not(:empty)){--head:170px}
  #game.party:not(.expanded){--head:165px}
@@ -58,7 +59,8 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
  #game.expanded:has(#result:not(:empty)){--head:196px}
  #game.expanded.party:has(#result:not(:empty)){--head:226px}
  #game.party #fleet{top:auto}
- #game.party .toast,#game.party.expanded .toast{top:calc(var(--edge) + 127px)}
+ #game.party .toast{top:calc(var(--edge) + 127px)}
+ #game.party.expanded .toast{top:calc(var(--edge) + 168px)}
  #game:has(.toast:not(.hidden)) #awards{visibility:hidden}
  #game.party #status{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  #game.party #phase{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -73,7 +75,8 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
  #game.party #result:not(:empty){top:76px}
  #game.party #awards{top:120px}
  #game.expanded #awards{top:155px}
- #game.expanded.party button#watch:not([hidden]){top:115px}
- #game.expanded.party #awards{top:183px}
+ #game.expanded.party button#watch:not([hidden]){top:124px}
+ #game.expanded.party #awards{top:192px}
+ #game.expanded .toast{bottom:72px}
  #game.party #fleet{top:82px}
 }

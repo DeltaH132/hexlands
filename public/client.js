@@ -233,6 +233,7 @@
   function openKnight(v,anchor) {
     const u=V.ck.units[v];
     if(!u) return closeKnight();
+    window.GateCards?.dismiss();
     knightAt=v;
     const owner=V.players[u.owner], mine=u.owner===me;
     const here=V.ck.choices.filter(c=>c.kind==='v'&&[].concat(c.target)[0]===v);
@@ -423,8 +424,14 @@
   $('kickedLeave').onclick = () => { $('kicked').classList.add('hidden'); leave(); };
   function lobbyMsg(m) { $('lobbyMsg').textContent = m; }
   function leave() {
-    if (ws) { ws.onclose = null; ws.close(); ws = null; }
+    if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); ws = null; }
     clearTimeout(reconnectTimer);
+    clearTimeout(rolling);
+    rolling=null; rollAsked=null;
+    $('game').inert=false;
+    $('throw').hidden=true;
+    window.GateCards?.reset();
+    closeKnight();
     selection=null; document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
@@ -440,7 +447,7 @@
   // ---------- networking ----------
   function wsURL() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
   function connect(first) {
-    if (ws) { ws.onclose = null; ws.close(); }
+    if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); }
     lobbyMsg('Connecting…');
     ws = new WebSocket(wsURL());
     ws.onopen = () => { ws.send(JSON.stringify(first)); };
@@ -475,7 +482,7 @@
           render();
         }
       } else if (m.t === 'error') {
-        if (m.fatal) { lobbyMsg(m.msg); if (!V) { store.del('hx-active'); show('lobby'); } }
+        if (m.fatal) { leave(); lobbyMsg(m.msg); }
         else if (market.open) { submitting=false; drawMarket(); $('tradeError').textContent=m.msg; } else toast(m.msg);
       } else if (m.t === 'kicked') {
         // Another tab took this seat. Say so plainly instead of leaving a table that looks live.
@@ -525,7 +532,13 @@
     lastLocalActor = a;
     render();
   }
-  $('passBtn').onclick = () => { $('game').inert=false; $('pass').classList.add('hidden'); if (V.trade) openMarket(); else if(V.ck) renderCouncil(); };
+  $('passBtn').onclick = () => {
+    $('game').inert=false;
+    $('pass').classList.add('hidden');
+    renderRollPrompt();
+    if (V.trade) openMarket();
+    else if(V.ck) renderCouncil();
+  };
 
   // ---------- toast ----------
   let toastT;
@@ -823,7 +836,7 @@
     renderRollPrompt();
   }
 
-  // When rolling is the only move, the roll button moves to the middle of the table.
+  // A centred shortcut complements the dock when rolling is the only move.
   const rollPrompt=document.createElement('div');
   rollPrompt.id='rollPrompt'; rollPrompt.hidden=true;
   rollPrompt.innerHTML='<button class="primary" data-a="roll"><span class="pips" aria-hidden="true"><i></i><i></i></span>Roll dice</button>';
@@ -854,9 +867,9 @@
     // Hide straight away; bring it back if the roll is refused.
     const seq=rollAsked=V.seq;
     rollPrompt.hidden=true;
-    setTimeout(()=>{ if (rollAsked===seq && V.seq===seq) { rollAsked=null; renderActions(); } },2500);
+    setTimeout(()=>{ if (rollAsked===seq && V?.seq===seq) { rollAsked=null; renderActions(); } },2500);
   });
-  $('passBtn').addEventListener('click',()=>{ if (V) renderRollPrompt(); });
+
 
   // The hand-limit badge (#safety) lives in #hand too, so only touch .card children.
   const cards=()=>[...$('hand').querySelectorAll('.card')];
@@ -1197,7 +1210,7 @@
 
   // ---------- master render ----------
   // Compare successive public views, so chat and reconnects don't replay a throw.
-  let previousView=null, rolling=false, lastMessage=null;
+  let previousView=null, rolling=null, lastMessage=null;
   // Progress-card flights go to the Progress button, or to the player's card when it is hidden.
   const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat]};
   $('cards').addEventListener('close',()=>{ if(V?.ck && GateCards.freshFor(me).length){ GateCards.clear(me); renderActions(); } });
@@ -1213,6 +1226,10 @@
   }
   function renderTable() {
     const prev=previousView;
+    if (!prev || V.seq<prev.seq) {
+      window.GateCards?.reset();
+      rollAsked=null;
+    } else if (prev.me!==me || prev.turnNo!==V.turnNo) window.GateCards?.dismiss();
     if(!prev||prev.seq!==V.seq){
       origin=null;closeKnight();
       seaShip=!!(V.sea&&V.pending?.type==='roadBuilding'&&(!myPl().pieces.road||!E.legalRoads(V,me).length)&&myPl().pieces.ship&&E.legalShips(V,me).length);
@@ -1229,26 +1246,17 @@
     $('deckName').textContent=V.ck?'Progress cards':'Development';
     const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
     if (newThrow) {
-      rolling=true;
-      rollPrompt.hidden=true;
-      closePopups();
-      $('game').inert=true;
-      $('pass').classList.add('hidden');
-      $('toast').classList.add('hidden');
-      $('status').textContent='Rolling…';
       const snapshot=V;
-      // Finish exactly once: when the animation settles, or after the watchdog if it never does
-      // (a hidden or frozen tab, an animation the browser drops, an exception starting it).
-      // Without this, a stuck 'rolling' keeps render() from ever drawing the controls again.
-      let settled=false;
+      // The timer also identifies this throw. Ignore late completions after
+      // leaving a room or after the watchdog already released the controls.
       const finish=()=>{
-        if (settled) return;
-        settled=true; clearTimeout(watchdog);
-        $('throw').hidden=true; $('throw').replaceChildren();
-        rolling=false;
+        if (rolling!==watchdog) return;
+        clearTimeout(watchdog);
+        rolling=null;
         previousView={...snapshot,harvest:prev.harvest};
         const pass=mode==='local' && prev.me!==me;
         $('game').inert=pass;
+        guard('dice cleanup',()=>{ $('throw').hidden=true; $('throw').replaceChildren(); });
         if (pass) { $('pass').classList.remove('hidden'); $('passBtn').focus(); }
         const fresh=V.seq===snapshot.seq && !pass;
         render();
@@ -1264,7 +1272,14 @@
         if(!pass&&snapshot.turnNo===V.turnNo)pulseNumbers(snapshot);
       };
       const watchdog=setTimeout(()=>{ console.warn('Dice animation did not finish; showing the table.'); guard('dice',finish); },ROLL_WATCHDOG_MS);
+      rolling=watchdog;
       try {
+        rollPrompt.hidden=true;
+        closePopups();
+        $('game').inert=true;
+        $('pass').classList.add('hidden');
+        $('toast').classList.add('hidden');
+        $('status').textContent='Rolling…';
         const gate=V.events.find(e=>e.seq===V.seq&&e.gate)?.gate;
         TableDice.roll($('throw'),V.dice,V.ck?.event,prev.ck?.raids!==V.ck?.raids?V.ck?.battle:null,gate)
           .catch(console.error).finally(()=>guard('dice',finish));
