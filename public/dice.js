@@ -9,9 +9,11 @@ window.TableDice = (() => {
     <svg viewBox="0 0 40 40" fill="currentColor">${event==='Ship'?
       '<path d="M18 1L5 24H18ZM21 7L35 24H21ZM1 26H39L32 35H9Z"/>':
       '<path d="M4 5h5v5h5V5h5v9h2V5h5v5h5V5h5v12h-3v18h-9v-9a4 4 0 0 0-8 0v9H7V17H4Z"/>'}</svg></div>`;
-  async function roll(stage, values, event, battle) {
+  // gate: the engine's city-gate summary ({track, red, min}) when the event die shows a gate.
+  async function roll(stage, values, event, battle, gate) {
     const total = values[0]+values[1];
-    stage.innerHTML = values.map(face).join('')+(event?eventFace(event):'')+`<strong>Rolled ${total}${event?' · '+event:''}</strong>`;
+    stage.innerHTML = values.map(face).join('')+(event?eventFace(event):'')+
+      `<strong class="${gate?'gate':''}">Rolled ${total}${event&&!gate?' · '+event:''}${gate?window.GateCards.bannerLine(gate):''}</strong>`;
     stage.hidden = false;
     try {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -27,7 +29,7 @@ window.TableDice = (() => {
         })),{duration:900+i*130,easing:'ease-out'}).finished;
       });
       await Promise.all(animations);
-      await stage.querySelector('strong').animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.1},{opacity:1}],{duration:1850}).finished;
+      await stage.querySelector('strong').animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.1},{opacity:1}],{duration:gate?2600:1850}).finished;
       if(battle) {
         stage.replaceChildren();
         const panel=document.createElement('div');

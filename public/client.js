@@ -215,8 +215,8 @@
     const actions=V.ck.choices.filter(c=>c.group==='Progress');
     $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · Play any number after rolling.</p>`+
       [...new Set(pl.dev)].map(name=>{
-        const list=actions.filter(c=>c.card===name);
-        return `<section class="progress"><b>${esc(name)} ×${pl.dev.filter(c=>c===name).length}</b>
+        const list=actions.filter(c=>c.card===name), isNew=GateCards.freshFor(me).includes(name);
+        return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(name)} ×${pl.dev.filter(c=>c===name).length}</b>
           <p>${cardText[name]}</p><div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div></section>`;
       }).join('')+`<div class="ck-actions">${choiceButtons(actions.filter(c=>!c.card))}</div>`;
   }
@@ -727,7 +727,10 @@
     $('devBtn').hidden = (!myPl().devCount && (V.ck||!myPl().knights)) || !!build || !!V.trade || V.phase!=='main' || !!V.pending;
     $('devBtn').innerHTML=V.ck?'Progress · '+myPl().devCount:
       crest('knight')+`<span class="cardLabel">Cards</span> ${myPl().devCount}<span class="troops">♞ ${myPl().knights}</span>`;
-    $('devBtn').setAttribute('aria-label',V.ck?'Progress cards, '+myPl().devCount:'Development cards, '+myPl().devCount+' · Army, '+myPl().knights);
+    const newCards=V.ck?GateCards.sync(me,myPl().dev).length:0;
+    $('devBtn').classList.toggle('fresh',!!newCards);
+    if(newCards) $('devBtn').insertAdjacentHTML('beforeend',`<span class="newMark">${newCards} new</span>`);
+    $('devBtn').setAttribute('aria-label',V.ck?'Progress cards, '+myPl().devCount+(newCards?', '+newCards+' new':''):'Development cards, '+myPl().devCount+' · Army, '+myPl().knights);
     if ($('devBtn').hidden) $('cards').close();
     renderRollPrompt();
   }
@@ -1058,6 +1061,8 @@
       if(!e.system)return `<div class="chat"><b style="color:${V.players[e.seat]?.color||'#345'}">${esc(e.from||'Table')}</b> ${esc(e.msg)}</div>`;
       const header=e.turn!==turn?`<h5>${e.turn?'Turn '+e.turn:'Setup'}</h5>`:'';
       turn=e.turn;
+      const track=e.gate?.track||e.drew?.track;
+      if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${GateCards.icon}</i>${esc(e.msg)}</div>`;
       return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${esc(e.msg)}</div>`;
     });
     el.innerHTML = lines.join('');
@@ -1100,6 +1105,9 @@
   // ---------- master render ----------
   // Compare successive public views, so chat and reconnects don't replay a throw.
   let previousView=null, rolling=false, lastMessage=null;
+  // Progress-card flights go to the Progress button, or to the player's card when it is hidden.
+  const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat]};
+  $('cards').addEventListener('close',()=>{ if(V?.ck && GateCards.freshFor(me).length){ GateCards.clear(me); renderActions(); } });
   function render() {
     if (!V || rolling) return;
     const prev=previousView;
@@ -1126,25 +1134,31 @@
       $('toast').classList.add('hidden');
       $('status').textContent='Rolling…';
       const snapshot=V;
-      TableDice.roll($('throw'),V.dice,V.ck?.event,prev.ck?.raids!==V.ck?.raids?V.ck?.battle:null).catch(console.error).finally(()=>{
+      const gate=V.events.find(e=>e.seq===V.seq&&e.gate)?.gate;
+      TableDice.roll($('throw'),V.dice,V.ck?.event,prev.ck?.raids!==V.ck?.raids?V.ck?.battle:null,gate).catch(console.error).finally(()=>{
         rolling=false;
         previousView={...snapshot,harvest:prev.harvest};
         const pass=mode==='local' && prev.me!==me;
         $('game').inert=pass;
         if (pass) { $('pass').classList.remove('hidden'); $('passBtn').focus(); }
-        if (V.seq===snapshot.seq && !pass) {
-          const start=snapshot.log.lastIndexOf(snapshot.players[snapshot.current].name+' rolled '+(snapshot.dice[0]+snapshot.dice[1])+'.');
-          const gains=snapshot.log.slice(start+1).join(' ');
-          if (start>=0 && gains && !snapshot.pending) toast(gains);
-        }
+        const fresh=V.seq===snapshot.seq && !pass;
         render();
+        if (fresh) {
+          // After render, so a first progress card can fly to the Progress button that just appeared.
+          const start=snapshot.log.lastIndexOf(snapshot.players[snapshot.current].name+' rolled '+(snapshot.dice[0]+snapshot.dice[1])+'.');
+          const gains=snapshot.events.slice(start+1).filter(e=>!GateCards.covered(e)).map(e=>e.msg).join(' ');
+          const drew=GateCards.play(snapshot,gateUI);
+          if (start>=0 && (drew||gains) && !snapshot.pending) toast([drew,gains].filter(Boolean).join(' · '));
+          else if (drew) toast(drew);
+          if (drew) render();
+        }
         if(!pass&&snapshot.turnNo===V.turnNo)pulseNumbers(snapshot);
       });
       return;
     }
     if (prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
         V.phase!=='over' && prev.me===me && V.log.at(-1)!==prev.log.at(-1)) {
-      toast(V.log.at(-1));
+      toast(V.ck&&GateCards.play(V,gateUI)||V.log.at(-1));
     }
     const message=chat.at(-1);
     if (mode==='online' && prev && message?.from && message.seat!==me &&
