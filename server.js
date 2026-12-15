@@ -64,6 +64,7 @@ function seat(ws, room, i) {
   }
   room.sockets[i] = ws;
   ws.room = room.code; ws.seat = i;
+  room.players.forEach((pl,seat)=>{if(pl.photo)sendTo(ws,{t:'portrait',seat,data:pl.photo});});
 }
 
 function startGame(room) {
@@ -71,6 +72,7 @@ function startGame(room) {
   room.games++;
 }
 
+const reactions={hurry:'⏳ Hurry up!',happy:'😄',cry:'😭'};
 function handle(ws, m) {
   const room = ws.room ? rooms.get(ws.room) : null;
   switch (m.t) {
@@ -101,6 +103,21 @@ function handle(ws, m) {
       sendTo(ws, { t: 'joined', code, token, you: 1 });
       startGame(r);
       return broadcast(r);
+    }
+    case 'portrait': {
+      if(!room || room.sockets[ws.seat]!==ws) return;
+      const data=m.data;
+      if(typeof data!=='string'||data.length>12000||(data&&!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(data)))return;
+      room.players[ws.seat].photo=data;
+      for(const socket of room.sockets)sendTo(socket,{t:'portrait',seat:ws.seat,data});
+      return;
+    }
+    case 'emote': {
+      if(!room?.state||room.sockets[ws.seat]!==ws||!Object.hasOwn(reactions,m.key)||typeof m.key!=='string')return;
+      if(Date.now()-(ws.lastEmote||0)<1200)return;
+      ws.lastEmote=Date.now();
+      for(const socket of room.sockets)sendTo(socket,{t:'emote',seat:ws.seat,key:m.key});
+      return;
     }
     case 'act': {
       if (!room || !room.state) return sendTo(ws, { t: 'error', msg: 'Game has not started yet.' });
