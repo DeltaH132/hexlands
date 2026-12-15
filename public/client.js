@@ -912,24 +912,17 @@
     return `M${x - s * 1.25},${y + s * .85} L${x - s * 1.25},${y - s * .1} L${x - s * .55},${y - s * .75} L${x + .1 * s},${y - s * .1} L${x + .1 * s},${y - s * .05} L${x + s * 1.25},${y - s * .05} L${x + s * 1.25},${y + s * .85} Z`;
   }
 
-  function boat(color,size,id){
-    return `<g data-piece="${id}" transform="scale(${size})" stroke="#fff5cf" stroke-width=".07" fill="${color}" stroke-linejoin="round"><path d="M-.72 .24H.72L.45 .62H-.45Z M-.08 -.86V.08H-.61Z M.08 -.57L.59 .08H.08Z"/></g>`;
-  }
-  // The pirate: a black-sailed ship with a skull flag, distinct from the players' ships.
+  // The pirate: the players' wooden ship drawn black, with a skull sail and a red pennant (ships.js).
   function pirateShip(i){
     return `<g data-piece="pirate${i}" filter="url(#sh)"><title>Pirate${V.ck&&!V.ck.raids?' · moves after the first raid':' · no ships can be built or moved on this tile\'s edges'}</title>
-      <g transform="scale(.74)" stroke="#f3e7c6" stroke-width=".06" stroke-linejoin="round">
-      <path d="M-.78 .2H.78L.48 .62H-.48Z" fill="#17171d"/>
-      <path d="M-.06 -.92V.12" stroke-width=".07"/>
-      <path d="M-.12 -.66V.06H-.66Z M.04 -.62L.6 .06H.04Z" fill="#26262e"/>
-      <path d="M-.06 -.92H.42L.34 -.8L.42 -.68H-.06Z" fill="#101014" stroke-width=".035"/>
-      <circle cx=".16" cy="-.8" r=".055" fill="#f3e7c6" stroke="none"/></g></g>`;
+      ${window.ShipArt.pirate(.82)}</g>`;
   }
   function drawBoard(prev) {
     const svg = $('board');
     const B = V.board, T = targets();
     svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):'-5.3 -5.0 10.6 10.0');
     const old = new Set([...svg.querySelectorAll('[data-piece]')].map(el=>el.dataset.piece));
+    const oldShips = window.ShipArt.snapshot(svg);
     let h = '';
     h += `<defs>
       <radialGradient id="tok" cx="40%" cy="35%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#eadbb8"/></radialGradient>
@@ -950,13 +943,7 @@
     // ports
     B.ports.forEach((pt) => {
       const [a, b] = B.edges[pt.edge].v;
-      [a, b].forEach((v) => { h += `<line x1="${pt.x}" y1="${pt.y}" x2="${B.vertices[v].x}" y2="${B.vertices[v].y}" stroke="#8a6a3a" stroke-width=".07" stroke-dasharray=".08 .06"/>`; });
-      h += `<circle cx="${pt.x}" cy="${pt.y}" r=".33" fill="#f6efe1" stroke="#8a6a3a" stroke-width=".04" filter="url(#sh)"/>`;
-      if (pt.type === 'any') h += `<text x="${pt.x}" y="${pt.y + .09}" font-size=".26" font-weight="700" text-anchor="middle" fill="#5a4426">3:1</text>`;
-      else {
-        h += stamp(pt.type,pt.x,pt.y-.105,.33);
-        h += `<text x="${pt.x}" y="${pt.y + .22}" font-size=".16" font-weight="700" text-anchor="middle" fill="#5a4426">2:1</text>`;
-      }
+      h += window.ShipArt.harbour(pt, B.vertices[a], B.vertices[b], stamp);
     });
     // tiles
     B.hexes.forEach((hx, i) => {
@@ -996,7 +983,7 @@
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
       const sx = a.x + (b.x - a.x) * .14, sy = a.y + (b.y - a.y) * .14, ex = b.x - (b.x - a.x) * .14, ey = b.y - (b.y - a.y) * .14;
       if(V.sea?.ships[k]!=null){
-        h+=`<g transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2})">${boat(V.players[V.roads[k]].color,.47,'ship'+k)}</g>`;continue;
+        h+=window.ShipArt.ship(V.players[V.roads[k]].color,a,b,'ship'+k,V.roads[k]);continue;
       }
       h += `<line data-piece="e${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="#1d150d"  stroke-width=".2" stroke-linecap="round"/>`;
       h += `<line data-piece="e${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${V.players[V.roads[k]].color}" stroke-width=".13" stroke-linecap="round"/>`;
@@ -1010,7 +997,8 @@
         const col=myPl().color, mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
         h += `<g class="e-target e-ship" data-e="${k}" data-ship="1" transform="translate(${mx} ${my})">
           <line class="e-hit" x1="${(a.x-b.x)/2*.64}" y1="${(a.y-b.y)/2*.64}" x2="${(b.x-a.x)/2*.64}" y2="${(b.y-a.y)/2*.64}"/><circle class="e-halo" r=".2"/>
-          <path d="M-.15 .02H.15L.09 .11H-.09Z M-.01 .02V-.15L.1 .0Z" fill="${col}" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/></g>`;
+          <path d="M-.15 .03H.15Q.12 .11 .07 .12H-.07Q-.12 .11-.15 .03Z" fill="#9a6232" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/>
+          <path d="M0 .03V-.17" stroke="#1d150d" stroke-width=".022"/><path d="M-.09 -.13Q0 -.145 .09 -.13Q.11 -.06 .09 0Q0 .01 -.09 0Q-.11 -.06 -.09 -.13Z" fill="${col}" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/></g>`;
       } else h += `<line class="e-target${T.route?' e-road':''}" data-e="${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}"/>`;
     });
     // buildings
@@ -1062,6 +1050,7 @@
         if (!old.has(el.dataset.piece)) el.classList.add('land');
       });
       slidePieces(svg,B);
+      window.ShipArt.afterDraw(svg, oldShips);
     }
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;

@@ -1,0 +1,14 @@
+/* Ships on the board: a short slide along the heading and one bob when placed. Moves glide in ships.js. */
+#board .shipPiece.land{animation:shipIn .8s cubic-bezier(.3,.7,.35,1) both}
+@keyframes shipIn{
+  0%{translate:calc(var(--dx) * -1) calc(var(--dy) * -1);opacity:0}
+  55%{translate:0 0;opacity:1}
+  75%{translate:0 -.07px}
+  100%{translate:0 0}
+}
+/* Fine detail (deck planking, jib, pennant, pier planks) drops out where the board is small. */
+@media(max-width:600px),(max-height:500px){#board .ship-fine{display:none}}
+@media(prefers-reduced-motion:reduce){#board .shipPiece.land{animation:none}}
+/* Harbour signs grow a little on small boards so the trade ratio stays legible. */
+#board .harbour{transform-box:fill-box;transform-origin:center}
+@media(max-width:600px),(max-height:500px){#board .harbour{scale:1.25}}

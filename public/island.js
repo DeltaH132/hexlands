@@ -40,7 +40,14 @@
   <path fill="#e25a33" d="M1 -185L38 -176L1 -170Z"/>
   </g>
   ${ridge(0,714,27,12,i=>-i*4,'#073d42')}
-  <g class="boat" transform="translate(713 636)"><path fill="#162f3e" d="M-39 0H34L19 12H-26Z"/><path fill="#fff2cf" d="M0 -86V-6H-39Z"/><path fill="#ef8250" d="M5 -67L34 -7H5Z"/></g>
+  <g class="boat" transform="translate(713 636)" stroke="#162f3e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="none" stroke="#e9fffb" stroke-width="2.5" opacity=".6" d="M-52 10Q-70 13 -92 11M-48 15Q-62 19 -78 18M44 9Q56 12 66 10"/>
+    <path fill="#9a6232" d="M-46 -4H48Q42 14 26 16H-30Q-42 12 -46 -4Z"/><path fill="none" stroke="#6e4720" stroke-width="2" d="M-40 4H42"/>
+    <path fill="none" d="M0 -6V-92"/>
+    <path fill="#fff2cf" d="M-30 -80Q0 -85 30 -80Q37 -52 30 -18Q0 -13 -30 -18Q-37 -52 -30 -80Z"/>
+    <path fill="none" stroke-width="3" d="M-34 -82H34M-32 -16H32"/>
+    <path fill="#ef8250" stroke="none" d="M-31 -58Q0 -62 31 -58V-44Q0 -48 -31 -44Z"/>
+    <path fill="#ef8250" stroke-width="2.5" d="M0 -92L24 -86 0 -80Z"/></g>
   <path stroke="#184054" stroke-width="4" fill="none" stroke-linecap="round" d="M494 365q14 -4 23 8q6 -15 20 -16M544 327q10 -3 18 5q5 -11 16 -12M570 362q10 -2 15 5q3 -9 15 -10"/>
   <path fill="#082e38" d="M0 666L364 814L517 900H0M1440 604L1030 863L740 900H1440"/>
   ${ridge(0,731,29,15,i=>i*6,'#082e38')}${ridge(999,911,31,16,i=>-i*8,'#082e38')}

@@ -14,7 +14,7 @@ window.ProgressPlays=(()=>{
   const tower=path('M-11 14V-11H-14V-20H-6V-15H2V-20H12V-11H9V14Z',gold);
   const road=path('M-25 4L21-13 25-4-21 13Z',gold);
   const star=path('M0-13L4-3 15 0 4 4 0 15-4 4-15 0-4-3Z',gold);
-  const sail=path('M-27 6H28L17 17H-17Z',gold)+path('M-2 4V-25L-20 4ZM2 4V-17L19 4Z');
+  const sail=path('M-27 4H28Q24 15 15 17H-15Q-24 14-27 4Z','#b9773c')+path('M0 4V-27',ink,ink)+path('M-14-22Q0-25 14-22Q18-10 14 1Q0-1-14 1Q-18-10-14-22Z')+path('M0-27L10-24 0-21Z',gold);
   const arrow=path('M-19-3H6V-10L20 0 6 10V3H-19Z',gold);
   const bandit=disc(ink,10)+path('M-7 8Q-20 19-15 32H15Q20 19 7 8Z',ink)+path('M-6 0H6',cream,cream);
   const token=n=>disc(cream)+text(n,19,ink);

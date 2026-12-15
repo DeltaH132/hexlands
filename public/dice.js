@@ -7,7 +7,7 @@ window.TableDice = (() => {
   }
   const eventFace=event=>`<div class="die symbol ${event}" role="img" aria-label="${event}" title="${event}">
     <svg viewBox="0 0 40 40" fill="currentColor">${event==='Ship'?
-      '<path d="M18 1L5 24H18ZM21 7L35 24H21ZM1 26H39L32 35H9Z"/>':
+      '<path d="M19 3h2.2v21H19ZM22.4 4Q34 12 32.4 23H22.4ZM17.6 7.5 7.5 23h10.1ZM2 25H38Q35.5 33 29 35H11Q4.5 33 2 25Z"/>':
       '<path d="M4 5h5v5h5V5h5v9h2V5h5v5h5V5h5v12h-3v18h-9v-9a4 4 0 0 0-8 0v9H7V17H4Z"/>'}</svg></div>`;
   // gate: the engine's city-gate summary ({track, red, min}) when the event die shows a gate.
   async function roll(stage, values, event, battle, gate) {
