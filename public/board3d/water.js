@@ -72,7 +72,7 @@ export function sea(){
           float foam=1.-smoothstep(.022,.13,abs(d-crest));
           float wash=1.-smoothstep(0.,.88,d);
           water=mix(water,vec3(.16,.85,.78),wash*.53);
-          water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.64);
+          water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.40);
         }
         c+=water*(1.-tile.a);
       }
