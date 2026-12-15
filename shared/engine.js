@@ -321,6 +321,10 @@
     const mainTurn = () => need(s.phase === 'main' && isCur, 'Not your turn');
     const freeToBuild = () => { mainTurn(); need(s.rolled, 'Roll the dice first'); need(!s.pending, 'Finish the current action first'); };
 
+    if (s.trade) {
+      need(['counterTrade','respondTrade','cancelTrade'].includes(a.type), 'Resolve the trade first');
+      need(a.offerId === s.trade.id, 'This offer has changed');
+    }
     switch (a.type) {
       case 'setupSettlement': {
         need(s.phase === 'setup', 'Setup is over');
@@ -523,14 +527,17 @@
         log(s, `${pl.name} traded ${ratio} ${a.give} for 1 ${a.get} with the bank.`);
         break;
       }
+      case 'counterTrade':
       case 'offerTrade': {
-        freeToBuild();
+        const counter = a.type === 'counterTrade';
+        if (counter) need(s.trade && s.trade.from !== p, 'No incoming offer');
+        else freeToBuild();
         const give = cleanRes(a.give), get = cleanRes(a.get);
         need(sumRes(give) > 0 && sumRes(get) > 0, 'Offer something and ask for something');
         need(RES.every((k) => !(give[k] && get[k])), "Don't give and ask for the same resource");
         need(hasRes(pl.res, give), "You don't have those cards");
-        s.trade = { from: p, give, get };
-        log(s, `${pl.name} offers ${fmtRes(give)} for ${fmtRes(get)}.`);
+        s.trade = { id: s.seq+1, from: p, give, get, counter };
+        log(s, `${pl.name} ${counter ? 'counters with' : 'offers'} ${fmtRes(give)} for ${fmtRes(get)}.`);
         break;
       }
       case 'respondTrade': {
