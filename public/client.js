@@ -846,11 +846,11 @@
   rollPrompt.id='rollPrompt'; rollPrompt.hidden=true;
   rollPrompt.innerHTML='<button class="primary" data-a="roll"><span class="pips" aria-hidden="true"><i></i><i></i></span>Roll dice</button>';
   $('game').append(rollPrompt);
-  let rollAsked=null;
+  let rollAsked=null, rollDismissed=null;
   // From rollPrompt.js, with the same value inline so a missing helper script can't strand a roll.
   const ROLL_WATCHDOG_MS=window.RollPrompt?.ROLL_WATCHDOG_MS||9000;
   function renderRollPrompt() {
-    const show=!!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,passOpen:!$('pass').classList.contains('hidden')});
+    const show=!!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,dismissed:rollDismissed,passOpen:!$('pass').classList.contains('hidden')});
     // The dock keeps its Roll as a fallback; it steps back to a small secondary button while the prompt shows.
     const dockRoll=$('actions').querySelector('[data-a=roll]');
     if (dockRoll) { dockRoll.classList.toggle('primary',!show); dockRoll.classList.toggle('rollAlt',show); }
@@ -868,7 +868,15 @@
     button.animate([{transform:`translate(${dx}px,${dy}px) scale(.35)`,opacity:0},{opacity:1,offset:.35},{transform:'none',opacity:1}],
       {duration:560,easing:'cubic-bezier(.2,.9,.3,1.15)'});
   }
-  rollPrompt.addEventListener('click',()=>{
+  // The prompt dims the rest of the table. Tapping the dimmed part (or Escape) sends it back to
+  // the dock for this roll, so the board, hand and menus are usable and the dock Roll still works.
+  function dismissRollPrompt() {
+    rollDismissed=V.seq;
+    renderRollPrompt();
+    $('actions').querySelector('[data-a=roll]')?.focus({preventScroll:true});
+  }
+  rollPrompt.addEventListener('click',e=>{
+    if (!e.target.closest('button')) { dismissRollPrompt(); return; }
     // Hide straight away; bring it back if the roll is refused.
     const seq=rollAsked=V.seq;
     rollPrompt.hidden=true;
@@ -1447,6 +1455,7 @@
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !rollPrompt.hidden) { dismissRollPrompt(); return; }
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (build||selection) { selection=null; build = null; render(); } }
   });
 

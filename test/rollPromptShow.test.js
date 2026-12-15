@@ -59,3 +59,18 @@ test('the early diagnostic covers every script and all assets use one release',(
   }
   assert.ok(html.indexOf('src="rollPrompt.js')<html.indexOf('src="client.js'));
 });
+test('tapping the dim backdrop hands this roll to the dock; the next turn shows it again',()=>{
+  const s=cities(),p=s.current,v=E.view(s,p);
+  assert.equal(RP.shouldShow({...base(v,p),dismissed:v.seq}),false);
+  assert.equal(RP.shouldShow({...base(v,p),dismissed:v.seq-1}),true,'an old dismissal does not hide it');
+  assert.equal(RP.shouldShow({...base(v,p),dismissed:null}),true);
+});
+test('the prompt dims the whole table and the backdrop dismisses to the dock',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'../public/table.css'),'utf8');
+  const rule=css.match(/#rollPrompt\{([^}]*)\}/)[1];
+  assert.match(rule,/inset:0/);
+  assert.match(rule,/background:#[0-9a-f]{8}/);
+  assert.doesNotMatch(rule,/pointer-events:none/,'the backdrop catches taps instead of passing them to the board');
+  const client=fs.readFileSync(path.join(__dirname,'../public/client.js'),'utf8');
+  assert.match(client,/dismissed:rollDismissed/);
+});
