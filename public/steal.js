@@ -17,6 +17,13 @@
   function face(steal, me) {
     return steal.item && (me === steal.to || me === steal.from) ? steal.item : null;
   }
+  function caption(v, steal) {
+    const item = face(steal, v.me);
+    const what = item ? '1 ' + item : 'a card';
+    const who = v.me === steal.to ? 'You' : v.players[steal.to].name;
+    const from = v.me === steal.from ? 'you' : v.players[steal.from].name;
+    return who + ' stole ' + what + ' from ' + from;
+  }
   // Pure: the board point the card leaves from (a vertex, or the middle of a ship's edge).
   function source(v, steal) {
     const B = v.board, at = steal.at;
@@ -58,17 +65,24 @@
 
   // ui: {board, hand, players, icon}.
   function play(v, steal, ui, reduced) {
+    // Keep the victim's feedback on their hand, even when the market is open.
+    if (v.me === steal.from) {
+      const stack = ui.hand.querySelector('.card.' + face(steal, v.me));
+      if (stack && !reduced) stack.animate([{}, { filter: 'brightness(1.4)', translate: '0 -35%' }, {}],
+        { duration: 650, easing: 'ease-in-out' });
+      return;
+    }
     const matrix = ui.board.getScreenCTM(), spot = source(v, steal);
     if (!matrix || !spot) return;
     const from = new DOMPoint(spot.x, spot.y).matrixTransform(matrix);
     const item = face(steal, v.me);
-    const mine = v.me === steal.to, robbed = v.me === steal.from;
+    const mine = v.me === steal.to;
     const handCard = (r) => (r && ui.hand.querySelector('.card.' + r)) || null;
     // A player card's hand fan (handFans.js) when it is drawn, else the whole card.
     const seat = (p) => root.HandFans?.anchor(p) || ui.players.children[p];
     const dest = (mine && (center(handCard(item)) || center(ui.hand))) || center(seat(steal.to)) ||
       { x: innerWidth * (steal.to + 0.5) / v.players.length, y: 40 };
-    const leave = (robbed && center(handCard(item))) || center(seat(steal.from));
+    const leave = center(seat(steal.from));
     // The shared card face (mini) when it loaded, else a plain card with the resource icon.
     const CF = root.CardFace;
     const art = CF ? (item ? CF.html(item, { size: 'mini' }) : CF.back({ size: 'mini' }))
@@ -93,7 +107,7 @@
       minus.animate([{ transform: 'translateY(4px) scale(.6)', opacity: 0 }, { transform: 'translateY(-8px) scale(1.1)', opacity: 1, offset: 0.3 },
         { transform: 'translateY(-30px)', opacity: 0 }], { duration: 900, fill: 'both' });
       drop(minus, 950);
-      (robbed ? handCard(item) : seat(steal.from))?.animate([{ transform: 'none' }, { transform: 'translateY(-6px) rotate(-3deg)', filter: 'brightness(.8)' }, { transform: 'none' }], { duration: 420 });
+      seat(steal.from)?.animate([{ transform: 'none' }, { transform: 'translateY(-6px) rotate(-3deg)', filter: 'brightness(.8)' }, { transform: 'none' }], { duration: 420 });
     }
     later(() => {
       const el = mine ? handCard(item) || ui.hand : seat(steal.to);
@@ -119,7 +133,7 @@
     });
   }
 
-  const api = { fresh, face, source, sync, reset };
+  const api = { fresh, face, caption, source, sync, reset };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.StealAnim = api;
 })(typeof window === 'object' ? window : globalThis);

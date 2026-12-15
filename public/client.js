@@ -787,13 +787,14 @@
   if ($('kickedLeave')) $('kickedLeave').onclick = () => { $('kicked')?.classList.add('hidden'); leave(); };
   function lobbyMsg(m) { $('lobbyMsg').textContent = m; }
   function leave() {
+    document.querySelectorAll('.confetti').forEach(bit=>bit.remove());
     clearInterval(offerClock);
     offerUntil=0;
     extras.clearSpeech?.();
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); ws = null; }
     clearTimeout(reconnectTimer);
     clearTimeout(rolling);
-    rolling=null; finishBotRoll=null; botStealSeq=null; rollAsked=null;
+    rolling=null; finishBotRoll=null; clearStealNotice(); rollAsked=null;
     $('game').inert=false;
     $('throw').hidden=true;
     window.GateCards?.reset();
@@ -937,18 +938,23 @@
   };
 
   // ---------- toast ----------
-  let toastT, botStealSeq=null;
+  let toastT, stealTimer, stealSeq=null;
+  function clearStealNotice() {
+    clearTimeout(stealTimer);
+    stealSeq=null;
+    $('stealNotice').textContent='';
+  }
   // A drawing error must never cost the player their controls: each part of the table is drawn
   // through guard(), and a failure shows here (and in the console) instead of silently.
   function reportError(part,e) {
     try { boot?.report(part,e); } catch { /* Diagnostics must never interrupt rendering. */ }
   }
   function guard(part,fn) { try { fn(); } catch (e) { reportError(part,e); } }
-  function toast(msg, hold=false) {
+  function toast(msg) {
     const t = $('toast');
     t.textContent = msg; t.classList.remove('hidden');
     clearTimeout(toastT);
-    if (!hold) toastT = setTimeout(() => t.classList.add('hidden'), 2600);
+    toastT = setTimeout(() => t.classList.add('hidden'), 2600);
   }
 
   // ---------- helpers ----------
@@ -1373,7 +1379,7 @@
     });
     const action=(a,label,cls='primary')=>`<button class="${cls}" data-a="${a}">${label}</button>`;
     let h='';
-    if (V.phase==='over') h=mode==='online'?action('rematch','Rematch'):action('newLocal','New game');
+    if (V.phase==='over') h=action('backMenu','Back to menu','')+(mode==='online'?action('rematch','Rematch'):action('newLocal','New game'));
     else if (build) h=action('cancelBuild','Cancel placement','');
     else if (V.phase==='main' && myTurn() && !V.trade) {
       const pd=V.pending;
@@ -1911,13 +1917,8 @@
   }
   function renderTable() {
     const prev=previousView;
-    // Keep the private card and seat-specific caption through chat and
-    // reconnect broadcasts. Clear both before the next roll or build.
-    if (botStealSeq!=null && V.seq!==botStealSeq) {
-      botStealSeq=null;
-      $('toast').classList.add('hidden');
-      CF?.dismiss();
-    }
+    // Same-sequence broadcasts (including chat) must not interrupt the bot pause.
+    if (stealSeq!=null && (V.seq!==stealSeq || prev?.me!==me)) clearStealNotice();
     if (!prev || V.seq<prev.seq) {
       window.GateCards?.reset();
       window.SwapAnim?.dismiss();
@@ -1996,28 +1997,17 @@
       const was=prev?.players[me]?.newDev, now=V.players[me]?.newDev;
       if(CF && prev && prev.me===me && V.seq>prev.seq && was && now && now.length===was.length+1 && prev.turnNo===V.turnNo)
         CF.reveal(now.at(-1),{title:'You drew',seat:me,note:'Playable from your next turn'+(now.at(-1)==='vp'?' · kept secret':'')});
-      // A steal: only the thief's and the victim's views carry the card. Show it once the
-      // flying card (steal animation) has landed.
-      if(CF && prev && prev.me===me && V.seq>prev.seq) {
-        const seat=me, mine=V.players[me].name;
-        for(const e of V.events) {
-          if(e.seq<=prev.seq || !e.only) continue;
-          const m=e.msg.match(/^(.+) stole 1 (\w+) from (.+)\.$/), item=e.steal?.item||m?.[2];
-          if(!item || !CF.find(item)) continue;
-          const thief=e.steal?e.steal.to===me:m[1]===mine, victim=e.steal?e.steal.from===me:m[3]===mine;
-          if(!thief && !victim) continue;
-          const other=thief?(e.steal?V.players[e.steal.from]?.name:m[3]):(e.steal?V.players[e.steal.to]?.name:m[1]);
-          const botTheft=isBot(e.steal?.to);
-          setTimeout(()=>{
-            if(me===seat && (!botTheft || botStealSeq===e.seq))
-              CF.reveal(item,{title:thief?'You stole from '+other:other+' stole from you',seat});
-          },reducedMotion()?0:1300);
-        }
-      }
     });
     let swapped=null;
     guard('swap',()=>{ swapped=window.SwapAnim?.detect(prev,V); });
-    if (!swapped && prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
+    const theft=prev && prev.me===me && V.seq>prev.seq &&
+      window.StealAnim?.fresh(V,V.seq-1)[0];
+    if (theft) {
+      stealSeq=V.seq;
+      $('toast').classList.add('hidden');
+      $('stealNotice').textContent=window.StealAnim.caption(V,theft);
+      if (!isBot(theft.to)) stealTimer=setTimeout(clearStealNotice,3000);
+    } else if (!swapped && prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
         V.phase!=='over' && prev.me===me) {
       if (isBot(prev.current) && V.turnNo!==prev.turnNo && prev.phase==='main') {
         toast(prev.players[prev.current].name+' ends turn.');
@@ -2025,9 +2015,8 @@
         // Use only this seat's visible log. An award or setup announcement
         // can follow the actual move in the same sequence.
         const events=V.events.filter(e=>e.seq===V.seq);
-        const move=events.find(e=>e.steal) || events.find(e=>e.msg.startsWith(prev.players[E.actor(prev)].name+' '));
-        if (move?.steal) botStealSeq=V.seq;
-        if (move) toast(move.msg,!!move.steal);
+        const move=events.find(e=>e.msg.startsWith(prev.players[E.actor(prev)].name+' '));
+        if (move) toast(move.msg);
       } else if(V.log.at(-1)!==prev.log.at(-1) && !V.events.at(-1)?.play) guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
     }
     if(V.harvest?.turn===V.turnNo&&prev?.harvest?.turn!==V.turnNo&&prev?.turnNo===V.turnNo&&prev.me===me)
@@ -2093,7 +2082,7 @@
       openModal(`<div class="victory"><small>TURN ${finish.turn} · ${V.vpTarget} VP TARGET</small><h2>🏆 ${esc(V.players[V.winner].name)} wins!</h2>
         <div class="winningMove"><b>Winning move</b>${finish.actions.map(msg=>'<p>'+esc(msg)+'</p>').join('')}
         ${finish.reveal?`<p>Revealed ${finish.reveal} victory point ${finish.reveal===1?'card':'cards'} · +${finish.reveal} VP</p>`:''}</div>
-        <ul>${rows}</ul></div><div class="row"><div class="grow"></div><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
+        <ul>${rows}</ul></div><div class="row victoryActions"><button data-a="backMenu">Back to menu</button><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
     }
   }
 
@@ -2182,6 +2171,7 @@
         send({type:'discard',res});break;
       }
       case 'closeModal': closeModal(); modalKind = null; break;
+      case 'backMenu': leave(); break;
       case 'rematch': closeModal(); modalKind = null; if (ws) ws.send(JSON.stringify({ t: 'rematch' })); break;
       case 'newLocal': {
         closeModal(); modalKind = null;

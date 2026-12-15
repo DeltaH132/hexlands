@@ -93,3 +93,12 @@ test('the page loads the flight and Espionage\'s Pass becomes the corner ×',()=
   assert.match(client,/STEAL_PICKS=\['Espionage · take a progress card'\]/);
   assert.match(client,/"Don't steal"/);
 });
+
+test('hand caption names the resource only for the two involved seats',()=>{
+  const players=[{name:'A'},{name:'B'},{name:'C'}];
+  const steal={from:1,to:0,item:'wood'};
+  assert.equal(S.caption({players,me:1},steal),'A stole 1 wood from you');
+  assert.equal(S.caption({players,me:0},steal),'You stole 1 wood from B');
+  assert.equal(S.caption({players,me:2},steal),'A stole a card from B');
+  assert.equal(S.caption({players,me:2},{from:1,to:0}),'A stole a card from B');
+});

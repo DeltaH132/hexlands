@@ -11,3 +11,16 @@
 #eventBox [data-close].decline{color:#a3321f;font-weight:900}
 .stealCard .cf-mini{box-shadow:0 6px 14px #062a3d77}
 .stealCard.still .cf{outline:4px solid #ffda68;outline-offset:3px}
+
+/* Use the hand's coordinate system, including when it moves beside the market. */
+#stealNotice:empty{display:none}
+#stealNotice{
+  position:absolute;bottom:calc(100% + var(--card)*.4);left:50%;translate:-50% 0;
+  width:max-content;max-width:100%;padding:6px 12px;border-radius:14px;
+  background:#072f3ef5;color:#fff9e8;border:1px solid #ffd38c;
+  font:700 14px/1.25 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere;pointer-events:none;
+}
+@media(max-width:820px) and (min-height:521px){
+  #stealNotice{font-size:12px;bottom:calc(100% + var(--card)*.34)}
+  #hand:has(#stealNotice:not(:empty)) #safety{visibility:hidden}
+}

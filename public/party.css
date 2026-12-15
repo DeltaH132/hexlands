@@ -102,3 +102,8 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
 }
 @keyframes botThink{0%,65%,100%{opacity:.4}30%{opacity:1;transform:translateY(-2px)}}
 @keyframes botPulse{from{transform:scale(.48)}60%{opacity:1}to{transform:scale(1.75);opacity:0}}
+
+.victoryActions button{flex:1 0 auto}
+@media(max-width:520px){
+  .victoryActions [data-a="backMenu"]{flex-basis:100%}
+}
