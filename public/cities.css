@@ -187,11 +187,17 @@
 }
 /* Three districts share a skyline and open the same improvement dialog. */
 #game button#myTracks:not([hidden]){
-  position:absolute;right:var(--edge);top:calc(var(--edge) + 140px);width:clamp(196px,20vw,300px);
+  position:absolute;right:0;bottom:calc(100% + 12px);width:clamp(196px,20vw,300px);
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:7px;gap:5px 2px;min-height:0;
   border-radius:14px;background:#073549f5;border:1px solid #9ed8cc77;color:#fff6d9;box-shadow:0 5px 14px #00253440
 }
-#game.party button#myTracks:not([hidden]){top:calc(var(--edge) + 196px)}
+/* At intermediate widths the progress button occupies its own row. */
+@media(min-width:821px) and (max-width:1349px) and (min-height:521px){
+  #game #dock:has(#devBtn:not([hidden])) #myTracks{bottom:calc(100% + 68px)}
+}
+@media(min-width:1350px),(max-height:520px){
+  #game.expanded #dock #devBtn:not([hidden]){position:static}
+}
 .mtHead{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;font:bold 10px Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;color:#9be7dc}
 .mtHead em{font-style:normal;letter-spacing:0;text-transform:none;font-size:11px;color:#073549;background:#9be7dc;border-radius:999px;padding:2px 7px}
 #myTracks.ready .mtHead em{background:#ffd174}
@@ -224,25 +230,33 @@
   .mtNext{font-size:9px}
   .mtNext .resource{width:12px;height:12px}
 }
-/* Portrait keeps the existing hand and board allocation. */
+/* Portrait stacks the fan above the compact castle, leaving the buttons at the edge. */
 @media(max-width:820px) and (min-height:521px){
-  #game#game.expanded.expanded{--foot:calc(clamp(130px,20dvh,185px) + 52px)}
-  #game button#myTracks:not([hidden]),#game.party button#myTracks:not([hidden]){
-    top:auto;bottom:calc(var(--foot) - 54px);right:auto;left:50%;translate:-50% 0;width:min(96vw,470px);
+  #game.expanded:has(#myTracks:not([hidden])){
+    --hand-base:calc(var(--edge) + 122px);
+    --foot:calc(var(--hand-base) + min(22vw,15dvh) + 34px)
+  }
+  #game button#myTracks:not([hidden]){
+    bottom:calc(100% + 9px);width:min(calc(100vw - 16px),470px);
     gap:3px;padding:3px;border-radius:12px}
   .mtHead{position:absolute;top:-10px;right:12px;font-size:0}
   .mt{display:grid;grid-template-columns:min(11vw,40px) 1fr;grid-template-rows:15px 1fr;padding:0;height:45px}
   .district{grid-row:1/3}
   .mtNext{font-size:clamp(8px,2.45vw,10px)}
   .mtNext span{margin:0}
-  #game.expanded:has(#myTracks:not([hidden])) #safety{bottom:calc(100% + var(--foot) - 68px - var(--card)*1.389)}
+  #game.expanded:has(#myTracks:not([hidden])) #hand{bottom:var(--hand-base)}
+  /* Deal into the fan without bringing the cards up through the castle. */
+  @media(prefers-reduced-motion:no-preference){
+    #game.expanded #hand .card{animation-name:castleDeal}
+    @keyframes castleDeal{from{transform:translateY(-10%) scale(.84);opacity:0}}
+  }
   #game #players .tk{font-size:9px;gap:1px}
   #game #players .tk span{gap:2px}
   #game #players .tk .steps i{width:4px;height:4px}
   #game #players .pcard:has(.tk){gap:5px}
 }
 @media(max-height:520px){
-  #game button#myTracks:not([hidden]),#game.party button#myTracks:not([hidden]){top:112px;right:6px;width:min(26vw,190px);padding:4px;gap:3px 1px;border-radius:10px}
+  #game button#myTracks:not([hidden]){width:min(25vw,178px);padding:4px;gap:3px 1px;border-radius:10px}
   .district{height:min(17dvh,68px)}
   #game #players .tk{font-size:8px;gap:1px}
   #game #players .tk span{gap:2px}
@@ -329,4 +343,51 @@
 /* At phone scale retain the broad mortar course and omit fine joints. */
 @media (max-width: 540px), (max-height: 560px) {
   #board .wallJoints { display:none }
+}
+
+/* Low evening light behind the skyline. Only the small moving pieces animate. */
+#game #dock #myTracks:not([hidden]){
+  background:radial-gradient(ellipse at 36% 45%,#ffda8e29,transparent 53%),
+    linear-gradient(#052e47,#16677a 44%,#103f52 68%,#082f42);
+  box-shadow:0 6px 16px #00253452,inset 0 1px #c9f7ee45
+}
+.ward .sky{position:relative;overflow:hidden;isolation:isolate}
+.ward .sky:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 24% 72%,#ffdc8659,transparent 57%),linear-gradient(115deg,#fff7c50b,transparent 53%,#01253b35)}
+.ward .masonry.built{filter:drop-shadow(1px 1px 1px #17293848)}
+.diadem.held{filter:drop-shadow(0 0 3px #ffd26a99)}
+.worksite,.stoneDust,.crownGlint{opacity:0;transform-box:fill-box;transform-origin:center bottom}
+.crownGlint{transform-origin:center}
+@media(prefers-reduced-motion:no-preference){
+  .cloudBank{animation:castleClouds 16s ease-in-out infinite alternate}
+  .Trade .cloudBank{animation-delay:-9s}
+  .Politics .cloudBank{animation-delay:-4s}
+  .pennant{transform-box:fill-box;transform-origin:left;animation:castleWind 2.9s ease-in-out infinite alternate}
+  .masonry:not(.built) .pennant{animation:none}
+  .pennant.west{transform-origin:right;animation-delay:-1.5s}
+  .sails{animation:castleMill 24s linear infinite}
+  .castlePaused :is(.cloudBank,.pennant,.sails),body:has(#tracks[open]) #myTracks :is(.cloudBank,.pennant){animation-play-state:paused}
+  @keyframes castleClouds{from{transform:translateX(-3px)}to{transform:translateX(6px)}}
+  @keyframes castleWind{from{transform:skewY(-5deg)}to{transform:skewY(6deg) scaleX(.88)}}
+  @keyframes castleMill{from{transform:rotate(32deg)}to{transform:rotate(392deg)}}
+  .constructing .worksite{animation:castleRig .94s ease-out}
+  .constructing .stoneDust{animation:castleDust .6s .43s ease-out}
+  .constructing .masonry.raising{animation-delay:.14s}
+  .constructing .diadem.raising{animation:castleCrown .56s .65s cubic-bezier(.17,.83,.33,1.22) both}
+  @keyframes castleCrown{from{opacity:0;transform:translateY(6px) scale(.48)}to{opacity:1;transform:none}}
+  .constructing .sky:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 36%,#fff5bc75 50%,transparent 64%);animation:castleSweep .64s .61s ease-out both}
+  .ward .diadem.raising .crownGlint,#myTracks .held .crownGlint{animation:castleSpark .54s 1.05s ease-out}
+  @keyframes castleRig{
+    0%,100%{opacity:0;transform:scaleY(.15)}
+    22%,69%{opacity:1;transform:none}
+  }
+  @keyframes castleDust{
+    from{opacity:0;transform:scale(.72)}
+    24%{opacity:.82}
+    to{opacity:0;transform:translateY(-13px) scale(1.24)}
+  }
+  @keyframes castleSweep{from{transform:translateX(-85%)}to{transform:translateX(85%)}}
+  @keyframes castleSpark{
+    0%,100%{opacity:0;transform:scale(.15) rotate(-30deg)}
+    42%{opacity:1;transform:scale(1.16) rotate(20deg)}
+  }
 }

@@ -174,7 +174,11 @@
     return `<div class="tk" role="img" aria-label="${st.levels.map(t=>t.track+' level '+t.level).join(', ')}">${st.levels.map(t=>
       `<span class="${t.track}${tier(t.level)}${t.metropolis?' metro':''}"><b>${t.level}</b>${pips(t.level,'steps')}</span>`).join('')}</div>`;
   }
-  // Keep the masonry in place across renders so only newly earned layers move.
+  // Stop ambient motion in a background tab, even if the game is still receiving views.
+  const pauseCastle=()=>document.documentElement.classList.toggle('castlePaused',document.hidden);
+  document.addEventListener('visibilitychange',pauseCastle);
+  pauseCastle();
+
   // The same silhouettes as the hand strip, with a village behind the keep.
   function village(t) {
     const house=(x,y,h)=>`<g transform="translate(${x} ${y})" stroke-width="1.1">
@@ -185,7 +189,7 @@
       Science:`<g transform="translate(12 48)" stroke-width="1">
         <path fill="#ffe9c2" d="M-5 20L-3 0H3L5 20Z"/>
         <path fill="currentColor" d="M-5 0L0 -7L5 0Z"/>
-        <g transform="rotate(32)" fill="#fff0b6">${[0,90,180,270].map(a=>`<path transform="rotate(${a})" d="M0 0V-12H3V-4H0Z"/>`).join('')}</g>
+        <g class="sails" transform="rotate(32)" fill="#fff0b6">${[0,90,180,270].map(a=>`<path transform="rotate(${a})" d="M0 0V-12H3V-4H0Z"/>`).join('')}</g>
         <circle r="1.6" fill="#ed955a"/></g>`,
       Trade:`<g stroke-width="1"><path fill="#eed19c" d="M6 81V69H21V81Z"/>
         <path fill="#b66e44" d="M5 81V76H22V81Z"/>
@@ -227,12 +231,17 @@
       <path fill="currentColor" d="M-10 54L0 33L10 54Z"/><path d="M0 60v6" stroke-width="3"/>
       <circle cy="33" r="2" fill="#ffd360"/></g>`;
     return `<svg class="district" viewBox="0 0 80 90" aria-hidden="true" stroke="#102f40" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+      <g class="cloudBank" fill="#ffefd1" opacity=".3" stroke="none">
+        <path d="M3 32q0 -3 4 -3a5 5 0 0 1 10 0q5 0 5 3Z"/>
+        <path d="M56 20q1 -3 4 -3a4 4 0 0 1 8 0q4 0 5 3Z"/>
+      </g>
       <path fill="#387a70" stroke="none" d="M0 78Q20 67 40 73T80 78V85H0Z"/>
       ${detail?.back||''}
       <ellipse cx="40" cy="81" rx="36" ry="5" fill="#052b39" stroke="none"/>
       <path fill="#478975" d="M2 78L9 61L16 78ZM66 78L73 57L79 78Z"/>
       <path fill="#bc936c" d="M14 79L21 73H59L66 79L59 83H21Z"/>
-      <path fill="currentColor" d="M40 76V47L59 51L40 58"/>
+      <path d="M40 76V47"/>
+      <path class="pennant" fill="currentColor" d="M40 47Q45 45 50 49T59 51Q54 58 49 57T40 58Z"/>
       <g class="masonry" data-stage="${CR.PERK}">
         <path fill="#ffe6b1" d="M26 71V46H54V71Z"/>
         <path fill="#d39967" stroke="none" d="M45 48H53V66H45Z"/>
@@ -253,16 +262,26 @@
         <path d="M16 77V81M25 77V81M55 77V81M64 77V81" stroke="#9c6549"/>
       </g>
       <g class="masonry" data-stage="${CR.MAX}" fill="#ffcf54">
-        <path d="M14 33V14L1 18L14 23M66 33V14L79 18L66 23"/>
+        <path d="M14 33V14M66 33V14"/>
+        <path class="pennant west" d="M14 14Q7 13 1 18L14 23Z"/>
+        <path class="pennant" d="M66 14Q73 13 79 18L66 23Z"/>
         <path d="M26 47L40 32L54 47Z"/><circle cx="40" cy="43" r="4" fill="currentColor"/>
         <path d="M30 79V72Q40 55 50 72V79H46V73Q40 64 34 73V79Z"/>
       </g>
       ${detail?.front||''}
+      ${detail?`<g class="worksite" fill="none" stroke="#8c542d" stroke-width="1.5">
+        <path d="M8 80V40M24 80V40M56 80V40M72 80V40M8 78L24 61L8 44M72 78L56 61L72 44"/>
+        <path stroke="#ffda96" stroke-width="2.2" d="M5 44H27M5 61H27M53 44H75M53 61H75"/>
+      </g>
+      <g class="stoneDust" fill="#ffdfad" stroke="none">
+        ${[9,17,24,49,60,69].map((x,i)=>`<circle cx="${x}" cy="${79-i%3*2}" r="${4+i%3}"/>`).join('')}
+      </g>`:''}
       <g class="diadem" fill="#ffd24e">
         <path d="M26 22L21 6L33 13L40 2L47 13L59 6L54 22Z"/>
         <path d="M26 20H54V25H26Z" fill="#ffac32"/>
         <path d="M40 10L44 15L40 20L36 15Z" fill="#f45e49"/>
         <path d="M16 5V11M13 8H19M64 5V11M61 8H67" stroke="#fff6ae"/>
+        <path class="crownGlint" fill="#fffbe4" stroke="none" d="M51 2L53 11L62 13L53 15L51 24L49 15L40 13L49 11Z"/>
       </g>
     </svg>`;
   }
@@ -344,6 +363,7 @@
     for(const t of V.ck.status[me].levels){
       const ward=body.querySelector('.'+t.track+'.ward'),prior=old.get(t.track);
       ward.classList.toggle('focusedWard',focusedDistrict===t.track);
+      ward.classList.toggle('constructing',!!prior && t.level>Number(prior.dataset.level));
       ward.querySelectorAll('[data-stage]').forEach(g=>{
         const stage=Number(g.dataset.stage);
         g.classList.toggle('built',stage<=t.level);
@@ -371,7 +391,7 @@
     const finish=()=>{if(back) dialog.close();};
     if(!dialog.open || !dialog.classList.contains('castle') || $('myTracks').hidden ||
        matchMedia('(prefers-reduced-motion: reduce)').matches || !dialog.animate) return finish();
-    const duration=back?380:520;
+    const duration=back?400:650;
     const copies=[],moves=[];
     for(const ward of dialog.querySelectorAll('.ward')){
       const art=ward.querySelector('.district'),mini=$('myTracks').querySelector('.'+ward.dataset.ward+' .district');
@@ -384,11 +404,11 @@
       copies.push(copy);
       const scale=Math.min(a.width/80,a.height/90)/Math.min(b.width/80,b.height/90);
       const from=`translate(${a.left+a.width/2-b.left-b.width/2}px,${a.top+a.height/2-b.top-b.height/2}px) scale(${scale})`;
-      moves.push(copy.animate([{transform:from},{transform:'none'}],{
+      moves.push(copy.animate([{transform:from},{transform:'scale(.945)',offset:.78},{transform:'none'}],{
         duration,direction:back?'reverse':'normal',easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}));
     }
     dialog.classList.add('flying');
-    moves.push(frame.animate([{opacity:0},{opacity:0,offset:.52},{opacity:1}],{
+    moves.push(frame.animate([{opacity:0,transform:'scale(.87)'},{opacity:0,offset:.48},{opacity:1,transform:'none'}],{
       duration,direction:back?'reverse':'normal',fill:'both'}));
     const cleanup=()=>{
       moves.forEach(m=>m.cancel());
@@ -1169,12 +1189,14 @@
 
   const popups = ['journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
-  // A docked pick sits fully above the hand: the fan's real top (cards are rotated and lifted out of
-  // #hand's box), the hand-limit badge, and the castle strip when it sits right above the fan.
+  // A pick clears the tilted fan and its hand-limit badge. A castle off to
+  // the side shouldn't push the pick up into the middle of the board.
   const shown=el=>{ if(!el||el.hidden) return null; const r=el.getBoundingClientRect(); return r.height&&getComputedStyle(el).visibility!=='hidden'?r:null; };
   function placeDock(el) {
     const parts=[...$('hand').querySelectorAll('.card'),$('safety')].map(shown).filter(Boolean);
-    const top=window.CardPick.anchorTop(parts.map(r=>r.top),shown($('myTracks')),shown($('dock'))?.top);
+    const castle=shown($('myTracks')),sheet=el===$('modal')?$('modalCard'):el;
+    const strip=castle && castle.left<sheet.getBoundingClientRect().right+6?castle:null;
+    const top=window.CardPick.anchorTop(parts.map(r=>r.top),strip,shown($('dock'))?.top);
     el.style.setProperty('--dock-bottom',window.CardPick.dockBottom(top,innerHeight,10)+'px');
     // Cards deal in with an animation; measure again once they land.
     const moving=($('hand').getAnimations?.({subtree:true})||[]).filter(a=>a.effect?.getComputedTiming().endTime!==Infinity);
@@ -1188,7 +1210,7 @@
     if ($('modal').classList.contains('dock') && !$('modal').classList.contains('hidden')) placeDock($('modal'));
   }
   function openPopup(dialog) {
-    if (dialog.classList.contains('dock')) { placeDock(dialog); dialog.show(); }
+    if (dialog.classList.contains('dock')) { dialog.show(); placeDock(dialog); }
     else dialog.showModal();
   }
   addEventListener('resize',placeDocks);
