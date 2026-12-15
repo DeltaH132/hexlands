@@ -1,4 +1,4 @@
-// Hexlands server: serves the web client and runs 2-player online rooms over WebSockets.
+// Hexlands server: serves the web client and runs 2–4 player online rooms over WebSockets.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
