@@ -392,8 +392,22 @@
     });
     return [...set];
   }
+  // Where the card is taken from, for the client's flight: the victim's building beside the
+  // bandit (a city first) or their ship beside the pirate.
+  function stealSource(s, t, sea) {
+    const hex = s.board.hexes[sea ? s.sea?.pirate : s.robber];
+    if (!hex) return null;
+    if (sea) {
+      const e = hex.edges.find((e) => s.sea.ships[e] != null && s.roads[e] === t);
+      return e == null ? null : { kind: 'e', id: e };
+    }
+    const mine = hex.verts.filter((v) => s.buildings[v]?.owner === t);
+    const v = mine.find((v) => s.buildings[v].type === 'city') ?? mine[0];
+    return v == null ? null : { kind: 'v', id: v };
+  }
   // quiet: the move's own log line already named both players, so only the card is told.
-  function steal(s, p, t, quiet) {
+  // Each line carries steal {from,to,at}; only the thief's and victim's copy names the item.
+  function steal(s, p, t, quiet, sea) {
     const vr = s.players[t].res;
     const pool = [];
     ALL.forEach((k) => { for (let i = 0; i < vr[k]; i++) pool.push(k); });
@@ -408,8 +422,12 @@
       cities.announce(s,play,line(r),{from:t,to:p,item:r},[p,t]);
       return;
     }
-    if (others.length && !quiet) log(s, `${s.players[p].name} stole a card from ${s.players[t].name}.`, others);
+    const card = { from: t, to: p, at: stealSource(s, t, sea) };
+    if (!quiet && others.length) log(s, `${s.players[p].name} stole a card from ${s.players[t].name}.`, others);
+    // Quiet: the pirate's public line (seen by all) carries the faceless copy.
+    if (quiet || others.length) s.log.at(-1).steal = card;
     log(s, `${s.players[p].name} stole 1 ${r} from ${s.players[t].name}.`, [p, t]);
+    s.log.at(-1).steal = { ...card, item: r };
   }
   function pay(s, p, cost) { addRes(s.players[p].res, cost, -1); addRes(s.bank, cost); }
 
@@ -610,7 +628,7 @@
           const after=s.pending.after||null;
           if(cands.length===1){
             log(s,pl.name+' moves the pirate and steals from '+s.players[cands[0]].name+'.');
-            steal(s,p,cands[0],true);
+            steal(s,p,cands[0],true,true);
           } else log(s,pl.name+' moves the pirate'+(cands.length?' · choose a ship owner to rob.':' · no ship to rob there.'));
           s.pending=cands.length>1?{type:'steal',cands,after,pirate:true}:after;break;
         }
@@ -631,7 +649,7 @@
         need(s.pending && s.pending.type === 'steal', 'Nothing to steal');
         const t = Number(a.target);
         need(s.pending.cands.includes(t), s.pending.pirate?'Pick a player with a ship next to the pirate':'Pick a player next to the bandit');
-        steal(s, p, t);
+        steal(s, p, t, false, !!s.pending.pirate);
         s.pending = s.pending.after || null;
         break;
       }

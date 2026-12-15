@@ -22,6 +22,8 @@
 - Nobody can build or move a ship on the pirate's edges. A red dashed ring marks its tile, and red crosses mark the closed edges while you place or move a ship. The pirate never blocks roads or production.
 - In Cities & Knights and Island Chase, the bandit (and the pirate in Island Chase) wait faded on the board and can't move until the first barbarian raid. A seven before then still makes players discard. Knights can chase the pirate from a coast next to it after the first raid.
 - The bandit and pirate glide to their new tile.
+- After the glide, the stolen card flies from the victim's building next to the bandit (or their ship next to the pirate) along an arc into the thief's hand, or onto the thief's player card for everyone else. The victim's card shows a **−1**. Only the thief and the victim see which card it was; everyone else sees a card back. With reduced motion, the card and the hand it went to are highlighted briefly instead.
+- Espionage: **Don't steal** is now the small × in the corner of the picker. The big buttons are the cards you can take.
 
 ## Cities & Knights
 

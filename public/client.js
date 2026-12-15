@@ -415,6 +415,7 @@
     const b=e.target.closest('[data-tracks]');
     if(b){tracksTab=b.dataset.tracks;renderTracks();$('castleFrame').scrollTop=0;}
   });
+  const STEAL_PICKS=['Espionage · take a progress card'];
   function choiceButtons(list) {
     const seen=new Set();
     return list.map(c=>{
@@ -567,7 +568,13 @@
       const {head,note}=window.CardPick?.heading(V.pending.title)||{head:V.pending.title,note:''};
       $('eventTitle').textContent=head;
       $('eventNote').textContent=note; $('eventNote').hidden=!note;
-      $('eventChoices').innerHTML=choiceButtons(c.choices);
+      // A steal you may decline: the corner × is "Don't steal", the big buttons are the cards to take.
+      const skip=STEAL_PICKS.includes(V.pending.title)&&c.choices.find(o=>o.label==='Pass');
+      $('eventChoices').innerHTML=choiceButtons(skip?c.choices.filter(o=>o!==skip):c.choices);
+      const corner=$('eventBox').querySelector('[data-close]');
+      corner.classList.toggle('decline',!!skip);
+      if(skip){ corner.dataset.order=skip.id; corner.setAttribute('aria-label',"Don't steal"); corner.title="Don't steal"; }
+      else { delete corner.dataset.order; corner.setAttribute('aria-label','Close event'); corner.removeAttribute('title'); }
       // Resource and commodity picks dock above the hand, so your cards and the table stay in view.
       const dock=!!window.CardPick?.isCardPick(c.choices);
       if(dock!==$('eventBox').classList.contains('dock')) $('eventBox').close();
@@ -745,6 +752,7 @@
     $('throw').hidden=true;
     window.GateCards?.reset();
     window.ProgressPlays?.reset();
+    window.StealAnim?.reset();
     closeKnight();
     returningWard=null; selection=null; window.SwapAnim?.dismiss(); document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[]; lastMessage=null;
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
@@ -1881,6 +1889,8 @@
     if (build && (!canBuildNow() || V.trade)) build = null;
     $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
     guard('board',()=>drawBoard(prev));
+    // After the board, so the card leaves from where the bandit or pirate lands.
+    guard('steal',()=>window.StealAnim?.sync(prev,V,{board:$('board'),hand:$('hand'),players:$('players'),icon}));
     if(swapped) {
       // After the shared progress-card reveal, so the card is explained before the tokens move.
       const snapshot=V, [h]=swapped.hexes;
