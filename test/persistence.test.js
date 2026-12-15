@@ -183,3 +183,43 @@ test('a JSON round trip mid-game keeps the game playable in every mode', () => {
     assert.ok(E.view(s, 1));
   }
 });
+
+test('Classic bots have no rejoin token and resume pending setup after a restart', async t => {
+  const file = tmpFile();
+  let server = startServer(file);
+  t.after(async () => {
+    if (server.proc.exitCode === null) await server.stop();
+  });
+  await server.ready;
+  const host = client(server.port);
+  await host.open;
+  host.send({t:'create',name:'Morgan',capacity:2});
+  const joined = await host.wait(m=>m.t==='joined');
+  host.send({t:'addBot',personality:'builder',difficulty:'hard'});
+  const lobby = await host.wait(m=>m.players?.[1]?.bot);
+  assert.equal(lobby.players[1].online,false);
+  assert.equal(lobby.view,null);
+  host.send({t:'removeBot',seat:1});
+  host.send({t:'addBot',personality:'trader',difficulty:'normal'});
+  host.send({t:'startBots'});
+  const {view} = await host.wait(m=>m.view);
+  assert.equal(view.players[1].name,'Trader Bot');
+  const v = E.legalSettlements(view,0,true)[0];
+  host.send({t:'act',action:{type:'setupSettlement',v}});
+  const road = await host.wait(m=>m.view?.setup.need==='road');
+  host.send({t:'act',action:{type:'setupRoad',e:E.legalRoads(road.view,0)[0]}});
+  await host.wait(m=>m.view?.current===1);
+  await server.stop();
+  const saved = JSON.parse(fs.readFileSync(file)).rooms[0];
+  assert.equal(saved.players[1].token,undefined);
+  assert.equal(saved.players[1].bot.personality,'trader');
+  server = startServer(file);
+  await server.ready;
+  const rejoined = client(server.port);
+  await rejoined.open;
+  rejoined.send({t:'join',token:joined.token,code:joined.code,rejoinOnly:true});
+  const resumed = await rejoined.wait(m=>m.view?.seq>saved.state.seq);
+  assert.equal(resumed.players[1].bot.difficulty,'normal');
+  assert.equal(resumed.view.players[1].res,null);
+  rejoined.close();
+});

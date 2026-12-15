@@ -6,6 +6,38 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const E = require('./shared/engine.js');
 
+const {step} = require('./shared/ai/bot');
+const {personalities,difficulty} = require('./shared/ai/directives');
+function validBot(bot) {
+  return typeof bot?.personality === 'string' && Object.hasOwn(personalities,bot.personality) &&
+    typeof bot.difficulty === 'string' && Object.hasOwn(difficulty,bot.difficulty);
+}
+
+// Recheck the actor after the delay. A trade may have been withdrawn or
+// another player may already have answered a table-wide offer.
+function nextBot(room) {
+  const s = room.state;
+  if (!s || s.phase === 'over' || room.mode !== 'classic') return;
+  const pending = s.trade?.pending ?? (s.pending?.type === 'discard'
+    ? Object.keys(s.pending.need).map(Number) : [E.actor(s)]);
+  return pending.find(i => room.players[i]?.bot);
+}
+function schedule(room) {
+  if (room.timer || nextBot(room) == null) return;
+  const quick = room.state.pending || room.state.trade || (!room.state.rolled && room.state.phase==='main');
+  room.timer = setTimeout(() => {
+    room.timer = null;
+    const p = nextBot(room);
+    if (p == null || !rooms.has(room.code)) return;
+    try {
+      step(room.state,p,room.players[p].bot,room.memory ??= []);
+      broadcast(room);
+    } catch (err) {
+      console.error('Bot fallback failed',room.code,p,err);
+    }
+  },quick ? 400+Math.random()*400 : 800+Math.random()*1200);
+}
+
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
 const MIME = {
@@ -47,12 +79,13 @@ const clean = (s, n = 20) => String(s || '').replace(/[<>]/g, '').trim().slice(0
 function sendTo(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
 function broadcast(room) {
+  schedule(room);
   room.touched = Date.now();
   dirty = true;
   room.sockets.forEach((ws, i) => {
     sendTo(ws, {
       t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,diceMode:room.diceMode, code: room.code, you: i,
-      players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j] })),
+      players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j], bot: p.bot })),
       view: room.state ? E.view(room.state, i) : null,
       chat: room.chat.slice(-40),
     });
@@ -71,6 +104,7 @@ function seat(ws, room, i) {
 
 function startGame(room) {
   room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,diceMode:room.diceMode, first: room.games % room.capacity });
+  room.memory = [];
   room.games++;
 }
 
@@ -104,8 +138,32 @@ function handle(ws, m) {
       r.players.push({ name: clean(m.name) || 'Player '+(index+1), token });
       seat(ws, r, index);
       sendTo(ws, { t: 'joined', code, token, you: index });
-      if(r.players.length===r.capacity) startGame(r);
+      if(r.players.length===r.capacity && !r.players.some(p=>p.bot)) startGame(r);
       return broadcast(r);
+    }
+    case 'addBot':
+    case 'removeBot':
+    case 'startBots': {
+      if (!room || room.state || room.mode !== 'classic' || room.sockets[0] !== ws) return;
+      if (m.t === 'addBot') {
+        if (room.players.length >= room.capacity || !validBot(m)) return;
+        const {personality,difficulty} = m;
+        const name = personality[0].toUpperCase()+personality.slice(1)+' Bot';
+        room.players.push({name,bot:{personality,difficulty}});
+      } else if (m.t === 'removeBot') {
+        if (!Number.isInteger(m.seat) || !room.players[m.seat]?.bot) return;
+        room.players.splice(m.seat,1);
+        room.sockets.splice(m.seat,1);
+        room.sockets.forEach((socket,i)=>{ if (socket) socket.seat=i; });
+        for (const socket of room.sockets) {
+          for (let i=m.seat;i<=room.players.length;i++)
+            sendTo(socket,{t:'portrait',seat:i,data:room.players[i]?.photo || ''});
+        }
+      } else {
+        if (room.players.length !== room.capacity || !room.players.some(p=>p.bot)) return;
+        startGame(room);
+      }
+      return broadcast(room);
     }
     case 'portrait': {
       if(!room || room.sockets[ws.seat]!==ws) return;
@@ -200,7 +258,7 @@ function saveRooms() {
 // A room saved by any earlier version: fill in what newer code expects.
 function restoreRoom(r) {
   if (!r || typeof r.code !== 'string' || !Array.isArray(r.players) || !r.players.length) return null;
-  if (!r.players.every((p) => p && typeof p.token === 'string')) return null;
+  if (!r.players.every((p) => p && (p.bot ? r.mode==='classic' && validBot(p.bot) && !p.token : typeof p.token === 'string'))) return null;
   const capacity = [2, 3, 4].includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
   return {
     code: r.code, capacity,
@@ -231,6 +289,7 @@ function loadRooms() {
   console.log(`restored ${rooms.size} room(s) from ${ROOMS_FILE}`);
 }
 loadRooms();
+rooms.forEach(schedule);
 setInterval(() => {
   if (!dirty) return;
   try { saveRooms(); } catch (e) { console.error(`could not save rooms: ${e.message}`); }
