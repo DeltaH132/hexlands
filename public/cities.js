@@ -50,18 +50,40 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     }
     return [...new Set(out)];
   }
+  // Draw events carry structured data for the table: everyone sees who drew which colour,
+  // and only the drawer's own event names the hidden card.
+  const tag=(s,data)=>Object.assign(s.log.at(-1),data);
   function draw(s,p,k) {
     const pl=s.players[p],card=s.ck.decks[k].pop();
-    if(!card) return;
+    if(!card) {
+      log(s,`The ${k} deck is empty · ${pl.name} draws nothing.`);
+      tag(s,{drew:{p,track:k,empty:true}});
+      return 'empty';
+    }
     if(card==='Printing'||card==='Constitution') {
       pl.points.push(card);
       log(s,`${pl.name} reveals ${card} (+1 point).`);
-    } else {
-      pl.dev.push(card);
-      log(s,`${pl.name} draws a ${k} card.`,seats(s).filter(i=>i!==p));
-      log(s,`You drew ${card}.`,[p]);
-      if(p!==s.current && pl.dev.length>4) s.ck.queue.unshift({kind:'Return a progress card',p});
+      tag(s,{drew:{p,track:k,name:card,points:true}});
+      return 'points';
     }
+    pl.dev.push(card);
+    log(s,`${pl.name} draws a ${k} card.`,seats(s).filter(i=>i!==p));
+    tag(s,{drew:{p,track:k}});
+    log(s,`You drew ${card}.`,[p]);
+    tag(s,{drew:{p,track:k,name:card}});
+    if(p!==s.current && pl.dev.length>4) s.ck.queue.unshift({kind:'Return a progress card',p});
+    return 'card';
+  }
+  // A city gate: each player with at least `min` in that track draws (level n draws on red 1 to n+1).
+  // Levels and the red die are public, so the outcome list is safe to show to everyone.
+  function gate(s,k) {
+    const red=s.dice[1],min=Math.max(1,red-1);
+    const results=seats(s).map(p=>({p,level:s.players[p].levels[k]}));
+    const short=results.filter(r=>r.level<min);
+    log(s,`${k} gate · red ${red} · ${k} ${min}+ draws.`+(short.length===results.length?' Nobody qualifies.':'')+
+      (short.length?' No card: '+short.map(r=>`${s.players[r.p].name} (${k} ${r.level})`).join(', ')+'.':''));
+    tag(s,{gate:{track:k,red,min,results}});
+    for(const r of results) r.drew=r.level>=min?draw(s,r.p,k):null;
   }
   function raid(s) {
     const ck=s.ck, strength=s.players.map((_,p)=>power(s,p)), attack=cities(s).length;
@@ -99,10 +121,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       if(++ck.ship===7) raid(s);
       else log(s,`Barbarian ship advances · ${7-ck.ship} steps left.`);
     } else {
-      for(const p of seats(s)) {
-        const n=s.players[p].levels[ck.event];
-        if(n && s.dice[1]<=n+1) draw(s,p,ck.event);
-      }
+      gate(s,ck.event);
     }
     ck.queue.push({kind:'produce',total});
     advance(s);
