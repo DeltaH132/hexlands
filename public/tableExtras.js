@@ -29,13 +29,20 @@ window.TableExtras=(()=>{
         try{
           if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024)throw Error();
           const bitmap=await createImageBitmap(file);
-          const canvas=document.createElement('canvas');canvas.width=canvas.height=88;
+          // 128px keeps the big player-card portraits sharp on 2x screens; fall back
+          // to smaller or softer encodings to stay under the room's 12 kB limit.
           const side=Math.min(bitmap.width,bitmap.height);
-          const ctx=canvas.getContext('2d');
-          ctx.fillStyle='#fff6df';ctx.fillRect(0,0,88,88);
-          ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,88,88);
+          let data='';
+          for(const [size,quality] of [[128,.8],[128,.7],[128,.6],[112,.6],[88,.78],[88,.6]]){
+            const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+            const ctx=canvas.getContext('2d');
+            ctx.fillStyle='#fff6df';ctx.fillRect(0,0,size,size);
+            ctx.imageSmoothingQuality='high';
+            ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,size,size);
+            data=canvas.toDataURL('image/jpeg',quality);
+            if(valid(data))break;
+          }
           bitmap.close();
-          const data=canvas.toDataURL('image/jpeg',.78);
           if(!valid(data))throw Error();
           store.set(key,data);update(data);
           $('lobbyMsg').textContent=store.get(key)===data?'':'Picture available this session only.';

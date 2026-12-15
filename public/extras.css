@@ -3,6 +3,8 @@
 .profileRow label{flex:1;min-width:0}
 .profileRow input[type=file],.profileRow button[hidden],.edition [hidden]{display:none}
 .profileRow .photo,.avatar{display:block;border-radius:50%;object-fit:cover;width:38px;height:38px;background:#e1f2ea;border:3px solid #287974;flex:none}
+/* Player-card portraits: as large as each card layout allows (sources are 128px). */
+#players .avatar,#scores .avatar{width:58px;height:58px;margin-block:-4px}
 .profileRow .photo{width:47px;height:47px;border:1px dashed #529385;color:#256964;padding:0;overflow:hidden}
 .photo img{width:100%;height:100%;object-fit:cover}
 .profileRow .removePhoto{position:absolute;right:-5px;top:-4px;border-radius:50%;background:white;width:22px;height:22px;padding:0}
@@ -53,7 +55,8 @@
   @keyframes barGrow{from{scale:0 1}}
 }
 @media(max-width:1000px){
-  .avatar{width:28px;height:28px;border-width:2px}
+  .avatar{border-width:2px}
+  #players .avatar,#scores .avatar{width:46px;height:46px}
   #game #historyBtn{padding-inline:7px}
 }
 @media(max-width:680px){
@@ -77,7 +80,20 @@
   .reaction{left:3%;max-width:85%}
   .reaction[data-seat="1"]{right:3%}
 }
-@media(max-width:390px){.avatar{width:22px;height:22px}.emotes button span{font-size:10px}}
+@media(max-width:820px) and (min-height:521px){
+  /* Fixed 52px cards: let the portrait use the vertical padding too. */
+  #players .avatar{width:42px;height:42px;margin-block:-4px}
+}
+@media(max-width:410px) and (min-height:521px){
+  #game.party #players .avatar{width:36px;height:36px;margin-block:-1px}
+  #game.party #players .pcard:has(.tk) .avatar{width:32px;height:32px}
+}
+@media(max-height:520px){
+  #players .avatar{width:40px;height:40px;margin-block:-4px}
+  /* 3-4 player cards are only 32px tall here; they used to hide the portrait. */
+  #game.party #players .pcard .avatar{display:block;width:30px;height:30px;margin-block:-3px}
+}
+@media(max-width:390px){.emotes button span{font-size:10px}}
 /* Short landscape screens: same compact column histogram as phones. */
 @media(min-width:681px) and (max-height:520px){
   #diceStats{padding:12px}
