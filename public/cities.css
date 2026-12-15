@@ -266,3 +266,11 @@
   #game #players .tk span{gap:2px}
   #game #players .tk .steps i{width:4px;height:3px}
 }
+/* Metropolis: a halo in the track colour under the castle, and city picks ringed in the same colour. */
+.metroHalo{fill:var(--metro);fill-opacity:.28;stroke:var(--metro);stroke-width:.06;pointer-events:none}
+.metroHalo.Science,.metroPick.Science{--metro:#25b986}
+.metroHalo.Trade,.metroPick.Trade{--metro:#e99735}
+.metroHalo.Politics,.metroPick.Politics{--metro:#4488df}
+.ordered.v-target.metroPick{fill:var(--metro);stroke:var(--metro);stroke-width:.1;fill-opacity:.35;animation:metroPick 1.1s ease-in-out infinite}
+@keyframes metroPick{0%,100%{opacity:1}50%{opacity:.6}}
+.ordered.v-target.metroPick:hover{fill-opacity:.6;animation:none;opacity:1}

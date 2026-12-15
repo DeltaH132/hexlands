@@ -167,6 +167,17 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     const blocked=n>R.MAX?'max':!own.length?'city':metro && !vacant.length?'metroCity':null;
     return {n,r,old,owns,vacant,gain,blocked};
   }
+  // Put track k's metropolis on city v of player p, taking it off its previous city if any.
+  // The log line is public, names the track and any player who lost it, and is tagged with the
+  // city so every table can point at it.
+  function placeMetro(s,p,k,v,old,from,choices) {
+    if(old!=null) delete s.buildings[old].metro;
+    s.buildings[v].metro=k;
+    const who=i=>s.players[i].name;
+    log(s,who(p)+(from!=null&&from!==p?' takes the '+k+' metropolis from '+who(from):' builds the '+k+' metropolis')+
+      ' (+'+R.METRO_VP+' VP)'+(choices===1?' on their only free city':'')+'.');
+    tag(s,{metro:{p,track:k,v,from,auto:choices===1}});
+  }
   // Public per-track status for every seat; the viewer also gets their next step.
   function status(s,viewer) {
     return s.players.map((pl,p)=>({levels:fields.map(k=>{
@@ -276,10 +287,15 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       for(const k of fields) {
         const {n,r,old,vacant,gain,blocked}=nextLevel(s,p,k),cost=R.cost(n)-Number(free);
         if(blocked || own[r]<cost) continue;
-        for(const v of gain?vacant:[null]) add(k+' · level '+n,()=>{
-          pay(s,p,{[r]:cost});pl.levels[k]=n;
-          if(gain) {if(old!=null) delete s.buildings[old].metro;s.buildings[v].metro=k;}
-        },v,'v',cost+' '+r+(gain?' · choose metropolis':''));
+        const from=old!=null?s.buildings[old].owner:null;
+        const detail=cost+' '+r+(!gain?'':vacant.length>1?' · then pick a city for the metropolis':' · metropolis goes on your only free city');
+        for(const v of gain?vacant:[null]) {
+          add(k+' · level '+n,()=>{
+            pay(s,p,{[r]:cost});pl.levels[k]=n;
+            if(gain) placeMetro(s,p,k,v,old,from,vacant.length);
+          },v,'v',detail);
+          if(gain) Object.assign(choices.at(-1),{metro:k,prompt:'Pick a city for your '+k+' metropolis',...(from!=null&&{from})});
+        }
       }
     }
     if(s.rolled) {

@@ -278,8 +278,10 @@
     if(!c) return;
     closePopups();
     if(c.target==null) return send({type:'cities',id,seq:V.seq});
-    selection={seq:V.seq,kind:c.kind,label:c.label,options:V.ck.choices.filter(x=>
-      x.label===c.label && x.group===c.group && x.card===c.card)};
+    const options=V.ck.choices.filter(x=>x.label===c.label && x.group===c.group && x.card===c.card);
+    // A metropolis with only one city to go on needs no pick: the server places it and logs where.
+    if(c.metro && options.length===1) return send({type:'cities',id,seq:V.seq});
+    selection={seq:V.seq,kind:c.kind,label:c.prompt||c.label,metro:c.metro,options};
     render();
   }
   function placeOrder(target) {
@@ -456,7 +458,8 @@
     for(const [v,b] of Object.entries(V.buildings)){
       const {x,y}=V.board.vertices[v];
       if(b.wall) out+=`<path data-piece="wall${v}" d="M${x-.27} ${y+.09}v.14h.54v-.14" fill="#b0cad3" stroke="#183f4a" stroke-width=".045"/>`;
-      if(b.metro)out+=extras.metropolis(x,y,V.players[b.owner].color,b.metro,v);
+      // A track-coloured halo under the castle makes the metropolis and its track readable at a glance.
+      if(b.metro)out+=`<circle class="metroHalo ${b.metro}" cx="${x}" cy="${y-.12}" r=".46"/>`+extras.metropolis(x,y,V.players[b.owner].color,b.metro,v);
 
     }
     if(c.merchant){
@@ -780,7 +783,7 @@
     // vertex targets
     T.v.forEach((v) => {
       const vx = B.vertices[v];
-      h += `<circle class="v-target ${selection?'ordered':''}" data-v="${v}" cx="${vx.x}" cy="${vx.y}" r="${T.kind === 'buildCity' || selection ? .27 : .14}" ${T.kind === 'buildCity' ? 'fill-opacity=".35"' : ''}/>`;
+      h += `<circle class="v-target ${selection?'ordered':''}${selection?.metro?' metroPick '+selection.metro:''}" data-v="${v}" cx="${vx.x}" cy="${vx.y}" r="${T.kind === 'buildCity' || selection ? .27 : .14}" ${T.kind === 'buildCity' ? 'fill-opacity=".35"' : ''}/>`;
     });
     if (svg.lastMarkup !== h) {
       svg.innerHTML = h;
@@ -816,7 +819,7 @@
   function statusText() {
     if (V.phase === 'over') return [`🏆 ${V.players[V.winner].name} wins!`, V.winner === me];
     const cur = V.players[V.current].name, mine = myTurn();
-    if(selection) return [selection.label+' · choose a highlighted spot',true];
+    if(selection) return [selection.metro?selection.label:selection.label+' · choose a highlighted spot',true];
     if(V.pending?.type==='choice') return V.pending.player===me?[V.pending.title,true]:[V.players[V.pending.player].name+' is resolving an event',false];
     if(V.ck && V.phase==='setup' && V.setup.step>=V.players.length && V.setup.need==='settlement')
       return mine?['Place your starting city',true]:[cur+' is placing a city',false];
