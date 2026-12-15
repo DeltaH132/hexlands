@@ -1,0 +1,159 @@
+// Hexlands server: serves the web client and runs 2-player online rooms over WebSockets.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const E = require('./shared/engine.js');
+
+const PORT = process.env.PORT || 3000;
+const PUBLIC = path.join(__dirname, 'public');
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.ico': 'image/x-icon', '.json': 'application/json',
+};
+
+function sendFile(res, fp) {
+  fs.readFile(fp, (err, data) => {
+    if (err) { res.writeHead(404); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(data);
+  });
+}
+
+const server = http.createServer((req, res) => {
+  let url;
+  try { url = decodeURIComponent(req.url.split('?')[0]); } catch { url = '/'; }
+  if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
+  if (url === '/engine.js') return sendFile(res, path.join(__dirname, 'shared', 'engine.js'));
+  if (url === '/') url = '/index.html';
+  const fp = path.join(PUBLIC, path.normalize(url));
+  if (!fp.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  sendFile(res, fp);
+});
+
+// ---------- rooms ----------
+const rooms = new Map();
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newCode() {
+  let c;
+  do { c = Array.from({ length: 4 }, () => CODE_CHARS[crypto.randomInt(CODE_CHARS.length)]).join(''); } while (rooms.has(c));
+  return c;
+}
+const clean = (s, n = 20) => String(s || '').replace(/[<>]/g, '').trim().slice(0, n);
+
+function sendTo(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
+
+function broadcast(room) {
+  room.touched = Date.now();
+  room.sockets.forEach((ws, i) => {
+    sendTo(ws, {
+      t: 'room', code: room.code, you: i,
+      players: room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j] })),
+      view: room.state ? E.view(room.state, i) : null,
+      chat: room.chat.slice(-40),
+    });
+  });
+}
+
+function seat(ws, room, i) {
+  if (room.sockets[i] && room.sockets[i] !== ws) {
+    sendTo(room.sockets[i], { t: 'kicked', msg: 'You opened this game in another tab.' });
+    room.sockets[i].room = null;
+  }
+  room.sockets[i] = ws;
+  ws.room = room.code; ws.seat = i;
+}
+
+function startGame(room) {
+  room.state = E.createGame(room.players.map((p) => p.name), { first: room.games % 2 });
+  room.games++;
+}
+
+function handle(ws, m) {
+  const room = ws.room ? rooms.get(ws.room) : null;
+  switch (m.t) {
+    case 'create': {
+      const code = newCode();
+      const token = crypto.randomBytes(12).toString('hex');
+      const r = { code, players: [{ name: clean(m.name) || 'Player 1', token }], sockets: [], state: null, chat: [], games: 0, touched: Date.now() };
+      rooms.set(code, r);
+      seat(ws, r, 0);
+      sendTo(ws, { t: 'joined', code, token, you: 0 });
+      return broadcast(r);
+    }
+    case 'join': {
+      const code = clean(m.code, 8).toUpperCase();
+      const r = rooms.get(code);
+      if (!r) return sendTo(ws, { t: 'error', msg: `No game with code ${code}. It may have expired.`, fatal: true });
+      const existing = r.players.findIndex((p) => m.token && p.token === m.token);
+      if (existing >= 0) {
+        seat(ws, r, existing);
+        sendTo(ws, { t: 'joined', code, token: m.token, you: existing });
+        return broadcast(r);
+      }
+      if (m.rejoinOnly) return sendTo(ws, { t: 'error', msg: 'Could not rejoin that game.', fatal: true });
+      if (r.players.length >= 2) return sendTo(ws, { t: 'error', msg: 'That game already has two players.', fatal: true });
+      const token = crypto.randomBytes(12).toString('hex');
+      r.players.push({ name: clean(m.name) || 'Player 2', token });
+      seat(ws, r, 1);
+      sendTo(ws, { t: 'joined', code, token, you: 1 });
+      startGame(r);
+      return broadcast(r);
+    }
+    case 'act': {
+      if (!room || !room.state) return sendTo(ws, { t: 'error', msg: 'Game has not started yet.' });
+      const res = E.act(room.state, ws.seat, m.action || {});
+      if (!res.ok) return sendTo(ws, { t: 'error', msg: res.error });
+      return broadcast(room);
+    }
+    case 'rematch': {
+      if (!room || !room.state || room.state.phase !== 'over') return;
+      startGame(room);
+      room.chat.push({ from: '', msg: `${room.players[ws.seat].name} started a rematch.` });
+      return broadcast(room);
+    }
+    case 'chat': {
+      if (!room) return;
+      const msg = clean(m.msg, 200);
+      if (!msg) return;
+      room.chat.push({ from: room.players[ws.seat].name, seat: ws.seat, msg });
+      if (room.chat.length > 100) room.chat.shift();
+      return broadcast(room);
+    }
+    case 'ping': return sendTo(ws, { t: 'pong' });
+  }
+}
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  ws.on('message', (raw) => {
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m || typeof m !== 'object') return;
+    try { handle(ws, m); } catch (e) { console.error(e); sendTo(ws, { t: 'error', msg: 'Server error' }); }
+  });
+  ws.on('close', () => {
+    const r = ws.room && rooms.get(ws.room);
+    if (r && r.sockets[ws.seat] === ws) { r.sockets[ws.seat] = null; broadcast(r); }
+  });
+});
+
+// keep connections alive through proxies, drop dead ones
+setInterval(() => {
+  wss.clients.forEach((ws) => {
+    if (!ws.isAlive) return ws.terminate();
+    ws.isAlive = false; ws.ping();
+  });
+}, 25000);
+
+// forget rooms idle for 12 hours
+setInterval(() => {
+  const cutoff = Date.now() - 12 * 3600 * 1000;
+  for (const [code, r] of rooms) if (r.touched < cutoff && r.sockets.every((s) => !s)) rooms.delete(code);
+}, 10 * 60 * 1000);
+
+server.listen(PORT, () => console.log(`Hexlands running on http://localhost:${PORT}`));

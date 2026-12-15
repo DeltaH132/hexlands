@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexlands — 2-Player Island Game</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Lobby -->
+<section id="lobby" class="screen">
+  <div class="lobby-card">
+    <h1>Hexlands</h1>
+    <p class="tag">Settle, trade and build across a hex island. Two players, first to 10 points wins.</p>
+    <label>Your name <input id="nameInput" maxlength="20" placeholder="Your name"></label>
+    <div class="lobby-block">
+      <h3>Play online</h3>
+      <button id="createBtn" class="primary">Create a game</button>
+      <div class="join-row">
+        <input id="codeInput" maxlength="4" placeholder="CODE" autocomplete="off">
+        <button id="joinBtn">Join</button>
+      </div>
+    </div>
+    <div class="lobby-block">
+      <h3>Same device</h3>
+      <div class="join-row">
+        <input id="p2Input" maxlength="20" placeholder="Second player's name">
+        <button id="localBtn">Pass &amp; play</button>
+      </div>
+    </div>
+    <details class="rules">
+      <summary>How to play</summary>
+      <ul>
+        <li><b>Setup:</b> each player places a settlement and a road, then again in reverse order. The second settlement gives you its neighbouring resources.</li>
+        <li><b>Your turn:</b> roll the dice. Every tile with that number produces for adjacent settlements (1) and cities (2).</li>
+        <li><b>Build:</b> Road 🌲🧱 · Settlement 🌲🧱🐑🌾 · City 🌾🌾🪨🪨🪨 · Dev card 🐑🌾🪨.</li>
+        <li>Settlements must be at least two corners apart and connect to your road.</li>
+        <li><b>Rolling 7:</b> anyone with more than 7 cards discards half, then the roller moves the bandit and steals a card.</li>
+        <li><b>Trade</b> 4:1 with the bank, 3:1 or 2:1 at harbours you've settled, or offer a deal to your opponent.</li>
+        <li><b>Bonus:</b> Longest Road (5+) and Largest Army (3+ knights) are worth 2 points each.</li>
+        <li>Settlement = 1 point, City = 2, Victory Point cards = 1. First to <b>10</b> wins.</li>
+      </ul>
+    </details>
+    <p id="lobbyMsg" class="msg"></p>
+  </div>
+</section>
+
+<!-- Waiting room -->
+<section id="waiting" class="screen hidden">
+  <div class="lobby-card">
+    <h2>Waiting for opponent…</h2>
+    <p>Share this code:</p>
+    <div id="roomCode" class="bigcode">----</div>
+    <button id="copyLink">Copy invite link</button>
+    <p class="msg small">Keep this tab open. The game starts as soon as they join.</p>
+    <button id="leaveWait" class="ghost">Back</button>
+  </div>
+</section>
+
+<!-- Game -->
+<section id="game" class="screen hidden">
+  <div class="board-wrap">
+    <svg id="board" viewBox="-5.3 -5.0 10.6 10.0" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <aside class="panel">
+    <div class="panel-head">
+      <span class="logo">Hexlands</span>
+      <span id="codeTag" class="code-tag"></span>
+      <button id="menuBtn" class="ghost tiny" title="Leave game">Leave</button>
+    </div>
+    <div id="players"></div>
+    <div id="status" class="status"></div>
+    <div id="actions"></div>
+    <div id="hand"></div>
+    <div id="buildBox"></div>
+    <div id="devBox"></div>
+    <div id="tradeBox"></div>
+    <div class="logbox">
+      <div id="log"></div>
+      <form id="chatForm" class="chat-row hidden">
+        <input id="chatInput" maxlength="200" placeholder="Say something…" autocomplete="off">
+        <button>Send</button>
+      </form>
+    </div>
+  </aside>
+</section>
+
+<div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
+<div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
+
+<script src="engine.js"></script>
+<script src="client.js"></script>
+</body>
+</html>
