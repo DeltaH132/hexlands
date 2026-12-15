@@ -789,9 +789,14 @@
   // from what is known: sevens from the 7 bucket; sinceSeven stays unknown
   // (null) until the next 7 unless no 7 has been rolled yet.
   function diceStats(s) {
-    const st=s.stats||(s.stats={rolls:0,draws:0,resets:0,lastReset:null});
+    const st=s.stats||(s.stats={});
     if(!Array.isArray(st.totals)||st.totals.length!==11) st.totals=Array(11).fill(0);
-    st.rolls=st.rolls||0;
+    st.rolls ??= st.totals.reduce((sum,n)=>sum+n,0);
+    // A partial save may have roll counts but no stack counters. Alchemy
+    // doesn't consume a pair, so recover progress from the stack itself.
+    st.resets ??= 0;
+    st.draws ??= s.stack ? st.resets*18+36-s.stack.length : 0;
+    st.lastReset ??= null;
     if(typeof st.sevens!=='number') st.sevens=st.totals[5];
     if(st.sinceSeven===undefined) st.sinceSeven=st.sevens?null:st.rolls;
     return st;

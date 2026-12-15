@@ -84,3 +84,21 @@ test('ship rolls carry no gate data',()=>{
   roll(s,2,2,1);
   assert.ok(!fresh(s,0).some(e=>e.gate||e.drew));
 });
+
+test('a restored seat gets only its own hand and private draw events',()=>{
+  const s=game();
+  s.players[0].levels.Science=5;
+  s.ck.decks.Science.push('Alchemy');
+  roll(s,2,2,4);
+  const restored=E.upgrade(JSON.parse(JSON.stringify(s)));
+  for(const seat of [1,2]){
+    const v=E.view(restored,seat);
+    assert.deepEqual(v.players[seat].res,s.players[seat].res);
+    for(const [i,pl] of v.players.entries()) if(i!==seat)
+      assert.deepEqual([pl.res,pl.dev,pl.newDev],[null,null,null]);
+    assert.ok(!JSON.stringify(v).includes('Alchemy'));
+    assert.equal(v.ck.decks,undefined);
+    assert.equal(v.ck.queue,undefined);
+  }
+  assert.deepEqual(E.view(restored,0).players[0].dev,['Alchemy']);
+});

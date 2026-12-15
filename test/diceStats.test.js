@@ -84,3 +84,15 @@ test('a fresh game reports empty extremes',()=>{
   const v=E.view(table(),0).stats;
   assert.deepEqual([v.rolls,v.most,v.least,v.expected[5]],[0,[],[],0]);
 });
+
+test('a partial legacy stack save keeps its place through the next reset',()=>{
+  const s=table({diceMode:'stack'});
+  s.stack.length=19;
+  s.stats={totals:[0,0,0,0,0,0,17,0,0,0,0]};
+  E.upgrade(s);
+  assert.equal(s.stats.draws,17);
+  assert.equal(s.stats.rolls,17);
+  assert.ok(E.act(s,s.current,{type:'roll'}).ok);
+  const {draws,resets,lastReset}=E.view(s,0).stats;
+  assert.deepEqual([draws,resets,lastReset],[18,1,18]);
+});
