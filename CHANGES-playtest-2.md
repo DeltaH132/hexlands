@@ -7,6 +7,14 @@
 - A quiet badge beside your cards always shows your hand against the seven limit, like **Hand 5/7**. At the limit it turns gold, and over it it turns red and shows how many cards a seven would cost you. City walls raise your limit.
 - Open **Chat & dice** to see how often each total came up, how that compares with fair dice, the most and least common totals, and how long it’s been since a seven. Stack games also show progress towards the next reshuffle. Alchemy counts as a roll without using a pair from the stack.
 
+## Cards
+
+- Every card now has one face everywhere it shows: your hand, development and progress cards, draws, steals, progress card reveals, the trade and discard dialogs and the rulebook. Each face shows the card's name, its type colour, a picture slot and one or two lines on what it does.
+- Tap a card in your hand (or hover, or long-press a card in the trade and discard dialogs) to read what it does.
+- Buying a development card, drawing a progress card at a city gate, stealing a card or being robbed shows the card's face to the players allowed to see it. Everyone else still sees only that a card moved.
+- **What the cards do** lists every card for the current mode: under How to play in the lobby, in the game menu, and at the end of the Cities & Knights rulebook.
+- Card pictures are empty frames for now. Drop pictures into `public/art/cards/` and list them in its `manifest.json`; `public/art/cards/README.md` lists every card id and the sizes. A card back and board tile pictures are supported too.
+
 ## Bandit and pirate
 
 - The bandit starts on the desert in every mode. Every board has a desert, so no map starts it off the board.

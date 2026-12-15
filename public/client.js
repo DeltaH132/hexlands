@@ -115,6 +115,7 @@
     document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:classicHelp;
     if ($('rulebookBtn')) $('rulebookBtn').hidden=!cityMode();
+    guard('card guide',lobbyCards);
     $('editionHint').textContent=(sea?(m.cities?'Cities & Knights · ':'')+'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · 36 pairs, reshuffled halfway':'');
   };
   guard('lobby', $('capacity').onchange);
@@ -155,7 +156,8 @@
       <p class="trackNote"><b>Commodity trade rates.</b> Paper, cloth and coin trade ${CR.commodityRates.bank}:1 with the bank, ${CR.commodityRates.harbor}:1 at a ${CR.commodityRates.harbor}:1 harbour you have settled, and ${CR.commodityRates.trade}:1 once your Trade track is level ${CR.PERK} or higher, or for one turn with the Merchant Fleet card.</p>`+
       CR.book.map(t=>`<section class="track book ${t.track}"><div>${icon(t.good)} <b>${t.track}</b> <small class="good">${t.good}</small></div>
         <ol>${t.levels.map(l=>`<li><b>Level ${l.level}</b><span class="cost">${l.cost} ${t.good}</span>
-          <span>Draws on red 1–${l.drawUpTo}${l.unlocks.map(u=>`<em>${esc(u)}</em>`).join('')}</span></li>`).join('')}</ol></section>`).join('');
+          <span>Draws on red 1–${l.drawUpTo}${l.unlocks.map(u=>`<em>${esc(u)}</em>`).join('')}</span></li>`).join('')}</ol></section>`).join('')+
+      (window.CardFace?`<h3 class="cardsTitle">What the cards do</h3>`+window.CardFace.gallery({ck:true,sea:chase||!!V?.sea}):'');
   }
   const bookLevel=(k,n)=>CR.book.find(t=>t.track===k).levels[n-1];
   const metroText={claim:'Claims the metropolis.',take:'Takes the metropolis from its holder.',keep:'You keep your metropolis.',
@@ -527,8 +529,10 @@
     $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · Play any number after rolling.</p>`+
       [...new Set(pl.dev)].map(name=>{
         const list=actions.filter(c=>c.card===name), isNew=window.GateCards?.freshFor(me).includes(name);
-        return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(name)} ×${pl.dev.filter(c=>c===name).length}</b>
-          <p>${(V.sea&&voyageCardText[name])||cardText[name]}</p><div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div></section>`;
+        const count=pl.dev.filter(c=>c===name).length, buttons=`<div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div>`;
+        if(CF?.find(name)) return `<section class="progress${isNew?' fresh':''}">${isNew?'<span class="newMark">New</span>':''}${CF.html(name,{size:'row',count})}${buttons}</section>`;
+        return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(name)} ×${count}</b>
+          <p>${(V.sea&&voyageCardText[name])||cardText[name]}</p>${buttons}</section>`;
       }).join('')+`<div class="ck-actions">${choiceButtons(actions.filter(c=>!c.card))}</div>`;
   }
   function renderCouncil() {
@@ -950,7 +954,10 @@
       if(hx.res==='sea')return;
       if(hx.res==='gold') h+=`<polygon points="${hexPoints(hx.x,hx.y,.98)}" fill="#efb53d"/>`;
       else h += `<polygon class="hex"  points="${hexPoints(hx.x, hx.y, .985)}" fill="url(#g-${hx.res})"/>`;
-      h += terrain(hx.res,hx.x,hx.y);
+      // Optional tile art (art/cards/tile-<terrain>), cropped to the hexagon, replaces the stamp.
+      const tileArt=window.CardFace?.art('tile-'+hx.res);
+      if(tileArt) h+=`<clipPath id="tclip${i}"><polygon points="${hexPoints(hx.x,hx.y,.985)}"/></clipPath><image href="${tileArt}" x="${hx.x-.86}" y="${hx.y-.985}" width="1.72" height="1.97" preserveAspectRatio="xMidYMid slice" clip-path="url(#tclip${i})"/>`;
+      else h += terrain(hx.res,hx.x,hx.y);
       if (hx.num) {
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';
@@ -1149,7 +1156,7 @@
     }).join('');
   }
 
-  const popups = ['journal','workshop','cards','tableMenu','eventBox','tracks'].map($).filter(Boolean);
+  const popups = ['journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
   // A docked pick sits fully above the hand: the fan's real top (cards are rotated and lifted out of
   // #hand's box), the hand-limit badge, and the castle strip when it sits right above the fan.
@@ -1187,6 +1194,7 @@
         $('tracksBody').replaceChildren();
         renderTracks();
       }
+      if(dialog===$('cardGuide')&&CF) $('cardGuideBody').innerHTML=CF.gallery(cardMode());
       openPopup(dialog);
       if(dialog===$('tracks')){
         $('castleFrame').scrollTop=0;
@@ -1310,8 +1318,9 @@
     if (!pl.res) { cards().forEach(card=>card.remove()); return; }
     // Keep each stack mounted across chat messages and other unrelated updates.
     if (!cards().length) {
-      $('hand').insertAdjacentHTML('beforeend',RES.map((r,i)=>`<div class="card ${r}" style="--angle:${(i-(RES.length-1)/2)*(V.ck?4:8)}deg;--drop:${(i-(RES.length-1)/2)**2*(V.ck ? .32 : 1)};--delay:${i*50}ms">
-        <div class="n"></div>${icon(r)}<div class="lbl">${r}</div></div>`).join(''));
+      const face=r=>{ const url=CF?.art(r); return url?`<span class="cardArt"><img src="${esc(url)}" alt="${r}" draggable="false"></span>`:icon(r); };
+      $('hand').insertAdjacentHTML('beforeend',RES.map((r,i)=>`<div class="card ${r}"${CF?` data-card="${r}" title="${esc(CF.nameOf(r)+' · '+CF.describe(r))}"`:''} style="--angle:${(i-(RES.length-1)/2)*(V.ck?4:8)}deg;--drop:${(i-(RES.length-1)/2)**2*(V.ck ? .32 : 1)};--delay:${i*50}ms">
+        <div class="n"></div>${face(r)}<div class="lbl">${r}</div></div>`).join(''));
     }
     cards().forEach((card,i)=>{
       const count=pl.res[RES[i]], number=card.querySelector('.n');
@@ -1405,6 +1414,31 @@
     roadBuilding:'<path d="M1 42 22 5h5l20 37Z" fill="#ffecb9"/><path stroke="#ad5936" stroke-width="4" stroke-dasharray="6 5" d="M24 42V6"/>'
   };
   const crest=(c)=>`<svg viewBox="0 0 48 48" aria-hidden="true">${emblems[c]}</svg>`;
+  const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Shared card faces: the client lends its icons; art arrives with the manifest.
+  const CF=window.CardFace;
+  const cardMode=()=>V?{ck:!!V.ck,sea:!!V.sea}:{ck:cityMode(),sea:settings().mode==='sea'};
+  guard('card faces',()=>{
+    if(!CF) return;
+    CF.configure({icon,emblem:crest,gate:window.GateCards?.icon||'',mode:cardMode});
+    CF.load().then(()=>guard('card art',()=>{
+      lobbyCards();
+      if(!V) return;
+      cards().forEach(card=>card.remove());
+      render();
+    }));
+  });
+  // The card guide in How to play follows the chosen mode.
+  function lobbyCards() {
+    const box=$('lobbyCards');
+    if(box&&window.CardFace) box.innerHTML=window.CardFace.gallery({ck:cityMode(),sea:settings().mode==='sea'});
+  }
+  // A small face for dialogs (trade, discard): the art or icon, with the description on hold/hover.
+  const chip=k=>{
+    if(!CF?.find(k)) return icon(k);
+    const c=CF.find(k), url=CF.art(c.id), text=CF.describe(k);
+    return `<span class="cfChip" data-card="${c.id}" title="${esc(c.name+' · '+text)}">${url?`<img class="resource cfChipArt" src="${esc(url)}" alt="${esc(k)}">`:icon(k)}</span>`;
+  };
   function army(pl){
     const n=pl.knights;
     return `<div class="muster"><div aria-hidden="true">${Array.from({length:Math.min(6,Math.max(n,3))},(_,i)=>`<i class="${i<n?'ready':''}" style="--i:${i}">${crest('knight')}</i>`).join('')}</div>
@@ -1500,6 +1534,12 @@
     const privatePoints=pl.totalVP-pl.vp;
     let h = (privatePoints?`<p class="privatePoints">Only you · +${privatePoints} VP in hand · ${pl.totalVP} total</p>`:'')+army(pl)+'<div class="section"><h4>Development cards</h4>';
     if (!keys.length) { $('devBox').innerHTML=army(pl)+'<p>No development cards in hand. Draw one from Build.</p>'; return; }
+    else if (CF) h += '<div class="cfList">' + keys.map((c) => {
+      const n = counts[c];
+      const playable = c !== 'vp' && n.ready > 0;
+      const play = c === 'vp' ? '' : `<div class="cfExtra"><button class="tiny" data-a="playDev" data-c="${c}" ${canPlay && playable ? '' : 'disabled'}>Play</button></div>`;
+      return CF.html(c, { size: 'row', count: n.ready + n.fresh, note: n.fresh ? n.fresh + ' new · playable next turn' : '', extra: play, cls: 'devFace' });
+    }).join('') + '</div>';
     else h += '<div class="devs">' + keys.map((c) => {
       const n = counts[c];
       const playable = c !== 'vp' && n.ready > 0;
@@ -1598,7 +1638,7 @@
         const label = pay ? 'Own '+stock : bank?stock+' left':'Get '+n;
         const delta=pay?(bank?(n?'Give ':'Rate ')+pl.ratios[k]:'Give '+n):'';
         const key = side+k;
-        return `<div class="option ${n?'chosen':''}"><button data-key="${key}" aria-label="${pay?'Give':'Receive'} ${k}, ${label}" data-a="${bank?'selectBank':'step'}" data-r="${k}" data-side="${side}" data-d="1" ${locked?'disabled':''}>${icon(k)}${k}<strong>${label}</strong>${delta?`<span class="delta">${delta}</span>`:""}</button>
+        return `<div class="option ${n?'chosen':''}"><button data-key="${key}" aria-label="${pay?'Give':'Receive'} ${k}, ${label}" data-a="${bank?'selectBank':'step'}" data-r="${k}" data-side="${side}" data-d="1" ${locked?'disabled':''}>${chip(k)}${k}<strong>${label}</strong>${delta?`<span class="delta">${delta}</span>`:""}</button>
         ${bank?'':`<button class="minus" aria-label="Remove ${k} from ${side}" data-key="minus${key}" data-a="step" data-r="${k}" data-side="${side}" data-d="-1" ${!n?'disabled':''}>−</button>`}</div>`;
       }).join('')+'</div>';
     }
@@ -1670,7 +1710,7 @@
     const pl = myPl();
     RES.forEach((r) => { ui.discard[r] = Math.min(ui.discard[r], pl.res[r]); });
     const chosen = E.sumRes(ui.discard);
-    const discardRow=rs=>`<div class="stepgrid" style="grid-template-columns:repeat(${rs.length},1fr)">${rs.map(r=>`<span class="h">${icon(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
+    const discardRow=rs=>`<div class="stepgrid" style="grid-template-columns:repeat(${rs.length},1fr)">${rs.map(r=>`<span class="h">${chip(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
       ${rs.map(r=>`<div class="step"><button data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>`;
     openModal(`<h3>Discard ${amt} cards</h3><p>You rolled into a seven with too many cards. Choose ${amt} to give back.</p>
       ${discardRow(E.RES)}${V.ck?discardRow(E.GOODS):''}
@@ -1682,7 +1722,7 @@
     modalKind = 'pick';
     const picked = [];
     const draw = () => {
-      openModal(`<h3>${title}</h3>${note?`<p class="note">${note}</p>`:''}<div class="respick">${(V.pending?.type==='gold'?E.RES:RES).map((r) => `<button data-pick="${r}" ${V.pending?.type==="gold"&&!V.bank[r]?"disabled":""} title="${r}">${icon(r)}</button>`).join('')}</div>
+      openModal(`<h3>${title}</h3>${note?`<p class="note">${note}</p>`:''}<div class="respick">${(V.pending?.type==='gold'?E.RES:RES).map((r) => `<button data-pick="${r}" ${V.pending?.type==="gold"&&!V.bank[r]?"disabled":""} title="${r}">${chip(r)}</button>`).join('')}</div>
         <p>${picked.length ? 'Chosen: ' + picked.map((r) => icon(r)).join(' ') : `Pick ${count}.`}</p><div class="row"><div class="grow"></div><button data-a="closeModal">Cancel</button></div>`, true);
       $('modalCard').querySelectorAll('[data-pick]').forEach((b) => {
         b.onclick = () => { picked.push(b.dataset.pick); if (picked.length >= count) { closeModal(); modalKind = null; cb(picked); } else draw(); };
@@ -1699,7 +1739,8 @@
     photo:seat=>(mode==='online'?extras.remote:extras.local)?.[seat]};
   $('cards').addEventListener('close',()=>{ if(V?.ck && window.GateCards?.freshFor(me).length){ GateCards.clear(me); renderActions(); } });
   function showPlays() {
-    window.ProgressPlays?.sync(V,{...gateUI,stamp,icon,cardText,resources:E.ALL},!$('pass').classList.contains('hidden'));
+    const text=CF?Object.fromEntries(Object.values(CF.PROGRESS).flatMap(Object.keys).map(n=>[n,CF.describe(n,cardMode())])):cardText;
+    window.ProgressPlays?.sync(V,{...gateUI,stamp,icon,cardText:text,resources:E.ALL,art:CF&&(n=>CF.find(n)&&CF.art(CF.find(n).id))},!$('pass').classList.contains('hidden'));
   }
   function render() {
     if (!V || rolling) return;
@@ -1778,6 +1819,27 @@
       } catch (e) { reportError('dice',e); guard('dice',finish); }
       return;
     }
+    guard('card reveal',()=>{
+      CF?.forSeat(me);
+      // A development card bought just now: only this seat's view carries newDev.
+      const was=prev?.players[me]?.newDev, now=V.players[me]?.newDev;
+      if(CF && prev && prev.me===me && V.seq>prev.seq && was && now && now.length===was.length+1 && prev.turnNo===V.turnNo)
+        CF.reveal(now.at(-1),{title:'You drew',seat:me,note:'Playable from your next turn'+(now.at(-1)==='vp'?' · kept secret':'')});
+      // A steal: only the thief's and the victim's views carry the card. Show it once the
+      // flying card (steal animation) has landed.
+      if(CF && prev && prev.me===me && V.seq>prev.seq) {
+        const seat=me, mine=V.players[me].name;
+        for(const e of V.events) {
+          if(e.seq<=prev.seq || !e.only) continue;
+          const m=e.msg.match(/^(.+) stole 1 (\w+) from (.+)\.$/), item=e.steal?.item||m?.[2];
+          if(!item || !CF.find(item)) continue;
+          const thief=e.steal?e.steal.to===me:m[1]===mine, victim=e.steal?e.steal.from===me:m[3]===mine;
+          if(!thief && !victim) continue;
+          const other=thief?(e.steal?V.players[e.steal.from]?.name:m[3]):(e.steal?V.players[e.steal.to]?.name:m[1]);
+          setTimeout(()=>{ if(me===seat) CF.reveal(item,{title:thief?'You stole from '+other:other+' stole from you',seat}); },reducedMotion()?0:1300);
+        }
+      }
+    });
     let swapped=null;
     guard('swap',()=>{ swapped=window.SwapAnim?.detect(prev,V); });
     if (!swapped && prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&

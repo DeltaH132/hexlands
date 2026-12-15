@@ -168,7 +168,7 @@ window.ProgressPlays=(()=>{
     root.style.setProperty('--track',tone[e.track]);
     root.innerHTML=`<section class="playReveal" role="status">
       <div class="playBy"><span></span> · ${e.track}</div>
-      <svg class="playScene" viewBox="0 0 180 74" aria-hidden="true">${scene(e,ui.stamp)}</svg>
+      ${ui.art?.(e.name)?`<span class="playArt"><img src="${ui.art(e.name)}" alt="" draggable="false"></span>`:`<svg class="playScene" viewBox="0 0 180 74" aria-hidden="true">${scene(e,ui.stamp)}</svg>`}
       <strong></strong><div class="playRule"></div><div class="playResult"></div>
       <button type="button" aria-label="Skip card animation">Skip ×</button></section>`;
     const face=root.firstElementChild;

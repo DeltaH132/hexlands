@@ -165,7 +165,8 @@ window.GateCards=(()=>{
     const [sx,sy]=from?centre(from):o?[o.x,o.y]:centre(board),[x,y]=centre(dest);
     const card=document.createElement('div');
     card.className='gateFly '+track+(big?' big':'');
-    card.innerHTML=gate;
+    const back=window.CardFace?.art('back');
+    card.innerHTML=back?`<img src="${back}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:gate;
     document.body.append(card);
     const mid=[(sx+x)/2,Math.min(sy,y)-(big?90:50)];
     const frames=big?[
@@ -209,9 +210,13 @@ window.GateCards=(()=>{
       if(reduced()) return;
       for(const d of draws) if(!d.empty) {
         const spot=document.querySelector?.(`#gateNote .gWho[data-seat="${d.p}"] .gRing`);
-        fly(d.track,ui.board,ui.dest(d.p),d.p===me,null,spot?.getClientRects().length?spot:null);
+        fly(d.track,ui.board,ui.dest(d.p),d.p===me,d===mine?show:null,spot?.getClientRects().length?spot:null);
       }
     };
+    // This seat's own hidden draw: show the face with what it does once it lands.
+    // Point cards are revealed to everyone by ProgressPlays instead.
+    const show=()=>{ if(mine?.name && !mine.points && view.me===me) window.CardFace?.reveal(mine.name,{title:'You drew a '+mine.track+' card',seat:me}); };
+    if(reduced()) setTimeout(show,g?400:0);
     // With a gate chart, cards leave the chart once its own animation lands (or is skipped).
     if(g) note(view,g,draws,ui.game,{photo:ui.photo,onChart:flights});
     else flights();

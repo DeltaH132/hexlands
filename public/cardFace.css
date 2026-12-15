@@ -1,0 +1,79 @@
+/* Shared card faces (cardFace.js). --cf is the type colour, --cf-light its pale tint, --cf-ink text. */
+.cf{--cf:#19676a;--cf-light:#d9efe6;--cf-ink:#0f4446;position:relative;box-sizing:border-box;display:grid;color:var(--cf-ink);
+  background:linear-gradient(170deg,#fffaf0,var(--cf-light));border:3px solid var(--cf);border-radius:12px;box-shadow:inset 0 0 0 2px #fff7e2,0 3px 8px #12314033;text-align:center;font:500 13px/1.25 system-ui,sans-serif}
+.cfHead{display:flex;align-items:baseline;justify-content:center;gap:5px;min-width:0}
+.cfName{font:700 1.08em/1.1 Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfCount{font-size:.85em;color:var(--cf)}
+.cfType{font-size:.72em;letter-spacing:.04em;text-transform:uppercase;color:var(--cf);font-weight:700}
+.cfText{margin:0;font-size:.86em;line-height:1.28}
+.cfNote{margin:0;font-size:.8em;font-weight:700;color:var(--cf)}
+/* The art slot keeps a 3:2 landscape window whatever the card size. */
+.cfArt{position:relative;display:block;aspect-ratio:3/2;border-radius:7px;overflow:hidden;background:color-mix(in srgb,var(--cf-light) 70%,#fff)}
+.cfArt.empty{background:repeating-linear-gradient(135deg,transparent 0 9px,color-mix(in srgb,var(--cf) 9%,transparent) 9px 11px),color-mix(in srgb,var(--cf-light) 75%,#fff);
+  box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--cf) 45%,transparent)}
+.cfArt img{width:100%;height:100%;object-fit:cover;display:block}
+.cfIcon{position:absolute;inset:14% 0;display:grid;place-items:center}
+.cfIcon svg,.cf .cfIcon svg.resource{height:100%;width:auto;max-width:80%;display:block;margin:0;vertical-align:baseline}
+.cf-development .cfIcon svg{background:var(--cf);border-radius:50%;padding:7%;box-sizing:border-box;border:2px solid #fff0bc}
+.cf-progress .cfIcon svg{color:var(--cf);opacity:.8}
+
+/* full: the big portrait used for reveals and peeks */
+.cf-full{width:min(230px,72vw);padding:10px 12px 12px;gap:7px;font-size:15px;border-width:4px;border-radius:16px}
+.cf-full .cfName{font-size:1.35em;white-space:normal}
+/* small: rulebook gallery tiles */
+.cf-small{width:100%;padding:7px 7px 8px;gap:4px;align-content:start;font-size:12px}
+.cfGallery section{margin:10px 0}
+.cfGallery h4{margin:0 0 6px}
+.cfGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+@media(max-width:420px){.cfGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.cf-small{font-size:11.5px}}
+/* row: art beside the text, for the cards dialog */
+.cf-row{grid-template-columns:76px 1fr;grid-template-areas:"art head" "art type" "art text" "note note" "extra extra";column-gap:10px;row-gap:2px;padding:7px 9px;text-align:left;align-items:start}
+.cf-row .cfArt{grid-area:art;align-self:center}
+.cf-row .cfHead{grid-area:head;justify-content:flex-start}
+.cf-row .cfName{white-space:normal}
+.cf-row .cfType{grid-area:type}
+.cf-row .cfText{grid-area:text}
+.cf-row .cfNote{grid-area:note;margin-top:4px}
+.cf-row .cfExtra{grid-area:extra}
+.cf-row .cfExtra{margin-top:6px}
+/* mini: a small card that peeks on tap/hover/long-press */
+.cf-mini{width:4.2em;padding:3px;gap:2px;font-size:11px;border-width:2px;border-radius:8px;cursor:help}
+.cf-mini .cfType,.cf-mini .cfText,.cf-mini .cfNote{display:none}
+.cf-mini .cfName{font-size:.92em}
+/* Card back */
+.cf-back{place-items:center;background:radial-gradient(circle at 50% 45%,#ffffff22,transparent 60%),var(--cf);aspect-ratio:.72;padding:0;overflow:hidden}
+.cf-back.cf-full{width:min(160px,50vw)}
+.cfBackArt{width:100%;height:100%;object-fit:cover}
+.cfBackMark{width:46%;aspect-ratio:.87;background:#fff2cd;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);opacity:.85}
+
+/* Hand cards: the art slot replaces the icon when a picture exists; a hint dot says "tap me". */
+.card .cardArt{position:absolute;inset:7% 7% 25%;border-radius:6px;overflow:hidden}
+.card .cardArt img{width:100%;height:100%;object-fit:cover;display:block}
+.card[data-card]{cursor:help}
+
+/* Peek popover */
+.cfPeek{position:fixed;z-index:60;pointer-events:auto;filter:drop-shadow(0 10px 22px #0b2a3a66)}
+.cfPeek .cf-full{width:min(220px,64vw);font-size:14px}
+
+/* Reveal overlay (draws, steals): click anywhere or wait to dismiss. */
+.cfReveal{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:#07253255;cursor:pointer}
+.cfRevealBox{display:grid;justify-items:center;gap:8px}
+.cfRevealTitle{color:#fff7de;font:700 17px/1.2 system-ui;background:#072f3eed;padding:6px 14px;border-radius:20px}
+.cfRevealOk{min-width:90px;border-radius:20px;background:#0c504d;color:#fff;border:2px solid #7be0c5;font:600 14px system-ui;padding:6px 14px;cursor:pointer}
+#game.hidden ~ .cfReveal,#pass:not(.hidden) ~ .cfReveal,#kicked:not(.hidden) ~ .cfReveal{display:none}
+
+/* Trade and discard: mini cards keep the old icon size */
+.cfChip{display:contents}
+img.resource.cfChipArt{object-fit:cover;border-radius:4px}
+
+/* Progress reveal frame: art replaces the scene once a picture exists */
+.playArt{display:block;height:79px;margin:3px auto;aspect-ratio:3/2;border-radius:8px;overflow:hidden;border:2px solid #fff2cc}
+.playArt img{width:100%;height:100%;object-fit:cover;display:block}
+.compact .playArt{display:none}
+
+/* Cards dialog */
+#cards .cfList{display:grid;gap:8px}
+#cards .cfList .cf-row{background:linear-gradient(170deg,#fffaf0,var(--cf-light))}
+#cards section.progress .cf-row{border:0;box-shadow:none;background:none;padding:0 0 4px}
+#cardGuide .cfGallery{max-height:70dvh;overflow:auto}
+.card .n,.card .lbl{z-index:1}

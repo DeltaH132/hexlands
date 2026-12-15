@@ -7,8 +7,8 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','cities.js','engine.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','turnPic.js','client.js'];
-  const build='pt2-ships';
+  const files=['island.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','turnPic.js','client.js'];
+  const build='pt2-card-faces';
   const $=id=>document.getElementById(id);
   const failed=new Set();
   let first='', loaded=false;
@@ -85,23 +85,24 @@
 <meta name="apple-mobile-web-app-title" content="TvT">
 <meta property="og:title" content="Traders VS Traitors">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
-<link rel="stylesheet" href="style.css?v=pt2-ships">
-<link rel="stylesheet" href="table.css?v=pt2-ships">
-<link rel="stylesheet" href="cities.css?v=pt2-ships">
-<link rel="stylesheet" href="voyage.css?v=pt2-ships">
-<link rel="stylesheet" href="extras.css?v=pt2-ships">
-<link rel="stylesheet" href="party.css?v=pt2-ships">
-<link rel="stylesheet" href="plays.css?v=pt2-ships">
-<link rel="stylesheet" href="gates.css?v=pt2-ships">
-<link rel="stylesheet" href="pick.css?v=pt2-ships">
-<link rel="stylesheet" href="swap.css?v=pt2-ships">
-<link rel="stylesheet" href="turn.css?v=pt2-ships">
-<link rel="stylesheet" href="ships.css?v=pt2-ships">
+<link rel="stylesheet" href="style.css?v=pt2-card-faces">
+<link rel="stylesheet" href="table.css?v=pt2-card-faces">
+<link rel="stylesheet" href="cities.css?v=pt2-card-faces">
+<link rel="stylesheet" href="voyage.css?v=pt2-card-faces">
+<link rel="stylesheet" href="extras.css?v=pt2-card-faces">
+<link rel="stylesheet" href="party.css?v=pt2-card-faces">
+<link rel="stylesheet" href="plays.css?v=pt2-card-faces">
+<link rel="stylesheet" href="gates.css?v=pt2-card-faces">
+<link rel="stylesheet" href="pick.css?v=pt2-card-faces">
+<link rel="stylesheet" href="swap.css?v=pt2-card-faces">
+<link rel="stylesheet" href="turn.css?v=pt2-card-faces">
+<link rel="stylesheet" href="ships.css?v=pt2-card-faces">
+<link rel="stylesheet" href="cardFace.css?v=pt2-card-faces">
 </head>
 <body>
 
 <div id="coast" aria-hidden="true"></div>
-<script src="island.js?v=pt2-ships"></script>
+<script src="island.js?v=pt2-card-faces"></script>
 <section id="lobby" class="screen">
   <header><div class="eyebrow">◆ &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; ◆</div>
     <h1 class="logo"><span>Traders</span> <span class="vs">VS</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
@@ -144,6 +145,7 @@
         <li><b>Bonus:</b> Longest Road (5+) and Largest Army (3+ knights) are worth 2 points each.</li>
         <li>Settlement = 1 point, City = 2, Victory Point cards = 1. First to <b>10</b> wins.</li>
       </ul>
+      <details class="cardGuide"><summary>What the cards do</summary><div id="lobbyCards"></div></details>
     </details>
 
   </div>
@@ -231,7 +233,11 @@
   <div class="row"><h2 class="grow">Traders VS Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
   <p id="codeTag"></p><p id="goal">First to 10 points wins.</p>
   <div id="privateScore"></div><div id="scores"></div><label class="sound"><input id="sound" type="checkbox" checked> Victory sound</label>
-  <div id="scenario"></div><button id="menuBtn" class="wide">Leave game</button>
+  <div id="scenario"></div><button id="cardGuideBtn" class="wide" data-popup="cardGuide">What the cards do</button><button id="menuBtn" class="wide">Leave game</button>
+</dialog>
+<dialog id="cardGuide" aria-labelledby="cardGuideTitle">
+  <div class="row"><h2 id="cardGuideTitle" class="grow">What the cards do</h2><button data-close aria-label="Close card guide">✕</button></div>
+  <div id="cardGuideBody"></div>
 </dialog>
 <dialog id="market" aria-label="Trade"></dialog>
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
@@ -239,18 +245,19 @@
 <div id="oops" class="hidden" role="alert"><p><b>Something went wrong.</b> <span id="oopsText"></span></p><div class="row"><button id="oopsCopy">Copy</button><button id="oopsReload" class="primary">Reload</button><button id="oopsClose" aria-label="Dismiss">✕</button></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
-<script src="cities.js?v=pt2-ships"></script>
-<script src="engine.js?v=pt2-ships"></script>
-<script src="gates.js?v=pt2-ships"></script>
-<script src="plays.js?v=pt2-ships"></script>
-<script src="dice.js?v=pt2-ships"></script>
-<script src="rollPrompt.js?v=pt2-ships"></script>
-<script src="pick.js?v=pt2-ships"></script>
-<script src="tableExtras.js?v=pt2-ships"></script>
-<script src="swap.js?v=pt2-ships"></script>
-<script src="route.js?v=pt2-ships"></script>
-<script src="ships.js?v=pt2-ships"></script>
-<script src="turnPic.js?v=pt2-ships"></script>
-<script src="client.js?v=pt2-ships"></script>
+<script src="cities.js?v=pt2-card-faces"></script>
+<script src="engine.js?v=pt2-card-faces"></script>
+<script src="cardFace.js?v=pt2-card-faces"></script>
+<script src="gates.js?v=pt2-card-faces"></script>
+<script src="plays.js?v=pt2-card-faces"></script>
+<script src="dice.js?v=pt2-card-faces"></script>
+<script src="rollPrompt.js?v=pt2-card-faces"></script>
+<script src="pick.js?v=pt2-card-faces"></script>
+<script src="tableExtras.js?v=pt2-card-faces"></script>
+<script src="swap.js?v=pt2-card-faces"></script>
+<script src="route.js?v=pt2-card-faces"></script>
+<script src="ships.js?v=pt2-card-faces"></script>
+<script src="turnPic.js?v=pt2-card-faces"></script>
+<script src="client.js?v=pt2-card-faces"></script>
 </body>
 </html>
