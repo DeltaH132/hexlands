@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="table.css">
 <link rel="stylesheet" href="cities.css">
 <link rel="stylesheet" href="voyage.css">
+<link rel="stylesheet" href="extras.css">
 </head>
 <body>
 
@@ -24,7 +25,7 @@
     <div class="edition"><label for="edition">Game mode</label>
       <select id="edition"><option value="classic">Classic</option><option value="cities">Cities &amp; Knights</option><option value="sea">Seafarers</option></select>
       <label for="chart" hidden>Map</label><select id="chart" hidden></select>
-      <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Card stack · 36 pairs</option></select>
+      <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Stack · reset after 18</option></select>
       <small id="editionHint">Settle and trade • 10 points</small></div>
     <label>Your name<input id="nameInput" maxlength="20" placeholder="Player 1"></label>
     <div id="onlinePane">
@@ -84,7 +85,7 @@
     <span id="approach"></span><span class="wake"><i><svg viewBox="0 0 40 40"><path fill="#fff4cd" d="M18 1L5 24H18ZM21 7L35 24H21Z"/><path fill="#ffbb58" d="M1 26H39L32 35H9Z"/></svg></i></span>
     <span id="strength"></span></button>
   <div id="tools">
-    <button data-popup="journal" id="historyBtn" aria-label="Activity and chat" title="Activity and chat">Activity</button>
+    <button data-popup="journal" id="historyBtn" aria-label="Activity and chat" title="Activity and chat">Chat & dice</button>
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>
   <div id="fleet"></div><div id="safety" role="status"></div>
@@ -115,14 +116,15 @@
   <div id="devBox"></div>
 </dialog>
 <dialog id="journal" aria-label="Activity and chat">
-  <div class="row"><h2 class="grow">Activity</h2><button data-close aria-label="Close activity">✕</button></div>
-  <div class="logbox">
+  <div class="row"><h2 class="grow">Table activity</h2><button data-close aria-label="Close activity">✕</button></div>
+  <div class="journalGrid"><div class="logbox">
+    <div id="reactionBar"></div>
     <div id="log"></div>
     <form id="chatForm" class="chat-row hidden">
       <input id="chatInput" maxlength="200" aria-label="Message" placeholder="Say something…" autocomplete="off">
       <button>Send</button>
     </form>
-  </div>
+  </div><aside id="diceStats"></aside></div>
 </dialog>
 <dialog id="tableMenu" aria-label="Game menu">
   <div class="row"><h2 class="grow">Hexlands</h2><button data-close aria-label="Close game menu">✕</button></div>
@@ -137,6 +139,7 @@
 <script src="cities.js"></script>
 <script src="engine.js"></script>
 <script src="dice.js"></script>
+<script src="tableExtras.js"></script>
 <script src="client.js"></script>
 </body>
 </html>
