@@ -49,7 +49,7 @@
   }
 
   // ---------- board ----------
-  // Original two-seat scenarios. Each cluster has its own landing score.
+  // Original island scenarios. Each cluster has its own landing score.
   const maps={
     horizon:{name:'Far Horizon',target:12,bonus:2,clusters:[[[4,-3],[4,-2],[4,-1]],[[-4,1],[-4,2],[-4,3]]]},
     isles:{name:'Crown Isles',target:13,bonus:1,clusters:[[[0,-4],[1,-4]],[[4,-2],[4,-1]],[[-1,4],[0,4]],[[-4,2],[-4,1]]]},
@@ -101,9 +101,9 @@
   }
   function goldChoice(s) {
     if(!s.sea) return;
-    const p=[s.current,1-s.current].find(i=>s.sea.gold[i]);
+    const p=s.players.map((_,i)=>(s.current+i)%s.players.length).find(i=>s.sea.gold[i]);
     s.pending=p!=null&&RES.some(r=>s.bank[r])?{type:'gold',player:p}:null;
-    if(!s.pending) s.sea.gold=[0,0];
+    if(!s.pending) s.sea.gold.fill(0);
   }
   function buildBoard(rng = Math.random,map) {
     const S3 = Math.sqrt(3);
@@ -201,6 +201,7 @@
     const map=opts.mode==='sea'?(Object.hasOwn(maps,opts.map)?opts.map:'horizon'):null;
     const board = buildBoard(rng,map && maps[map]);
     const n = names.length;
+    need(n>=2&&n<=4,'Choose two to four players');
     const first = (opts.first || 0) % n;
     const fwd = []; for (let i = 0; i < n; i++) fwd.push((first + i) % n);
     const order = [...fwd, ...fwd.slice().reverse()];
@@ -228,7 +229,7 @@
     };
     if(opts.diceMode==='stack') s.stack=stack(rng);
     if(map) {
-      s.sea={map,ships:{},moved:null,pirate:board.hexes.findIndex(h=>h.res==='sea'),gold:[0,0]};
+      s.sea={map,ships:{},moved:null,pirate:board.hexes.findIndex(h=>h.res==='sea'),gold:Array(n).fill(0)};
       s.vpTarget=maps[map].target;
       for(const pl of s.players){pl.pieces.ship=15;pl.landings=[];}
     }
@@ -292,7 +293,7 @@
     for (const k in s.buildings) { const b = s.buildings[k]; if (b.owner === p) vp += b.type === 'city' ? 2 : 1; }
     if (s.largestArmy === p) vp += 2;
     if (s.longestRoad === p) vp += 2;
-    return vp + (s.sea?s.players[p].landings.length*maps[s.sea.map].bonus:0) + (s.ck ? cities.bonus(s,p) : 0);
+    return vp + (s.players[p].revealedVP||0) + (s.sea?s.players[p].landings.length*maps[s.sea.map].bonus:0) + (s.ck ? cities.bonus(s,p) : 0);
   }
   function totalVP(s, p) {
     const pl = s.players[p];
@@ -356,17 +357,18 @@
   function pay(s, p, cost) { addRes(s.players[p].res, cost, -1); addRes(s.bank, cost); }
 
   function produce(s, roll) {
-    const owed = s.players.map(() => emptyRes());
+    const owed = s.players.map(() => emptyRes()),sources=[];
+    const credit=(h,p,r)=>{owed[p][r]++;sources.push({h,p,r});};
     s.board.hexes.forEach((h, hi) => {
       if (h.num !== roll || hi === s.robber) return;
       h.verts.forEach((v) => {
         const b = s.buildings[v];
         if (!b) return;
         if(h.res==='gold'){s.sea.gold[b.owner]+=b.type==='city'?2:1;return;}
-        owed[b.owner][h.res]++;
+        credit(hi,b.owner,h.res);
         if (b.type==='city') {
           const second = s.ck && cities.product[h.res];
-          owed[b.owner][second || h.res]++;
+          credit(hi,b.owner,second||h.res);
         }
       });
     });
@@ -391,7 +393,8 @@
     owed.forEach((o, i) => { if (sumRes(o)) { any = true; log(s, `${s.players[i].name} gets ${fmtRes(o)}.`); } });
     if(s.sea?.gold.some(Boolean)) log(s,'Gold produced · choose resources.');
     else if (!any) log(s, 'No one produces anything.');
-    s.harvest={turn:s.turnNo,owed};
+    const remaining=owed.map(cards=>({...cards}));
+    s.harvest={turn:s.turnNo,owed,sources:sources.filter(({p,r})=>remaining[p][r]-- > 0)};
     goldChoice(s);
     return owed;
   }
@@ -400,8 +403,23 @@
     if (s.phase !== 'main') return;
     const p = s.current;
     if (totalVP(s, p) >= s.vpTarget) {
+      const pl=s.players[p];
+      const hidden=totalVP(s,p)-publicVP(s,p);
+      const reveal=Math.min(hidden,Math.max(0,s.vpTarget-publicVP(s,p)));
+      const actions=s.log.filter(e=>!e.only&&e.seq===s.seq+1).map(e=>e.msg);
+      s.finish={turn:s.turnNo,reveal,actions:actions.filter(m=>!m.startsWith('—'))};
+      if(!s.finish.actions.length)s.finish.actions.push(pl.name+' reached the target at the start of their turn.');
+      if(reveal){
+        let left=reveal;
+        for(const key of ['dev','newDev'])pl[key]=pl[key].filter(c=>{
+          if(c!=='vp'||!left)return true;
+          left--;return false;
+        });
+        pl.revealedVP=reveal;
+        log(s,pl.name+' revealed '+reveal+' victory point '+(reveal===1?'card.':'cards.'));
+      }
       s.winner = p; s.phase = 'over'; s.pending = null; s.trade = null;
-      log(s, `🏆 ${s.players[p].name} wins with ${totalVP(s, p)} victory points!`);
+      log(s, `🏆 ${s.players[p].name} wins with ${publicVP(s, p)} victory points!`);
     }
   }
 
@@ -526,8 +544,11 @@
           need(h!==s.sea.pirate,'Choose a different sea tile');
           s.sea.pirate=h;
           log(s,pl.name+' moved the pirate.');
-          if(H[h].edges.some(e=>s.sea.ships[e]!=null&&s.roads[e]===1-p)) steal(s,p,1-p);
-          s.pending=s.pending.after||null;break;
+          const cands=[...new Set(H[h].edges.filter(e=>s.sea.ships[e]!=null).map(e=>s.roads[e]))]
+            .filter(i=>i!==p&&sumRes(s.players[i].res));
+          const after=s.pending.after||null;
+          if(cands.length===1)steal(s,p,cands[0]);
+          s.pending=cands.length>1?{type:'steal',cands,after}:after;break;
         }
         need(h !== s.robber, 'Move the bandit to a different tile');
         const after = s.pending.after || null;
@@ -667,20 +688,23 @@
       case 'counterTrade':
       case 'offerTrade': {
         const counter = a.type === 'counterTrade';
-        if (counter) need(s.trade && s.trade.from !== p, 'No incoming offer');
+        if (counter) need(s.trade?.pending.includes(p), 'No incoming offer');
         else freeToBuild();
         const give = cleanRes(a.give), get = cleanRes(a.get);
         need(sumRes(give) > 0 && sumRes(get) > 0, 'Offer something and ask for something');
         need(ALL.every((k) => !(give[k] && get[k])), "Don't give and ask for the same resource");
         need(hasRes(pl.res, give), "You don't have those cards");
-        s.trade = { id: s.seq+1, from: p, give, get, counter };
-        log(s, `${pl.name} ${counter ? 'counters with' : 'offers'} ${fmtRes(give)} for ${fmtRes(get)}.`);
+        const to=counter?s.trade.from:a.to;
+        const pending=s.players.map((_,i)=>(i+p)%s.players.length).filter(i=>i!==p&&(to==null||i===to));
+        need(pending.length,'Choose another player');
+        s.trade = { id:s.seq+1, from:p, give, get, counter, pending, declined:[] };
+        log(s, `${pl.name} ${counter ? 'counters with' : 'offers'} ${fmtRes(give)} for ${fmtRes(get)} from ${pending.map(i=>s.players[i].name).join(', ')}.`);
         break;
       }
       case 'respondTrade': {
         need(s.trade, 'No trade on the table');
         const t = s.trade;
-        need(p !== t.from, "You can't accept your own offer");
+        need(t.pending.includes(p),'You have no pending offer');
         if (a.accept) {
           need(hasRes(pl.res, t.get), "You don't have the cards they asked for");
           const fp = s.players[t.from];
@@ -688,7 +712,12 @@
           addRes(fp.res, t.give, -1); addRes(pl.res, t.give);
           addRes(pl.res, t.get, -1); addRes(fp.res, t.get);
           log(s, `${pl.name} accepted the trade.`);
-        } else log(s, `${pl.name} declined the trade.`);
+        } else {
+          log(s,`${pl.name} declined the trade.`);
+          t.pending=t.pending.filter(i=>i!==p);
+          t.declined.push(p);
+          if(t.pending.length)break;
+        }
         s.trade = null;
         break;
       }
@@ -738,7 +767,7 @@
       if (k.length) return k.includes(s.current) ? s.current : k[0];
     }
     if (s.pending?.player!=null) return s.pending.player;
-    if (s.trade) return (s.trade.from + 1) % s.players.length;
+    if (s.trade) return s.trade.pending[0];
     return s.current;
   }
 
@@ -750,7 +779,7 @@
       pl.vp = publicVP(s, i);
       pl.resCount = sumRes(real.res);
       pl.devCount = real.dev.length + real.newDev.length;
-      if (i !== p && s.phase !== 'over') { pl.res = null; pl.dev = null; pl.newDev = null; }
+      if (i !== p) { pl.res = null; pl.dev = null; pl.newDev = null; }
       else pl.totalVP = totalVP(s, i);
       pl.ratios = {}; types(s).forEach((r) => { pl.ratios[r] = tradeRatio(s, i, r); });
     });
