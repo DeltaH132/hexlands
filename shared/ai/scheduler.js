@@ -3,7 +3,7 @@ const {step} = require('./bot');
 
 // A bot throw takes 1030 + 950 ms, then production cards fly for about
 // 1.8 s. A human roll keeps its longer overlay before bot discards.
-const delays = {setup: 1300, beforeRoll: 1650, afterRoll: 3900, action: 1250};
+const delays = {setup: 1300, beforeRoll: 1650, afterRoll: 3900, afterSteal: 3000, action: 1250};
 
 function nextBot({state:s,mode,players}) {
   if (!s || s.phase === 'over' || mode !== 'classic') return;
@@ -16,6 +16,10 @@ function delayFor(room, lastAction) {
   if (room.players.every(p=>p.bot)) return 0;
   const s = room.state;
   if (s.phase === 'setup') return delays.setup;
+  // A moveRobber with one victim steals immediately. With several victims
+  // the steal happens in a separate action. Only pause for an actual card.
+  if (s.log.some(e=>e.seq===s.seq && e.steal && room.players[e.steal.to]?.bot))
+    return delays.afterSteal;
   if (lastAction === 'roll') return delays.afterRoll;
   if (!s.rolled && !s.pending && !s.trade) return delays.beforeRoll;
   return delays.action;

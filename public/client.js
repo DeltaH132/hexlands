@@ -779,7 +779,7 @@
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); ws = null; }
     clearTimeout(reconnectTimer);
     clearTimeout(rolling);
-    rolling=null; finishBotRoll=null; rollAsked=null;
+    rolling=null; finishBotRoll=null; botStealSeq=null; rollAsked=null;
     $('game').inert=false;
     $('throw').hidden=true;
     window.GateCards?.reset();
@@ -914,17 +914,18 @@
   };
 
   // ---------- toast ----------
-  let toastT;
+  let toastT, botStealSeq=null;
   // A drawing error must never cost the player their controls: each part of the table is drawn
   // through guard(), and a failure shows here (and in the console) instead of silently.
   function reportError(part,e) {
     try { boot?.report(part,e); } catch { /* Diagnostics must never interrupt rendering. */ }
   }
   function guard(part,fn) { try { fn(); } catch (e) { reportError(part,e); } }
-  function toast(msg) {
+  function toast(msg, hold=false) {
     const t = $('toast');
     t.textContent = msg; t.classList.remove('hidden');
-    clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 2600);
+    clearTimeout(toastT);
+    if (!hold) toastT = setTimeout(() => t.classList.add('hidden'), 2600);
   }
 
   // ---------- helpers ----------
@@ -1164,7 +1165,7 @@
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    svg.modelLayer ??= import('./board3d/view.js?v=botpacing1').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=botpacing2').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
   }
@@ -1869,6 +1870,13 @@
   }
   function renderTable() {
     const prev=previousView;
+    // Keep the private card and seat-specific caption through chat and
+    // reconnect broadcasts. Clear both before the next roll or build.
+    if (botStealSeq!=null && V.seq!==botStealSeq) {
+      botStealSeq=null;
+      $('toast').classList.add('hidden');
+      CF?.dismiss();
+    }
     if (!prev || V.seq<prev.seq) {
       window.GateCards?.reset();
       window.SwapAnim?.dismiss();
@@ -1958,7 +1966,11 @@
           const thief=e.steal?e.steal.to===me:m[1]===mine, victim=e.steal?e.steal.from===me:m[3]===mine;
           if(!thief && !victim) continue;
           const other=thief?(e.steal?V.players[e.steal.from]?.name:m[3]):(e.steal?V.players[e.steal.to]?.name:m[1]);
-          setTimeout(()=>{ if(me===seat) CF.reveal(item,{title:thief?'You stole from '+other:other+' stole from you',seat}); },reducedMotion()?0:1300);
+          const botTheft=isBot(e.steal?.to);
+          setTimeout(()=>{
+            if(me===seat && (!botTheft || botStealSeq===e.seq))
+              CF.reveal(item,{title:thief?'You stole from '+other:other+' stole from you',seat});
+          },reducedMotion()?0:1300);
         }
       }
     });
@@ -1973,14 +1985,15 @@
         // can follow the actual move in the same sequence.
         const events=V.events.filter(e=>e.seq===V.seq);
         const move=events.find(e=>e.steal) || events.find(e=>e.msg.startsWith(prev.players[E.actor(prev)].name+' '));
-        if (move) toast(move.msg);
+        if (move?.steal) botStealSeq=V.seq;
+        if (move) toast(move.msg,!!move.steal);
       } else if(V.log.at(-1)!==prev.log.at(-1) && !V.events.at(-1)?.play) guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
     }
     const message=chat.at(-1);
     if (mode==='online' && prev && message?.from && message.seat!==me &&
         lastMessage!==JSON.stringify(message) && !$('journal').open) {
       $('historyBtn').classList.add('unread');
-      toast(message.from+' · '+message.msg);
+      if (botStealSeq==null) toast(message.from+' · '+message.msg);
     }
     lastMessage=JSON.stringify(message);
     if(V.harvest?.turn===V.turnNo&&prev?.harvest?.turn!==V.turnNo&&prev?.turnNo===V.turnNo&&prev.me===me)

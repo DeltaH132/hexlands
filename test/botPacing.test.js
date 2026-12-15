@@ -85,3 +85,29 @@ test('withdrawing a human offer cancels the pending bot response',()=>{
   schedule(room);
   assert.equal(queue.length,0);
 });
+
+test('bot steals pause before a knight roll or post-seven action and keep the card private',()=>{
+  for (const rolled of [false,true]) {
+    const {room,queue,schedule}=table();
+    const s=room.state;
+    Object.assign(s,{phase:'main',current:1,rolled,devPlayed:!rolled});
+    const h=s.board.hexes.findIndex((_,i)=>i!==s.robber);
+    s.buildings[s.board.hexes[h].verts[0]]={owner:0,type:'settlement'};
+    s.players[0].res.ore=1;
+    s.pending=rolled ? {type:'steal',cands:[0]} : {type:'robber'};
+    const action=rolled ? {type:'steal',target:0} : {type:'moveRobber',h};
+    assert.ok(E.act(s,1,action).ok);
+    schedule(room,action.type);
+    schedule(room);
+    assert.equal(queue.length,1);
+    assert.equal(queue[0].ms,delays.afterSteal);
+    assert.ok(delays.afterSteal>=2500 && delays.afterSteal<=3000);
+    for (const seat of [0,1,2]) {
+      const event=E.view(s,seat).events.at(-1);
+      assert.equal(event.msg,seat===2?'Bolt stole a card from Human.':'Bolt stole 1 ore from Human.');
+      assert.equal(event.steal.item,seat===2?undefined:'ore');
+    }
+    room.players[0].bot=room.players[1].bot;
+    assert.equal(delayFor(room,action.type),0);
+  }
+});
