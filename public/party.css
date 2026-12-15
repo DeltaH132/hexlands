@@ -89,3 +89,16 @@ body:has(#market[open]) #game.party .board-wrap{padding-top:15px}
 .botSeat img,#addBot img{width:24px;height:24px;vertical-align:middle}
 #waiting #addBot{margin:4px 0;width:100%;font-weight:600}
 #waiting [hidden]{display:none!important}
+
+#game #players .pcard .pname:has(.thinking){flex-wrap:nowrap}
+.thinking{display:inline-flex;gap:3px;align-self:center}
+.thinking i{width:4px;height:4px;border-radius:50%;background:currentColor}
+.botPulse{fill:none;stroke:#fff3a2;stroke-width:.07;pointer-events:none;transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 0 .04px #593000)}
+@media(prefers-reduced-motion:no-preference){
+  .thinking i{animation:botThink 1.05s ease-in-out infinite}
+  .thinking i:nth-child(2){animation-delay:.16s}
+  .thinking i:nth-child(3){animation-delay:.32s}
+  .botPulse{animation:botPulse .95s ease-out both}
+}
+@keyframes botThink{0%,65%,100%{opacity:.4}30%{opacity:1;transform:translateY(-2px)}}
+@keyframes botPulse{from{transform:scale(.48)}60%{opacity:1}to{transform:scale(1.75);opacity:0}}

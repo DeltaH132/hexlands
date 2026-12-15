@@ -1,6 +1,6 @@
 import {clearings} from './landscape.js';
 import {life} from './islands.js';
-import {sea} from './water.js?v=lobby2';
+import {sea} from './water.js?v=botpacing1';
 import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
@@ -150,11 +150,11 @@ export function create(canvas,svg,fail,quality){
         dirty=true;
       }
       if(!running){uniforms.night.value=uniforms.sunset.value=uniforms.storm.value=0;sun.intensity=2.15}
-      moves=moves.filter(({obj,start,from,to,construct})=>{
-        const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/500));
+      moves=moves.filter(({obj,start,from,to,construct,botMove})=>{
+        const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/(botMove?700:500)));
         obj.position.lerpVectors(from,to,1-(1-f)**3);
         if(construct){
-          obj.position.copy(to);
+          obj.position.y=to.y+(botMove ? .68*(1-f)**3 : 0);
           obj.scale.y=.04+.96*(1-(1-f)**3)+.085*Math.sin(f*3*Math.PI);
         }else obj.position.y+=Math.sin(Math.PI*f)*.32;
         return f<1;
@@ -227,7 +227,7 @@ export function create(canvas,svg,fail,quality){
     if(active&&records.some(r=>[...r.addedNodes].some(n=>n.id==='swapFx')))layout();
   }).observe(svg,{childList:true});
   function dispose(obj){scene.remove(obj);obj.geometry.dispose()}
-  function sync(v){
+  function sync(v,botMove=false){
     active=true;
     const b=v.board, key=JSON.stringify([b.hexes.map(h=>[h.x,h.y,h.res]),b.ports]);
     const fresh=signature!==key;
@@ -300,7 +300,7 @@ export function create(canvas,svg,fail,quality){
         if(fresh||motion.matches)continue;
         const source=objects.get(id)||(id.startsWith('ship')&&[...objects].find(([k])=>k.startsWith(id.split('-')[0]+'-')&&!next.has(k))?.[1]);
         const to=obj.position.clone(),from=source?source.position.clone():to.clone().add(new G.Vector3(0,.42,0));
-        if(from.distanceTo(to)>.001)moves.push({obj,from,to,start:performance.now(),construct:id.startsWith('home')||id.startsWith('road')});
+        if(from.distanceTo(to)>.001)moves.push({obj,from,to,botMove,start:performance.now(),construct:id.startsWith('home')||id.startsWith('road')});
       }
       objects.forEach(dispose);
       objects=next;

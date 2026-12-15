@@ -6,36 +6,12 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const E = require('./shared/engine.js');
 
-const {step} = require('./shared/ai/bot');
+const {scheduler} = require('./shared/ai/scheduler');
+const {botName} = require('./shared/ai/names');
 const {personalities,difficulty} = require('./shared/ai/directives');
 function validBot(bot) {
   return typeof bot?.personality === 'string' && Object.hasOwn(personalities,bot.personality) &&
     typeof bot.difficulty === 'string' && Object.hasOwn(difficulty,bot.difficulty);
-}
-
-// Recheck the actor after the delay. A trade may have been withdrawn or
-// another player may already have answered a table-wide offer.
-function nextBot(room) {
-  const s = room.state;
-  if (!s || s.phase === 'over' || room.mode !== 'classic') return;
-  const pending = s.trade?.pending ?? (s.pending?.type === 'discard'
-    ? Object.keys(s.pending.need).map(Number) : [E.actor(s)]);
-  return pending.find(i => room.players[i]?.bot);
-}
-function schedule(room) {
-  if (room.timer || nextBot(room) == null) return;
-  const quick = room.state.pending || room.state.trade || (!room.state.rolled && room.state.phase==='main');
-  room.timer = setTimeout(() => {
-    room.timer = null;
-    const p = nextBot(room);
-    if (p == null || !rooms.has(room.code)) return;
-    try {
-      step(room.state,p,room.players[p].bot,room.memory ??= []);
-      broadcast(room);
-    } catch (err) {
-      console.error('Bot fallback failed',room.code,p,err);
-    }
-  },quick ? 400+Math.random()*400 : 800+Math.random()*1200);
 }
 
 const PORT = process.env.PORT || 3000;
@@ -78,8 +54,9 @@ const clean = (s, n = 20) => String(s || '').replace(/[<>]/g, '').trim().slice(0
 
 function sendTo(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 
-function broadcast(room) {
-  schedule(room);
+const schedule = scheduler(rooms,broadcast);
+function broadcast(room, lastAction) {
+  schedule(room,lastAction);
   room.touched = Date.now();
   dirty = true;
   room.sockets.forEach((ws, i) => {
@@ -135,7 +112,11 @@ function handle(ws, m) {
       if (r.players.length >= r.capacity) return sendTo(ws, { t: 'error', msg: 'That table is full.', fatal: true });
       const token = crypto.randomBytes(12).toString('hex');
       const index=r.players.length;
-      r.players.push({ name: clean(m.name) || 'Player '+(index+1), token });
+      const name = clean(m.name) || 'Player '+(index+1);
+      for (const p of r.players) {
+        if (p.bot && p.name.toLowerCase()===name.toLowerCase()) p.name=botName(r.players);
+      }
+      r.players.push({ name, token });
       seat(ws, r, index);
       sendTo(ws, { t: 'joined', code, token, you: index });
       if(r.players.length===r.capacity && !r.players.some(p=>p.bot)) startGame(r);
@@ -152,7 +133,7 @@ function handle(ws, m) {
         const unused = all.filter(key => !room.players.some(p => p.bot?.personality === key));
         const pool = unused.length ? unused : all;
         const personality = pool[crypto.randomInt(pool.length)];
-        const name = personality[0].toUpperCase()+personality.slice(1)+' Bot';
+        const name = botName(room.players);
         room.players.push({name,bot:{personality,difficulty:m.difficulty}});
       } else if (m.t === 'removeBot') {
         if (!Number.isInteger(m.seat) || !room.players[m.seat]?.bot) return;
@@ -189,7 +170,7 @@ function handle(ws, m) {
       if (!room || !room.state) return sendTo(ws, { t: 'error', msg: 'Game has not started yet.' });
       const res = E.act(room.state, ws.seat, m.action || {});
       if (!res.ok) return sendTo(ws, { t: 'error', msg: res.error });
-      return broadcast(room);
+      return broadcast(room,m.action.type);
     }
     case 'rematch': {
       if (!room || !room.state || room.state.phase !== 'over') return;
@@ -293,7 +274,7 @@ function loadRooms() {
   console.log(`restored ${rooms.size} room(s) from ${ROOMS_FILE}`);
 }
 loadRooms();
-rooms.forEach(schedule);
+rooms.forEach(room=>schedule(room));
 setInterval(() => {
   if (!dirty) return;
   try { saveRooms(); } catch (e) { console.error(`could not save rooms: ${e.message}`); }

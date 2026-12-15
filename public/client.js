@@ -779,7 +779,7 @@
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); ws = null; }
     clearTimeout(reconnectTimer);
     clearTimeout(rolling);
-    rolling=null; rollAsked=null;
+    rolling=null; finishBotRoll=null; rollAsked=null;
     $('game').inert=false;
     $('throw').hidden=true;
     window.GateCards?.reset();
@@ -799,6 +799,7 @@
   }
 
   // ---------- networking ----------
+  const botHints={builder:'Cities',trader:'Ports',warlord:'Largest Army',explorer:'Long roads'};
   function wsURL() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'; }
   function connect(first) {
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); }
@@ -835,7 +836,7 @@
           $('waitHint').textContent=bots ? (host ? 'Start the game when all seats are filled.' : 'Waiting for the host to start.') :
             'Keep this tab open. The game starts when everyone joins.';
           $('roster').innerHTML=m.players.map((p,i)=>p.bot ?
-            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)}</small>
+            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${botHints[p.bot.personality]}</small>
             ${host?`<button class="tiny" data-remove="${i}">Remove</button>`:''}</div>` :
             `<div>${esc(p.name)}${p.online?'':' (offline)'}</div>`).join('');
           $('roster').onclick=e=>{
@@ -849,6 +850,12 @@
         } else {
           const first = !V;
           V = m.view;
+          // On a slow renderer the server may advance before the dice settle.
+          // Release the overlay now so the next move gets its own render.
+          if (finishBotRoll && V.seq>finishBotRoll.seq) {
+            finishBotRoll.finish();
+            return;
+          }
           if (first) { show('game'); $('codeTag').textContent = 'Room ' + m.code; $('chatForm').classList.remove('hidden'); }
           render();
         }
@@ -977,9 +984,47 @@
     return `<g data-piece="pirate${i}" filter="url(#sh)"><title>Pirate${V.ck&&!V.ck.raids?' · moves after the first raid':' · no ships can be built or moved on this tile\'s edges'}</title>
       ${window.ShipArt.pirate(.82)}</g>`;
   }
+  function isBot(i) {
+    return mode==='online' && roomPlayers[i]?.bot;
+  }
+
+  function thinkingSeat() {
+    if (V.phase==='over') return;
+    const seats=V.trade?.pending ?? (V.pending?.type==='discard'
+      ? Object.keys(V.pending.need).map(Number) : [E.actor(V)]);
+    return seats.find(isBot);
+  }
+
+  function pulseBotMove(svg,prev) {
+    if (reducedMotion() || svg.closest('.modelBoard')) return;
+    const B=V.board;
+    let point;
+    if (prev.robber!==V.robber) {
+      const tile=B.hexes[V.robber];
+      point={x:tile.x-.52,y:tile.y+.2};
+    } else {
+      const v=Object.keys(V.buildings).find(k=>prev.buildings[k]?.type!==V.buildings[k].type);
+      const e=Object.keys(V.roads).find(k=>prev.roads[k]==null);
+      if (v!=null) point=B.vertices[v];
+      else if (e!=null) {
+        const [a,b]=B.edges[e].v.map(i=>B.vertices[i]);
+        point={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      }
+    }
+    if (!point) return;
+    const ring=document.createElementNS(svg.namespaceURI,'circle');
+    ring.setAttribute('cx',point.x);
+    ring.setAttribute('cy',point.y);
+    ring.setAttribute('r','.5');
+    ring.setAttribute('class','botPulse');
+    svg.append(ring);
+    ring.addEventListener('animationend',()=>ring.remove(),{once:true});
+  }
+
   function drawBoard(prev) {
     const svg = $('board');
     const B = V.board, T = targets();
+    const botMove=!!(prev && V.seq>prev.seq && isBot(E.actor(prev)));
     svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):'-5.3 -5.0 10.6 10.0');
     const old = new Set([...svg.querySelectorAll('[data-piece]')].map(el=>el.dataset.piece));
     const oldShips = window.ShipArt.snapshot(svg);
@@ -1113,13 +1158,15 @@
         if (!old.has(el.dataset.piece)) el.classList.add('land');
       });
       slidePieces(svg,B);
+      if (botMove) pulseBotMove(svg,prev);
       window.ShipArt.afterDraw(svg, oldShips);
     }
     svg.dataset.kind = T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    svg.modelLayer ??= import('./board3d/view.js?v=lobby2').catch(error => console.warn('Using 2D', error));
-    svg.modelLayer.then(layer => layer?.sync(V));
+    svg.modelLayer ??= import('./board3d/view.js?v=botpacing1').catch(error => console.warn('Using 2D', error));
+    const snapshot=V;
+    svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
   }
 
   // The bandit and pirate glide from their old tile to the new one instead of popping in.
@@ -1198,8 +1245,9 @@
   }
 
   function renderPlayers() {
+    const thinking=thinkingSeat();
     $('players').innerHTML = V.players.map((p, i) => {
-      const bot=mode==='online' && roomPlayers[i]?.bot;
+      const bot=isBot(i);
       const photo=bot?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
       const online = bot || mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
@@ -1207,7 +1255,7 @@
       return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}">
         ${photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div class="pinfo" style="flex:1;min-width:0">
-          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${esc(p.name)}</span>${tags?` <span class="ptags">${tags}</span>`:''}</div>
+          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}">✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
@@ -1800,7 +1848,7 @@
 
   // ---------- master render ----------
   // Compare successive public views, so chat and reconnects don't replay a throw.
-  let previousView=null, rolling=null, lastMessage=null;
+  let previousView=null, rolling=null, finishBotRoll=null, lastMessage=null;
   // Progress-card flights go to the Progress button, or to the player's card when it is hidden.
   const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat],
     photo:seat=>(mode==='online'?extras.remote:extras.local)?.[seat]};
@@ -1853,6 +1901,7 @@
         if (rolling!==watchdog) return;
         clearTimeout(watchdog);
         rolling=null;
+        finishBotRoll=null;
         previousView={...snapshot,harvest:prev.harvest};
         const pass=mode==='local' && prev.me!==me;
         $('game').inert=pass;
@@ -1865,7 +1914,10 @@
           const start=snapshot.log.lastIndexOf(snapshot.players[snapshot.current].name+' rolled '+(snapshot.dice[0]+snapshot.dice[1])+'.');
           const gains=snapshot.events.slice(start+1).filter(e=>!window.GateCards?.covered(e)).map(e=>e.msg).join(' ');
           const drew=window.GateCards?.play(snapshot,gateUI);
-          if (start>=0 && (drew||gains) && !snapshot.pending) toast([drew,gains].filter(Boolean).join(' · '));
+          if (isBot(snapshot.current)) {
+            const roll=snapshot.players[snapshot.current].name+' rolled '+(snapshot.dice[0]+snapshot.dice[1])+'.';
+            toast(roll+(gains?' '+gains:''));
+          } else if (start>=0 && (drew||gains) && !snapshot.pending) toast([drew,gains].filter(Boolean).join(' · '));
           else if (drew) toast(drew);
           if (drew) render();
         }
@@ -1873,15 +1925,18 @@
       };
       const watchdog=setTimeout(()=>{ console.warn('Dice animation did not finish; showing the table.'); guard('dice',finish); },ROLL_WATCHDOG_MS);
       rolling=watchdog;
+      if (mode==='online' && roomPlayers.some(p=>p.bot)) finishBotRoll={seq:V.seq,finish};
       try {
         rollPrompt.hidden=true;
         closePopups();
         $('game').inert=true;
         $('pass').classList.add('hidden');
         $('toast').classList.add('hidden');
-        $('status').textContent='Rolling…';
+        $('result').replaceChildren();
+        $('status').textContent=isBot(V.current)?V.players[V.current].name+' is rolling…':'Rolling…';
         const gate=V.events.find(e=>e.seq===V.seq&&e.gate)?.gate;
-        TableDice.roll($('throw'),V.dice,V.ck?.event,prev.ck?.raids!==V.ck?.raids?V.ck?.battle:null,gate)
+        TableDice.roll($('throw'),V.dice,V.ck?.event,prev.ck?.raids!==V.ck?.raids?V.ck?.battle:null,gate,
+          isBot(V.current)?V.players[V.current].name:null)
           .catch(e=>reportError('dice',e)).finally(()=>guard('dice',finish));
       } catch (e) { reportError('dice',e); guard('dice',finish); }
       return;
@@ -1910,8 +1965,16 @@
     let swapped=null;
     guard('swap',()=>{ swapped=window.SwapAnim?.detect(prev,V); });
     if (!swapped && prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
-        V.phase!=='over' && prev.me===me && V.log.at(-1)!==prev.log.at(-1)) {
-      if(!V.events.at(-1)?.play) guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
+        V.phase!=='over' && prev.me===me) {
+      if (isBot(prev.current) && V.turnNo!==prev.turnNo && prev.phase==='main') {
+        toast(prev.players[prev.current].name+' ends turn.');
+      } else if (isBot(E.actor(prev)) && prev.pending?.type!=='discard') {
+        // Use only this seat's visible log. An award or setup announcement
+        // can follow the actual move in the same sequence.
+        const events=V.events.filter(e=>e.seq===V.seq);
+        const move=events.find(e=>e.steal) || events.find(e=>e.msg.startsWith(prev.players[E.actor(prev)].name+' '));
+        if (move) toast(move.msg);
+      } else if(V.log.at(-1)!==prev.log.at(-1) && !V.events.at(-1)?.play) guard('log toast',()=>toast(V.ck&&window.GateCards?.play(V,gateUI)||V.log.at(-1)));
     }
     const message=chat.at(-1);
     if (mode==='online' && prev && message?.from && message.seat!==me &&

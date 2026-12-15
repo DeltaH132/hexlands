@@ -10,10 +10,13 @@ window.TableDice = (() => {
       '<path d="M19 3h2.2v21H19ZM22.4 4Q34 12 32.4 23H22.4ZM17.6 7.5 7.5 23h10.1ZM2 25H38Q35.5 33 29 35H11Q4.5 33 2 25Z"/>':
       '<path d="M4 5h5v5h5V5h5v9h2V5h5v5h5V5h5v12h-3v18h-9v-9a4 4 0 0 0-8 0v9H7V17H4Z"/>'}</svg></div>`;
   // gate: the engine's city-gate summary ({track, red, min}) when the event die shows a gate.
-  async function roll(stage, values, event, battle, gate) {
+  async function roll(stage, values, event, battle, gate, botName) {
     const total = values[0]+values[1];
     stage.innerHTML = values.map(face).join('')+(event?eventFace(event):'')+
       `<strong class="${gate?'gate':''}">Rolled ${total}${event&&!gate?' · '+event:''}${gate?window.GateCards.bannerLine(gate):''}</strong>`;
+    const result=stage.querySelector('strong');
+    if (botName) result.textContent=botName+' rolled '+total;
+    let content=result;
     stage.hidden = false;
     try {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -29,10 +32,12 @@ window.TableDice = (() => {
         })),{duration:900+i*130,easing:'ease-out'}).finished;
       });
       await Promise.all(animations);
-      await stage.querySelector('strong').animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.1},{opacity:1}],{duration:gate?2600:1850}).finished;
-      if(battle) {
+      if (!stage.contains(result)) return;
+      await result.animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.1},{opacity:1}],{duration:botName?950:gate?2600:1850}).finished;
+      if(battle && stage.contains(result)) {
         stage.replaceChildren();
         const panel=document.createElement('div');
+        content=panel;
         panel.className='battle';
         const heading=document.createElement('b');
         heading.textContent=battle.won?'Coast defended':'Barbarians break through';
@@ -43,8 +48,10 @@ window.TableDice = (() => {
         await panel.animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.15},{opacity:1,offset:.92},{opacity:0}],{duration:2100}).finished;
       }
     } finally {
-      stage.hidden=true;
-      stage.replaceChildren();
+      if (stage.contains(content)) {
+        stage.hidden=true;
+        stage.replaceChildren();
+      }
     }
   }
   return {roll,face,eventFace};

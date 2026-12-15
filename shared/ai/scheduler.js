@@ -1,0 +1,50 @@
+const E = require('../engine');
+const {step} = require('./bot');
+
+// A bot throw takes 1030 + 950 ms, then production cards fly for about
+// 1.8 s. A human roll keeps its longer overlay before bot discards.
+const delays = {setup: 1300, beforeRoll: 1650, afterRoll: 3900, action: 1250};
+
+function nextBot({state:s,mode,players}) {
+  if (!s || s.phase === 'over' || mode !== 'classic') return;
+  const pending = s.trade?.pending ?? (s.pending?.type === 'discard'
+    ? Object.keys(s.pending.need).map(Number) : [E.actor(s)]);
+  return pending.find(i => players[i]?.bot);
+}
+
+function delayFor(room, lastAction) {
+  if (room.players.every(p=>p.bot)) return 0;
+  const s = room.state;
+  if (s.phase === 'setup') return delays.setup;
+  if (lastAction === 'roll') return delays.afterRoll;
+  if (!s.rolled && !s.pending && !s.trade) return delays.beforeRoll;
+  return delays.action;
+}
+
+// Queue one wake-up, never a precomputed move. Chat and rejoin broadcasts
+// keep the deadline; an offer withdrawal cancels an obsolete response.
+function scheduler(rooms, broadcast, clock=globalThis) {
+  return function schedule(room, lastAction) {
+    const actor = nextBot(room);
+    if (actor == null) {
+      if (room.timer) clock.clearTimeout(room.timer);
+      room.timer = null;
+      return;
+    }
+    if (room.timer) return;
+    room.timer = clock.setTimeout(() => {
+      room.timer = null;
+      if (rooms.get(room.code) !== room) return;
+      const p = nextBot(room);
+      if (p == null) return;
+      try {
+        const action = step(room.state,p,room.players[p].bot,room.memory ??= []);
+        broadcast(room,action.type);
+      } catch (err) {
+        console.error('Bot fallback failed',room.code,p,err);
+      }
+    },delayFor(room,lastAction));
+  };
+}
+
+module.exports = {scheduler,delays,delayFor};
