@@ -29,7 +29,8 @@
       <select id="edition"><option value="classic">Classic</option><option value="cities">Cities &amp; Knights</option><option value="sea">Seafarers</option></select>
       <label for="chart" hidden>Map</label><select id="chart" hidden></select>
       <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Stack · reset after 18</option></select>
-      <small id="editionHint">Settle and trade • 10 points</small></div>
+      <small id="editionHint">Settle and trade • 10 points</small>
+      <button type="button" id="rulebookBtn" class="rulebook" data-popup="tracks" hidden><svg class="meter" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="9" rx="1.5" fill="#26785b"/><rect x="9.5" y="7" width="5" height="14" rx="1.5" fill="#ae6427"/><rect x="16" y="3" width="5" height="18" rx="1.5" fill="#345f9d"/></svg> Improvement rulebook</button></div>
     <label>Your name<input id="nameInput" maxlength="20" placeholder="Player 1"></label>
     <div id="onlinePane">
       <button id="createBtn" class="primary wide">Create room &nbsp; →</button>
@@ -70,6 +71,7 @@
     <p><span id="waitingMode"></span> · Share this code</p>
     <div id="roomCode" class="bigcode">----</div>
     <button id="copyLink">Copy invite link</button>
+    <button type="button" id="waitRulebook" class="rulebook" data-popup="tracks" hidden><svg class="meter" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="9" rx="1.5" fill="#26785b"/><rect x="9.5" y="7" width="5" height="14" rx="1.5" fill="#ae6427"/><rect x="16" y="3" width="5" height="18" rx="1.5" fill="#345f9d"/></svg> Improvement rulebook</button>
     <p class="msg small">Keep this tab open. The game starts when everyone joins.</p>
     <button id="leaveWait" class="ghost">Back</button>
   </div>
@@ -94,6 +96,7 @@
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>
   <div id="fleet"></div>
+  <button id="myTracks" data-popup="tracks" hidden aria-label="City improvements: your levels. Open to improve."></button>
   <div id="hand" aria-label="Your hand"><div id="safety" role="status"></div></div>
   <div id="dock">
     <button data-popup="cards" id="devBtn" hidden>Cards</button>
@@ -108,13 +111,18 @@
   <div class="row"><h2 class="grow">City council</h2><button data-close aria-label="Close council">✕</button></div>
   <div id="councilBody"></div>
 </dialog>
+<dialog id="tracks" aria-labelledby="tracksTitle">
+  <div class="row"><h2 id="tracksTitle" class="grow">City improvements</h2><button data-close aria-label="Close city improvements">✕</button></div>
+  <nav id="tracksTabs"><button type="button" data-tracks="status" aria-pressed="true">Levels</button><button type="button" data-tracks="book" aria-pressed="false">Rulebook</button></nav>
+  <div id="tracksBody"></div>
+</dialog>
 <dialog id="eventBox" aria-labelledby="eventTitle">
   <div class="row"><h2 id="eventTitle" class="grow"></h2><button data-close aria-label="Close event">✕</button></div>
   <div class="ck-actions" id="eventChoices"></div>
 </dialog>
 <dialog id="workshop" aria-labelledby="buildTitle">
   <div class="row"><h2 id="buildTitle" class="grow">Build</h2><button data-close aria-label="Close build menu">✕</button></div>
-  <p id="builder"></p><button data-popup="council" id="cityBtn" hidden>Cities, knights &amp; walls →</button><div id="buildBox"></div>
+  <p id="builder"></p><button data-popup="council" id="cityBtn" hidden>Knights &amp; walls →</button><div id="buildBox"></div>
 </dialog>
 <dialog id="cards" aria-label="Development cards">
   <div class="row"><h2 class="grow" id="deckName">Development</h2><button data-close aria-label="Close cards">✕</button></div>

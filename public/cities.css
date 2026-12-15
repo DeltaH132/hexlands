@@ -123,3 +123,164 @@
 #knightPop .kacts button small{font-size:12px;font-weight:600;opacity:.8;display:flex;align-items:center;gap:3px}
 #knightPop .kacts button small svg{width:16px;height:16px}
 #knightPop .why{margin:9px 0 0;padding:10px;border-radius:10px;background:#e7ecee;color:#5b6b72;font-size:13px;min-height:24px}
+/* City improvement rulebook and levels. Only shown for Cities & Knights. */
+#tracks{width:min(620px,96vw)}
+#tracks h4{margin:14px 0 6px}
+.rulebook{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px}
+.edition .rulebook{grid-column:2;justify-self:start;padding:7px 12px;background:#e4f3e9;border:1px solid #afcbbc}
+#waiting .rulebook{margin-left:6px}
+.meter{width:18px;height:18px;flex:none}
+#tracks .track{padding:10px 12px;margin-top:8px}
+#tracks .track p small{display:inline;margin:0}
+#tracks .track p .blocked{display:block}
+#tracks .track .ck-actions{margin-top:7px}
+#tracks .track .ck-actions button{position:static;translate:none;width:auto;margin:0;padding:7px 10px;background:var(--tone);color:#fff;font-size:13px}
+#tracks .track .ck-actions button small{color:#ffffffcc;margin-top:2px}
+#tracks .track .ck-actions button:disabled{background:#eae9de;color:#536060}
+#tracks .track .ck-actions button:disabled small{color:var(--muted)}
+.perks small{display:inline;color:var(--muted);font-size:12px;align-self:center}
+#tracks .track>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px}
+#tracks .track .resource{width:22px;height:22px;margin:0}
+#tracks .good,#tracks .lvl{color:var(--muted);text-transform:capitalize}
+#tracks .lvl{margin-left:auto}
+#tracks .levels{margin-left:4px}
+#tracks p{margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--ink)}
+#tracks p.trackNote{color:var(--muted);margin:0 0 8px}
+#tracksTabs[hidden]{display:none}
+#tracks .blocked{color:#a24a22;font-weight:700}
+.track.book ol{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}
+.track.book li{display:grid;grid-template-columns:62px 62px 1fr;gap:6px;font-size:13px;line-height:1.35;padding:4px 0;border-top:1px solid var(--line)}
+.track.book li b{color:var(--tone)}
+.track.book .cost{color:var(--muted);text-transform:capitalize}
+.track.book em{display:block;font-style:normal;font-weight:700;color:var(--ink)}
+.perks{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.perks span{background:var(--tone);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700}
+.perks small{margin:0}
+.trackTable{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:13px;table-layout:fixed}
+.trackTable th,.trackTable td{text-align:left;padding:5px 6px;vertical-align:top}
+.trackTable thead th{font-weight:700;color:var(--tone,var(--muted))}
+.trackTable thead th:first-child{width:28%}
+.trackTable thead .resource{width:18px;height:18px;margin:0 4px -4px 0}
+.trackTable tbody th{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trackTable tbody th i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.trackTable tbody tr>*{background:#fff}
+.trackTable tbody tr>:first-child{border-radius:10px 0 0 10px}
+.trackTable tbody tr>:last-child{border-radius:0 10px 10px 0}
+.trackTable tr.me>*{background:#fff4d9}
+.trackTable td{border-left:3px solid var(--tone)}
+.trackTable td b{font:700 17px Georgia,serif;color:var(--tone);margin-right:3px}
+.trackTable td .levels{margin:0;gap:2px}
+.trackTable td .levels i{width:7px;height:6px}
+.trackTable td small{display:block;color:var(--muted);font-size:11px;margin-top:2px;line-height:1.25}
+.tracksLink{width:100%;background:#114b53 !important;color:#ffebbf;font-size:13px;margin-top:4px}
+@media(max-width:540px){
+  .trackTable thead th span{display:none}
+  .trackTable thead th:first-child{width:30%}
+  .track.book li{grid-template-columns:54px 52px 1fr;font-size:12px}
+  #tracks .track button{position:static}
+}
+/* Level highlights: level 3 unlocks the track ability, level 5 is the top. */
+.levels .filled,.steps .filled{background:var(--tone)}
+.perk .levels .filled{box-shadow:0 0 0 1px #fff,0 0 5px var(--tone)}
+.top .levels .filled{background:linear-gradient(var(--tone),var(--tone)) padding-box;box-shadow:0 0 0 1px #f2bf4f}
+.trackTable td.perk b,.track.perk .lvl{color:var(--tone);font-weight:800}
+.trackTable td.top b:after{content:'★';color:#d99a1e;font-size:12px;margin-left:1px}
+.track.mine.top{box-shadow:inset 0 0 0 2px #f2bf4f}
+/* Player cards: one five-step row per track. */
+.tk{display:grid;gap:2px;flex:none;align-self:center;font:800 10px/1 Arial,sans-serif}
+.tk span{display:flex;align-items:center;gap:3px;color:var(--tone)}
+.tk b{width:8px;text-align:right}
+.steps{display:inline-flex;gap:1px}
+.steps i{width:6px;height:4px;border-radius:1px;background:#e2ded2}
+.tk .perk b{color:#fff;background:var(--tone);border-radius:3px;width:10px;text-align:center;padding:1px 0}
+.tk .top b{background:#f2bf4f;color:#4a2f00}
+.tk .metro:after{content:'◆';font-size:.9em;margin-left:-1px}
+#players .pcard .tk{margin-left:auto}
+#players .pcard:has(.tk) .pstats span:nth-child(2):after{content:''}
+@media(min-width:1091px) and (min-height:521px){
+  #game button#myTracks:not([hidden]){padding:11px 13px;gap:6px}
+  .mtName{font-size:13px}
+  .mtNext{font-size:12px}
+  .mt .steps i{width:13px;height:8px}
+  .tk{font-size:11px;gap:3px}
+  .tk b{width:10px}
+  .tk .perk b{width:12px}
+  .steps i{width:9px;height:5px}
+}
+/* Your tracks: always visible, opens the improvement panel. */
+#game button#myTracks:not([hidden]){
+  position:absolute;right:var(--edge);top:calc(var(--edge) + 140px);width:clamp(170px,19vw,285px);
+  display:grid;gap:5px;padding:9px 11px;min-height:0;text-align:left;border-radius:14px;
+  background:#073549ed;border:1px solid #9ed8cc77;color:#fff6d9;box-shadow:0 5px 14px #00253440;font-size:12px
+}
+#game.party button#myTracks:not([hidden]){top:calc(var(--edge) + 196px)}
+#myTracks.ready{border-color:#ffd174}
+.mtHead{display:flex;justify-content:space-between;align-items:center;font:bold 10px Arial,sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:#9be7dc}
+.mtHead em{font-style:normal;letter-spacing:0;text-transform:none;font-size:11px;color:#073549;background:#9be7dc;border-radius:999px;padding:2px 8px}
+#myTracks.ready .mtHead em{background:#ffd174}
+.mt{display:grid;gap:2px;padding:5px 7px;border-radius:9px;background:#ffffff12;border-left:4px solid var(--tone)}
+.mt.Science{--tone:#5fd1a6}.mt.Trade{--tone:#f0a25b}.mt.Politics{--tone:#86aef0}
+.mtTop{display:flex;align-items:center;gap:6px}
+.mtTop .resource{width:17px;height:17px;margin:0;flex:none}
+.mtName{font-size:12px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mt .steps{gap:2px}
+.mt .steps i{width:11px;height:7px;background:#ffffff2b}
+.mt .steps .filled{background:var(--tone)}
+.mtLvl{font:700 17px/1 Georgia,serif;min-width:14px;text-align:right;color:var(--tone)}
+.mtNext{color:#d8ece6;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt.perk{background:#ffffff1f}
+.mt.perk .mtLvl{color:#073549;background:var(--tone);border-radius:6px;padding:2px 4px}
+.mt.top{box-shadow:inset 0 0 0 1px #f2bf4f}
+.mt.top .mtLvl{background:#f2bf4f;color:#3b2600}
+.mt.top .mtLvl:after{content:'★';font-size:10px;margin-left:1px}
+.mt.ready{background:#ffd17433;box-shadow:inset 0 0 0 1.5px #ffd174}
+.mt.ready .mtNext{color:#ffe3a1;font-weight:700}
+.mt.ready .mtNext:before{content:'▲ ';color:#ffd174}
+@media(min-width:821px) and (max-width:1090px){
+  #game button#myTracks:not([hidden]){padding:7px;gap:4px}
+  .mt .steps i{width:8px}
+}
+/* Phone portrait: a strip above the hand. The foot grows so the board keeps its size. */
+@media(max-width:820px) and (min-height:521px){
+  #game#game.expanded.expanded{--foot:calc(clamp(130px,20dvh,185px) + 52px)}
+  #game button#myTracks:not([hidden]),#game.party button#myTracks:not([hidden]){
+    top:auto;bottom:calc(var(--foot) - 54px);right:auto;left:50%;translate:-50% 0;width:min(96vw,470px);
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:12px}
+  .mtHead{position:absolute;top:-10px;right:12px}
+  .mtHead{font-size:0}
+  .mtHead em{font-size:10px;padding:1px 7px;box-shadow:0 2px 5px #00253455}
+  .mt{padding:3px 5px;gap:1px;border-left-width:3px}
+  .mtTop{gap:3px}
+  .mtTop .resource{width:14px;height:14px}
+  .mtName{font-size:10px}
+  .mt .steps{gap:1px}
+  .mt .steps i{width:6px;height:6px}
+  .mtLvl{font-size:14px}
+  .mtNext{font-size:9.5px}
+  .mtN{display:none}
+  .mt.perk .mtLvl{padding:1px 3px}
+  #game.expanded:has(#myTracks:not([hidden])) #safety{bottom:calc(100% + var(--foot) - 60px - var(--card)*1.389)}
+  .mt.ready .mtNext:before{content:none}
+  #game #players .tk{font-size:9px;gap:1px}
+  #game #players .tk span{gap:2px}
+  #game #players .tk .steps i{width:4px;height:4px}
+  #game #players .pcard:has(.tk){gap:5px}
+}
+@media(max-width:400px) and (min-height:521px){
+  .mtName{display:none}
+}
+/* Phone landscape: a narrow column on the right, between the hand warning and the dock. */
+@media(max-height:520px){
+  #game button#myTracks:not([hidden]),#game.party button#myTracks:not([hidden]){top:112px;right:6px;width:min(26vw,190px);padding:5px;gap:3px;border-radius:10px}
+  .mtHead{font-size:8px}
+  .mtHead em{font-size:9px;padding:1px 6px}
+  .mt{padding:3px 5px;gap:1px}
+  .mtTop .resource{width:13px;height:13px}
+  .mtName{font-size:10px}
+  .mt .steps i{width:7px;height:5px}
+  .mtLvl{font-size:13px}
+  .mtNext{font-size:9px}
+  #game #players .tk{font-size:8px;gap:1px}
+  #game #players .tk span{gap:2px}
+  #game #players .tk .steps i{width:4px;height:3px}
+}

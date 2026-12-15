@@ -92,6 +92,7 @@
     $('chart').hidden=document.querySelector('label[for=chart]').hidden=!sea;
     document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:classicHelp;
+    $('rulebookBtn').hidden=!cityMode();
     $('editionHint').textContent=(sea?'+'+m.bonus+' VP per new island':cityMode()?'Defend the coast':'Settle and trade')+' · '+points+' VP'+(settings().diceMode==='stack'?' · 36 pairs, reshuffled halfway':'');
   };
   $('capacity').onchange();
@@ -115,11 +116,79 @@
     Taxation:'Move the bandit and steal after the first raid.',
     Wedding:'If your rival leads, they give you two cards.'
   };
-  const paths=[
-    ['Science','paper','Choose a resource after a dry production roll.'],
-    ['Trade','cloth','Exchange any matching commodity pair at 2:1.'],
-    ['Politics','coin','Unlock rank three knights.']
-  ];
+  // Improvement rules come from the engine module so the panel matches play.
+  const CR=window.createCities.rules;
+  let tracksTab='status';
+  const pips=(n,cls='levels')=>`<span class="${cls}">${CR.book[0].levels.map(l=>`<i class="${l.level<=n?'filled':''}"></i>`).join('')}</span>`;
+  function rulebookHTML() {
+    return `<p class="trackNote">Spend a track's commodity to raise it one level at a time, up to ${CR.MAX}. You need at least one city to improve. When the event die shows a track's gate, every player at level 1 or more on it draws one of its progress cards if the red die is at or below their number. A Crane card saves 1 commodity. Levels stay if a raid downgrades a city.</p>
+      <p class="trackNote"><b>Commodity trade rates.</b> Paper, cloth and coin trade ${CR.commodityRates.bank}:1 with the bank, ${CR.commodityRates.harbor}:1 at a ${CR.commodityRates.harbor}:1 harbour you have settled, and ${CR.commodityRates.trade}:1 once your Trade track is level ${CR.PERK} or higher, or for one turn with the Merchant Fleet card.</p>`+
+      CR.book.map(t=>`<section class="track book ${t.track}"><div>${icon(t.good)} <b>${t.track}</b> <small class="good">${t.good}</small></div>
+        <ol>${t.levels.map(l=>`<li><b>Level ${l.level}</b><span class="cost">${l.cost} ${t.good}</span>
+          <span>Draws on red 1–${l.drawUpTo}${l.unlocks.map(u=>`<em>${esc(u)}</em>`).join('')}</span></li>`).join('')}</ol></section>`).join('');
+  }
+  const bookLevel=(k,n)=>CR.book.find(t=>t.track===k).levels[n-1];
+  const metroText={claim:'Claims the metropolis.',take:'Takes the metropolis from its holder.',keep:'You keep your metropolis.',
+    held:'The metropolis stays with its holder, who is level with or ahead of you.',tied:'A rival is already at this level, so no metropolis yet.'};
+  const blockText={city:'Build a city first.',metroCity:'Needs a city without a metropolis.'};
+  const badges=t=>[t.perk&&CR.perks[t.track].name,t.metropolis&&'Metropolis'].filter(Boolean);
+  const tier=n=>n>=CR.MAX?' top':n>=CR.PERK?' perk':'';
+  // Upgrade orders the engine offers right now for track k (paid, or with a Crane card).
+  const upgrades=k=>V.ck.choices.filter(o=>(o.group==='Cities'||o.card==='Crane')&&o.label.startsWith(k+' ·'));
+  // Small five-step meter used on the player cards: one row per track, filled up to the level.
+  function trackMini(i) {
+    const st=V.ck.status?.[i];
+    if(!st) return '';
+    return `<div class="tk" role="img" aria-label="${st.levels.map(t=>t.track+' level '+t.level).join(', ')}">${st.levels.map(t=>
+      `<span class="${t.track}${tier(t.level)}${t.metropolis?' metro':''}"><b>${t.level}</b>${pips(t.level,'steps')}</span>`).join('')}</div>`;
+  }
+  // The viewer's own tracks, always on screen: level meter, next cost and what it unlocks.
+  function renderMyTracks() {
+    const st=V.ck.status?.[me];
+    const box=$('myTracks');
+    box.hidden=!st;
+    if(!st) return;
+    let ready=false;
+    box.innerHTML=`<span class="mtHead">City improvements<em>Improve ▸</em></span>`+st.levels.map(t=>{
+      const nx=t.next,can=upgrades(t.track).length>0;
+      ready=ready||can;
+      const tag=nx.level==null?'':['held','tied'].includes(nx.metropolis)?'No metropolis yet':bookLevel(t.track,nx.level).tag;
+      return `<span class="mt ${t.track}${tier(t.level)}${can?' ready':''}">
+        <span class="mtTop">${icon(t.good)}<b class="mtName">${t.track}</b>${pips(t.level,'steps')}<b class="mtLvl">${t.level}</b></span>
+        <small class="mtNext">${nx.level==null?'Top level · all unlocked':`<span class="mtN">Next </span>${nx.cost} ${t.good} → ${esc(tag)}`}</small></span>`;
+    }).join('');
+    box.classList.toggle('ready',ready);
+  }
+  function statusHTML() {
+    const st=V.ck.status;
+    const mine=st[me].levels.map((t,i)=>{
+      const nx=t.next,got=badges(t),orders=upgrades(t.track);
+      const paid=orders.find(o=>o.group==='Cities'),crane=orders.find(o=>o.card==='Crane');
+      const next=nx.level==null?'<p>Top level reached. Every benefit on this track is yours.</p>':
+        `<p><b>Next · level ${nx.level}</b> for ${nx.cost} ${t.good} <small>(you have ${nx.have}${nx.crane?' · Crane saves 1':''})</small>.
+          ${esc(nx.level<CR.PERK?'Draws on red 1–'+bookLevel(t.track,nx.level).drawUpTo+'.':nx.metropolis?metroText[nx.metropolis]:bookLevel(t.track,nx.level).unlocks.join(' '))}
+          ${nx.blocked?`<small class="blocked">${blockText[nx.blocked]}</small>`:''}</p>`;
+      const buttons=nx.level==null?'':`<div class="ck-actions">${paid?`<button data-order="${paid.id}">Improve to level ${nx.level}<small>${esc(paid.detail)}</small></button>`:
+        `<button disabled>Improve to level ${nx.level}<small>${!V.rolled&&myTurn()?'Roll first':!myTurn()?'On your turn, after rolling':nx.blocked?blockText[nx.blocked]:'Need '+nx.cost+' '+t.good}</small></button>`}${crane?`<button data-order="${crane.id}">Use Crane<small>${esc(crane.detail)}</small></button>`:''}</div>`;
+      return `<section class="track mine ${t.track}${tier(t.level)}"><div>${icon(t.good)} <b>${t.track}</b> <small class="good">${t.good}</small> ${pips(t.level)} <small class="lvl">Level ${t.level} / ${CR.MAX}</small></div>
+        <div class="perks">${got.map(b=>`<span>${b}</span>`).join('')}<small>${t.drawUpTo?'Draws a '+t.track+' card on red 1–'+t.drawUpTo:'No progress draws yet'}${got.length?'':' · ability at level '+CR.PERK} · ${V.ck.sizes[i]} in deck</small></div>${next}${buttons}</section>`;
+    }).join('');
+    const table=`<table class="trackTable"><thead><tr><th></th>${CR.book.map(t=>`<th class="${t.track}">${icon(t.good)}<span>${t.track}</span></th>`).join('')}</tr></thead>
+      <tbody>${V.players.map((p,i)=>`<tr${i===me?' class="me"':''}><th><i style="background:${p.color}"></i>${esc(p.name)}</th>${st[i].levels.map(t=>
+        `<td class="${t.track}${tier(t.level)}"><b>${t.level}</b>${pips(t.level)}<small>${badges(t).join(' · ')||(t.drawUpTo?'Red 1–'+t.drawUpTo:'–')}</small></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    return `<h4>Your tracks</h4>${mine}<h4>Everyone</h4>${table}`;
+  }
+  function renderTracks() {
+    const live=!!V?.ck?.status && !$('game').classList.contains('hidden');
+    if(!live) tracksTab='book';
+    $('tracksTabs').hidden=!live;
+    document.querySelectorAll('[data-tracks]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tracks===tracksTab)));
+    $('tracksBody').innerHTML=tracksTab==='status'&&live?statusHTML():rulebookHTML();
+  }
+  $('tracksTabs').addEventListener('click',e=>{
+    const b=e.target.closest('[data-tracks]');
+    if(b){tracksTab=b.dataset.tracks;renderTracks();}
+  });
   function choiceButtons(list) {
     const seen=new Set();
     return list.map(c=>{
@@ -230,26 +299,17 @@
     $('approach').textContent=(7-c.ship)+' to raid';
     $('strength').textContent=defense+' / '+c.attack+' defense';
     const allowed=V.ck.choices.filter(o=>o.group==='Cities'||o.group==='Knights');
-    const rivals=V.players.filter((_,i)=>i!==me);
     $('councilBody').innerHTML=`
       <div class="raidinfo"><b>${7-c.ship} ship rolls to attack</b><span>${defense} defense / ${c.attack} cities</span></div>
       <p>Your active strength <b>${pl.knights}</b> · Safe hand <b>${pl.safe}</b> · Defense points <b>${pl.defender}</b></p>
-      <h4>City improvements</h4>
-      ${paths.map(([track,r,benefit],i)=>{
-        const n=pl.levels[track], next=n+1;
-        const move=allowed.find(o=>o.label.startsWith(track+' ·'));
-        return `<section class="track ${track}"><div>${icon(r)} <b>${track}</b>
-          <span class="levels">${[1,2,3,4,5].map(j=>`<i class="${j<=n?'filled':''}"></i>`).join('')}</span></div>
-          <small>Rivals ${rivals.map(p=>p.levels[track]).join(' / ')} · ${n?'Red 1–'+(n+1):'No draws'} · ${c.sizes[i]} in deck</small>
-          <p>Level 3 · ${benefit}</p>
-          <button ${move?'data-order="'+move.id+'"':'disabled'}>${n===5?'Complete':!pl.cities?'Build a city':next+' '+r+' → Level '+next}</button></section>`;
-      }).join('')}
-      <p>The first to level 4 claims a metropolis (+2). Level 5 secures it. You need an available city to claim one.</p>
+      <button data-popup="tracks" class="tracksLink">City improvements · paper, cloth &amp; coin →</button>
       <h4>Knights &amp; walls</h4>
       ${roster(pl,true)}${rivals.map(p=>roster(p,false)).join('')}
       <div class="ck-actions">${choiceButtons(allowed.filter(o=>o.group==='Knights'||o.label==='Build wall'))}</div>
       <p>Recruit or promote for 1 sheep and 1 ore. Activate for 1 wheat. Bright, glowing shields are active: they defend and can act next turn. Faded shields marked zz are inactive. A wall costs 2 brick.</p>
       <details class="rules"><summary>Expansion rules</summary><ul>${cityHelp}</ul></details>`;
+    renderMyTracks();
+    if($('tracks').open) renderTracks();
     document.getElementById("devBtn").dataset.count=pl.devCount;
     if(pl.devCount) progressView(pl);
     if(V.pending?.type==='choice'&&V.pending.player===me&&!selection) {
@@ -401,6 +461,7 @@
       } else if (m.t === 'room') {
         roomPlayers = m.players; chat = m.chat || []; me = m.you;
         if (!m.view) {
+          $('waitRulebook').hidden=m.mode!=='cities';
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:m.mode==='cities'?'Cities & Knights':'Classic')+(m.diceMode==='stack'?' · Card stack':'');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           $('roster').textContent=m.players.map(p=>p.name+(p.online?'':' (offline)')).join(' · ');
@@ -695,18 +756,20 @@
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}" >✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
         </div>
-        <div class="pvp">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget} VP</em>${hidden}</div>
+        ${V.ck?trackMini(i):''}<div class="pvp">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget} VP</em>${hidden}</div>
       </div>`;
     }).join('');
   }
 
-  const popups = ['journal','workshop','cards','tableMenu','council','eventBox'].map($);
+  const popups = ['journal','workshop','cards','tableMenu','council','eventBox','tracks'].map($);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
   document.addEventListener('click', e=>{
     const trigger=e.target.closest('[data-popup]');
     if (trigger && !trigger.disabled) {
       const dialog=$(trigger.dataset.popup);
-      closePopups(); dialog.showModal();
+      closePopups();
+      if (dialog===$('tracks')) { if(trigger.id==='myTracks'||trigger.classList.contains('tracksLink')) tracksTab='status'; renderTracks(); }
+      dialog.showModal();
       if (dialog===$('journal')) {
         $('historyBtn').classList.remove('unread');
         $('log').scrollTop=$('log').scrollHeight;
@@ -1159,6 +1222,7 @@
     $('game').classList.toggle('expanded',!!V.ck);
     document.body.classList.toggle('expansion',!!V.ck);
     $('watch').hidden=$('cityBtn').hidden=!V.ck;
+    if(!V.ck) $('myTracks').hidden=true;
     $('goal').textContent=(V.sea?E.maps[V.sea.map].name+' · ':V.ck?'Cities & Knights · ':'Classic · ')+'First to '+V.vpTarget+' points';
     $('scenario').innerHTML=V.sea?'<ul>'+seaHelp(E.maps[V.sea.map])+'</ul>':'';
     $('deckName').textContent=V.ck?'Progress cards':'Development';
