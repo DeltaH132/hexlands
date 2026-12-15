@@ -1,4 +1,6 @@
-# Hexlands
+# Traders VS Traitors
+
+Traders VS Traitors (code name Hexlands) is a hex island trading and building game.
 
 Hexlands supports 2–4 players in Classic (10 VP), Cities & Knights (13 VP), and Seafarers (12 or 13 VP depending on the map).
 Play online (share a 4-letter room code) or pass-and-play on one device.

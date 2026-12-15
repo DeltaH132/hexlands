@@ -123,6 +123,10 @@ body:has(#game:not(.hidden)) #coast{display:none}
 header{text-align:center;align-self:start;margin-top:clamp(22px,calc(28vh - 5vw - 76px),17vh);color:#0a3d46}
 header h1{font:900 clamp(68px,9.25vw,180px)/1 Georgia,serif;margin:8px 0 12px;letter-spacing:-.068em;text-shadow:0 3px #ffefc8}
 header p{margin:0;font-size:clamp(15px,1.35vw,26px);font-weight:600}
+/* Stacked logo: Traders / VS / Traitors keeps the width of one long word. */
+header h1.logo{font-size:clamp(52px,4.7vw,104px);line-height:.92}
+.logo span{display:block}
+.logo .vs{font:bold .3em/1.35 Arial,sans-serif;letter-spacing:.35em;margin-right:-.35em;color:#a8452b;text-shadow:none}
 .eyebrow,.divider,h4{font:bold 11px Arial,sans-serif;letter-spacing:1.65px;text-transform:uppercase}
 .lobby-card,dialog,.modal-card{border-radius:24px;background:var(--paper);border:1px solid #fffdea;box-shadow:0 6px 0 #dbcfad,0 26px 60px #062f3f52;padding:32px}
 .lobby-card{width:min(92%,420px);justify-self:center;margin:32px 0}
@@ -199,6 +203,7 @@ footer button:last-child{flex:1}
   #lobby{display:flex;flex-direction:column;justify-content:flex-start;padding:0 0 24px}
   header{align-self:center;margin:26px 0 0}
   header h1{font-size:clamp(58px,15vw,84px);margin:6px 0}
+  header h1.logo{font-size:clamp(46px,12.5vw,62px)}
   header p{font-size:14px}
   #coast{height:clamp(510px,70vh,780px);width:170%}
   .lobby-card{padding:22px}
@@ -226,4 +231,4 @@ footer button:last-child{flex:1}
 .dice b{margin:0 6px;font-size:18px}
 @media(max-width:385px){dialog footer button{padding:10px 7px;font-size:14px}}
 @media(min-width:821px) and (max-aspect-ratio:4/3){header{margin-top:13vh}}
-@media(min-width:821px) and (min-aspect-ratio:2/1){header h1{font-size:17vh}header p{font-size:2.7vh}}
+@media(min-width:821px) and (min-aspect-ratio:2/1){header h1{font-size:17vh}header h1.logo{font-size:8vh}header p{font-size:2.7vh}}
