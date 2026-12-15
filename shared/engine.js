@@ -90,8 +90,15 @@
   }
   function dicePair(s) {
     if(!s.stack) return [1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];
-    if(!s.stack.length) s.stack=stack();
-    return s.stack.pop();
+    const dice=s.stack.pop();
+    s.stats.draws++;
+    if(s.stack.length===18){
+      s.stack=stack();
+      s.stats.resets++;
+      s.stats.lastReset=s.stats.rolls+1;
+      log(s,`Dice stack reshuffled · full 36 pairs restored (reset ${s.stats.resets}).`);
+    }
+    return dice;
   }
   function goldChoice(s) {
     if(!s.sea) return;
@@ -216,6 +223,7 @@
       phase: 'setup',
       setup: { order, step: 0, need: 'settlement', lastV: null },
       current: order[0], rolled: false, dice: null, pending: null, devPlayed: false, trade: null,
+      stats:{rolls:0,totals:Array(11).fill(0),draws:0,resets:0,lastReset:null},
       largestArmy: null, longestRoad: null, winner: null,
       vpTarget: opts.vpTarget || 10, turnNo: 0, seq: 0, log: [],
     };
@@ -708,7 +716,17 @@
   }
 
   function act(s, p, a) {
-    try { doAct(s, p, a); s.seq++; return { ok: true }; }
+    const rolled=s.rolled;
+    try {
+      doAct(s,p,a);
+      // Includes Alchemy in roll totals, but only actual stack draws use cards.
+      if(!rolled && s.rolled){
+        s.stats.rolls++;
+        s.stats.totals[s.dice[0]+s.dice[1]-2]++;
+      }
+      s.seq++;
+      return {ok:true};
+    }
     catch (e) { if (e instanceof RuleError) return { ok: false, error: e.message }; throw e; }
   }
 
