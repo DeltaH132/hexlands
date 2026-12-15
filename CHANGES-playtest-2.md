@@ -30,6 +30,7 @@
 - Follow Science (paper), Trade (cloth) and Politics (coin) on the table. Tap the meters to open **Improve**, see what the next level costs and compare everyone’s levels. Building pieces stays in **Build**.
 - The improvement rulebook explains gate rolls, level bonuses and metropolises. You can read it before starting a game or during play.
 - On a gate roll, the banner explains the red die threshold. The summary shows who qualified and who missed. Progress cards fly towards their owners and new cards stay marked until you open your hand or play them. Only you see the name of a hidden draw. Point cards are revealed to everyone.
+- Every player card shows how many progress cards that player holds, as coloured card backs per track (Trade, Politics, Science), like the backs on the table. The card names stay hidden. The count turns gold at the limit of four and red with **!** over it, and it pops briefly when someone draws, plays or returns a card.
 
 ## Getting back into a game
 

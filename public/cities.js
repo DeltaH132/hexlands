@@ -558,6 +558,9 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       pl.idle=pl.army.filter(k=>!k.active).length;
       pl.cities=cities(s,i).length;
       pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
+      // Progress cards held per track: public like the coloured card backs, never the card names.
+      pl.progress=Object.fromEntries(fields.map(k=>[k,0]));
+      for(const c of [...s.players[i].dev,...(s.players[i].newDev||[])]) if(fieldOf(c)) pl.progress[fieldOf(c)]++;
     });
   }
   return {advance,announce,init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,rules:R};
@@ -566,6 +569,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
 createCities.rules=(()=>{
   const tracks={Science:'paper',Trade:'cloth',Politics:'coin'};
   const MAX=5, PERK=3, METRO=4, METRO_VP=2;
+  const progressLimit=4;      // Progress cards a player may keep; extras go back at once (checked by tests).
   // Bank rates for paper, cloth and coin as tradeRatio and discount apply them (checked by tests).
   const commodityRates={bank:4,harbor:3,trade:2};
   const cost=n=>n;            // Level n costs n of the track's commodity.
@@ -581,6 +585,6 @@ createCities.rules=(()=>{
   const book=Object.keys(tracks).map(track=>({track,good:tracks[track],perk:perks[track],
     levels:Array.from({length:MAX},(_,i)=>({level:i+1,cost:cost(i+1),drawUpTo:drawUpTo(i+1),unlocks:unlocks(track,i+1),
       tag:i+1===PERK?perks[track].name:i+1===METRO?'Metropolis':i+1===MAX?'Top level':'Red 1–'+drawUpTo(i+1)}))}));
-  return {tracks,MAX,PERK,METRO,METRO_VP,cost,drawUpTo,perks,book,commodityRates};
+  return {tracks,MAX,PERK,METRO,METRO_VP,progressLimit,cost,drawUpTo,perks,book,commodityRates};
 })();
 if(typeof module==='object' && module.exports) module.exports=createCities;

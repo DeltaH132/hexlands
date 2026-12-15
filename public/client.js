@@ -1138,16 +1138,36 @@
     return [`${cur}'s turn`, false];
   }
 
+  // Progress cards on a player card: one coloured card back per track held (counts only, never
+  // names), gold at the hand limit, red over it, and a short pop when the count changes.
+  const PROG_ORDER=['Trade','Politics','Science'];
+  let progSeen=null;
+  function progressChip(p,i) {
+    const limit=CR?.progressLimit||4, n=p.devCount||0, by=p.progress;
+    const key=V.players.map(q=>q.name).join('|');
+    if(progSeen?.key!==key) progSeen={key,last:[],at:[]};
+    const sig=n+':'+(by?PROG_ORDER.map(k=>by[k]||0).join(','):'');
+    if(progSeen.last[i]!=null && progSeen.last[i]!==sig) progSeen.at[i]=Date.now();
+    progSeen.last[i]=sig;
+    const since=Date.now()-(progSeen.at[i]||0), bump=since<700;
+    // Older servers only send the total: show it on a plain card back.
+    const parts=by?PROG_ORDER.filter(k=>by[k]).map(k=>`<span class="pb ${k}"><i></i>${by[k]}</span>`):(n?[`<span class="pb"><i></i>${n}</span>`]:[]);
+    const words=by?PROG_ORDER.filter(k=>by[k]).map(k=>by[k]+' '+k):[];
+    const state=n>limit?' over':n===limit?' full':'';
+    const label='Progress cards: '+n+(words.length?' ('+words.join(', ')+')':'')+(n>limit?' · over the limit of '+limit:n===limit?' · at the limit of '+limit:'');
+    return `<span class="prog${state}${n?'':' none'}${bump?' bump':''}" role="img" aria-label="${label}" title="${label}"${bump?` style="animation-delay:-${since}ms"`:''}>${parts.length?parts.join(''):'<span class="pb"><i></i>0</span>'}${n>limit?'<b>!</b>':''}</span>`;
+  }
   function renderPlayers() {
     $('players').innerHTML = V.players.map((p, i) => {
       const photo=(mode==='online'?extras.remote:extras.local)[i];
       const online = mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
+      const tags=(i === me && mode === 'online' ? '<small>(you)</small> ' : '')+(online ? '' : '<span class="offline">offline</span>');
       return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}">
         ${photo?`<img src="${photo}" alt="" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div style="flex:1;min-width:0">
-          <div class="pname">${esc(p.name)} ${i === me && mode === 'online' ? '<small>(you)</small>' : ''} ${online ? '' : '<span class="offline">offline</span>'}</div>
-          <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}" >✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
+          ${V.ck?`<div class="pname" title="${esc(p.name)}">${esc(p.name)}</div><div class="psub">${progressChip(p,i)}${tags}</div>`:`<div class="pname">${esc(p.name)} ${tags}</div>`}
+          <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}" ${V.ck?'class="dv"':''}>✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
         </div>
