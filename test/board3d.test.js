@@ -51,3 +51,28 @@ test('3D miniatures use finite geometry and never write to game state',async t=>
     assert.equal(JSON.stringify(s),before);
   }
 });
+
+test('3D labels stay anchored, round and upright through orbit, tilt and zoom',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../public/board3d/labels.js'),'utf8');
+  const {labelMatrix}=await import('data:text/javascript,'+encodeURIComponent(source));
+  const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b);
+  function size(yaw,tilt,x,y,fit,zoom=1){
+    const u=Math.cos(yaw),v=Math.sin(yaw),t=Math.cos(tilt),s=Math.sin(tilt);
+    const scale=fit*zoom/t;
+    const [a,b,c,d,e,f]=labelMatrix(x,y,u,v,t,s,scale,fit*zoom);
+    close(a*x+c*y+e,x);
+    close(b*x+d*y+f,y);
+    close(u*c-v*d,0);
+    close(t*(v*a+u*b),0);
+    close(u*a-v*b,t*(v*c+u*d));
+    return scale*(u*a-v*b);
+  }
+  for(const fit of [19,40,80]){
+    for(const yaw of [-3,-.7,0,1.5,4]){
+      const top=size(yaw,0,2,3,fit),mid=size(yaw,Math.PI/4,2,3,fit),side=size(yaw,.94,2,3,fit);
+      assert.ok(top>mid&&mid>side&&side*.72>=13);
+      assert.ok(size(yaw,.94,2,3,fit,2)>side);
+    }
+    assert.ok(size(0,.94,0,5,fit)>size(0,.94,0,-5,fit));
+  }
+});

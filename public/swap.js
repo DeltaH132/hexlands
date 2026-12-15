@@ -96,7 +96,7 @@ window.SwapAnim=(()=>{
     if(!sel?.swap) return '';
     const H=view.board.hexes,A=H[sel.swap.first];
     let h=`<polygon class="swapFirst" points="${hexPoints(A.x,A.y,.93)}"/>
-      <g class="swapTag"><rect x="${A.x-.3}" y="${A.y-.78}" width=".6" height=".25" rx=".12"/><text x="${A.x}" y="${A.y-.6}" text-anchor="middle">1st</text></g>`;
+      <g class="swapTag" data-anchor-y="${A.y}"><rect x="${A.x-.3}" y="${A.y-.78}" width=".6" height=".25" rx=".12"/><text x="${A.x}" y="${A.y-.6}" text-anchor="middle">1st</text></g>`;
     if(sel.swap.second==null) return h;
     const B=H[sel.swap.second];
     h+=`<polygon class="swapFirst" points="${hexPoints(B.x,B.y,.93)}"/>`;
@@ -108,7 +108,7 @@ window.SwapAnim=(()=>{
     }
     // What each tile will roll on, under its token.
     for(const [T,num] of [[A,B.num],[B,A.num]])
-      h+=`<g class="swapPreview"><rect x="${T.x-.36}" y="${T.y+.42}" width=".72" height=".27" rx=".135"/><text x="${T.x}" y="${T.y+.615}" text-anchor="middle">→ ${num}</text></g>`;
+      h+=`<g class="swapPreview" data-anchor-y="${T.y}"><rect x="${T.x-.36}" y="${T.y+.42}" width=".72" height=".27" rx=".135"/><text x="${T.x}" y="${T.y+.615}" text-anchor="middle">→ ${num}</text></g>`;
     return h;
   }
 
@@ -192,7 +192,7 @@ window.SwapAnim=(()=>{
       // Static before/after: the board shows the result, both tiles ringed with their old number.
       fx.querySelector('.swapDim').remove();
       [[A,swap.nums[0]],[B,swap.nums[1]]].forEach(([T,num])=>fx.insertAdjacentHTML('beforeend',
-        `<g class="swapWas"><rect x="${T.x-.42}" y="${T.y-.82}" width=".84" height=".26" rx=".13"/><text x="${T.x}" y="${T.y-.63}" text-anchor="middle">was ${num}</text></g>`));
+        `<g class="swapWas" data-anchor-y="${T.y}"><rect x="${T.x-.42}" y="${T.y-.82}" width=".84" height=".26" rx=".13"/><text x="${T.x}" y="${T.y-.63}" text-anchor="middle">was ${num}</text></g>`));
     } else {
       // 1. The card, with who played it, flies into the caption.
       const card=document.createElement('div');

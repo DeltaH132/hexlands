@@ -93,10 +93,8 @@ export function terrain(board){
       [.999,.997,.085,-.088,0x824325],[.996,.975,.058,-.031,0xffdc8c],[.971,.951,.032,.001,colors[res]]
     ]) m.drum(col,x,level,y,r,height,r2,6);
     scenery(m,h,i+8307);
-    if(h.num)m.drum(0x9d5a26,x,.046,y+.08,.382,.06,.369,36);
   });
   for(const p of board.ports){
-    m.drum(0x834821,p.x,-.062,p.y,.371,.186,.364,24);
     const [a,b]=board.edges[p.edge].v.map(i=>board.vertices[i]);
     for(const t of [.27,.73]){
       const v={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};

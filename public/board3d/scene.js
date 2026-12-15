@@ -1,5 +1,6 @@
+import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
-import {terrain} from './terrain.js';
+import {terrain} from './terrain.js?v=round1';
 import {Model, building, vessel, figure, merchant, pennant} from './models.js';
 
 export function pieces(v){
@@ -131,9 +132,10 @@ export function create(canvas,svg,fail){
     if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))
       renderer.setSize(w,h,false);
     const u=Math.cos(yaw),v=Math.sin(yaw),t=Math.cos(tilt),s=Math.sin(tilt);
-    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    let low=Infinity,high=-Infinity,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
     for(const {x,y,r} of bounds){
       const X=u*x-v*y,Y=t*(v*x+u*y);
+      low=Math.min(low,v*x+u*y-r);high=Math.max(high,v*x+u*y+r);
       left=Math.min(left,X-r);right=Math.max(right,X+r);
       top=Math.min(top,Y-r);bottom=Math.max(bottom,Y+r);
     }
@@ -144,6 +146,7 @@ export function create(canvas,svg,fail){
     dy=G.MathUtils.clamp(dy,-H*(zoom-1)/2,H*(zoom-1)/2);
     const cx=midX+dx-scale*(right+left)/2,cy=midY+dy-scale*(bottom+top)/2;
     camera.position.set(v*s*30,t*30,u*s*30);
+    camera.up.set(-v*t,s,-u*t);
     camera.lookAt(0,0,0);
     Object.assign(camera,{left:-cx/scale,right:(w-cx)/scale,top:cy/scale,bottom:(cy-h)/scale});
     camera.updateProjectionMatrix();
@@ -152,9 +155,14 @@ export function create(canvas,svg,fail){
     // mapping to the native SVG so hits, labels and card flights share pixels.
     const box=svg.viewBox.baseVal,k=scale/Math.min(W/box.width,H/box.height);
     svg.style.setProperty('--projection','matrix('+[k*u,k*v*t,-k*v,k*u*t,cx-midX,cy-midY].join(',')+')');
-    svg.style.setProperty('--upright',-yaw+'rad');
+    const overhead=zoom*Math.min(W/(right-left+.48),H/(high-low+.59));
+    projectLabels(svg,u,v,t,s,scale,overhead);
     draw();
   }
+  // Invention adds its effects after the main SVG redraw.
+  new MutationObserver(records=>{
+    if(active&&records.some(r=>[...r.addedNodes].some(n=>n.id==='swapFx')))layout();
+  }).observe(svg,{childList:true});
   function dispose(obj){scene.remove(obj);obj.geometry.dispose()}
   function sync(v){
     active=true;
@@ -195,7 +203,7 @@ export function create(canvas,svg,fail){
   return {sync,layout,adjust,reset(){reset();layout()},
     drag(x,y,orbit){
       if(zoom>1&&!orbit){dx+=x;dy+=y}
-      else{yaw+=x*.007;tilt=G.MathUtils.clamp(tilt-y*.006,.17,.94)}
+      else{yaw+=x*.007;tilt=G.MathUtils.clamp(tilt-y*.006,0,.94)}
       layout();
     },
     stop(){active=false;cancelAnimationFrame(frame);frame=0}

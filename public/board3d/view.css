@@ -31,8 +31,15 @@
 }
 .modelBoard #board [data-knight]{pointer-events:all;cursor:pointer}
 .modelBoard #board :is([data-token],.harbour){
-  transform-box:fill-box;transform-origin:center;rotate:var(--upright);pointer-events:none;
+  transform-box:fill-box;transform-origin:center;pointer-events:none;
   filter:drop-shadow(0 .032px .013px #42240dd9)
+}
+.modelBoard #board .swapHalo{translate:0 -.08px;rotate:var(--halo-angle);scale:var(--halo-scale)}
+/* Leave the token group free for dice pulses and Invention flights. */
+.modelBoard #board [data-token]{translate:0 -.08px}
+.modelBoard #board [data-token] > *,
+.modelBoard #board :is(.harbour,.swapTag,.swapPreview,.swapWas){
+  transform-box:view-box;transform-origin:0 0;transform:var(--face);scale:none
 }
 .modelBoard #board [data-token] text{font-size:.354px}
 .modelBoard #board .v-target:not(.ordered){fill:#fff9df;stroke:#185964;stroke-width:.036px}
