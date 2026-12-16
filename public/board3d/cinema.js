@@ -1,3 +1,4 @@
+import {spectator} from './spectate.js';
 import * as G from './three.js';
 
 // Only public post-game snapshots are accepted. Never run actions on a match.
@@ -15,7 +16,7 @@ export function snapshot(view,frame){
     sea:view.sea?{ships,pirate:frame.pirate}:null,ck:view.ck?{units,raids:1}:null};
 }
 
-export function cinema({mode,view,canvas,scene,uniforms,pieces,objects,style,close,reduced}){
+export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,style,close,reduced}){
   const replay=mode==='replay',walk=mode==='walk',frames=replay?view.chronicle.frames:[];
   const dialog=document.createElement('dialog');
   dialog.className='hxCinema';
@@ -27,6 +28,12 @@ export function cinema({mode,view,canvas,scene,uniforms,pieces,objects,style,clo
   dialog.querySelector('button').onclick=close;
   dialog.oncancel=e=>{e.preventDefault();close()};
   dialog.showModal();
+  function restore(){parent.prepend(canvas);dialog.close();dialog.remove()}
+  if(mode==='orbit'){
+    label.textContent='Spectator camera';
+    const tour=spectator({view,canvas,dialog,button,reduced,heat,uniforms});
+    return {...tour,dispose(){tour.dispose();restore()}};
+  }
   const camera=new G.PerspectiveCamera(51,1,.028,110);
   const ocean=new G.Mesh(new G.PlaneGeometry(130,130,174,174),new G.ShaderMaterial({
     uniforms:{coast:uniforms.coast,span:uniforms.span,time:{value:0},night:{value:0}},
@@ -160,12 +167,9 @@ export function cinema({mode,view,canvas,scene,uniforms,pieces,objects,style,clo
       advance?.(dt);
       const a=.093*elapsed-.38;
       const orbit=Math.max(.29,Math.min(1,camera.aspect));
-      const mix=replay?0:Math.sin(elapsed*.127)**2;
-      const target=sites[Math.floor(elapsed*.127/Math.PI)%sites.length];
-      const r=lerp(radius*2.56/orbit,2.36,mix),h=lerp(.92,.35,mix);
-      const x=target.x*mix,z=target.y*mix;
-      camera.position.set(x+Math.sin(a)*r*Math.cos(h),r*Math.sin(h)+.21,z+Math.cos(a)*r*Math.cos(h));
-      camera.lookAt(x,.21,z);
+      const r=radius*2.56/orbit,h=.92;
+      camera.position.set(Math.sin(a)*r*Math.cos(h),r*Math.sin(h)+.21,Math.cos(a)*r*Math.cos(h));
+      camera.lookAt(0,.21,0);
     }
     sky.position.copy(camera.position);
     for(const obj of [ocean,sky]){
@@ -173,12 +177,12 @@ export function cinema({mode,view,canvas,scene,uniforms,pieces,objects,style,clo
     }
     return camera;
   }
-  return {update,replay,spectate:mode==='orbit',dispose(){
+  return {update,replay,spectate:false,dispose(){
     canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;
     clear();scene.remove(group);
     for(const o of [ocean,sky]){scene.remove(o);o.geometry.dispose();o.material.dispose()}
     objects.forEach(o=>o.visible=true);
-    parent.prepend(canvas);dialog.close();dialog.remove();
+    restore();
   }};
 }
 const lerp=(a,b,t)=>a+(b-a)*t;

@@ -1,3 +1,4 @@
+import {canSpectate} from './activity.js';
 // This module owns only the view preference, camera controls and renderer.
 // A failed graphics import must leave the game's normal SVG fully usable.
 import {preferences,style,chime,soundscape} from './harbor.js';
@@ -52,10 +53,11 @@ for(const [mode,title] of [['walk','Explore'],['orbit','Spectate'],['replay','3D
   tours.append(el);
 }
 function showTours(on){
-  tours.hidden=!on||quality.value!=='4';
+  tours.hidden=!on||!canSpectate(+quality.value);
+  tours.firstElementChild.hidden=quality.value!=='4';
   const note=document.querySelector('.harborPrefs small');
   if(note)note.textContent=quality.value==='4'?'H for roll odds · Auto weather cycles through seasons. Enable sounds for spatial audio. Return with Esc.':'Press H for roll odds. Weather and lighting use Medium graphics or higher.';
-  tours.lastElementChild.hidden=view?.phase!=='over'||!view.chronicle?.frames?.length;
+  tours.lastElementChild.hidden=quality.value!=='4'||view?.phase!=='over'||!view.chronicle?.frames?.length;
 }
 function mode(on){
   showTours(on);

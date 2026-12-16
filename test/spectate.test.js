@@ -1,0 +1,65 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const engine=require('../shared/engine.js');
+const camera=import('data:text/javascript;base64,'+
+  fs.readFileSync(require.resolve('../public/board3d/activity.js')).toString('base64'));
+
+test('Spectate is available only at Ultra and Ultra+',async()=>{
+  const {canSpectate}=await camera;
+  assert.deepEqual([0,1,2,3,4,5].filter(canSpectate),[3,4]);
+});
+
+test('nearby activity reinforces a target, then decays to overview',async()=>{
+  const {hottest}=await camera;
+  const point=(x,weight,time=0)=>({x,y:0,weight,time});
+  const events=[point(0,8),point(5,6),point(5.5,6)];
+  assert.equal(hottest(events,0),events[1]);
+  events.push(point(-4,6,4500));
+  assert.equal(hottest(events,4500),events[3]);
+  assert.equal(hottest(events,20000),null);
+});
+
+test('production ignores blocked and empty hexes, repeated syncs add no heat',async()=>{
+  const {activity}=await camera;
+  const old=engine.view(engine.createGame(['A','B']),0);
+  const h=old.board.hexes.find(h=>h.num);
+  const i=old.board.hexes.indexOf(h);
+  old.buildings[h.verts[0]]={type:'settlement',owner:0};
+  const v={...old,rolled:true,dice:[Math.floor(h.num/2),Math.ceil(h.num/2)]};
+  const produced=v=>activity(old,v,100).some(p=>p.x===h.x&&p.y===h.y&&p.weight===4);
+  assert.ok(produced(v));
+  assert.ok(!produced({...v,robber:i}));
+  assert.ok(!produced({...v,buildings:{}}));
+  assert.deepEqual(activity(v,v,100),[]);
+});
+
+test('ships, theft, upgrades, knights and trade fallback use board coordinates',async()=>{
+  const {activity}=await camera;
+  const old=engine.view(engine.createGame(['A','B']),0);
+  old.buildings[2]={owner:old.current,type:'settlement'};
+  const {vertices,edges}=old.board;
+  const [a,b]=edges[0].v.map(i=>vertices[i]);
+  const where=changes=>activity(old,{...old,...changes},10).map(p=>[p.x,p.y]);
+  const ship=[(a.x+b.x)/2,(a.y+b.y)/2],home=[vertices[2].x,vertices[2].y];
+  assert.deepEqual(where({roads:{0:0},sea:{ships:{0:0}}}),[ship]);
+  assert.deepEqual(where({events:[{seq:1,steal:{at:{kind:'e',id:0}}}]}),[ship]);
+  assert.deepEqual(where({buildings:{2:{owner:old.current,type:'city'}}}),[home]);
+  assert.deepEqual(where({ck:{units:{2:{owner:0}}}}),[home]);
+  assert.deepEqual(where({trade:{}}),[home]);
+});
+
+test('harvest uses paid sources once and spectator rolls use public log entries',async()=>{
+  const {activity}=await camera;
+  const old=engine.view(engine.createGame(['A','B']),0);
+  const h=old.board.hexes.find(h=>h.num);
+  const i=old.board.hexes.indexOf(h);
+  old.buildings[h.verts[0]]={type:'settlement',owner:0};
+  const dice=[Math.floor(h.num/2),Math.ceil(h.num/2)];
+  const v={...old,rolled:true,dice,harvest:{turn:old.turnNo,sources:[{h:i},{h:i}]}};
+  assert.equal(activity(old,v,0).length,1);
+  assert.deepEqual(activity(old,{...v,harvest:{turn:old.turnNo,sources:[]}},0),[]);
+  const publicRoll={...old,rolled:undefined,dice,log:[...old.log,'A rolled '+h.num+'.']};
+  assert.ok(activity(old,publicRoll,0).length);
+  assert.deepEqual(activity(publicRoll,publicRoll,0),[]);
+});

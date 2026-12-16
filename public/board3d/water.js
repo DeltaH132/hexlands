@@ -42,12 +42,12 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    uniforms:{spot:{value:0},flight:{value:0},living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;
     void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
     uniform sampler2D lattice,depthMap;
-    uniform float living,focus,morning,flash;
+    uniform float spot,flight,living,focus,morning,flash;
     uniform vec2 skerries;
     uniform vec4 convoy[3];
     float noise(vec2 p){
@@ -58,12 +58,18 @@ export function sea(){
     uniform float weather,mist,season,span,phase,shorePhase,sunset,storm,detail,night;
     void main(){
       vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
-      if(living>.5 && focus>.01 && tile.a>.99){
+      if((spot>.01 || (living>.5 && focus>.01)) && tile.a>.99){
         vec2 size=vec2(textureSize(board,0));
         vec2 uv=gl_FragCoord.xy/size;
-        float center=texture2D(depthMap,vec2(.5)).r;
-        float depth=texture2D(depthMap,uv).r;
-        float blur=focus*smoothstep(.006,.031,abs(depth-center));
+        float blur;
+        if(spot>.01){
+          vec2 delta=(uv-.5)*size/min(size.x,size.y);
+          blur=spot*smoothstep(.21,.51,length(delta*vec2(.83,1.18)));
+        }else{
+          float center=texture2D(depthMap,vec2(.5)).r;
+          float depth=texture2D(depthMap,uv).r;
+          blur=focus*smoothstep(.006,.031,abs(depth-center));
+        }
         if(blur>.06){
           vec3 sum=tile.rgb;
           float weight=1.;
@@ -226,6 +232,15 @@ export function sea(){
           float bolt=abs(screen.x-.79-.27*(1.-screen.y)+offset);
           c+=vec3(.53,.72,1.)*pulse*weather*(.15+exp(-490.*bolt)*smoothstep(.68,.83,screen.y));
         }
+      }
+      // Fly through a widening break in the clouds using the weather noise.
+      if(flight>0.){
+        vec2 size=vec2(textureSize(board,0));
+        vec2 p=(gl_FragCoord.xy-.5*size)/size.y;
+        vec2 q=p*(2.+5.*flight)+vec2(12.+flight,9.);
+        float cloud=.54*noise(q)+.26*noise(q*2.1)+.14*noise(q*4.3)+.06*noise(q*9.);
+        float opacity=smoothstep(.73,1.18,cloud+flight+.48*length(p))*smoothstep(.1,.47,flight);
+        c=mix(c,mix(vec3(.35,.57,.77),vec3(1.,.98,.94),smoothstep(.21,.8,cloud)),opacity);
       }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
