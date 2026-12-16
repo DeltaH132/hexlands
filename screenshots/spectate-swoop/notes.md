@@ -12,3 +12,5 @@ The file prefix gives the viewport width. Desktop is 1440×900 and portrait is 3
 A separate DPR 2 browser check switched both open modes through Low, Medium, High, Ultra, Ultra+ and back to Low. Renderer pixel ratios were 1, 1.25, 1.75, 2, 2 and 1. Shadows were disabled only at Low. The dialog selector stayed connected throughout.
 
 These checks exercise the scene and modal directly. Live multiplayer handoffs, GPU frame pacing, all weather combinations and every possible moving prop intersection remain unverified. The height survey runs on entry and mesh rebuilds. Decorative animations can move beyond the sampled footprint between surveys.
+
+The sequences predate the concurrent ocean fog merge. The four fog-390 frames repeat the two tier changes after integrating the horizon shader from main.

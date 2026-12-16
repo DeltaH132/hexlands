@@ -666,7 +666,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         for(const o of island.children){o.geometry.dispose();o.material.dispose();o.dispose?.()}
         dispose(island);
       }
-      water.setCoast(b.hexes);
+      water.setCoast(b.hexes,b.ports);
       world?.dispose();
       atmosphere?.dispose();
       atmosphere=level===3?air(scene,plus,tabletop):null;

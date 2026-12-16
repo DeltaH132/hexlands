@@ -1,3 +1,4 @@
+import {horizon} from './fog.js';
 import {spectator} from './spectate.js';
 import * as G from './three.js';
 
@@ -30,12 +31,16 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
   dialog.showModal();
   function restore(){parent.prepend(canvas);dialog.close();dialog.remove()}
   const camera=new G.PerspectiveCamera(51,1,.028,110);
+  const fog={walking:{value:!replay}};
+  for(const key of ['fogRadius','detail','weather','storm','mist','sunset','morning','lattice'])
+    fog[key]=uniforms[key];
   const ocean=new G.Mesh(new G.PlaneGeometry(130,130,174,174),new G.ShaderMaterial({
-    uniforms:{tableMap:uniforms.tableMap,tabletop:uniforms.tabletop,coast:uniforms.coast,span:uniforms.span,time:{value:0},night:{value:0}},
+    uniforms:{...fog,tableMap:uniforms.tableMap,tabletop:uniforms.tabletop,coast:uniforms.coast,span:uniforms.span,time:{value:0},night:{value:0}},
     vertexShader:`uniform bool tabletop;uniform float time;varying vec3 p;
       void main(){p=position;if(!tabletop)p.z=.023*sin(p.x*4.+time*2.)*cos(p.y*6.-time);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader:`uniform float time,night,span;uniform sampler2D coast,tableMap;uniform bool tabletop;varying vec3 p;
+    fragmentShader:`${horizon}
+      uniform float time,night,span;uniform sampler2D coast,tableMap;uniform bool tabletop;varying vec3 p;
       void main(){
         float dist=length(vec3(p.x,-.16,-p.y)-cameraPosition);
         float f=sin(25.*p.y+2.*time+sin(12.*p.x-time))+sin(43.*p.y-3.*time+sin(p.x*18.));
@@ -49,20 +54,36 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
         c+=vec3(1.,.7,.37)*shine*smoothstep(.55,2.,f);
         c+=.021*f+.26*smoothstep(1.75,2.,f);
         if(tabletop)c=texture2D(tableMap,p.xy*.092).rgb*(.33+.67*smoothstep(0.,.88,d));
-        gl_FragColor=vec4(mix(c,vec3(.67,.81,.9),smoothstep(18.,42.,dist)*smoothstep(.48,.95,length(p.xy)/max(dist,.01)))*(1.-.66*night),1.);
+        c=mix(c,vec3(.67,.81,.9),smoothstep(18.,42.,dist)*smoothstep(.48,.95,length(p.xy)/max(dist,.01)));
+        if(!tabletop){
+          float edge=length(p.xy)-fogRadius;
+          if(!walking||edge<3.)c=seaFog(c,p.xy,time*.26,0.);
+          if(walking&&edge>1.){
+            vec3 ray=vec3(p.x,-.157+p.z,-p.y)-cameraPosition;
+            c=mix(c,horizonFog(c,ray,time),smoothstep(1.,3.,edge));
+          }
+        }
+        gl_FragColor=vec4(c*(1.-.66*night),1.);
         #include <colorspace_fragment>
       }`
   }));
   ocean.rotation.x=-Math.PI/2;ocean.position.y=uniforms.tabletop.value?-.205:-.157;
   const sky=new G.Mesh(new G.SphereGeometry(72,24,14),new G.ShaderMaterial({
-    side:G.BackSide,depthWrite:false,uniforms:{night:{value:0},time:{value:0}},
+    side:G.BackSide,depthWrite:false,uniforms:{...fog,tabletop:uniforms.tabletop,night:{value:0},time:{value:0}},
     vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 dir;uniform float night,time;
+    fragmentShader:`${horizon}
+      uniform bool tabletop;varying vec3 dir;uniform float night,time;
       void main(){vec3 d=normalize(dir);float h=max(0.,d.y);
         vec3 c=mix(vec3(.67,.81,.9),vec3(.068,.35,.65),smoothstep(0.,.66,h));
         float glow=max(0.,dot(d,normalize(vec3(-.8,.35,-.5))));
         c+=vec3(1.,.66,.25)*(.44*pow(glow,11.)+1.6*pow(glow,840.));
-        c=mix(c,vec3(.014,.03,.093)+.17*pow(1.-h,7.),night);
+        if(!tabletop&&walking){
+          c=mix(vec3(.67,.81,.9),c,smoothstep(0.,.12,h));
+          c=horizonFog(c,d,time);
+        }
+        vec3 dark=vec3(.014,.03,.093)+.17*pow(1.-h,7.);
+        if(!tabletop&&walking)dark=mix(c*.34,dark,smoothstep(0.,.24,h));
+        c=mix(c,dark,night);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`

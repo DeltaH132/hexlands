@@ -1,3 +1,4 @@
+import {banks} from './fog.js';
 import {finishCanvas} from './finishes.js';
 import * as G from './three.js';
 
@@ -43,21 +44,18 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{touring:{value:false},tableMap:{value:null},tabletop:{value:false},spot:{value:0},flight:{value:0},living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    uniforms:{touring:{value:false},fogRadius:{value:0},tableMap:{value:null},tabletop:{value:false},spot:{value:0},flight:{value:0},living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;uniform bool touring;
     void main(){world=position.xy;if(touring){world*=.09;gl_Position=vec4(position.xy/60.,0.,1.);return;}gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
-    uniform sampler2D lattice,depthMap;
-    uniform float spot,flight,living,focus,morning,flash;
+    uniform sampler2D depthMap;
+    uniform float spot,flight,living,focus,flash;
     uniform vec2 skerries;
     uniform vec4 convoy[3];
-    float noise(vec2 p){
-      vec2 f=fract(p);
-      return texture2D(lattice,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
-    }
+    ${banks}
     uniform sampler2D coast,board,tableMap;
     uniform bool tabletop;
-    uniform float weather,mist,season,span,phase,shorePhase,sunset,storm,detail,night;
+    uniform float season,span,phase,shorePhase,night;
     void main(){
       vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
       if((spot>.01 || (living>.5 && focus>.01)) && tile.a>.99){
@@ -175,6 +173,7 @@ export function sea(){
           vec4 shore=texture2D(board,reflected);
           water=mix(water,shore.rgb,shore.a*(.09+.27*wind)*wash);
         }
+        water=seaFog(water,world,shorePhase,0.);
         c+=water*(1.-tile.a);
       }
       // Keep full weather offshore and soften it on rendered terrain and pieces.
@@ -260,7 +259,9 @@ export function sea(){
       tableMap.value=map;
     }
   };
-  water.setCoast=hexes=>{
+  water.setCoast=(hexes,ports=[])=>{
+    mat.uniforms.fogRadius.value=Math.max(...hexes.map(h=>Math.hypot(h.x,h.y)+2.1),
+      ...ports.map(p=>Math.hypot(p.x,p.y)+1.1));
     const {data,span}=shoreMask(mat.uniforms.tabletop.value?hexes.map(({x,y})=>({x,y})):hexes);
     coast.image.data=data;
     coast.needsUpdate=true;
