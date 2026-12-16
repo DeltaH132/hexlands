@@ -104,32 +104,14 @@ export function landscape(m,h,index,level,plot){
   function formation(u,v,H,R,alpine,vein=false){
     const count=level===3?25:level?16:8;
     const ribs=Array.from({length:count},(_,i)=>[i*tau/count+rand()*.18,.66+rand()*.48,rand()]);
-    // Group neighbouring facets into broad, uneven spurs. Keep the tile's
-    // random stream intact so the trees and mine stay put.
-    const axis=phase+u*17+v*31, folds=2+Math.floor(ribs[0][2]*3);
-    if(alpine)for(const rib of ribs){
-      const a=rib[0]+axis;
-      rib[0]=a+.28*sin(2*a+phase)+.08*sin(3*a-axis);
-      rib[1]=.53*rib[1]+.41+.12*cos(folds*a+axis);
-    }
     const layers=alpine?[0,.26,.48,.66,.78,.91,1]:[0,.22,.29,.48,.54,.72,.79,.96,1];
     let prev;
     for(const [i,t] of layers.entries()){
       const r=alpine?Math.pow(1-t,.88):1-t*.47-(i%2)*.077+.088*sin(i*.82+phase);
-      const ring=ribs.map(([a,rho,j])=>{
-        if(alpine){
-          // A crooked crest and a high shoulder on one side of the summit.
-          const bend=sin(PI*t), shoulder=max(0,cos(a-axis))**8;
-          const spur=i===3&&folds===3?shoulder:0;
-          const radius=r*rho*(1+.32*bend*shoulder+.38*spur);
-          return [x+u+R*(cos(a)*radius+t*(.13+.21*cos(axis))+.12*bend*sin(axis)),
-            H*(t+((j-.5)*.7+.35*shoulder)*min(t,1-t)+.105*spur)+.024,
-            z+v+R*(sin(a)*radius+t*(-.08+.2*sin(axis))-.1*bend*cos(axis))];
-        }
-        return [x+u+R*(cos(a)*r*rho+.16*t),
-          H*(t+(j-.5)*min(t,1-t)*.32)+.024,
-          z+v+R*(sin(a)*r*rho-.09*t)];
-      });
+      const ring=ribs.map(([a,rho,j])=>[
+        x+u+R*(cos(a)*r*rho+.16*t),
+        H*(t+(j-.5)*min(t,1-t)*(alpine ? .82 : .32))+.024,
+        z+v+R*(sin(a)*r*rho-.09*t)]);
       if(prev){
         const paints=ribs.map(([a,rho,q])=>alpine?
           (t>.78||t>.63&&q>.44?choose([0xe9f5ff,0xfffcf4,0xbecfe3]):
