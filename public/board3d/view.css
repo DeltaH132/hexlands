@@ -168,3 +168,11 @@ body[data-dice-skin]:not([data-dice-skin=classic]) :is(#throw,#result):not(:has(
   box-shadow:inset 0 2px 2px #ffffff45,0 3px #0006,0 6px 6px #0005
 }
 .hxSample .die:last-child{transform:rotate(14deg);background:var(--face,#ffdf96)}
+
+html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:none}
+#game,#game button,[data-card],#revealEye *{
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent
+}
+#game input,#game textarea,#game [contenteditable],#log{
+  -webkit-user-select:text;user-select:text;-webkit-touch-callout:default
+}

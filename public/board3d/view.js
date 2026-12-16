@@ -1,3 +1,4 @@
+import {cameraGesture} from './gesture.js';
 import {canSpectate} from './activity.js';
 // This module owns only the view preference, camera controls and renderer.
 // A failed graphics import must leave the game's normal SVG fully usable.
@@ -12,7 +13,7 @@ canvas.hidden=true;
 wrap.prepend(canvas);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=table1',import.meta.url);
+css.href=new URL('./view.css?v=touch1',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -75,7 +76,7 @@ function mode(on){
   toggle.textContent=on?'2D':'3D';
   toggle.title='Switch to '+toggle.textContent+' board';
   toggle.setAttribute('aria-label',toggle.title);
-  if(!on){districts?.(false);inspect(null);scene?.stop();drag=null}
+  if(!on){districts?.(false);inspect(null);scene?.stop();drag?.clear()}
 }
 function fail(error){
   console.warn('3D board unavailable. Using standard board.',error);
@@ -129,22 +130,22 @@ wrap.addEventListener('wheel',e=>{
     e.clientY-rect.top-parseFloat(getComputedStyle(svg.parentElement).paddingTop)-svg.clientHeight/2);
 },{passive:false});
 wrap.addEventListener('pointerdown',e=>{
-  if(e.button!==0||!e.isPrimary)return;
-  blocked=false;
+  if(e.button!==0)return;
+  if(e.isPrimary)blocked=false;
   if(!active)return;
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  drag??=cameraGesture(wrap,scene);
+  if(drag.down(e))blocked=true;
 });
-wrap.addEventListener('pointermove',e=>{
-  if(!active||drag?.id!==e.pointerId||!(e.buttons&1))return;
-  const x=e.clientX-drag.x,y=e.clientY-drag.y;
-  if(!blocked&&Math.hypot(x,y)<6)return;
-  if(!blocked)wrap.setPointerCapture(e.pointerId);
-  blocked=true;
-  scene.drag(x,y,e.shiftKey);
-  drag.x=e.clientX;drag.y=e.clientY;
-});
+// The SVG target can disappear in a state update before the drag threshold.
+document.addEventListener('pointermove',e=>{
+  if(active&&drag?.move(e)){
+    blocked=true;
+    if(press)resetFocus();
+  }
+},true);
 for(const type of ['pointerup','pointercancel','lostpointercapture'])
-  wrap.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null});
+  document.addEventListener(type,e=>drag?.end(e),true);
+wrap.addEventListener('contextmenu',e=>e.preventDefault());
 wrap.addEventListener('click',e=>{
   if(blocked&&e.detail){e.stopPropagation();blocked=false}
 },true);
@@ -215,7 +216,7 @@ function hover(owner){
 }
 wrap.addEventListener('pointermove',e=>{
   if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6)resetFocus();
-  if(e.pointerType==='touch'||!e.isPrimary||e.buttons||drag)return;
+  if(e.pointerType==='touch'||!e.isPrimary||e.buttons||drag?.active())return;
   hover(hit(e));
 });
 wrap.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hover(null)});
@@ -248,7 +249,9 @@ eye.addEventListener('pointerdown',e=>{
   eye.setPointerCapture(e.pointerId);
   reveal(e.pointerId,true);
 });
-eye.addEventListener('lostpointercapture',e=>reveal(e.pointerId,false));
+for(const type of ['pointerup','pointercancel','lostpointercapture'])
+  eye.addEventListener(type,e=>reveal(e.pointerId,false));
+eye.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 eye.addEventListener('contextmenu',e=>e.preventDefault());
 for(const type of ['keydown','keyup'])eye.addEventListener(type,e=>{
   if(e.key!==' '&&e.key!=='Enter')return;
@@ -256,7 +259,7 @@ for(const type of ['keydown','keyup'])eye.addEventListener(type,e=>{
   reveal(e.key,type==='keydown');
 });
 eye.addEventListener('blur',()=>{reveal(' ',false);reveal('Enter',false)});
-window.addEventListener('blur',resetFocus);
+window.addEventListener('blur',()=>{drag?.clear();resetFocus()});
 mode(false);
 
 svg.pickPreview=e=>active?scene.pickPreview(e.clientX,e.clientY):e.target.closest('[data-spot]')?.dataset.spot;

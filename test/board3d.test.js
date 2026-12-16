@@ -454,3 +454,31 @@ test('tabletop removes ambient traffic while keeping ships and distinct cosmetic
   assert.equal(colors.size,5);
   assert.equal(JSON.stringify(v),before);
 });
+
+test('camera survives SVG capture transfer, pinch and cancellation',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../public/board3d/gesture.js'),'utf8');
+  const {cameraGesture}=await import('data:text/javascript,'+encodeURIComponent(source));
+  const captures=[],moves=[],zoom=[];
+  const wrap={setPointerCapture:id=>captures.push(id)};
+  const g=cameraGesture(wrap,{drag:x=>moves.push(x),adjust:k=>zoom.push(k)});
+  const touch=(clientX,pointerId=1)=>({clientX,clientY:0,pointerId,isPrimary:pointerId===1,pointerType:'touch'});
+  g.down(touch(0));
+  g.move(touch(4));
+  assert.deepEqual(captures,[]);
+  g.move(touch(8));
+  g.end({type:'lostpointercapture',pointerId:1,target:{}});
+  g.move(touch(12));
+  g.down(touch(32,2));
+  g.move(touch(52,2));
+  g.end({type:'pointerup',pointerId:2});
+  g.move(touch(15));
+  g.end({type:'pointercancel',pointerId:1});
+  g.move(touch(20));
+  assert.equal(g.active(),false);
+  g.down(touch(30));
+  g.move(touch(37));
+  g.end({type:'lostpointercapture',pointerId:1,target:wrap});
+  assert.equal(g.active(),false);
+  assert.deepEqual(moves,[8,4,3,7]);
+  assert.deepEqual(zoom,[2]);
+});
