@@ -81,3 +81,13 @@ dialog.hxCinema[open]{position:fixed;inset:0;width:100vw;height:100dvh;max-width
 .hxCinema button,.hxTours button{background:#ffedc6;color:#123a41;padding:9px 12px;border-radius:10px;font-weight:bold;white-space:nowrap;touch-action:none}
 .hxCinema input{width:min(60vw,560px)}
 .hxTours:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+
+/* Preserve the exact box used by the shared 2D-to-dialog flight. */
+.district:has(> .hxModel)>:not(.hxModel,.cloudBank,.stoneDust){display:none}
+.hxModel,.hxDistrict{pointer-events:none;filter:drop-shadow(0 4px 3px #001c3080)}
+.sky .hxDistrict{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sky:has(.hxDistrict) .hxModel,#tracks.flying .hxDistrict{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+  .constructing .hxModel{transform-origin:50% 84%;animation:hxRaise .6s ease-out}
+  @keyframes hxRaise{from{transform:scaleY(.65);filter:brightness(1.6)}to{transform:scaleY(1)}}
+}

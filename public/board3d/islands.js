@@ -239,7 +239,7 @@ export function life(scene,board,level,plus=false){
     const cart=add(m.mesh(),0,0,0,(o,t)=>{
       if(!o.userData.path){o.visible=false;return}
       const [a,b]=o.userData.path,f=.5-.5*Math.cos(.85*t+i);
-      o.visible=f>.12&&f<.88;
+      o.visible=f>o.userData.start&&f<o.userData.end;
       o.position.set(a.x+(b.x-a.x)*f,.205+.014*Math.sin(13*t),a.y+(b.y-a.y)*f);
       o.rotation.y=Math.atan2(a.y-b.y,b.x-a.x);
     });
@@ -254,7 +254,13 @@ export function life(scene,board,level,plus=false){
     traffic=1+Math.floor(Object.keys(v.buildings).length/5);
     const busy=Object.keys(v.roads).filter(i=>v.sea?.ships[i]==null &&
       board.edges[i].v.some(k=>v.buildings[k]?.type==='city'));
-    carts.forEach((o,i)=>o.userData.path=board.edges[busy[i]]?.v.map(k=>board.vertices[k]));
+    carts.forEach((o,i)=>{
+      const ends=board.edges[busy[i]]?.v;
+      o.userData.path=ends?.map(k=>board.vertices[k]);
+      if(!ends)return;
+      o.userData.start=v.ck?.units[ends[0]]? .35:.12;
+      o.userData.end=v.ck?.units[ends[1]]? .65:.88;
+    });
     if(lastTurn!==v.harvest?.turn&&v.harvest?.turn===v.turnNo){
       clear(crew);
       harvestAt=now;
