@@ -184,3 +184,4 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
 #board [data-yield].tokenLit{opacity:.19}
 #board :is([data-corner],[data-border]).tokenLit{filter:brightness(1.38) contrast(.85)}
 #board [data-token].tokenLit{filter:drop-shadow(0 .032px .013px #42240dd9) brightness(1.23)}
+@media(max-width:520px){.hxCinema section b{display:none}}

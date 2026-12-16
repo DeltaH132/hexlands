@@ -60,7 +60,6 @@ for(const [mode,title] of [['walk','Explore'],['orbit','Spectate'],['replay','3D
 }
 function showTours(on){
   tours.hidden=!on||!canSpectate(+quality.value);
-  tours.firstElementChild.hidden=quality.value!=='4';
   const note=document.querySelector('.harborPrefs small');
   if(note)note.textContent=quality.value==='4'?'H for roll odds · Auto weather cycles through seasons. Enable sounds for spatial audio. Return with Esc.':'Press H for roll odds. Weather and lighting use Medium graphics or higher.';
   tours.lastElementChild.hidden=quality.value!=='4'||view?.phase!=='over'||!view.chronicle?.frames?.length;

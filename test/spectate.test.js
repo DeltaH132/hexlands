@@ -5,9 +5,9 @@ const engine=require('../shared/engine.js');
 const camera=import('data:text/javascript;base64,'+
   fs.readFileSync(require.resolve('../public/board3d/activity.js')).toString('base64'));
 
-test('Spectate is available only at Ultra and Ultra+',async()=>{
+test('Spectate is available at every graphics tier',async()=>{
   const {canSpectate}=await camera;
-  assert.deepEqual([0,1,2,3,4,5].filter(canSpectate),[3,4]);
+  assert.deepEqual([0,1,2,3,4,5].filter(canSpectate),[0,1,2,3,4]);
 });
 
 test('nearby activity reinforces a target, then decays to overview',async()=>{
@@ -62,4 +62,31 @@ test('harvest uses paid sources once and spectator rolls use public log entries'
   const publicRoll={...old,rolled:undefined,dice,log:[...old.log,'A rolled '+h.num+'.']};
   assert.ok(activity(old,publicRoll,0).length);
   assert.deepEqual(activity(publicRoll,publicRoll,0),[]);
+});
+
+test('scenery favors a metropolis and includes the offshore landmarks',async()=>{
+  const {scenery}=await camera;
+  const v=engine.view(engine.createGame(['A','B']),0);
+  v.buildings={1:{},5:{metro:true}};
+  const spots=scenery(v,{left:-8,right:8},1,true);
+  assert.equal(spots[0],v.board.vertices[5]);
+  assert.ok(spots.some(p=>p.x===8)&&spots.some(p=>p.x===-8));
+  assert.ok(spots.includes(v.board.ports[0]));
+});
+
+test('flight climbs before a ridge and eases back down on either side',async()=>{
+  const {clearance}=await camera;
+  const path=Array.from({length:101},(_,i)=>({x:i/10,y:.8,z:0}));
+  clearance(path,x=>x===5?2:0);
+  assert.ok(path[50].y>=2.23);
+  assert.equal(path[0].y,.8);
+  assert.equal(path[100].y,.8);
+  for(let i=1;i<path.length;i++)assert.ok(Math.abs(path[i].y-path[i-1].y)<.069);
+});
+
+test('a high cloud entry does not lift the entire path over flat water',async()=>{
+  const {clearance}=await camera;
+  const path=[{x:0,y:20,z:0},{x:1,y:.8,z:1}];
+  clearance(path,()=>0);
+  assert.equal(path[1].y,.8);
 });

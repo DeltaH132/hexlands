@@ -29,11 +29,6 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
   dialog.oncancel=e=>{e.preventDefault();close()};
   dialog.showModal();
   function restore(){parent.prepend(canvas);dialog.close();dialog.remove()}
-  if(mode==='orbit'){
-    label.textContent='Spectator camera';
-    const tour=spectator({view,canvas,dialog,button,reduced,heat,uniforms});
-    return {...tour,dispose(){tour.dispose();restore()}};
-  }
   const camera=new G.PerspectiveCamera(51,1,.028,110);
   const ocean=new G.Mesh(new G.PlaneGeometry(130,130,174,174),new G.ShaderMaterial({
     uniforms:{tableMap:uniforms.tableMap,tabletop:uniforms.tabletop,coast:uniforms.coast,span:uniforms.span,time:{value:0},night:{value:0}},
@@ -73,6 +68,30 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
       }`
   }));
   scene.add(ocean,sky);
+  function backdrop(eye,time,night){
+    sky.position.copy(eye.position);
+    for(const obj of [ocean,sky]){
+      obj.material.uniforms.time.value=time;obj.material.uniforms.night.value=night;
+    }
+    return eye;
+  }
+  function removeBackdrop(){
+    for(const o of [ocean,sky]){scene.remove(o);o.geometry.dispose();o.material.dispose()}
+  }
+  if(!replay){
+    const quality=document.querySelector('.modelQuality select');
+    const picker=quality.cloneNode(true);
+    picker.value=quality.value;picker.setAttribute('aria-label','3D graphics');
+    picker.onchange=()=>{quality.value=picker.value;quality.onchange()};
+    dialog.querySelector('section').insertBefore(picker,dialog.querySelector('button'));
+  }
+  if(mode==='orbit'){
+    label.textContent='Spectator camera';
+    const tour=spectator({view,canvas,dialog,button,reduced,heat,uniforms});
+    let time=0;
+    return {...tour,update(dt,night){return backdrop(tour.update(dt),time+=dt,night)},
+      dispose(){tour.dispose();removeBackdrop();restore()}};
+  }
   const radius=Math.max(...view.board.vertices.map(v=>Math.hypot(v.x,v.y)))+.6;
   const homes=Object.keys(view.buildings).sort((a,b)=>Number(view.buildings[b].owner===view.me)-Number(view.buildings[a].owner===view.me));
   const sites=homes.map(k=>view.board.vertices[k]);
@@ -172,16 +191,12 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
       camera.position.set(Math.sin(a)*r*Math.cos(h),r*Math.sin(h)+.21,Math.cos(a)*r*Math.cos(h));
       camera.lookAt(0,.21,0);
     }
-    sky.position.copy(camera.position);
-    for(const obj of [ocean,sky]){
-      obj.material.uniforms.time.value=elapsed;obj.material.uniforms.night.value=night;
-    }
-    return camera;
+    return backdrop(camera,elapsed,night);
   }
   return {update,replay,spectate:false,dispose(){
     canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;
     clear();scene.remove(group);
-    for(const o of [ocean,sky]){scene.remove(o);o.geometry.dispose();o.material.dispose()}
+    removeBackdrop();
     objects.forEach(o=>o.visible=true);
     restore();
   }};

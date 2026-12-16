@@ -1,4 +1,4 @@
-export const canSpectate=quality=>quality===3||quality===4;
+export const canSpectate=quality=>Number.isInteger(quality)&&quality>=0&&quality<=4;
 
 // Compare public snapshots, including the seat-filtered event stream for thefts.
 export function activity(old,v,time){
@@ -57,4 +57,29 @@ export function hottest(points,now){
     if(score>high){best=p;high=score}
   }
   return best;
+}
+
+// Rotate through scenery when a hot spot has already had its close-up.
+export function scenery(v,shore,level,ocean){
+  const {vertices,ports,hexes}=v.board;
+  const homes=Object.keys(v.buildings).sort((a,b)=>Number(!!v.buildings[b].metro)-Number(!!v.buildings[a].metro));
+  return [vertices[homes[0]],hexes[v.robber],ports[0],
+    ...hexes.filter(h=>h.res==='gold'),
+    ocean&&{x:shore.right,y:-.84,height:1.24},
+    ocean&&level&&{x:shore.left,y:.25,height:.86},
+    ...homes.slice(1).map(i=>vertices[i]),...ports.slice(1),
+    ...hexes.filter(h=>level&&h.res==='sheep'),...hexes].filter(Boolean);
+}
+
+// Envelope of clearance cones. A nearby ridge raises the approach and
+// departure as well as the crossing, even when a frame is skipped.
+export function clearance(path,floor){
+  const limits=path.map(p=>floor(p.x,p.z)+.23);
+  for(const dir of [1,-1]){
+    for(let i=dir>0?1:path.length-2;i>=0&&i<path.length;i+=dir){
+      const p=path[i],q=path[i-dir];
+      limits[i]=Math.max(limits[i],limits[i-dir]-.68*Math.hypot(p.x-q.x,p.z-q.z));
+    }
+  }
+  path.forEach((p,i)=>p.y=Math.max(p.y,limits[i]));
 }

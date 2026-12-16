@@ -43,9 +43,9 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{tableMap:{value:null},tabletop:{value:false},spot:{value:0},flight:{value:0},living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
-    vertexShader:`varying vec2 world;
-    void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    uniforms:{touring:{value:false},tableMap:{value:null},tabletop:{value:false},spot:{value:0},flight:{value:0},living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    vertexShader:`varying vec2 world;uniform bool touring;
+    void main(){world=position.xy;if(touring){world*=.09;gl_Position=vec4(position.xy/60.,0.,1.);return;}gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
     uniform sampler2D lattice,depthMap;
     uniform float spot,flight,living,focus,morning,flash;

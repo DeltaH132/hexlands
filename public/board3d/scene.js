@@ -128,19 +128,24 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   const heat=[];
   function endTour(){
     if(!tour)return;
-    tour.dispose();tour=null;uniforms.spot.value=0;
+    tour.dispose();tour=null;uniforms.touring.value=false;uniforms.spot.value=0;
     surface.visible=true;
     if(atmosphere)atmosphere.mesh.visible=true;
     if(town)town.root.visible=true;
     if(world)world.root.visible=true;
     shadowDirty=true;lastTime=null;layout();
   }
+  function survey(v){
+    tour?.map?.(v,world.shore,[island,world.root,town?.root,...objects.values()],moves);
+  }
   function startTour(mode){
-    if(!active||tour||!latest||(mode==='orbit'?!canSpectate(plus?4:level):!plus))return;
+    if(!active||tour||!latest||(mode==='replay'?!plus:!canSpectate(plus?4:level)))return;
     if(mode==='replay'&&(latest.phase!=='over'||!latest.chronicle?.frames?.length))return;
     amount=target=0;svg.classList.remove('showNumbers');svg.style.removeProperty('--piece-dim');
     tour=cinema({mode,heat,view:latest,canvas,scene,uniforms,pieces,objects,style,close:endTour,reduced:motion.matches});
-    surface.visible=tour.spectate;shadowDirty=true;
+    surface.visible=false;
+    uniforms.touring.value=!tour.replay;
+    survey(latest);shadowDirty=true;
     if(tour.replay)town.root.visible=world.root.visible=atmosphere.mesh.visible=false;
     layout();
   }
@@ -245,7 +250,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   let dirty=true,lastTime,elapsed=0;
   scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let shadowDirty=true, island, finish, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
+  let rebuilding=false,shadowDirty=true, island, finish, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
   // The rendered camera's right vector also works for tour and replay cameras.
   const mapArt=document.getElementById('mapArt');
   let heading;
@@ -326,6 +331,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         }
         dirty=true;
       }
+      if(!level)sun.color.set(0xffebc3);
       if(!running){uniforms.night.value=uniforms.sunset.value=uniforms.storm.value=0;sun.intensity=2.15}
       const weather=style.weather;
       uniforms.weather.value=level===0?0:weather==='auto'?G.MathUtils.smoothstep(Math.sin(worldTime*.000067-1),.8,.99):Number(weather==='rain');
@@ -410,19 +416,18 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(moves.length || shadowDirty)renderer.shadowMap.needsUpdate=true;
       shadowDirty=moves.length>0;
       let eye=camera;
-      if(tour?.spectate){
-        eye=tour.update();
-        uniforms.spot.value=G.MathUtils.smoothstep(eye.zoom,1,1.85);
-        dirty ||= tour.changed();
+      if(tour&&!tour.replay){
+        eye=tour.update(Math.min(.12,(now-(lastTime??now))*.001),uniforms.night.value);
+        uniforms.spot.value=tour.spectate&&level===3&&!motion.matches ? .42 : 0;
+        if(!tour.spectate)soundscape(eye,latest,uniforms.weather.value);
+        dirty=true;
       }else if(tour){
         const eye=tour.update(Math.min(.12,(now-(lastTime??now))*.001),uniforms.night.value);
         lastTime=now;
-        lanterns.visible=!tour.replay&&uniforms.night.value>.25;
-        if(lanterns.visible)lamps.radius.value=canvas.height*.051;
+        lanterns.visible=false;
         renderer.setRenderTarget(null);
         renderer.render(scene,eye);
         orientMap(eye);
-        if(!tour.replay)soundscape(eye,latest,uniforms.weather.value);
         draw();return;
       }
       if(tileGlow&&(tileGlow.alpha!==1||!tileGlow.to))fadeTile(now);
@@ -645,10 +650,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       finish=style.surface;
     }
     const picking=tour?.spectate&&svg.querySelector('.v-target,.e-target,.hex-target');
-    if(tour&&(fresh||picking||turn!==v.turnNo||
+    if(tour&&((fresh&&!rebuilding)||picking||(!tour.spectate&&turn!==v.turnNo)||
       sequence!==v.seq&&(!tour.spectate||v.pending||v.trade||v.phase==='over')))endTour();
-    if(fresh||v.seq<sequence)heat.length=0;
-    else if(level===3&&latest&&v.seq!==sequence){
+    if(fresh&&!rebuilding||v.seq<sequence)heat.length=0;
+    else if(latest&&v.seq!==sequence){
       const now=performance.now();
       heat.push(...activity(latest,v,now));
       while(heat.length>48||heat[0]?.time<now-18000)heat.shift();
@@ -750,8 +755,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
       objects.forEach(dispose);
       objects=next;
+      survey(v);
       lastPieces=stamp;restyling=false;
     }
+    rebuilding=false;
     layout();
   }
   function adjust(factor,x=0,y=0){
@@ -763,8 +770,12 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   }
   return {pickPreview,pick,highlight,lightTile,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
     quality(value){
-      endTour();
+      if(tour?.replay)endTour();
+      rebuilding=true;
       plus=value===4;level=Math.min(3,value);
+      previousTick=-Infinity;
+      weatherTime=null;
+      uniforms.flash.value=uniforms.morning.value=uniforms.focus.value=0;
       lanterns.material.uniforms.ambient.value=plus;
       flyStart=null;
       signature=null;
