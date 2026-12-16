@@ -12,6 +12,12 @@ import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
 import {Model, building, vessel, figure, merchant, pennant} from './models.js';
 
+// Project the active camera's right vector onto the board, ignoring tilt.
+export function mapHeading(eye){
+  const m=eye.matrixWorld.elements;
+  return Math.atan2(-m[2],m[0]);
+}
+
 // Screen deltas are positive to the right and down.
 export function cameraDrag(x,y,zoom,orbit){
   if(zoom>1&&!orbit)return {dx:x,dy:y,yaw:0,tilt:0};
@@ -231,6 +237,16 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let shadowDirty=true, island, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
+  // The rendered camera's right vector also works for tour and replay cameras.
+  const mapArt=document.getElementById('mapArt');
+  let heading;
+  function orientMap(eye){
+    const angle=mapHeading(eye);
+    if(mapArt && angle!==heading){
+      heading=angle;
+      mapArt.style.setProperty('--heading',angle+'rad');
+    }
+  }
   let yaw,tilt,zoom,dx,dy,active=false;
   function reset(){yaw=-.16;tilt=.777;zoom=1;dx=dy=0}
   reset();
@@ -368,6 +384,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         if(lanterns.visible)lamps.radius.value=canvas.height*.051;
         renderer.setRenderTarget(null);
         renderer.render(scene,eye);
+        orientMap(eye);
         if(!tour.replay)soundscape(eye,latest,uniforms.weather.value);
         draw();return;
       }
@@ -376,6 +393,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         renderer.setRenderTarget(board);
         renderer.setClearAlpha(0);
         renderer.render(scene,eye);
+        orientMap(eye);
         renderer.setRenderTarget(null);
         dirty=moves.length>0;
       }

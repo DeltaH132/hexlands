@@ -405,3 +405,23 @@
 .alchemyDie [aria-live],.alchemy .primary{grid-column:1/-1}
 .alchemyDie .die{width:48px;height:48px;padding:7px;gap:3px;color:var(--ink);box-shadow:0 3px #d7c79e}
 .alchemyDie[data-color="Red"] .die{color:#fff9e4;background:#c84036;border-color:#ffd5a6;box-shadow:0 3px #8b3225}
+
+#minimap{
+  position:absolute;right:0;bottom:calc(100% + 12px + var(--tracks,0px));
+  width:clamp(196px,20vw,300px);border:1px solid #9ed8cc77;border-radius:14px;
+  background:#073549;box-shadow:0 5px 14px #00253440;opacity:.84;overflow:hidden
+}
+#minimap:hover,#minimap:focus-within{opacity:1}
+#game #dock #mapToggle{
+  display:flex;align-items:center;justify-content:space-between;width:100%;min-height:0;
+  padding:5px 12px;background:#10495c;color:#fff6d9;font-size:12px;border:0;box-shadow:none
+}
+#mapToggle:after{content:'−';font:bold 16px/1 sans-serif}
+#mapToggle[aria-expanded=false]:after{content:'+'}
+#mapToggle[aria-expanded=false]+svg{display:none}
+#mapArt{display:block;width:100%;height:min(15vw,22vh);pointer-events:none}
+#game:has(.modelBoard) #mapArt{transform:rotate(var(--heading,0rad))}
+@media(min-width:821px) and (max-width:1349px){
+  #dock:has(#devBtn:not([hidden])) #minimap{bottom:calc(100% + 68px + var(--tracks,0px))}
+}
+@media(max-width:820px),(max-height:600px){#minimap{display:none}}

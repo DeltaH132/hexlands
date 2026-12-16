@@ -18,6 +18,21 @@ async function loadScene(t){
   return {terrain,landing,...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
+test('minimap rotation follows camera yaw independently of tilt',async t=>{
+  const {mapHeading,OrthographicCamera}=await loadScene(t);
+  const eye=new OrthographicCamera();
+  for(const yaw of [-2.7,-.16,0,1.17,2.9]){
+    for(const tilt of [0,.4,.94]){
+      const u=Math.cos(yaw),v=Math.sin(yaw),s=Math.sin(tilt),c=Math.cos(tilt);
+      eye.position.set(v*s,c,u*s);
+      eye.up.set(-v*c,s,-u*c);
+      eye.lookAt(0,0,0);
+      eye.updateMatrixWorld();
+      assert.ok(Math.abs(mapHeading(eye)-yaw)<1e-8);
+    }
+  }
+});
+
 test('3D pan follows both drag axes while normal and Shift orbit invert yaw and tilt',async t=>{
   const {cameraDrag}=await loadScene(t);
   for(const sign of [-1,1]){

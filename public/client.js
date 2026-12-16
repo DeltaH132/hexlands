@@ -1102,7 +1102,64 @@
     ring.addEventListener('animationend',()=>ring.remove(),{once:true});
   }
 
+  // Keep geometry in board coordinates. Camera movement only rotates the finished layer.
+  const mini=$('minimap'),mapToggle=$('mapToggle'),mapArt=$('mapArt');
+  if(!phone&&!tv){
+    let folded=false;
+    try{folded=localStorage.getItem('hx-map-folded')==='1'}catch{}
+    const sync=()=>mapToggle.setAttribute('aria-expanded',String(!folded));
+    sync();
+    mapToggle.onclick=()=>{
+      folded=!folded;
+      sync();
+      try{localStorage.setItem('hx-map-folded',folded?'1':'0')}catch{}
+    };
+    const tracks=$('myTracks');
+    new ResizeObserver(()=>{
+      mini.style.setProperty('--tracks',tracks.offsetHeight?tracks.offsetHeight+8+'px':'0px');
+    }).observe(tracks);
+  }
+  let mapped,mapSeq;
+  function drawMap(){
+    if(phone||tv||(mapped===V && mapSeq===V.seq))return;
+    const B=V.board,ink='#092634',cream='#fff3cb';
+    const radius=Math.max(...B.vertices.map(p=>Math.hypot(p.x,p.y)))+.4;
+    const colour=i=>V.players[i].color;
+    const ends=i=>B.edges[i].v.map(v=>B.vertices[v]);
+    const mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+    const dot=(p,r,c)=>`<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${c}"/>`;
+    let art='';
+    for(const h of B.hexes){
+      const fill=TILE[h.res]?.[1]||(h.res==='gold'?'#ffc639':'#207891');
+      art+=`<polygon points="${hexPoints(h.x,h.y,.98)}" fill="${fill}" stroke="none"/>`;
+    }
+    for(const p of B.ports)art+=dot(mid(...ends(p.edge)),.14,cream);
+    for(const [i,owner] of Object.entries(V.roads)){
+      const [a,b]=ends(i),m=mid(a,b);
+      const line=`<path d="M${a.x} ${a.y}L${b.x} ${b.y}"`;
+      art+=line+' stroke-width=".27"/>'+line+` stroke="${colour(owner)}" stroke-width=".15"/>`;
+      if(V.sea?.ships[i]!=null)art+=`<path transform="translate(${m.x} ${m.y})" d="M0 -.3L.26 .18H-.26Z" fill="${colour(owner)}"/>`;
+    }
+    for(const [i,b] of Object.entries(V.buildings)){
+      const p=B.vertices[i];
+      art+=b.type==='city'?`<rect x="${p.x-.26}" y="${p.y-.26}" width=".52" height=".52" fill="${colour(b.owner)}"/>`:dot(p,.2,colour(b.owner));
+    }
+    for(const [i,u] of Object.entries(V.ck?.units||{})){
+      const p=B.vertices[i];
+      art+=`<path transform="translate(${p.x} ${p.y})" d="M0 -.34L.25 0 0 .34 -.25 0Z" fill="${colour(u.owner)}"/>`;
+    }
+    for(const i of [V.robber,V.sea?.pirate]){
+      if(B.hexes[i])art+=`<g stroke="${cream}">${dot(B.hexes[i],.24,ink)}</g>`;
+    }
+    mapArt.setAttribute('viewBox',[-radius,-radius,2*radius,2*radius].join(' '));
+    mapArt.innerHTML=`<g stroke="${ink}" stroke-width=".075" stroke-linejoin="round">${art}</g>`;
+    mapped=V;
+    mapSeq=V.seq;
+    mini.hidden=false;
+  }
+
   function drawBoard(prev) {
+    guard('minimap',drawMap);
     const svg = $('board');
     const B = V.board, T = tv ? (tvTargets||{v:[],e:[],h:[]}) : targets();
     if(phone) guard('phone',()=>phoneTable(T));
