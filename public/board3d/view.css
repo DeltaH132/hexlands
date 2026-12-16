@@ -91,3 +91,16 @@ dialog.hxCinema[open]{position:fixed;inset:0;width:100vw;height:100dvh;max-width
   .constructing .hxModel{transform-origin:50% 84%;animation:hxRaise .6s ease-out}
   @keyframes hxRaise{from{transform:scaleY(.65);filter:brightness(1.6)}to{transform:scaleY(1)}}
 }
+
+/* Give the compact dock the same movable miniatures as the expanded view. */
+#game button#myTracks:has(.hxModel){
+  background:linear-gradient(165deg,#134f60f7,#052c41fa 74%);
+  border-color:#8bccca;box-shadow:inset 0 1px #efffff55,inset 0 -3px #031d30aa,0 5px 12px #00142166
+}
+#myTracks .mt:has(.hxModel){
+  position:relative;box-shadow:inset 0 1px #e8ffff27,inset 0 -2px #02192888;
+  background:radial-gradient(ellipse at 50% 44%,color-mix(in srgb,var(--tone) 27%,transparent),transparent 69%),linear-gradient(#ffffff08,#ffffff14)
+}
+#myTracks .mt.ready:has(.hxModel){box-shadow:inset 0 0 0 1px #ffd174,inset 0 0 14px #ffbc4140,0 0 7px #ffd17455}
+#myTracks .hxDistrict{position:absolute;object-fit:contain}
+#myTracks .mt:has(.hxDistrict) .hxModel,body:has(#tracks.flying) #myTracks .hxDistrict{visibility:hidden}

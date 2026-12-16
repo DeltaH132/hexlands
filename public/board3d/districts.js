@@ -228,9 +228,10 @@ export function districtViews(){
   }
   function redraw(){
     frame=0;
-    if(!enabled||!dialog.open)return;
+    if(!enabled)return;
     try{
       for(const {model,canvas,angle} of views.values()){
+        if(!canvas.isConnected)continue;
         canvas.getContext('2d').clearRect(0,0,352,396);
         canvas.getContext('2d').drawImage(draw(model,angle),0,0);
       }
@@ -239,8 +240,9 @@ export function districtViews(){
   function apply(){
     if(!enabled||failed)return;
     try{
-      for(const [sky,entry] of views)if(!sky.isConnected||!dialog.open){
+      for(const [sky,entry] of views)if(!sky.isConnected||(!dialog.open&&!entry.compact)||entry.key!==sky.querySelector(".hxModel")?.dataset.key){
         entry.canvas.remove();release(entry.model);views.delete(sky);
+        sky.onpointermove=sky.onpointerleave=null;
       }
       const nodes=[...panel.querySelectorAll('.district')];
       if(dialog.open)nodes.push(...dialog.querySelectorAll('.ward .district'));
@@ -268,15 +270,28 @@ export function districtViews(){
           image.dataset.key=key;
           image.setAttribute('href',cache.get(key));
         }
-        const sky=ward?.querySelector('.sky');
+        // The compact panel persists between upgrades while dialog nodes are replaced.
+        const sky=ward?ward.querySelector('.sky'):host;
+        const prior=views.get(sky);
+        if(prior&&prior.key!==key){
+          prior.canvas.remove();release(prior.model);views.delete(sky);
+        }
         if(!sky||views.has(sky)||reduced.matches)continue;
-        const entry={canvas:document.createElement('canvas'),model:district(track,level,held),angle};
+        const entry={key,compact:!ward,canvas:document.createElement('canvas'),model:district(track,level,held),angle};
         const {canvas}=entry;
         canvas.width=352;canvas.height=396;canvas.className='hxDistrict';canvas.setAttribute('aria-hidden','true');
         views.set(sky,entry);
         sky.onpointermove=e=>{
           if(reduced.matches)return;
-          const rect=sky.getBoundingClientRect();
+          const rect=svg.getBoundingClientRect();
+          if(!ward){
+            if(e.clientX<rect.left||e.clientX>rect.right||e.clientY>rect.bottom||e.clientY<rect.top){
+              canvas.remove();return;
+            }
+            const box=sky.getBoundingClientRect();
+            Object.assign(canvas.style,{width:rect.width+'px',height:rect.height+'px',
+              top:(rect.top-box.top)+'px',left:(rect.left-box.left)+'px'});
+          }
           entry.angle=angle+1.5*((e.clientX-rect.left)/rect.width-.5);
           if(!canvas.isConnected)sky.append(canvas);
           if(!frame)frame=requestAnimationFrame(redraw);

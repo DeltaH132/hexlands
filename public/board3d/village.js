@@ -208,10 +208,12 @@ export function village(scene,board){
     }
     vertices.needsUpdate=true;
   });
+  const fishing=[];
   for(const [i,p] of board.ports.entries()){
     if(i%3)continue;
     const r=Math.hypot(p.x,p.y)||1;
     const skiff=vessel(0xc87940);skiff.scale.setScalar(.49);
+    fishing.push({p,skiff});
     add(skiff,(o,t)=>{
       const a=t*.23+i,d=.31+.67*(1-Math.cos(a));
       o.position.set(p.x+p.x/r*d,.012*Math.sin(3*t+i)-.114,p.y+p.y/r*d);
@@ -224,6 +226,18 @@ export function village(scene,board){
     const signature=JSON.stringify([v.roads,v.buildings,v.sea?.ships,v.ck?.units]);
     if(signature===stamp)return;
     stamp=signature;travel.length=0;
+    // Fishing boats are scenery. Yield the approach to playable ships.
+    const ships=Object.keys(v.sea?.ships||{}).map(k=>{
+      const [a,b]=board.edges[k].v.map(i=>board.vertices[i]);
+      return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    });
+    for(const {p,skiff} of fishing){
+      const r=Math.hypot(p.x,p.y)||1;
+      skiff.visible=!ships.some(({x,y})=>{
+        const d=G.MathUtils.clamp(((x-p.x)*p.x+(y-p.y)*p.y)/r,.31,1.65);
+        return Math.hypot(x-p.x-d*p.x/r,y-p.y-d*p.y/r)<1.05;
+      });
+    }
     [...traffic.children].forEach(remove);
     const colors=v.players.map(p=>p.color);
     for(let p=0;p<colors.length;p++){

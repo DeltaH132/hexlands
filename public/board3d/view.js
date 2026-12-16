@@ -12,7 +12,7 @@ canvas.hidden=true;
 wrap.prepend(canvas);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=fort1',import.meta.url);
+css.href=new URL('./view.css?v=coast2',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -83,7 +83,7 @@ export function sync(v,botMove=false){
   view=v;
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=fort1'),import('./districts.js')]).then(([,module,models])=>{
+    loading=Promise.all([styled,import('./scene.js?v=coast2'),import('./districts.js')]).then(([,module,models])=>{
       districts=models.districtViews();
       scene=module.create(canvas,svg,fail,+quality.value,style,chime,soundscape);
       loading=null;

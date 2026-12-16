@@ -299,3 +299,30 @@ test('each production and event result faces the dice camera at rest',async t=>{
     }
   }
 });
+
+test('crowded 3D ships keep their own edge and clear the land and occupied end',async t=>{
+  const {berth,pieces}=await loadScene(t);
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase'});
+  const {edges,vertices,hexes,ports}=v.board;
+  const id=edges.findIndex((e,i)=>e.hexes.some(k=>hexes[k].res==='sea')&&
+    e.hexes.some(k=>hexes[k].res!=='sea')&&!ports.some(p=>p.edge===i));
+  const edge=edges[id], [a,b]=edge.v.map(k=>vertices[k]);
+  const land=hexes[edge.hexes.find(k=>hexes[k].res!=='sea')];
+  const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  v.roads[id]=0;v.sea.ships[id]=0;
+  const solo=berth(v,id);
+  const other=b.edges.find(k=>k!==id&&edges[k].hexes.some(h=>hexes[h].res==='sea'));
+  v.roads[other]=1;v.sea.ships[other]=0;
+  const paired=berth(v,id);
+  v.buildings[edge.v[0]]={owner:0,type:'city'};
+  const before=JSON.stringify(v),dock=berth(v,id);
+  assert.ok(solo.scale>paired.scale&&paired.scale>dock.scale);
+  assert.ok(Math.hypot(dock.x-land.x,dock.y-land.y)>1.06);
+  assert.ok(Math.hypot(dock.x-x,dock.y-y)<.27);
+  assert.ok(Math.hypot(dock.x-a.x,dock.y-a.y)>Math.hypot(dock.x-b.x,dock.y-b.y));
+  const models=pieces(v);
+  assert.equal(models.get('ship0-'+id).scale.x,dock.scale);
+  assert.ok(models.has('ship1-'+other));
+  models.forEach(o=>o.geometry.dispose());
+  assert.equal(JSON.stringify(v),before);
+});
