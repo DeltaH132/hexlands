@@ -1235,6 +1235,14 @@
       h += `<g data-piece="e${k}" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})">
         <rect x="-.37" y="-.074" width=".74" height=".148" fill="${V.players[V.roads[k]].color}" stroke="#241b19" stroke-width=".039"/></g>`;
     }
+    B.vertices.forEach(({x,y,edges},i)=>{
+      if(V.buildings[i]||V.ck?.units[i])return;
+      const roads=edges.filter(e=>V.roads[e]!=null&&V.sea?.ships[e]==null);
+      if(!roads.length)return;
+      const owner=V.roads[roads[0]];
+      if(roads.some(e=>V.roads[e]!==owner))return;
+      h+=`<circle cx="${x}" cy="${y}" r=".136" fill="${V.players[owner].color}" stroke="#241b19" stroke-width=".039" pointer-events="none"/>`;
+    });
     // edge targets
     T.e.forEach((k) => {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];

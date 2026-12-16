@@ -70,15 +70,16 @@ export function pieces(v,trim='classic',level=0){
     }else{
       const m=new Model();
       m.box(0x512d1b,0,.048,0,.859,.09,.187);
-      m.box(color(owner),0,.11,0,.842,.095,.152);
+      m.box(color(owner),0,.105,0,.842,.084,.14);
       for(let j=-3;j<=3;j++){
-        m.box(0xc3ac87,j*.116,.109,.09,.103,.052,.033);
-        m.box(0x806954,j*.116,.109,-.09,.103,.052,.033);
+        m.box(0xc3ac87,j*.116,.109,.09,.103,.052,.026);
+        m.box(0x806954,j*.116,.109,-.09,.103,.052,.026);
       }
       for(const s of [-1,1])m.box(0xffcd71,s*.337,.117,0,.046,.099,.16);
+      // Leave a narrow seam between courses and inset the continuous core.
       for(let k=-4;k<=4;k++){
         const hot=.156+.053*(1-k*k/16);
-        m.box(color(owner),k*.095,hot-.036,0,.097,.083,.152);
+        m.box(color(owner),k*.095,hot-.036,0,.093,.083,.152);
         for(const s of [-1,1]){
           m.box(k%2?0xf6dba3:0xbe9357,k*.095,hot-.012,s*.087,.09,.087,.038);
         }
@@ -89,13 +90,27 @@ export function pieces(v,trim='classic',level=0){
         m.ball(0xffcb52,t*.25,.369,-.079,.022,.027,.022);
       }
       if(level===3){
+        // Centre each paver on its block, with the top .009 above the deck.
         for(let j=-4;j<=4;j++)for(const side of [-1,1]){
-          m.box(j%2?0xc69a62:0xd9bd84,j*.091,.202-.053*j*j/16,side*.024,.085,.025,.039);
+          m.box(j%2?0xc69a62:0xd9bd84,j*.095,.211-.053*j*j/16,side*.024,.085,.025,.039);
         }
       }
       put('road'+i,p,m.mesh(),yaw);
     }
   }
+  // Batch the junctions. Never bridge different players or cover a building.
+  const hubs=new Model();
+  vertices.forEach(({x,y,edges},i)=>{
+    if(v.buildings[i]||v.ck?.units[i])return;
+    const roads=edges.filter(e=>v.roads[e]!=null&&v.sea?.ships[e]==null);
+    if(!roads.length)return;
+    const owner=v.roads[roads[0]];
+    if(roads.some(e=>v.roads[e]!==owner))return;
+    hubs.drum(0x512d1b,x,.056,y,.136,.098,.136,6);
+    hubs.drum(color(owner),x,.146,y,.128,.103,.128,6);
+    hubs.drum(0xffcd71,x,.201,y,.065,.017,.065,6);
+  });
+  if(hubs.xyz.length)put('junctions',{x:0,y:0},hubs.mesh());
   const waiting=v.ck&&!v.ck.raids;
   const thief=hexes[v.robber], pirate=hexes[v.sea?.pirate], trader=v.ck?.merchant;
   if(thief)put('bandit',{x:thief.x-.519,y:thief.y+.255},figure(),0,waiting ? -.105 : .02);
@@ -564,7 +579,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       moves=[];
       for(const [id,obj] of next){
         scene.add(obj);
-        if(fresh||motion.matches||restyling)continue;
+        if(fresh||motion.matches||restyling||id==='junctions')continue;
         // Existing ships may settle into a new berth after a nearby build.
         if(id.startsWith('ship')&&objects.has(id))continue;
         const source=objects.get(id)||(id.startsWith('ship')&&[...objects].find(([k])=>k.startsWith(id.split('-')[0]+'-')&&!next.has(k))?.[1]);
