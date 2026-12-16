@@ -264,6 +264,9 @@ test('garrisons preserve knight identity and distinguish rank and activation',as
     const fort=models.get('knight0'+JSON.stringify(u));
     assert.equal(fort.position.x,s.board.vertices[0].x);
     assert.equal(fort.position.z,s.board.vertices[0].y);
+    assert.equal(!!fort.userData.beacon,active);
+    fort.geometry.computeBoundingBox();
+    assert.ok(fort.geometry.boundingBox.max.y>.3+rank*.1);
     sizes.add(fort.geometry.attributes.position.count);
     models.forEach(m=>m.geometry.dispose());
   }

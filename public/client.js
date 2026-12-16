@@ -373,7 +373,7 @@
       <div class="raidinfo"><b>${7-c.ship} ship rolls to attack</b><span>${defense} defense / ${c.attack} cities</span></div>
       <p class="defenseNote">Your active strength <b>${pl.knights}</b> · Safe hand <b>${pl.safe}</b> · Defense points <b>${pl.defender}</b></p>
       ${V.players.map((p,i)=>roster(p,i===me)).join('')}
-      <p class="defenseNote">Bright shields are active: they defend and can act from your next turn. Faded shields marked zz are inactive. Recruit, activate and promote from the Build menu.</p>`;
+      <p class="defenseNote">Watchtowers with a flame are active: they defend and can act from your next turn. Unlit watchtowers are inactive. Recruit, activate and promote from the Build menu.</p>`;
   }
   function renderTracks() {
     const live=!!V?.ck?.status && !$('game').classList.contains('hidden');
@@ -645,26 +645,25 @@
       $('buildBtn').hidden=$('devBtn').hidden=true;
     }
   }
-  // Knight token, drawn with fills only. Active: bright shield, cream rim and a soft gold glow.
-  // Inactive: faded, greyed shield on a dark base with a "zz" badge. The rank disc stays solid in both.
-  const SHIELD='M-.21 -.17 L0 -.24 .21 -.17V.03Q.2 .17 0 .27Q-.2 .17 -.21 .03Z';
-  function mute(hex) {
-    const n=parseInt(hex.slice(1),16), mix=(c,g)=>Math.round(c*.55+g*.45);
-    return '#'+[mix(n>>16,125),mix(n>>8&255,138),mix(n&255,144)].map(c=>c.toString(16).padStart(2,'0')).join('');
-  }
-  function knightMark(color,rank,active,board) {
-    const shield=(k,fill,extra='')=>`<path d="${SHIELD}"${k===1?'':` transform="scale(${k})"`} fill="${fill}"${extra}/>`;
-    const disc=(bg,fg)=>`<circle cy=".01" r=".118" fill="${bg}"/><text y=".068" text-anchor="middle" font-size=".18" font-weight="900" fill="${fg}">${rank}</text>`;
-    const rest='<g transform="translate(.2 -.21)"><circle r=".108" fill="#eef4f6"/><text y=".04" text-anchor="middle" font-size=".115" font-weight="900" fill="#173847">zz</text></g>';
-    if(board) return shield(1.28,active?'#ffda54':'#21343c')+shield(1.12,'#263544')+
-      shield(1,active?color:mute(color))+disc(active?'#192e39':'#ecede6',active?'#fff':'#39434d')+
-      (active?'':rest);
-    if(active) return shield(1.36,'#ffd84a',` opacity=".8"`)+
-      shield(1.2,'#fff6d2')+shield(1,color)+disc('#173847','#fff');
-    return `<g opacity=".72">${shield(1.2,'#173847')}${shield(1,mute(color))}</g>`+disc('#4a5b62','#e9eff1')+rest;
+  // Shared watchtower for the board, army roster and knight actions.
+  function knightMark(color,rank,active) {
+    const top=-12-5*rank,stone=rank===1?'#d99c59':'#ffe4b6';
+    return `<g transform="scale(.009)" stroke="#192e39" stroke-width="2.8" stroke-linejoin="round">
+      <path fill="${color}" d="M-22 25L-17 ${top}H17L22 25Z"/>
+      <path fill="#000" opacity=".2" stroke="none" d="M9 ${top}H17L22 25H10Z"/>
+      <path fill="${stone}" d="M-25 27V19H25V27Z"/>
+      <g transform="translate(0 ${top})">
+        ${rank===3?`<path fill="${color}" d="M18 0V-17L36 -12L18 -7" />`:''}
+        <path fill="${stone}" d="M-23 7V-6H-13V0H-5V-6H5V0H13V-6H23V7Z"/>
+        ${active?`<path fill="#ff601b" d="M0 1Q-18 0 -10 -19L-6 -13Q0 -19 -2 -29Q16 -16 10 -5Q8 1 0 1Z"/>
+          <path stroke="none" fill="#fff264" d="M0 0Q-9 -4 1 -15Q10 -4 0 0Z"/>`:''}
+      </g>
+      <circle cy="4" r="11" fill="#192e39" stroke="none"/>
+      <text y="11" text-anchor="middle" font-size="20" font-weight="900" stroke="none" fill="white">${rank}</text>
+    </g>`;
   }
   function knightIcon(k,color) {
-    return `<svg class="kn ${k.active?'on':'off'}" viewBox="-.34 -.36 .68 .7" aria-hidden="true">${knightMark(color,k.rank,k.active)}</svg>`;
+    return `<svg class="kn ${k.active?'on':'off'}" viewBox="-.36 -.49 .72 .78" aria-hidden="true">${knightMark(color,k.rank,k.active)}</svg>`;
   }
   function roster(pl,mine) {
     if(!pl.army?.length) return `<p class="roster empty">${mine?'No knights yet.':esc(pl.name)+' · no knights'}</p>`;
@@ -724,7 +723,7 @@
     for(const [v,u] of Object.entries(c.units)){
       const {x,y}=V.board.vertices[v];
       out+=`<g transform="translate(${x} ${y})"><g class="knight ${u.active?'on':'off'}" data-knight="${v}" data-piece="knight${v}-${u.owner}-${u.rank}-${u.active}">
-        <title>${esc(V.players[u.owner].name)} · rank ${u.rank} knight · ${u.active?'active':'inactive'}</title><circle r=".36" fill="transparent"/>${knightMark(V.players[u.owner].color,u.rank,u.active,true)}</g></g>`;
+        <title>${esc(V.players[u.owner].name)} · rank ${u.rank} knight · ${u.active?'active':'inactive'}</title><circle r=".36" fill="transparent"/>${knightMark(V.players[u.owner].color,u.rank,u.active)}</g></g>`;
     }
     for(const [v,b] of Object.entries(V.buildings)){
       const {x,y}=V.board.vertices[v];

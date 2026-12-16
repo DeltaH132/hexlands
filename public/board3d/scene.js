@@ -239,6 +239,13 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         const storm=world.tick(worldTime);
         atmosphere?.tick(worldTime);
         town?.tick(worldTime);
+        objects.forEach(o=>{
+          const fire=o.userData.beacon;
+          if(!fire)return;
+          const t=worldTime*.012+o.position.x*5+o.position.z;
+          fire.scale.y=1+.14*Math.sin(t)+.08*Math.sin(2.7*t);
+          fire.rotation.z=.14*Math.sin(t*.71);
+        });
         if(plus){
           const time=worldTime*.001;
           world.root.children.forEach(o=>billow(o,time));

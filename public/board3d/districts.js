@@ -12,13 +12,21 @@ function flag(m,x,y,z,c,s){
 }
 
 // A knight occupies a vertex. One, two or three studs mark strength.
-// Active garrisons have a raised pennant and lit windows.
+// Share the unlit beacon geometry across towers and board rebuilds.
+const fire=new Model();
+fire.ball(0xff5015,0,.083,0,.124,.103,.124);
+fire.drum(0xff5015,0,.192,0,.113,.252,.002,8);
+fire.ball(0xffdd40,0,.071,0,.129,.069,.129);
+fire.drum(0xffbd18,.065,.158,.045,.063,.19,.002,7);
+fire.drum(0xffbd18,-.069,.14,-.046,.062,.16,.002,7);
+const flame=fire.mesh().geometry,light=new G.MeshBasicMaterial({vertexColors:true});
+
 export function outpost(color,{rank,active}){
-  const m=new Model(),h=.196+.044*rank,metal=active?gold:0x82949f;
+  const m=new Model(),h=.09+.145*rank,metal=active?gold:0x82949f;
   m.drum(dark,0,.046,0,.224,.085,.217,8);
   m.drum(color,0,.11,0,.218,.064,.211,8);
   m.drum(metal,0,.143,0,.212,.016,.199,8);
-  m.drum(active?stone:0xaaa8a0,0,.14+h/2,0,.152,h,.128,8,Math.PI/8);
+  m.drum(rank===1?trim:stone,0,.14+h/2,0,.152,h,.128,8,Math.PI/8);
   for(let i=0;i<8;i++){
     const a=i*tau/8,x=Math.sin(a),z=Math.cos(a);
     m.box(i%2?shadow:color,.139*x,.144+h*.53,.139*z,.052,.103,.016,a);
@@ -35,9 +43,21 @@ export function outpost(color,{rank,active}){
     m.drum(active?0xffdc59:0xe7f1fc,x,h+.212,0,.026,.027,.026,8);
     m.ball(metal,x,.126,.211,.024,.024,.016);
   }
-  if(active)flag(m,-.075,h+.199,-.074,color,.68);
+  if(rank>=2)m.drum(color,0,.22,0,.157,.045,.155,8);
+  if(rank===3){
+    m.drum(gold,0,.25,0,.16,.019,.16,8);
+    flag(m,.138,h+.158,-.085,color,.78);
+  }
+  if(active)m.drum(dark,0,h+.237,0,.074,.062,.133,8);
   else m.box(color,0,.224+h,-.092,.117,.032,.039);
-  return m.mesh();
+  const tower=m.mesh();
+  if(active){
+    const beacon=new G.Mesh(flame,light);
+    beacon.position.y=h+.268;
+    tower.add(beacon);
+    tower.userData.beacon=beacon;
+  }
+  return tower;
 }
 
 // Separate meshes for each construction stage allow a translucent next step.

@@ -94,7 +94,7 @@
 @media(max-width:1050px){
   .expanded #players .pstats span:nth-child(-n+2):after{content:''}
 }
-/* Knight rosters: active knights glow, inactive ones are faded and marked zz (same token as the board). */
+/* Knight rosters: active towers carry a flame (same token as the board). */
 .roster{background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 12px;margin-top:9px}
 .roster>b{font-size:14px}.roster>span{color:var(--muted);font-size:12px;margin-left:8px}
 .roster ul{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0;padding:0}
