@@ -181,6 +181,7 @@ export function districtViews(){
       renderer=new G.WebGLRenderer({alpha:true,antialias:true});
       renderer.setSize(352,396,false);
       renderer.domElement.addEventListener('webglcontextlost',fallback);
+      renderer.domElement.addEventListener('webglcontextrestored',()=>{failed=false;apply()});
     }
     model.rotation.y=angle;
     scene.add(model);renderer.render(scene,camera);scene.remove(model);
