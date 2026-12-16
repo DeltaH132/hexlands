@@ -103,6 +103,29 @@
     gain.linearRampToValueAtTime(on?1:0,t+(on?2:.6));
     if(!on)timer=setTimeout(()=>context.suspend().catch(()=>{}),650);
   }
+  // Skip short decoder padding and blend the opening into the tail once.
+  // Repeat from just after the blended samples so the opening never doubles.
+  function loopTheme(node,buffer){
+    const rate=buffer.sampleRate, length=buffer.length;
+    const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+    const limit=Math.min(Math.floor(rate*.08),Math.floor(length/4));
+    const quiet=i=>channels.every(samples=>Math.abs(samples[i])<.0001);
+    let first=0,end=length;
+    while(first<limit&&quiet(first))first++;
+    while(length-end<limit&&quiet(end-1))end--;
+    const blend=Math.min(Math.round(rate*.012),Math.floor((end-first)/2));
+    for(const samples of channels){
+      for(let i=0;blend>1&&i<blend;i++){
+        const mix=(1-Math.cos(Math.PI*i/(blend-1)))/2;
+        samples[end-blend+i]=samples[end-blend+i]*(1-mix)+samples[first+i]*mix;
+      }
+    }
+    node.buffer=buffer;
+    node.loop=true;
+    node.loopStart=(first+blend)/rate;
+    node.loopEnd=end/rate;
+    node.start(0,first/rate);
+  }
   async function load(){
     const themes=await (await fetch('audio/themes.json')).json();
     const probe=document.createElement('audio');
@@ -112,12 +135,10 @@
         const data=await (await fetch(url)).arrayBuffer();
         const buffer=await context.decodeAudioData(data);
         source=context.createBufferSource();
-        source.buffer=buffer;
-        source.loop=true;
         fade=context.createGain();
         fade.gain.value=0;
         source.connect(fade).connect(route(context,'Music'));
-        source.start();
+        loopTheme(source,buffer);
         if(!active||document.hidden)context.suspend().catch(()=>{});
         sync();
         return;
