@@ -12,7 +12,7 @@ canvas.hidden=true;
 wrap.prepend(canvas);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=plus1',import.meta.url);
+css.href=new URL('./view.css?v=fort1',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -24,7 +24,7 @@ document.getElementById('tools').append(bar);
 const [toggle,plus,minus,home]=bar.querySelectorAll('button');
 const controls=bar.lastElementChild;
 const preference='hexlands-board-view';
-let view,scene,loading,drag,blocked=false,wanted=true,active=false;
+let districts,view,scene,loading,drag,blocked=false,wanted=true,active=false;
 try{wanted=localStorage.getItem(preference)!=='2D'}catch{}
 const picker=document.createElement('label');
 picker.className='modelQuality';
@@ -69,7 +69,7 @@ function mode(on){
   toggle.textContent=on?'2D':'3D';
   toggle.title='Switch to '+toggle.textContent+' board';
   toggle.setAttribute('aria-label',toggle.title);
-  if(!on){inspect(null);scene?.stop();drag=null}
+  if(!on){districts?.(false);inspect(null);scene?.stop();drag=null}
 }
 function fail(error){
   console.warn('3D board unavailable. Using standard board.',error);
@@ -83,7 +83,8 @@ export function sync(v,botMove=false){
   view=v;
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=plus1')]).then(([,module])=>{
+    loading=Promise.all([styled,import('./scene.js?v=fort1'),import('./districts.js')]).then(([,module,models])=>{
+      districts=models.districtViews();
       scene=module.create(canvas,svg,fail,+quality.value,style,chime,soundscape);
       loading=null;
       sync(view);
@@ -96,6 +97,7 @@ export function sync(v,botMove=false){
     decorate(view,true);
     inspect(view);
     scene.sync(view,botMove);
+    districts?.(!!view.ck);
   }catch(error){fail(error)}
 }
 toggle.onclick=()=>{

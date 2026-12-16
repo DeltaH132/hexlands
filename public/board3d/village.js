@@ -27,6 +27,27 @@ export function route(v,owner){
   return best;
 }
 
+// Hex roads have unit length. Round guarded corners through the open sector
+// between the two roads, stopping short of a garrison at either endpoint.
+export function streetPoint(pts,forts,f,cart){
+  const n=pts.length-1,r=cart? .498:.35;
+  const j=Math.round(f),center=pts[j];
+  if(forts[j]&&Math.abs(f-j)<r){
+    const before=pts[j-1]||pts[j+1],after=pts[j+1]||pts[j-1];
+    const a=Math.atan2(before.y-center.y,before.x-center.x);
+    const b=Math.atan2(after.y-center.y,after.x-center.x);
+    const arc=Math.atan2(Math.sin(b-a),Math.cos(b-a));
+    const theta=a+arc*(.5+(f-j)/(2*r));
+    const heading=j===0? -b:j===n?Math.PI-a:-theta-Math.sign(arc)*Math.PI/2;
+    return {x:center.x+r*Math.cos(theta),y:center.y+r*Math.sin(theta),heading};
+  }
+  const k=Math.min(n-1,Math.floor(f)),a=pts[k],b=pts[k+1],l=f-k;
+  const heading=Math.atan2(a.y-b.y,b.x-a.x);
+  const offset=(forts[k]||forts[k+1])?0:.04;
+  return {x:lerp(a.x,b.x,l)+offset*Math.sin(heading),
+    y:lerp(a.y,b.y,l)+offset*Math.cos(heading),heading};
+}
+
 function person(color,job){
   const m=new Model(),guard=job==='guard';
   m.drum(color,0,.083,0,.037,.076,.026,7);
@@ -216,15 +237,14 @@ export function village(scene,board){
       }
       if(chain.length<2)continue;
       const pts=chain.map(k=>board.vertices[k]),n=pts.length-1;
+      const forts=chain.map(k=>!!v.ck?.units[k]);
       for(let j=0;j<(n>1?3:1);j++){
         const cart=j===1;
         add(cart?wagon():person(colors[p]),(o,t)=>{
           const u=(t*(cart? .39:.31)+j*n*.62+p)%(2*n);
-          const f=u<n?u:2*n-u,k=Math.min(n-1,Math.floor(f));
-          const a=pts[k],b=pts[k+1],l=f-k;
-          const r=Math.atan2(a.y-b.y,b.x-a.x);
-          o.position.set(lerp(a.x,b.x,l)+.04*Math.sin(r),.233+.007*Math.sin(11*t),lerp(a.y,b.y,l)+.04*Math.cos(r));
-          o.rotation.y=r+(u<n?0:Math.PI);
+          const {x,y,heading}=streetPoint(pts,forts,u<n?u:2*n-u,cart);
+          o.position.set(x,.233+.007*Math.sin(11*t),y);
+          o.rotation.y=heading+(u<n?0:Math.PI);
           o.userData.stride(t*11+j,false);
         },travel);
       }

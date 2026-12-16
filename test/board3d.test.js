@@ -14,7 +14,7 @@ async function loadScene(t){
   fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
   fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
   const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
-  return {terrain,...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  return {terrain,...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('3D pan follows both drag axes while normal and Shift orbit invert yaw and tilt',async t=>{
@@ -236,4 +236,51 @@ test('3D time-lapse builds only from recorded public pieces',async t=>{
   assert.ok(models.has('ship0-1'));
   models.forEach(o=>o.geometry.dispose());
   assert.deepEqual(v.buildings,{});
+});
+
+test('district miniatures show built stages, the next preview and held crowns',async t=>{
+  const {district}=await loadScene(t);
+  for(const track of ['Science','Trade','Politics'])for(let n=0;n<=5;n++){
+    const held=n>=4;
+    const model=district(track,n,held);
+    const preview=model.children.filter(o=>o.userData.ghost);
+    assert.deepEqual(preview.map(o=>o.userData.stage),n<5?[n+1]:[]);
+    assert.equal(model.children.length-preview.length,n+1+Number(held));
+    for(const o of model.children){
+      assert.ok(o.geometry.attributes.position.array.every(Number.isFinite));
+      o.geometry.dispose();
+      if(o.userData.ghost)o.material.dispose();
+    }
+  }
+});
+
+test('garrisons preserve knight identity and distinguish rank and activation',async t=>{
+  const {pieces}=await loadScene(t);
+  const s=engine.createGame(['A','B'],{mode:'cities'});
+  const sizes=new Set();
+  for(const rank of [1,2,3])for(const active of [false,true]){
+    const u=s.ck.units[0]={owner:0,rank,active};
+    const models=pieces(s);
+    const fort=models.get('knight0'+JSON.stringify(u));
+    assert.equal(fort.position.x,s.board.vertices[0].x);
+    assert.equal(fort.position.z,s.board.vertices[0].y);
+    sizes.add(fort.geometry.attributes.position.count);
+    models.forEach(m=>m.geometry.dispose());
+  }
+  assert.equal(sizes.size,6);
+});
+
+test('pedestrians and horses skirt garrisons at bends and road ends',async t=>{
+  const {streetPoint}=await loadScene(t);
+  for(const sign of [-1,1])for(const cart of [false,true]){
+    const pts=[{x:-1,y:0},{x:0,y:0},{x:.5,y:sign*Math.sqrt(.75)}];
+    let previous;
+    for(let i=0;i<=400;i++){
+      const p=streetPoint(pts,[true,true,true],i/200,cart);
+      assert.ok(Number.isFinite(p.heading));
+      for(const v of pts)assert.ok(Math.hypot(p.x-v.x,p.y-v.y)>=(cart? .497:.349));
+      if(previous)assert.ok(Math.hypot(p.x-previous.x,p.y-previous.y)<.01);
+      previous=p;
+    }
+  }
 });

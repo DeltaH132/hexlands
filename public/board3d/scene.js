@@ -1,3 +1,4 @@
+import {outpost} from './districts.js';
 import {activity,canSpectate} from './activity.js';
 import {village} from './village.js';
 import {cinema} from './cinema.js';
@@ -32,7 +33,7 @@ export function pieces(v,trim='classic',level=0){
       put('home'+i+JSON.stringify(b),vertices[i],model,-.32);
     }
   for(const [i,u] of Object.entries(v.ck?.units||{}))
-    put('knight'+i+JSON.stringify(u),vertices[i],figure(color(u.owner),u));
+    put('knight'+i+JSON.stringify(u),vertices[i],outpost(color(u.owner),u));
   for(const [i,owner] of Object.entries(v.roads)){
     const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const yaw=Math.atan2(a.y-b.y,b.x-a.x);
