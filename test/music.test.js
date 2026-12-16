@@ -106,3 +106,16 @@ test('only new hostile progress effects count, with no repeat for follow-up paym
   b.events=[{seq:11,play:{p:1,name:'Wedding',follow:true,from:0}}];
   assert.equal(cue(a,b),undefined);
 });
+
+test('TV combines all seats into one full-volume cue and setbacks take priority',()=>{
+  const [a,b]=views();
+  for(const v of [a,b]){v.spectator=true;v.me=-1;}
+  b.players[1].vp++;
+  assert.equal(cue(a,b),'good');
+  b.events.push({seq:b.seq,steal:{from:0,to:1}});
+  assert.equal(cue(a,b),'bad');
+  assert.equal(cue(b,b),undefined);
+  b.events=[];
+  b.pending={type:'discard',need:{1:2}};
+  assert.equal(cue(a,b),'bad');
+});

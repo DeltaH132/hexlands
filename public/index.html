@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
@@ -133,8 +133,11 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <div id="onlinePane">
       <button id="createBtn" class="primary wide">Create room &nbsp; →</button>
       <div class="divider">or join a friend</div>
+      <label class="colorChoice">Preferred colour
+        <select id="seatColor"><option value="">Any available</option><option value="#d9473b">Red</option><option value="#2f6fd6">Blue</option><option value="#e8a317">Gold</option><option value="#3c9a4b">Green</option></select>
+      </label>
       <div class="join-row">
-        <input id="codeInput" maxlength="4" aria-label="Room code" placeholder="Code" autocomplete="off">
+        <input id="codeInput" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="4" aria-label="Room code" placeholder="Code" autocomplete="off">
         <button id="joinBtn">Join room</button>
       </div>
     </div>

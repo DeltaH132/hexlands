@@ -136,7 +136,8 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
   schedule(room,lastAction);
   room.touched = Date.now();
   dirty = true;
-  const players = room.players.map((p, j) => ({ name: p.name, ...(p.look && {look:p.look}), online: !!room.sockets[j], bot: p.bot, ...(p.open && { open: true }) }));
+  const colors=room.state?room.state.players.map(p=>p.color):seatColors(room);
+  const players = room.players.map((p, j) => ({ name: p.name, color:colors[j], ...(p.look && {look:p.look}), online: !!room.sockets[j], bot: p.bot, ...(p.open && { open: true }) }));
   const roomFor = (i) => ({
     t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, code: room.code, you: i,
     ...(room.tv && { tv: true, guestRematch: !!room.guestRematch }),
@@ -169,8 +170,18 @@ function seat(ws, room, i, look) {
   room.players.forEach((pl,seat)=>{if(pl.photo)sendTo(ws,{t:'portrait',seat,data:pl.photo});});
 }
 
+// Allocate in arrival order so later joins never displace a chosen colour.
+function seatColors(room) {
+  const free=E.COLORS.slice();
+  return room.players.map(p=>{
+    const i=free.indexOf(p.color);
+    return free.splice(i<0?0:i,1)[0];
+  });
+}
+
 function startGame(room) {
   room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, first: room.games % room.players.length });
+  seatColors(room).forEach((color,i)=>room.state.players[i].color=color);
   room.memory = {};
   room.talk=room.ping=null;
   room.games++;
@@ -238,7 +249,7 @@ function handle(ws, m) {
       for (const p of r.players) {
         if (p.bot && p.name.toLowerCase()===name.toLowerCase()) p.name=botName(r.players);
       }
-      r.players.push({ name, token });
+      r.players.push({ name, token, color:E.COLORS.includes(m.color)?m.color:null });
       seat(ws, r, index, m.look);
       sendTo(ws, { t: 'joined', code, token, you: index, ...tag });
       // A TV room waits for its host to press start.

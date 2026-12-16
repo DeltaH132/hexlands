@@ -38,6 +38,12 @@
 
   // Only compare consecutive live snapshots. A new socket starts with no baseline.
   function cue(before,view){
+    if(view.spectator && before?.spectator){
+      const sounds=view.players.map((_,me)=>cue({...before,spectator:false,me},{...view,spectator:false,me}));
+      if(sounds.includes('bad'))return 'bad';
+      if(sounds.includes('good'))return 'good';
+      return;
+    }
     const me=view.me;
     if(!before||me!==before.me||!Number.isInteger(me)||!view.players[me]||
        view.seq!==before.seq+1||before.phase==='over')return;
@@ -146,7 +152,7 @@
     }
   }
   function unlock(){
-    if(!window.AudioContext)return;
+    if(/^\/play\/?$/.test(window.location?.pathname)||!window.AudioContext)return;
     try{
       if(!context){
         context=new AudioContext();

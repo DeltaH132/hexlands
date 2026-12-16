@@ -361,10 +361,13 @@
   function statusHTML() {
     const st=V.ck.status;
     const mine=st[me].levels.map(districtHTML).join('');
-    const table=`<table class="trackTable"><thead><tr><th></th>${CR.book.map(t=>`<th class="${t.track}">${icon(t.good)}<span>${t.track}</span></th>`).join('')}</tr></thead>
+    return `<div class="wards">${mine}</div><h4>Everyone</h4>${trackTable()}${defenseHTML()}`;
+  }
+  function trackTable(){
+    const st=V.ck.status;
+    return `<table class="trackTable"><thead><tr><th></th>${CR.book.map(t=>`<th class="${t.track}">${icon(t.good)}<span>${t.track}</span></th>`).join('')}</tr></thead>
       <tbody>${V.players.map((p,i)=>`<tr${i===me?' class="me"':''}><th><i style="background:${p.color}"></i>${esc(p.name)}</th>${st[i].levels.map(t=>
         `<td class="${t.track}${tier(t.level)}"><b>${t.level}</b>${pips(t.level)}<small>${badges(t).join(' · ')||(t.drawUpTo?'Red 1–'+t.drawUpTo:'–')}</small></td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    return `<div class="wards">${mine}</div><h4>Everyone</h4>${table}${defenseHTML()}`;
   }
   // Barbarians and every player's knights: always readable here, even off turn.
   function defenseHTML() {
@@ -782,7 +785,7 @@
     return n;
   }
   function show(id) {
-    if(id!=='game')window.GameAudio.play(false);
+    if(id!=='game'){window.GameAudio.play(false);wake?.release().catch(()=>{});wake=null;}
     ['lobby', 'waiting', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
   }
   $('createBtn').onclick = () => {
@@ -794,10 +797,20 @@
     }
     connect({ t: 'create', tv, ...settings(), name: myName() });
   };
+  $('seatColor').value=store.get('hx-color')||'';
+  $('codeInput').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');};
+  $('nameInput').onkeydown=e=>{
+    if(e.key==='Enter' && phone){
+      if($('codeInput').value.length===4)$('joinBtn').click();
+      else $('codeInput').focus();
+    }
+  };
   $('joinBtn').onclick = () => {
     const code = $('codeInput').value.trim().toUpperCase();
     if (code.length !== 4) return lobbyMsg('Enter the 4-letter code.');
-    connect({ t: 'join', code, name: myName(), token: store.get(prefix+'token-' + code) });
+    const color=$('seatColor').value;
+    store.set('hx-color',color);
+    connect({ t: 'join', code, name: myName(), color, token: store.get(prefix+'token-' + code) });
   };
   $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
   $('localBtn').onclick = () => {
@@ -857,7 +870,39 @@
   // ---------- networking ----------
   const botHints={builder:'Cities',trader:'Ports',warlord:'Largest Army',explorer:'Long roads'};
   function wsURL() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + (phone?'/play/ws':'/ws'); }
+  const mobile=matchMedia('(max-width:820px)');
+  let wake,requesting=false,probe;
+  const awake=()=>!tv && (phone||mobile.matches) && V && V.phase!=='over' && !document.hidden && !$('game').classList.contains('hidden');
+  async function keepAwake(){
+    if(!awake()){wake?.release().catch(()=>{});wake=null;return;}
+    if(!navigator.wakeLock||wake||requesting)return;
+    requesting=true;
+    try{
+      const lock=await navigator.wakeLock.request('screen');
+      wake=lock;
+      lock.onrelease=()=>{if(wake===lock)wake=null;};
+      if(!awake())keepAwake();
+    }catch{}finally{requesting=false;}
+  }
+  function resumeTable(){
+    keepAwake();
+    clearTimeout(probe);
+    if(document.hidden||mode!=='online'||!ws?.onclose||ws.readyState!==1)return;
+    // A suspended socket can still report OPEN until the next network write.
+    const socket=ws;
+    socket.send(JSON.stringify({t:'ping'}));
+    probe=setTimeout(()=>{
+      if(ws===socket && socket.onclose && !document.hidden)
+        connect({t:'join',code:roomCode,token:store.get(prefix+'token-'+roomCode),rejoinOnly:true});
+    },5000);
+  }
+  document.addEventListener('visibilitychange',resumeTable);
+  addEventListener('pageshow',resumeTable);
+  addEventListener('online',resumeTable);
+  mobile.addEventListener('change',keepAwake);
   function connect(first) {
+    clearTimeout(probe);
+    clearTimeout(reconnectTimer);
     if (tv && first.t==='join') first.host=true;
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); }
     lobbyMsg('Connecting…');
@@ -866,6 +911,7 @@
     connection++;
     ws.onopen = () => { ws.send(JSON.stringify({...first,look:window.wardrobe?.current})); };
     ws.onmessage = (ev) => {
+      clearTimeout(probe);
       const m = JSON.parse(ev.data);
       if(tv && m.t==='tvPick' && V && V.seq===m.seq && V.actor===m.seat) {
         tvTargets=m;
@@ -875,6 +921,7 @@
       if(m.t==='portrait'){
         extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
         if(tv){
+          if(V)renderPlayers();
           const img=document.querySelector('[data-portrait="'+m.seat+'"]');
           if(img){
             img.hidden=!extras.remote[m.seat];
@@ -916,7 +963,7 @@
           $('roster').innerHTML=m.players.map((p,i)=>p.bot ?
             `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${hints[p.bot.personality]}</small>
             ${host?`<button class="tiny" data-remove="${i}">Remove</button>`:''}</div>` :
-            `<div>${esc(p.name)}${p.online?'':' (offline)'}</div>`).join('');
+            `<div><span style="color:${p.color||E.COLORS[i]}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'}</div>`).join('');
           $('roster').onclick=e=>{
             if (e.target.dataset.remove!=null) ws.send(JSON.stringify({t:'removeBot',seat:Number(e.target.dataset.remove)}));
           };
@@ -1196,7 +1243,7 @@
     const svg = $('board');
     const B = V.board, T = tv ? (tvTargets||{v:[],e:[],h:[]}) : targets();
     if(phone) guard('phone',()=>phoneTable(T));
-    const botMove=!!(prev && V.seq>prev.seq && isBot(E.actor(prev)));
+    const botMove=!!(prev && V.seq>prev.seq && isBot(tv?prev.actor:E.actor(prev)));
     svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):V.duel?'-4.4 -5 8.8 10':'-5.3 -5.0 10.6 10.0');
     // Include the enlarged signs and their strokes at either end of each axis.
     if(compactBoard.matches){
@@ -1451,7 +1498,7 @@
   }
 
   function renderPlayers() {
-    const thinking=thinkingSeat();
+    const thinking=tv?V.actor:thinkingSeat();
     $('players').innerHTML = V.players.map((p, i) => {
       const bot=isBot(i);
       const photo=bot?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
@@ -1543,6 +1590,10 @@
     }
   });
 
+  function renderDice(){
+    $('result').innerHTML = V.dice ?
+      V.dice.map(TableDice.face).join('')+(V.ck?TableDice.eventFace(V.ck.event):'')+`<b>${V.dice[0]+V.dice[1]}</b>` : '';
+  }
   function renderActions() {
     // Decoration first but fenced off: the moves below must draw even if a helper script
     // (dice.js, gates.js) failed to load in this browser.
@@ -1557,8 +1608,7 @@
       badge.innerHTML=!hand?'':hand.level==='safe'?`<b>Hand ${hand.held}/${hand.limit}</b>`:
         `<b>Hand ${hand.held}/${hand.limit}</b><i> · </i><span>${hand.over?`Lose ${hand.lose} on 7`:'At limit'}</span>`;
       badge.title=!hand?'':`${hand.held} of ${hand.limit} cards before a 7 costs you half your hand`;
-      $('result').innerHTML = V.dice ?
-        V.dice.map(TableDice.face).join('')+(V.ck?TableDice.eventFace(V.ck.event):'')+`<b>${V.dice[0]+V.dice[1]}</b>` : '';
+      renderDice();
     });
     const action=(a,label,cls='primary')=>`<button class="${cls}" data-a="${a}">${label}</button>`;
     let h='';
@@ -1606,7 +1656,7 @@
   // From rollPrompt.js, with the same value inline so a missing helper script can't strand a roll.
   const ROLL_WATCHDOG_MS=window.RollPrompt?.ROLL_WATCHDOG_MS||9000;
   function renderRollPrompt() {
-    const show=!!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,dismissed:rollDismissed,passOpen:!$('pass').classList.contains('hidden')});
+    const show=!phone && !!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,dismissed:rollDismissed,passOpen:!$('pass').classList.contains('hidden')});
     // The dock keeps its Roll as a fallback; it steps back to a small secondary button while the prompt shows.
     const dockRoll=$('actions').querySelector('[data-a=roll]');
     if (dockRoll) { dockRoll.classList.toggle('primary',!show); dockRoll.classList.toggle('rollAlt',show); }
@@ -1864,6 +1914,7 @@
     const mark=award(V.sea?'Longest Route':'Longest Road',V.longestRoad,'roadLen',5,'◆')+
       (V.ck?'':award('Largest Army',V.largestArmy,'knights',3,'♞'));
     if($('awards').dataset.last!==mark){$('awards').innerHTML=mark;$('awards').dataset.last=mark;}
+    if(tv)return;
     const mine=myPl();
     $('privateScore').textContent=V.ck?'':'Only you · '+mine.vp+' public + '+(mine.totalVP-mine.vp)+' in cards = '+mine.totalVP+' VP';
   }
@@ -1881,7 +1932,7 @@
   $('sound').checked=store.get('hx-silent')!=='true';
   $('sound').onchange=()=>store.set('hx-silent',String(!$('sound').checked));
   function unlock(){
-    if(!window.AudioContext)return;
+    if(phone||!window.AudioContext)return;
     try{
       if(!audio){
         audio=new AudioContext();
@@ -1892,6 +1943,18 @@
     }catch{}
   }
   for(const event of ['pointerdown','touchend','click','keydown'])document.addEventListener(event,unlock);
+  function diceSound(){
+    if(audio?.state!=='running')return;
+    for(const [i,hz] of [570,420,500,320,385].entries()){
+      const tone=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime+i*.115;
+      tone.type='triangle';
+      tone.frequency.setValueAtTime(hz,t);
+      tone.frequency.exponentialRampToValueAtTime(100,t+.06);
+      vol.gain.setValueAtTime(.12,t);
+      vol.gain.exponentialRampToValueAtTime(.001,t+.07);
+      tone.connect(vol).connect(victoryGain);tone.start(t);tone.stop(t+.08);
+    }
+  }
   function celebrate(){
     if(audio&&$('sound').checked){
       [392,493.88,587.33,783.99,987.77,1174.66].forEach((hz,i)=>{
@@ -2211,6 +2274,11 @@
   }
   function renderTable() {
     const prev=previousView;
+    keepAwake();
+    const mine=V.phase!=='over' && E.actor(V)===me;
+    $('game').classList.toggle('yourMove',mine);
+    if(mine && prev && mode==='online' && (phone||mobile.matches) && (E.actor(prev)!==me || prev.turnNo!==V.turnNo))
+      navigator.vibrate?.([70,50,70]);
     // Same-sequence broadcasts (including chat) must not interrupt the bot pause.
     if (stealSeq!=null && (V.seq!==stealSeq || prev?.me!==me)) clearStealNotice();
     if (!prev || V.seq<prev.seq) {
@@ -2321,6 +2389,7 @@
     previousView=V;
     if (build && (!canBuildNow() || V.trade)) build = null;
     $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
+    if(mine && (phone||mobile.matches)) $('phase').textContent='Your move · '+(V.phase==='setup'?'Setup':'Turn '+V.turnNo);
     if(prev?.me!==me||prev?.turnNo!==V.turnNo)exitBuild();
     prepareBuild();
     guard('board',()=>drawBoard(prev));
@@ -2497,8 +2566,7 @@
     if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if(building){exitBuild();render();return;} if (build||selection) { selection=null; build = null; render(); } }
   });
 
-  // Both companion layouts use the existing SVG and the phone uses the normal
-  // player controls. The shared screen never enters the private hand renderer.
+  // The controller uses the normal player controls. The screen renders only public HUD components.
   let tvTargets, manualBoard=false, lastPick='';
   const emitTV = data => ws?.readyState===1 && ws.send(JSON.stringify(data));
   let inviteCode, inviteMarkup;
@@ -2509,6 +2577,16 @@
     qr.make();
     inviteCode=code;
     return inviteMarkup='<div class="invite">'+qr.createSvgTag(4,16)+'<div>Scan to join<br><strong>'+code+'</strong><br>'+esc(location.host)+'/play</div></div>';
+  }
+  function tvPopup(lines,roll){
+    const box=document.createElement('div');
+    box.textContent=lines.join('  ·  ');
+    $('tvFeed').append(box);
+    const motion=!reducedMotion();
+    const animation=box.animate([{opacity:0,transform:motion?'translateY(18px)':'none'},
+      {opacity:1,transform:'none',offset:.08},{opacity:1,offset:.9},{opacity:0}],
+      {duration:Math.min(7500,3200+box.textContent.length*18),delay:roll?1350:0,fill:'both'});
+    animation.onfinish=()=>box.remove();
   }
   function screenRoom(m) {
     const focused=document.activeElement;
@@ -2521,7 +2599,7 @@
     const panel=$('tvPanel');
     const seats=m.players.map((p,i)=> {
       const pl=V?.players[i];
-      return `<div class="tvSeat" style="border-color:${pl?.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>
+      return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>
         <img alt="" data-portrait="${i}" ${extras.remote[i]?'src="'+extras.remote[i]+'"':'hidden'}>
         <b>${esc(p.name)}</b> ${p.open?'Open':p.bot?'Bot':p.online?'':'Offline'}
         ${pl?`<br>${pl.vp} VP · ${pl.resCount} resources · ${pl.devCount} cards`:''}</div>`;
@@ -2537,27 +2615,54 @@
       $('startBots').onclick=()=>emitTV({t:'startBots'});
       $('waitHint').textContent='Start with two or more players.';
     } else {
-      const turn=V.phase==='over'?V.players[V.winner].name+' wins!':V.players[V.actor].name+' · '+(V.pending?.type|| (V.trade?'Trade':V.phase==='setup'?'Place '+V.setup.need:'Turn '+V.turnNo));
+      const prompts={discard:'Discard cards',robber:'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
+      const action=V.pending?prompts[V.pending.type]||V.pending.type:V.trade?'Trade':
+        V.phase==='setup'?'Place '+V.setup.need:'Turn '+V.turnNo+(V.rolled?'':' · Roll dice');
+      const turn=V.phase==='over'?V.players[V.winner].name+' wins!':V.players[V.actor].name+' · '+action;
       panel.innerHTML=invite(m.code)+seats+controls+
         (m.report?'<button id="tvReport">Match report</button>':'')+
-        (V.phase==='over'?'<button id="tvAgain">Rematch</button>':'')+
-        '<button id="tvExit">Leave</button><div class="tvLog">'+V.log.slice().reverse().map(line=>'<p>'+esc(line)+'</p>').join('')+'</div>';
-      panel.querySelector('.tvLog').before(mini);
+        (V.phase==='over'?'<button id="tvAgain">Rematch</button>':'');
       $('tvReport')?.addEventListener('click',()=>window.MatchRecap?.open({...V,...m.report},esc));
       $('tvAgain')?.addEventListener('click',()=>emitTV({t:'rematch'}));
-      $('tvExit').onclick=leave;
-      $('tvTurn').textContent=turn+(V.dice?'   ·   '+V.dice.join(' + ')+' = '+(V.dice[0]+V.dice[1])+(V.ck?.event?' · '+V.ck.event:''):'');
-      if(m.speech || prev?.seq!==V.seq) $('tvCaption').textContent=m.speech?m.players[m.speech.seat].name+' · '+m.speech.msg:V.log.at(-1)||'';
-      drawBoard();
-      // Spectators receive the last dice across turns, but no rolled flag.
-      // Look for a fresh roll line, including consecutive identical throws.
-      const name=V.players[V.current].name;
-      const line=V.dice && name+' rolled '+(V.dice[0]+V.dice[1])+'.';
-      const rolled=view=>view.log.lastIndexOf(line)>view.log.lastIndexOf('— '+name+"'s turn —");
-      if(prev?.phase==='main' && prev.turnNo===V.turnNo && line && rolled(V) && !rolled(prev)){
-        TableDice.roll($('throw'),V.dice,V.ck?.event,null,null,V.players[V.current].name)
+      if(!prev || V.seq<prev.seq)$('tvFeed').replaceChildren();
+      $('game').classList.toggle('party',V.players.length>2);
+      $('game').classList.toggle('expanded',!!V.ck);
+      $('codeTag').textContent='Room '+m.code;
+      $('goal').textContent='First to '+V.vpTarget+' points';
+      $('phase').textContent='Room '+m.code+' · '+(V.ck?'Cities & Knights':V.sea?'Seafarers':'Classic');
+      $('status').textContent=turn;
+      window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
+      renderDice();
+      renderPlayers();
+      $('scores').innerHTML=$('players').innerHTML;
+      renderAwards();
+      renderLog();
+      $('tvTracks').hidden=!V.ck;
+      if(V.ck) $('tvTracks').innerHTML='<strong>City improvements</strong>'+trackTable()+
+        '<small>'+(7-V.ck.ship)+' to raid · '+V.players.reduce((n,p)=>n+p.knights,0)+' / '+V.ck.attack+' defense</small>';
+      drawBoard(prev);
+      window.GameAudio.play(V.phase!=='over');
+      window.GameAudio.notify(prev,V);
+      window.StealAnim?.sync(prev,V,{board:$('board'),players:$('players'),icon});
+      if(prev && V.seq>prev.seq){
+        if(V.phase==='over' && prev.phase!=='over')celebrate();
+        const lines=V.events.filter(e=>e.seq>prev.seq).map(e=>e.msg);
+        V.players.forEach((p,i)=>{
+          const gain=p.vp-prev.players[i].vp;
+          if(gain>0)lines.push(p.name+' +'+gain+' VP');
+        });
+        const roll=prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
+        if(roll) diceSound();
+        if(roll) TableDice.roll($('throw'),V.dice,V.ck?.event,null,null,V.players[V.current].name)
           .catch(error=>reportError('dice',error));
+        if(V.harvest?.turn===V.turnNo && prev.harvest?.turn!==V.turnNo){
+          const snapshot=V;
+          setTimeout(()=>{if(V?.turnNo===snapshot.turnNo)gather(snapshot);},roll?1800:0);
+        }
+        if(lines.length) tvPopup(lines,roll);
       }
+      if(m.speech && $('speechEnabled').checked && (!m.players[m.speech.seat].bot || $('banterEnabled').checked))
+        tvPopup([m.players[m.speech.seat].name+' · '+m.speech.msg]);
     }
     if(focusSelector) document.querySelector(focusSelector)?.focus({preventScroll:true});
     else if(oldId && !focused.isConnected) $(oldId)?.focus({preventScroll:true});
@@ -2581,8 +2686,8 @@
       $('magnify').textContent='2×';
     }
     $('game').classList.toggle('showMap',required||manualBoard);
-    $('mapToggle').hidden=required;
-    $('mapToggle').textContent=manualBoard?'Hand':'Board';
+    $('phoneMap').hidden=required;
+    $('phoneMap').textContent=manualBoard?'Costs':'Board';
     if (required || manualBoard) return;
     const pl=myPl();
     const rows=Object.values(buildRows()).flat().filter(row=>row.cost && Object.keys(row.cost).length);
@@ -2595,11 +2700,16 @@
     document.body.classList.add(tv?'tv':'phone');
     document.querySelector('#lobby h2').textContent=tv?'Host on TV':'Join the TV game';
     if(tv){
-      $('game').insertAdjacentHTML('beforeend','<div id="tvCamera"></div><aside id="tvPanel"></aside><div id="tvTurn"></div><div id="tvCaption"></div>');
+      $('tableMenu').insertAdjacentHTML('beforeend','<section id="tvPanel"></section>');
+      $('game').insertAdjacentHTML('beforeend','<aside id="tvTracks" hidden></aside><div id="tvFeed" role="status"></div>');
+      $('historyBtn').textContent='Chronicle';
+      $('chatForm').classList.add('hidden');
     } else {
+      document.querySelector('#lobby .eyebrow').textContent='◆  TV controller  ◆';
+      $('joinBtn').textContent='Join game';
       $('game').insertAdjacentHTML('beforeend','<aside id="pocket"></aside>');
-      $('tools').insertAdjacentHTML('beforeend','<button id="mapToggle">Board</button><button id="magnify">2×</button>');
-      $('mapToggle').onclick=()=>{manualBoard=!manualBoard;phoneTable(targets());};
+      $('tools').insertAdjacentHTML('beforeend','<button id="phoneMap">Board</button><button id="magnify">2×</button>');
+      $('phoneMap').onclick=()=>{manualBoard=!manualBoard;phoneTable(targets());};
       $('magnify').onclick=()=>{$('magnify').textContent=$('game').classList.toggle('zoomMap')?'1×':'2×';};
       $('historyBtn').textContent='Chat & log';
     }

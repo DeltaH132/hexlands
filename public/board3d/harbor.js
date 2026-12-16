@@ -59,7 +59,7 @@ export function preferences(picker,refresh){
 function syncAudio(active){
   const playing=active&&window.GameAudio.unlocked&&!document.hidden;
   if(!playing){if(context?.state==='running')context.suspend().catch(()=>{});return}
-  if(!window.AudioContext)return;
+  if(/^\/play\/?$/.test(location.pathname)||!window.AudioContext)return;
   if(!context){
     context=new AudioContext();
     master=window.GameAudio.route(context,'Ambience',.15);

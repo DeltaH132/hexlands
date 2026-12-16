@@ -30,10 +30,13 @@ try{wanted=localStorage.getItem(preference)!=='2D'}catch{}
 const picker=document.createElement('label');
 picker.className='modelQuality';
 picker.innerHTML='3D graphics <select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option><option value="4">Ultra+</option></select>';
-document.getElementById('codeTag').after(picker);
-const tvCamera=document.getElementById('tvCamera');
+const switchBoard=document.createElement('button');
+switchBoard.type='button';
+switchBoard.className='wide';
+switchBoard.onclick=()=>toggle.click();
+document.getElementById('codeTag').after(switchBoard,picker);
 const quality=picker.querySelector('select');
-quality.value=!tvCamera&&matchMedia('(pointer: coarse)').matches?'1':'2';
+quality.value=location.pathname!=='/tv'&&matchMedia('(pointer: coarse)').matches?'1':'2';
 try{
   const saved=localStorage.getItem('hexlands-detail');
   if(/^[0-4]$/.test(saved))quality.value=saved;
@@ -50,7 +53,6 @@ const decorate=preferences(picker,key=>{
 const tours=document.createElement('div');
 tours.className='hxTours';
 picker.after(tours);
-if(tvCamera)tvCamera.append(bar,picker);
 for(const [mode,title] of [['walk','Explore'],['orbit','Spectate'],['replay','3D time-lapse']]){
   const el=document.createElement('button');el.type='button';el.textContent=title;
   el.onclick=()=>{
@@ -75,7 +77,7 @@ function mode(on){
   canvas.hidden=controls.hidden=!on;
   wrap.classList.toggle('modelBoard',on);
   toggle.textContent=on?'2D':'3D';
-  toggle.title='Switch to '+toggle.textContent+' board';
+  switchBoard.textContent=toggle.title='Switch to '+toggle.textContent+' board';
   toggle.setAttribute('aria-label',toggle.title);
   if(!on){districts?.(false);inspect.sync(null);scene?.stop();drag?.clear()}
 }

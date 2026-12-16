@@ -300,9 +300,9 @@ test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject 
   host.send({t:'create',tv:true,mode:'cities'});
   const {code,token:hostToken,you}=await host.wait(m=>m.t==='joined'&&m.tv);
   assert.equal(you,-1);
-  one.send({t:'join',code,name:'First'});
+  one.send({t:'join',code,name:'First',color:E.COLORS[3]});
   const {token}=await one.wait(m=>m.t==='joined'&&m.you===0);
-  two.send({t:'join',code,name:'Second'});
+  two.send({t:'join',code,name:'Second',color:E.COLORS[3]});
   const waiting=await host.wait(m=>m.t==='room'&&m.players.length===2);
   assert.equal(waiting.view,null);
   extra.send({t:'join',code,host:true,token:hostToken});
@@ -311,6 +311,8 @@ test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject 
   await extra.wait(m=>m.t==='error'&&/full/.test(m.msg));
   host.send({t:'startBots'});
   const room=await host.wait(m=>m.view?.spectator);
+  assert.equal(room.view.players[0].color,E.COLORS[3]);
+  assert.notEqual(room.view.players[1].color,E.COLORS[3]);
   assert.equal(JSON.stringify(room).includes(token),false);
   assert.equal(room.report,undefined);
   one.send({t:'portrait',data:'data:image/jpeg;base64,/9j/AA=='});
@@ -405,4 +407,19 @@ test('players share only their own validated cosmetic choices outside the game s
     assert.deepEqual(room.players.map(p=>p.look),[look,{buildings:'gothic',ships:'classic',roads:'classic'}]);
     assert.ok(!room.view.players.some(p=>p.look));
   }
+});
+
+test('TV reconstructs one public theft without exposing either receipt or castle costs',()=>{
+  const s=E.createGame(['Ada','Bo'],{mode:'cities'});
+  s.log=[
+    {seq:1,msg:'Ada stole one PRIVATE from Bo.',only:[0,1],steal:{from:1,to:0,item:'PRIVATE'}},
+    {seq:2,msg:'PRIVATE',only:[0,1],play:{name:'Espionage',p:1,from:0,to:1,item:'PRIVATE'}},
+    {seq:3,msg:'No one else sees this',only:[1]}
+  ];
+  const v=E.spectate(s);
+  assert.equal(v.events.length,2);
+  assert.equal(v.log[0],'Ada stole a card from Bo.');
+  assert.deepEqual(v.events[0].steal,{from:1,to:0});
+  assert.doesNotMatch(JSON.stringify(v),/PRIVATE|No one else|"next":/);
+  assert.equal(v.ck.status[0].levels.length,3);
 });

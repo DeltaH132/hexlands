@@ -563,7 +563,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       for(const c of [...s.players[i].dev,...(s.players[i].newDev||[])]) if(fieldOf(c)) pl.progress[fieldOf(c)]++;
     });
   }
-  return {advance,announce,init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,rules:R};
+  return {advance,announce,init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,power,rules:R};
 }
 // City improvement rules. The engine reads its numbers from here, and the rulebook panel shows the same data.
 createCities.rules=(()=>{

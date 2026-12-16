@@ -1061,18 +1061,47 @@
   function spectate(s) {
     const {board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,ck,sea}=s;
     const players=s.players.map((pl,i)=>({
+      knights:ck?cities.power(s,i):pl.knights, roadLen:pl.roadLen,
       name:pl.name, color:pl.color, landings:pl.landings, vp:publicVP(s,i),
       resCount:sumRes(pl.res), devCount:pl.dev.length+pl.newDev.length
     }));
+    // A theft has a private receipt even in a two-seat game. Rebuild its
+    // public caption from the seat numbers, never from the receipt text.
+    const events=[];
+    for(const e of s.log){
+      const {seq,turn,steal}=e;
+      if(e.only && e.play?.item && e.play.from!=null){
+        const {name,p,from,to}=e.play;
+        const msg=s.players[p].name+' · '+name+' · '+s.players[from].name+(to==null?' discarded a card.':' gave a card to '+s.players[to].name+'.');
+        events.push({seq,turn,msg,play:{name,p,from,to}});
+      }else if(steal?.item){
+        if(!events.at(-1)?.steal || events.at(-1).seq!==seq){
+          const {from,to}=steal;
+          events.push({seq,turn,steal:{from,to},msg:s.players[to].name+' stole a card from '+s.players[from].name+'.'});
+        }
+      }else if(!e.only){
+        const line={msg:e.msg,seq,turn};
+        if(steal) line.steal={from:steal.from,to:steal.to};
+        if(e.monopoly) line.monopoly=true;
+        if(e.play){
+          const {name,p,peer,peers,from,gifts}=e.play;
+          line.play={name,p,peer,peers,from,gifts:gifts?.map(({from,count})=>({from,count}))};
+        }
+        events.push(line);
+      }
+    }
+    const recent=events.slice(-100);
     return JSON.parse(JSON.stringify({
+      vpTarget:s.vpTarget,rolled:s.rolled,longestRoad:s.longestRoad,largestArmy:s.largestArmy,stats:statsView(s),stackLeft:s.stack?.length,
       spectator:true, me:-1, actor:actor(s), players,
       board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,
       setup:{need:s.setup.need},
-      pending:s.pending && {type:s.pending.type},
+      pending:s.pending && {type:s.pending.type,need:s.pending.type==='discard'?s.pending.need:undefined},
       trade:s.trade && {from:s.trade.from},
-      ck:ck && {units:ck.units,merchant:ck.merchant,raids:ck.raids,event:ck.event},
+      ck:ck && {ship:ck.ship,attack:Object.values(buildings).filter(b=>b?.type==='city').length,status:cities.status(s,-1),units:ck.units,merchant:ck.merchant,raids:ck.raids,event:ck.event},
       sea:sea && {map:sea.map,pirate:sea.pirate,ships:sea.ships},
-      log:s.log.filter(e=>!e.only).slice(-100).map(e=>e.msg)
+      harvest:s.harvest && {turn:s.harvest.turn,sources:s.harvest.sources.map(({h,p,r})=>({h,p,r}))},
+      events:recent,log:recent.map(e=>e.msg)
     }));
   }
 

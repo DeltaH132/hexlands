@@ -15,7 +15,7 @@ export function activity(old,v,time){
     const [a,b]=edges[i].v.map(k=>vertices[k]);
     return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
   }
-  // Public spectator snapshots omit rolled, harvest and private event metadata.
+  // Older spectator snapshots omitted rolled and harvest.
   const newLines=v.rolled==null&&v.log&&old.log
     ? v.log.slice(old.log.length<100?old.log.length:v.log.lastIndexOf(old.log.at(-1))+1):[];
   const roll=v.dice&&(v.rolled==null?newLines.some(m=>/ rolled [0-9]+\.$/.test(m)):
