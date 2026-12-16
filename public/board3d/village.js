@@ -1,3 +1,4 @@
+import {shippingLane,cruise} from './islands.js';
 import * as G from './three.js';
 import {Model,vessel} from './models.js';
 
@@ -162,14 +163,14 @@ export function village(scene,board,tabletop=false){
   });
   if(!tabletop)coastalLife();
   function coastalLife(){
-    const rx=Math.max(...board.vertices.map(p=>Math.abs(p.x)))+1.13;
-    const rz=Math.max(...board.vertices.map(p=>Math.abs(p.y)))+1;
+    const {cx,rx,rz}=shippingLane(board);
+    // Share the schooners' pace so each group stays in a gap between boats.
     for(let j=0;j<4;j++){
       const whale=j===3;
       add(cetacean(whale),(o,t)=>{
-        const a=t*(whale? .047:.115)+.39+j*.153+(whale?Math.PI:0),jump=t*2.15-j*.95;
+        const a=t*cruise+(whale?Math.PI:.85+j*.19),jump=t*2.15-j*.95;
         o.scale.setScalar(whale?1.87:.66);
-        o.position.set(rx*Math.cos(a),whale?-.206+.085*Math.sin(t*.75):-.21+.262*Math.sin(jump),rz*Math.sin(a));
+        o.position.set(cx+rx*Math.cos(a),whale?-.206+.085*Math.sin(t*.75):-.21+.262*Math.sin(jump),rz*Math.sin(a));
         o.rotation.y=Math.atan2(-rz*Math.cos(a),-rx*Math.sin(a));
         o.rotation.z=whale? .085*Math.cos(t*.75):.63*Math.cos(jump);
       });

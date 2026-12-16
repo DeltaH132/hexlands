@@ -239,7 +239,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   optics();
   uniforms.board.value=board.texture;
   uniforms.detail.value=level;
-  const showers=precipitation();
+  const showers=precipitation(uniforms.board);
   let rain=0,season=0,weatherTime;
   let dirty=true,lastTime,elapsed=0;
   scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));

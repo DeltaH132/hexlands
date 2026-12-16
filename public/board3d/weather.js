@@ -2,7 +2,7 @@ import * as G from './three.js';
 
 // Each drop has a continuous trajectory. Wrap outside the viewport so a
 // particle never teleports between adjacent cells or resets with the ocean.
-export function precipitation(){
+export function precipitation(board){
   const plane=new G.PlaneGeometry(2,2);
   const geometry=new G.InstancedBufferGeometry();
   geometry.index=plane.index;
@@ -11,13 +11,14 @@ export function precipitation(){
   let state=271828;
   for(let i=0;i<4*2600;i++)seeds.push((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
   geometry.setAttribute('seed',new G.InstancedBufferAttribute(new Float32Array(seeds),4));
-  const uniforms={clock:{value:0},size:{value:new G.Vector2()},density:{value:1},winter:{value:0}};
+  const uniforms={board,clock:{value:0},size:{value:new G.Vector2()},density:{value:1},winter:{value:0}};
   const mesh=new G.Mesh(geometry,new G.ShaderMaterial({
     uniforms,transparent:true,depthTest:false,depthWrite:false,
     vertexShader:`
       attribute vec4 seed;
       uniform float clock,winter;
       uniform vec2 size;
+      uniform sampler2D board;
       varying vec2 local;
       varying float opacity;
       void main(){
@@ -32,8 +33,11 @@ export function precipitation(){
         float radius=.93+nearLayer*2.32;
         vec2 offset=position.xy*mix(vec2(1.05+nearLayer*.41,5.+nearLayer*8.),vec2(radius),winter);
         offset.x+=offset.y*(1.-winter)*.18;
+        // Sample the same projected coverage as the weather pass at any zoom.
+        float cover=texture2D(board,p/size).a;
+        offset*=1.-.28*cover;
         local=position.xy;
-        opacity=(.18+.25*nearLayer)*(.79+.21*seed.w);
+        opacity=(.18+.25*nearLayer)*(.79+.21*seed.w)*(1.-.54*cover);
         gl_Position=vec4((p+offset)/size*2.-1.,0.,1.);
       }`,
     fragmentShader:`

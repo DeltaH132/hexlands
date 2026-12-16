@@ -116,7 +116,7 @@ export function landscape(m,h,index,level,plot){
         const paints=ribs.map(([a,rho,q])=>alpine?
           (t>.78||t>.63&&q>.44?choose([0xe9f5ff,0xfffcf4,0xbecfe3]):
           choose([0x383649,0x514f60,0x76717b,0x868798,0xaaa2a0])):
-          (res==='gold'?choose([0x535250,0x716e69,0x918d85]):
+          (res==='gold'?choose([0x323134,0x4a484a,0x636162]):
           [0,0x88321e,0xe58844,0xaf3821,0xffad58,0xc04120,0xeb7135,0xb13b20,0xf99c57][i]));
         patch(m,prev,ring,paints,.99);
       }
@@ -131,7 +131,7 @@ export function landscape(m,h,index,level,plot){
       }
       prev=ring;
     }
-    if(!alpine)for(let k=0;k<count;k++)triangle(m,prev[k],[x+u+.08*R,H+.024,z+v],prev[(k+1)%count],res==='gold'?0x807c75:0xf78c47);
+    if(!alpine)for(let k=0;k<count;k++)triangle(m,prev[k],[x+u+.08*R,H+.024,z+v],prev[(k+1)%count],res==='gold'?0x555355:0xf78c47);
   }
 
   if(res==='wood'){
@@ -265,7 +265,7 @@ export function landscape(m,h,index,level,plot){
     }else if(k%3===0&&res!=='wheat'){
       if(res==='gold'&&v>-.08&&u<.62)continue;
       const r=.029+rand()*.059;
-      m.stone(res==='gold'?0x716e69:colors[k%3],x+u,y,z+v,r,r*.78,r*.82,a);
+      m.stone(res==='gold'?0x4a494a:colors[k%3],x+u,y,z+v,r,r*.78,r*.82,a);
     }
   }
 }

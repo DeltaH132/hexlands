@@ -12,10 +12,15 @@ function tree(m,x,y,z,h){
 }
 
 // Keep decorative skerries outside the playable footprint, including ports.
-export function islands(board,level=0){
-  const m=new Model(), points=[...board.vertices,...board.ports];
+function limits(board){
+  const points=[...board.vertices,...board.ports];
   const right=Math.max(...points.map(p=>p.x))+1.6;
   const left=Math.min(...points.map(p=>p.x))-1.61;
+  return {left,right};
+}
+
+export function islands(board,level=0){
+  const m=new Model(),{left,right}=limits(board);
   for(const [x,z] of [[right,-.84],[left,.25]]){
     const tall=x===left;
     if(tall&&!level)continue;
@@ -122,9 +127,12 @@ function worker(color){
   return m.mesh();
 }
 
+export const cruise=.039;
+
 // Expand the ellipse until every obstacle fits inside it. A world-space
 // clearance d adds at most d/min(rx,rz) in normalized ellipse coordinates.
 export function shippingLane(board,left,right){
+  if(left==null)({left,right}=limits(board));
   const cx=(left+right)/2,points=[...board.vertices,...board.ports];
   const rx=(right-left)/2+2.3,rz=Math.max(...points.map(p=>Math.abs(p.y)))+1.6;
   const extent=(x,z,d)=>Math.hypot((x-cx)/rx,z/rz)+d/Math.min(rx,rz);
@@ -271,7 +279,7 @@ export function life(scene,board,level,plus=false,tabletop=false){
     const boat=vessel([0xc25c32,0x197275,0x764158][j]);
     boat.scale.multiplyScalar(level===3 ? .92 : .71);
     add(boat,left,-.064,0,(o,t)=>{
-      const a=t*.039+j*2.094;
+      const a=t*cruise+j*2.094;
       o.visible=j<traffic;
       o.position.x=cx+rx*Math.cos(a);
       o.position.z=rz*Math.sin(a);

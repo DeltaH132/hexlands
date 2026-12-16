@@ -177,27 +177,29 @@ export function sea(){
         }
         c+=water*(1.-tile.a);
       }
+      // Keep full weather offshore and soften it on rendered terrain and pieces.
+      float exposure=1.-.6*tile.a;
       if(detail>.5){
         float cloud=smoothstep(.51,.83,noise(world*.29+vec2(cos(shorePhase),sin(shorePhase))*.42));
-        c*=1.-cloud*(.106+.21*storm);
+        c*=1.-cloud*exposure*(.106+.21*storm);
       }
       if(season<0. && tile.a>.5){
         float green=smoothstep(.01,.13,c.g-c.r)*(1.-smoothstep(.07,.23,c.b));
-        c=mix(c,vec3(c.g*1.55,.49*c.g,.08*c.g),-season*green*(.4+.54*noise(world*4.)));
+        c=mix(c,vec3(c.g*1.55,.49*c.g,.08*c.g),-season*.58*green*(.4+.54*noise(world*4.)));
       }
       if(season>0. && tile.a>.5){
         float dust=smoothstep(.04,.45,c.g+noise(world*7.)*.22-c.r*.33);
-        c=mix(c,vec3(.73,.87,.98),season*dust*.71);
+        c=mix(c,vec3(.73,.87,.98),season*dust*.29);
       }
       c*=mix(vec3(1.),vec3(1.1,.77,.62),sunset);
       float glow=smoothstep(.52,.86,c.r)*(1.-smoothstep(.06,.21,c.b))*smoothstep(.16,.33,c.g);
       c=mix(c,c*vec3(.41,.64,1.17)+vec3(.006,.014,.042),night);
       c+=vec3(.41,.24,.03)*glow*night*(.94+.06*sin(phase*19.));
-      c=mix(c,c*vec3(.4,.47,.67),storm);
+      c=mix(c,c*vec3(.4,.47,.67),storm*(1.-.4*tile.a));
       if(weather>0. || mist>0.){
         float veil=smoothstep(.16,.84,noise(world*.72+vec2(cos(shorePhase),sin(shorePhase))));
-        c=mix(c,vec3(.56,.68,.74),(.06+.32*veil)*(mist+.26*weather));
-        c*=mix(vec3(1.),vec3(.62,.76,.89),weather);
+        c=mix(c,vec3(.56,.68,.74),exposure*(.06+.32*veil)*(mist+.26*weather));
+        c*=mix(vec3(1.),vec3(.62,.76,.89),weather*(1.-.4*tile.a));
       }
       if(detail>2.5){
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
@@ -218,14 +220,14 @@ export function sea(){
           float h=float(i)*.14;
           plume+=smoothstep(.49,.92,noise(world*.63+vec2(-h,h)+.26*cos(shorePhase)));
         }
-        c*=1.-.16*smoothstep(.46,.78,clouds);
-        c+=vec3(1.,.76,.43)*.026*plume*(1.-night)*(1.-weather);
-        c=mix(c,vec3(.76,.85,.91),(.24*morning+.33*storm)*clouds);
+        c*=1.-.16*exposure*smoothstep(.46,.78,clouds);
+        c+=vec3(1.,.76,.43)*.026*exposure*plume*(1.-night)*(1.-weather);
+        c=mix(c,vec3(.76,.85,.91),(.24*morning+.33*storm)*exposure*clouds);
         if(weather>.35&&flash>.5){
           float pulse=pow(max(0.,cos(phase-1.1)),95.);
           float offset=(noise(vec2(screen.y*38.,1.))-.5)*.032;
           float bolt=abs(screen.x-.79-.27*(1.-screen.y)+offset);
-          c+=vec3(.53,.72,1.)*pulse*weather*(.15+exp(-490.*bolt)*smoothstep(.68,.83,screen.y));
+          c+=vec3(.53,.72,1.)*pulse*exposure*weather*(.15+exp(-490.*bolt)*smoothstep(.68,.83,screen.y));
         }
       }
       // Fly through a widening break in the clouds using the weather noise.
