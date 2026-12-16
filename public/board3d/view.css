@@ -23,6 +23,10 @@
 .modelBoard,.modelBoard #board{touch-action:none;cursor:grab}
 .modelBoard:active{cursor:grabbing}
 .modelBoard:before{display:none}
+/* Camera changes must not invalidate every descendant of the SVG. */
+@property --projection{syntax:"*";inherits:false;initial-value:none}
+@property --label-face{syntax:"*";inherits:false;initial-value:none}
+@property --heading{syntax:"<angle>";inherits:false;initial-value:0rad}
 .modelBoard #board{transform-origin:50% 50%;transform:var(--projection)!important;
   animation:none!important;filter:none;overflow:visible;user-select:none}
 .modelBoard #board > :not(defs,#oddsOverlay,[data-token],.harbour,.v-target,.e-target,.hex-target,.blocked,
@@ -37,9 +41,9 @@
 .modelBoard #board .swapHalo{translate:0 -.08px;rotate:var(--halo-angle);scale:var(--halo-scale)}
 /* Leave the token group free for dice pulses and Invention flights. */
 .modelBoard #board [data-token]{translate:0 -.08px}
-.modelBoard #board [data-token] > *,
+.modelBoard #board .tokenFace,
 .modelBoard #board :is(.harbour,.swapTag,.swapPreview,.swapWas){
-  transform-box:view-box;transform-origin:0 0;transform:var(--face);scale:none
+  transform-box:view-box;transform-origin:0 0;transform:var(--label-face);scale:none
 }
 .modelBoard #board [data-token] text{font-size:.354px}
 .modelBoard #board .v-target:not(.ordered){fill:#fff9df;stroke:#185964;stroke-width:.036px}
@@ -59,7 +63,7 @@
 }
 /* Highlight production without painting a bright stripe through the rooftops. */
 .modelBoard #board > polygon[stroke="#fff6c8"]{stroke:#fff7af;stroke-width:.033px;stroke-dasharray:.085 .034;opacity:.85}
-.modelBoard #board [data-token] > circle:first-child{stroke:#80501e;stroke-width:.031px}
+.modelBoard #board .tokenFace > circle:first-child{stroke:#80501e;stroke-width:.031px;filter:none}
 .harborPrefs:not([hidden]){display:grid;gap:7px;margin:10px 0 14px}
 .harborPrefs label{display:flex;align-items:center;gap:8px;margin:0;font-size:14px}
 .harborPrefs select{margin-left:auto;width:65%;padding:6px}
@@ -178,7 +182,7 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
 }
 
 /* Let the projected disc itself define the hit area, including at steep tilts. */
-#board[data-kind=""] [data-token] > circle:first-child{pointer-events:all}
+#board[data-kind=""] .tokenFace > circle:first-child{pointer-events:all}
 #board :is([data-token],[data-corner],[data-border]){transition:filter 175ms}
 #board [data-yield]{transition:opacity 175ms}
 #board [data-yield].tokenLit{opacity:.19}
