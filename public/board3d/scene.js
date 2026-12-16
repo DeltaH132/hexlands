@@ -1,3 +1,4 @@
+import {activity,canSpectate} from './activity.js';
 import {village} from './village.js';
 import {cinema} from './cinema.js';
 import {billow} from './models.js';
@@ -99,9 +100,10 @@ export function pieces(v,trim='classic',level=0){
 
 export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=()=>{}){
   let plus=quality===4,town,tour,latest,turn,shadowAt=-Infinity,sequence;
+  const heat=[];
   function endTour(){
     if(!tour)return;
-    tour.dispose();tour=null;
+    tour.dispose();tour=null;uniforms.spot.value=0;
     surface.visible=true;
     if(atmosphere)atmosphere.mesh.visible=true;
     if(town)town.root.visible=true;
@@ -109,10 +111,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     shadowDirty=true;lastTime=null;layout();
   }
   function startTour(mode){
-    if(!active||!plus||tour||!latest)return;
+    if(!active||tour||!latest||(mode==='orbit'?!canSpectate(plus?4:level):!plus))return;
     if(mode==='replay'&&(latest.phase!=='over'||!latest.chronicle?.frames?.length))return;
-    tour=cinema({mode,view:latest,canvas,scene,uniforms,pieces,objects,style,close:endTour,reduced:motion.matches});
-    surface.visible=false;shadowDirty=true;
+    tour=cinema({mode,heat,view:latest,canvas,scene,uniforms,pieces,objects,style,close:endTour,reduced:motion.matches});
+    surface.visible=tour.spectate;shadowDirty=true;
     if(tour.replay)town.root.visible=world.root.visible=atmosphere.mesh.visible=false;
     layout();
   }
@@ -323,7 +325,12 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       });
       if(moves.length || shadowDirty)renderer.shadowMap.needsUpdate=true;
       shadowDirty=moves.length>0;
-      if(tour){
+      let eye=camera;
+      if(tour?.spectate){
+        eye=tour.update();
+        uniforms.spot.value=G.MathUtils.smoothstep(eye.zoom,1,1.85);
+        dirty ||= tour.changed();
+      }else if(tour){
         const eye=tour.update(Math.min(.12,(now-(lastTime??now))*.001),uniforms.night.value);
         lastTime=now;
         lanterns.visible=!tour.replay&&uniforms.night.value>.25;
@@ -337,7 +344,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         board.setSize(canvas.width,canvas.height);
         renderer.setRenderTarget(board);
         renderer.setClearAlpha(0);
-        renderer.render(scene,camera);
+        renderer.render(scene,eye);
         renderer.setRenderTarget(null);
         dirty=moves.length>0;
       }
@@ -346,9 +353,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       // Open water repeats twice per full shoreline cycle.
       water.material.uniforms.phase.value=(elapsed%12000)*Math.PI/6000;
       water.material.uniforms.shorePhase.value=elapsed*Math.PI/12000;
-      renderer.render(water,camera);
-      if(plus)soundscape(camera,latest,uniforms.weather.value);
-      if(moves.length||running||focus||flyStart)draw();
+      renderer.render(water,eye);
+      if(plus)soundscape(eye,latest,uniforms.weather.value);
+      if(tour||moves.length||running||focus||flyStart)draw();
     }catch(error){fail(error)}
   }
   function draw(){if(active&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
@@ -411,7 +418,15 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     active=true;
     const b=v.board, key=JSON.stringify([b.hexes.map(h=>[h.x,h.y,h.res]),b.ports]);
     const fresh=signature!==key;
-    if(tour&&(fresh||turn!==v.turnNo||sequence!==v.seq&&(!tour.spectate||v.pending||v.trade||v.phase==='over')))endTour();
+    const picking=tour?.spectate&&svg.querySelector('.v-target,.e-target,.hex-target');
+    if(tour&&(fresh||picking||turn!==v.turnNo||
+      sequence!==v.seq&&(!tour.spectate||v.pending||v.trade||v.phase==='over')))endTour();
+    if(fresh||v.seq<sequence)heat.length=0;
+    else if(level===3&&latest&&v.seq!==sequence){
+      const now=performance.now();
+      heat.push(...activity(latest,v,now));
+      while(heat.length>48||heat[0]?.time<now-18000)heat.shift();
+    }
     turn=v.turnNo;sequence=v.seq;latest=v;
     if(fresh){
       sun.position.set(-6,level===3?5.65:8,-4);
