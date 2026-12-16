@@ -32,6 +32,7 @@ export function preferences(picker,refresh){
   picker.after(looks,box);
   function paint(){
     const body=document.body;
+    box.querySelector('[name=weather]').parentElement.hidden=style.surface!=='ocean';
     body.dataset.diceSkin=style.dice;
     body.dataset.harbor=box.hidden?'':style.trim;
     if(body.dataset.surface===style.surface)return;

@@ -267,13 +267,26 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 </dialog>
 <dialog id="tableMenu" aria-label="Game menu">
   <div class="row"><h2 class="grow">Traders VS Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
-  <div id="volumes"></div>
-  <p id="codeTag"></p><p id="goal">First to 10 points wins.</p>
-  <div id="privateScore"></div><div id="scores"></div>
-  <label class="sound"><input id="sound" type="checkbox" checked> Victory sound</label>
-  <label class="sound"><input id="speechEnabled" type="checkbox" checked> Show chat bubbles</label>
-  <label class="sound"><input id="banterEnabled" type="checkbox" checked> Bot banter</label>
-  <div id="scenario"></div><button id="cardGuideBtn" class="wide" data-popup="cardGuide">What the cards do</button><button id="menuBtn" class="wide">Leave game</button>
+  <nav id="menuTabs" role="tablist" aria-label="Game settings">
+    <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Graphics</button>
+    <button role="tab" id="audioTab" aria-controls="audioPanel">Audio</button>
+    <button role="tab" id="gameTab" aria-controls="gamePanel">Game</button>
+  </nav>
+  <div id="graphicsPanel" role="tabpanel" aria-labelledby="graphicsTab" tabindex="0" hidden>
+    <p class="controllerNote">The controller uses the 2D board. Change 3D settings on the TV.</p>
+  </div>
+  <div id="audioPanel" role="tabpanel" aria-labelledby="audioTab" tabindex="0" hidden>
+    <p class="controllerNote">The controller is silent. Adjust music and effects on the TV.</p>
+    <div id="volumes"></div>
+    <label class="sound"><input id="sound" type="checkbox" checked> Victory sound</label>
+  </div>
+  <div id="gamePanel" role="tabpanel" aria-labelledby="gameTab" tabindex="0" hidden>
+    <p id="codeTag"></p><p id="goal">First to 10 points wins.</p>
+    <div id="privateScore"></div><div id="scores"></div>
+    <label class="sound"><input id="speechEnabled" type="checkbox" checked> Show chat bubbles</label>
+    <label class="sound"><input id="banterEnabled" type="checkbox" checked> Bot banter</label>
+    <div id="scenario"></div><button id="cardGuideBtn" class="wide" data-popup="cardGuide">What the cards do</button><button id="menuBtn" class="wide">Leave game</button>
+  </div>
 </dialog>
 <dialog id="cardGuide" aria-labelledby="cardGuideTitle">
   <div class="row"><h2 id="cardGuideTitle" class="grow">What the cards do</h2><button data-close aria-label="Close card guide">✕</button></div>

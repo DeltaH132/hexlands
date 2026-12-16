@@ -178,7 +178,7 @@ export function sea(){
       }
       // Keep full weather offshore and soften it on rendered terrain and pieces.
       float exposure=1.-.6*tile.a;
-      if(detail>.5){
+      if(!tabletop&&detail>.5){
         float cloud=smoothstep(.51,.83,noise(world*.29+vec2(cos(shorePhase),sin(shorePhase))*.42));
         c*=1.-cloud*exposure*(.106+.21*storm);
       }
@@ -202,16 +202,18 @@ export function sea(){
       }
       if(detail>2.5){
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
-        vec2 lightDir=vec2(screen.x+.06,1.06-screen.y);
-        float angle=atan(lightDir.y,lightDir.x);
-        float rays=noise(vec2(angle*17.,sin(shorePhase)*.5))*.6+noise(vec2(angle*84.,cos(shorePhase)*.52))*.4;
-        float sun=exp(-4.7*length(lightDir));
-        vec3 haze=vec3(1.,.49,.17)*(1.-night)*(1.-weather*.75)*(1.-storm*.8);
         c*=.83+.26*smoothstep(.015,.46,max(c.r,c.g));
-        c+=haze*(sun*(.29+.61*rays)+.073*smoothstep(.54,.88,rays)*smoothstep(.4,1.,screen.y));
+        if(!tabletop){
+          vec2 lightDir=vec2(screen.x+.06,1.06-screen.y);
+          float angle=atan(lightDir.y,lightDir.x);
+          float rays=noise(vec2(angle*17.,sin(shorePhase)*.5))*.6+noise(vec2(angle*84.,cos(shorePhase)*.52))*.4;
+          float sun=exp(-4.7*length(lightDir));
+          vec3 haze=vec3(1.,.49,.17)*(1.-night)*(1.-weather*.75)*(1.-storm*.8);
+          c+=haze*(sun*(.29+.61*rays)+.073*smoothstep(.54,.88,rays)*smoothstep(.4,1.,screen.y));
+        }
         c*=1.-.22*smoothstep(.28,.72,length(screen-.5));
       }
-      if(living>.5){
+      if(!tabletop&&living>.5){
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
         float clouds=noise(world*.33+vec2(cos(shorePhase),sin(shorePhase))*.86);
         float plume=0.;
@@ -230,7 +232,7 @@ export function sea(){
         }
       }
       // Fly through a widening break in the clouds using the weather noise.
-      if(flight>0.){
+      if(!tabletop&&flight>0.){
         vec2 size=vec2(textureSize(board,0));
         vec2 p=(gl_FragCoord.xy-.5*size)/size.y;
         vec2 q=p*(2.+5.*flight)+vec2(12.+flight,9.);

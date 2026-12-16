@@ -1580,6 +1580,31 @@
     guard('card fans',()=>window.HandFans?.mount($('players'),V,{progressLimit:CR?.progressLimit,viewer:me}));
   }
 
+  const menuTabs=[...$('menuTabs').children];
+  function selectTab(active){
+    for(const tab of menuTabs){
+      const selected=tab===active;
+      tab.setAttribute('aria-selected',String(selected));
+      tab.tabIndex=selected?0:-1;
+      $(tab.getAttribute('aria-controls')).hidden=!selected;
+    }
+  }
+  selectTab(menuTabs.find(tab=>tab.id===store.get('hx-menu-tab'))||menuTabs[0]);
+  menuTabs.forEach((tab,i)=>{
+    tab.onclick=()=>{
+      selectTab(tab);
+      store.set('hx-menu-tab',tab.id);
+    };
+    tab.onkeydown=e=>{
+      const n=menuTabs.length;
+      const next={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
+      if(next==null)return;
+      e.preventDefault();
+      menuTabs[next].click();
+      menuTabs[next].focus();
+    };
+  });
+
   const popups = ['journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
   // A pick clears the tilted fan and its hand-limit badge. A castle off to
@@ -2764,7 +2789,7 @@
     document.body.classList.add(tv?'tv':'phone');
     document.querySelector('#lobby h2').textContent=tv?'Host on TV':'Join the TV game';
     if(tv){
-      $('tableMenu').insertAdjacentHTML('beforeend','<section id="tvPanel"></section>');
+      $('gamePanel').insertAdjacentHTML('beforeend','<section id="tvPanel"></section>');
       $('game').insertAdjacentHTML('beforeend','<aside id="tvTracks" hidden></aside><div id="tvFeed" role="status"></div>');
       $('historyBtn').textContent='Chronicle';
       $('chatForm').classList.add('hidden');

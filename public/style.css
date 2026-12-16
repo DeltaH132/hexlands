@@ -295,3 +295,9 @@ svg.banditIcon{display:inline-block;width:clamp(20px,1.65em,32px);height:auto;ve
 #buildConfirm:has([data-move]){max-width:calc(100vw - 16px);overflow-wrap:anywhere}
 #buildConfirm:has([data-move]) button{min-height:44px}
 #board:has(.moveChosen) .moveOption:not(.moveChosen){animation:none;fill:#08243945;stroke:#ffe47799}
+
+#menuTabs button{padding:10px 4px}
+#menuTabs [aria-selected=true]{background:white;color:var(--accent);box-shadow:0 2px 5px #03283121}
+#menuTabs button:focus-visible{outline:2px solid var(--accent)}
+#tableMenu [role=tabpanel]{max-height:calc(90dvh - 165px);overflow:auto;padding:4px}
+body:not(.phone) .controllerNote{display:none}

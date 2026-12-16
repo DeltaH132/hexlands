@@ -371,7 +371,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
       if(!level)sun.color.set(0xffebc3);
       if(!running){uniforms.night.value=uniforms.sunset.value=uniforms.storm.value=0;sun.intensity=2.15}
-      const weather=style.weather;
+      const weather=uniforms.tabletop.value?'clear':style.weather;
       uniforms.weather.value=level===0?0:weather==='auto'?G.MathUtils.smoothstep(Math.sin(worldTime*.000067-1),.8,.99):Number(weather==='rain');
       uniforms.mist.value=level&&weather==='mist'?1:0;
       uniforms.season.value=!level?0:weather==='snow'?1:weather==='autumn'?-1:0;
@@ -390,7 +390,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         uniforms.flash.value=motion.matches?0:1;
       }
       // Damp changes in coverage independently of camera and board FPS.
-      const blend=running&&weatherTime!=null?1-Math.exp(-(now-weatherTime)/320):1;
+      const blend=!uniforms.tabletop.value&&running&&weatherTime!=null?1-Math.exp(-(now-weatherTime)/320):1;
       rain+=(uniforms.weather.value-rain)*blend;
       season+=(uniforms.season.value-season)*blend;
       uniforms.weather.value=rain;
@@ -485,7 +485,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         dirty=moves.length>0;
       }
       renderer.render(water,eye);
-      if(running)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
+      if(running&&!uniforms.tabletop.value)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
       if(!tour&&(target||amount))paintLift(now);
       if(plus)soundscape(eye,latest,uniforms.weather.value);
       if((previews.length&&!motion.matches)||tour||building||moves.length||running||focus||flyStart)draw();
