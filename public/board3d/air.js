@@ -1,7 +1,7 @@
 import * as G from './three.js';
 
 // One transparent draw for kiln smoke, chimney trails, pollen and waterfall mist.
-export function air(scene){
+export function air(scene,plus){
   const material=new G.ShaderMaterial({
     transparent:true,depthWrite:false,
     uniforms:{clock:{value:0},pixels:{value:1}},
@@ -59,7 +59,8 @@ export function air(scene){
         emit(x-.43,.63,z+.26,0,12);
         emit(x+.31,.55,z+.04,0,10);
       }
-      if(['wood','sheep','wheat'].includes(res))for(let i=0;i<12;i++)
+      // Ultra+ gets its warmth from stationary lantern pools, without pollen.
+      if(!plus&&['wood','sheep','wheat'].includes(res))for(let i=0;i<12;i++)
         emit(x+.58*Math.sin(i*2.4),.18+.2*Math.cos(i),z+.58*Math.cos(i*2.4),1,1);
     }
     for(const id of Object.keys(v.buildings)){

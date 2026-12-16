@@ -178,19 +178,29 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   const lampGeo=new G.BufferGeometry();
   const lanterns=new G.Points(lampGeo,new G.ShaderMaterial({
     transparent:true,depthTest:false,depthWrite:false,blending:G.AdditiveBlending,
-    uniforms:{fade:{value:0},radius:{value:1},time:{value:0}},
+    uniforms:{ambient:{value:plus},fade:{value:0},radius:{value:1},time:{value:0}},
     vertexShader:`
+      uniform bool ambient;
       uniform float radius,time;
       varying float flame;
       void main(){
-        flame=.92+.08*sin(time*6.+position.x*13.+position.z*4.);
+        flame=ambient ? .95+.05*sin(time*.52+position.x*.8+position.z*.5)
+                      : .92+.08*sin(time*6.+position.x*13.+position.z*4.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        gl_PointSize=radius*flame;
+        gl_PointSize=ambient ? radius : radius*flame;
       }`,
     fragmentShader:`
+      uniform bool ambient;
       uniform float fade;
       varying float flame;
       void main(){
+        // A soft pool with a rounded center instead of a white-hot wick.
+        if(ambient){
+          vec2 p=gl_PointCoord*2.-1.;
+          float pool=max(0.,1.-dot(p,p));
+          gl_FragColor=vec4(vec3(1.,.55,.18),.34*fade*flame*pool*pool*pool);
+          return;
+        }
         float d=length(gl_PointCoord-.5);
         float halo=pow(max(0.,1.-d*2.),3.);
         gl_FragColor=vec4(vec3(1.4,.61,.075)+vec3(.15,.45,.36)*(1.-smoothstep(.035,.1,d)),fade*flame*halo);
@@ -512,7 +522,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       water.setCoast(b.hexes);
       world?.dispose();
       atmosphere?.dispose();
-      atmosphere=level===3?air(scene):null;
+      atmosphere=level===3?air(scene,plus):null;
       town?.dispose();
       town=plus?village(scene,b):null;
       shadowAt=-Infinity;
@@ -614,6 +624,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     quality(value){
       endTour();
       plus=value===4;level=Math.min(3,value);
+      lanterns.material.uniforms.ambient.value=plus;
       flyStart=null;
       signature=null;
       renderer.setPixelRatio(pixels());
