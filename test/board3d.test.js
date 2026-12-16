@@ -482,3 +482,34 @@ test('camera survives SVG capture transfer, pinch and cancellation',async()=>{
   assert.deepEqual(moves,[8,4,3,7]);
   assert.deepEqual(zoom,[2]);
 });
+
+test('civilization sets keep piece identities and support mixed seats and animated sails',async t=>{
+  const {pieces,billow}=await loadScene(t);
+  const {packs,clean}=require('../public/wardrobe');
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase'});
+  v.buildings[0]={owner:0,type:'city',metro:'Trade',wall:true};
+  v.buildings[1]={owner:1,type:'settlement'};
+  v.roads={2:0,3:0};
+  v.sea.ships={2:0};
+  v.ck.units={4:{owner:0,active:true,rank:3}};
+  const before=JSON.stringify(v);
+  const original=pieces(v);
+  const variants=new Set();
+  for(const id of Object.keys(packs)){
+    const looks=[clean({buildings:id,roads:id,ships:id}),clean()];
+    const models=pieces({...v,looks},'classic',3);
+    assert.deepEqual([...models.keys()],[...original.keys()]);
+    const ship=models.get('ship0-2');
+    billow(ship,1.5);
+    variants.add(ship.geometry.attributes.position.array.join(','));
+    for(const [key,m] of models){
+      assert.ok(m.geometry.attributes.position.array.every(Number.isFinite));
+      assert.equal(m.userData.owner,original.get(key).userData.owner);
+      if(key.startsWith('knight'))assert.ok(m.userData.beacon);
+      m.geometry.dispose();
+    }
+  }
+  original.forEach(m=>m.geometry.dispose());
+  assert.equal(variants.size,6);
+  assert.equal(JSON.stringify(v),before);
+});

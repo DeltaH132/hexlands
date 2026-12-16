@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const E = require('./shared/engine.js');
+const wardrobe = require('./public/wardrobe.js');
 
 const {scheduler} = require('./shared/ai/scheduler');
 const {botName} = require('./shared/ai/names');
@@ -121,7 +122,7 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
   schedule(room,lastAction);
   room.touched = Date.now();
   dirty = true;
-  const players = room.players.map((p, j) => ({ name: p.name, online: !!room.sockets[j], bot: p.bot, ...(p.open && { open: true }) }));
+  const players = room.players.map((p, j) => ({ name: p.name, ...(p.look && {look:p.look}), online: !!room.sockets[j], bot: p.bot, ...(p.open && { open: true }) }));
   const roomFor = (i) => ({
     t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, code: room.code, you: i,
     ...(room.tv && { tv: true, guestRematch: !!room.guestRematch }),
@@ -134,7 +135,8 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
   if (room.host) sendTo(room.host, { ...roomFor(-1), host: true });
 }
 
-function seat(ws, room, i) {
+function seat(ws, room, i, look) {
+  if(look) room.players[i].look=wardrobe.clean(look);
   if (room.sockets[i] && room.sockets[i] !== ws) {
     sendTo(room.sockets[i], { t: 'kicked', msg: 'You opened this game in another tab.' });
     room.sockets[i].room = null;
@@ -171,7 +173,7 @@ function handle(ws, m) {
         ...(tv && { tv: true, hostToken: token, host: null, guestRematch: false }),
       };
       rooms.set(code, r);
-      if (tv) hostSeat(ws, r); else seat(ws, r, 0);
+      if (tv) hostSeat(ws, r); else seat(ws, r, 0, m.look);
       sendTo(ws, { t: 'joined', code, token, you: tv ? -1 : 0, ...(tv && { tv: true }) });
       return broadcast(r);
     }
@@ -189,7 +191,7 @@ function handle(ws, m) {
       }
       const existing = r.players.findIndex((p) => m.token && p.token === m.token);
       if (existing >= 0) {
-        seat(ws, r, existing);
+        seat(ws, r, existing, m.look);
         sendTo(ws, { t: 'joined', code, token: m.token, you: existing, ...tag });
         return broadcast(r);
       }
@@ -202,7 +204,7 @@ function handle(ws, m) {
         const name = clean(m.name) || 'Player '+(open+1);
         r.players[open] = { name, token };
         r.state.players[open].name = name;
-        seat(ws, r, open);
+        seat(ws, r, open, m.look);
         for (const socket of [...r.sockets, r.host]) sendTo(socket, { t: 'portrait', seat: open, data: '' });
         sendTo(ws, { t: 'joined', code, token, you: open, ...tag });
         return broadcast(r);
@@ -214,7 +216,7 @@ function handle(ws, m) {
         if (p.bot && p.name.toLowerCase()===name.toLowerCase()) p.name=botName(r.players);
       }
       r.players.push({ name, token });
-      seat(ws, r, index);
+      seat(ws, r, index, m.look);
       sendTo(ws, { t: 'joined', code, token, you: index, ...tag });
       // A TV room waits for its host to press start.
       if(!r.tv && r.players.length===r.capacity && !r.players.some(p=>p.bot)) startGame(r);

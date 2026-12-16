@@ -861,7 +861,7 @@
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); }
     lobbyMsg('Connecting…');
     ws = new WebSocket(wsURL());
-    ws.onopen = () => { ws.send(JSON.stringify(first)); };
+    ws.onopen = () => { ws.send(JSON.stringify({...first,look:window.wardrobe?.current})); };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if(tv && m.t==='tvPick' && V && V.seq===m.seq && V.actor===m.seat) {
@@ -1317,7 +1317,11 @@
     if(tv||phone) return;
     svg.modelLayer ??= import('./board3d/view.js?v=build1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
-    svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
+    svg.modelLayer.then(layer => {
+      if(V!==snapshot||!layer)return;
+      const looks=mode==='online'?roomPlayers.map(p=>p.look):V.players.map(()=>window.wardrobe?.current);
+      layer.sync({...snapshot,looks},botMove);
+    });
   }
 
   // The bandit and pirate glide from their old tile to the new one instead of popping in.

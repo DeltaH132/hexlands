@@ -1,5 +1,5 @@
+import {houseModel,roadModel,shipModel,watchModel} from './civilizations.js';
 import {precipitation} from './weather.js';
-import {outpost} from './districts.js';
 import {activity,canSpectate} from './activity.js';
 import {village} from './village.js';
 import {cinema} from './cinema.js';
@@ -11,7 +11,7 @@ import {sea} from './water.js?v=duel1';
 import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
-import {Model, building, vessel, figure, merchant, pennant} from './models.js';
+import {Model, vessel, figure, merchant, pennant} from './models.js';
 
 // Project the active camera's right vector onto the board, ignoring tilt.
 export function mapHeading(eye){
@@ -46,6 +46,7 @@ export function berth(v,id){
 export function pieces(v,trim='classic',level=0,preview=false){
   const pieces=new Map(), {vertices,edges,hexes}=v.board;
   const color=i=>v.players[i].color;
+  const look=i=>v.looks?.[i]||{};
   function put(owner,key,p,mesh,heading=0,height=.018){
     mesh.userData.owner=owner;
     mesh.position.set(p.x,height,p.y);
@@ -54,49 +55,22 @@ export function pieces(v,trim='classic',level=0,preview=false){
   }
   for(const [i,b] of Object.entries(v.buildings)){
       const links=vertices[i].edges.filter(e=>v.roads[e]===b.owner).length;
-      const model=building(color(b.owner),b,links,trim,level===3);
+      const model=houseModel(look(b.owner).buildings,color(b.owner),b,links,trim,level===3);
       model.geometry.scale(1.23,1.24,1.23);
       put(b.owner,'home'+i+JSON.stringify(b),vertices[i],model,-.32);
     }
   for(const [i,u] of Object.entries(v.ck?.units||{}))
-    put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],outpost(color(u.owner),u));
+    put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],watchModel(look(u.owner).buildings,color(u.owner),u));
   for(const [i,owner] of Object.entries(v.roads)){
     const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const yaw=Math.atan2(a.y-b.y,b.x-a.x);
     if(v.sea?.ships[i]!=null){
-      const mooring=berth(v,i),ship=vessel(color(owner),false,trim);
+      const mooring=berth(v,i),ship=shipModel(look(owner).ships,color(owner),trim);
       ship.scale.setScalar(mooring.scale);
       // Lift small hulls above shoreline rocks and shallow water.
       put(owner,'ship'+owner+'-'+i,mooring,ship,yaw,-.059);
     }else{
-      const m=new Model();
-      m.box(0x512d1b,0,.048,0,.859,.09,.187);
-      m.box(color(owner),0,.105,0,.842,.084,.14);
-      for(let j=-3;j<=3;j++){
-        m.box(0xc3ac87,j*.116,.109,.09,.103,.052,.026);
-        m.box(0x806954,j*.116,.109,-.09,.103,.052,.026);
-      }
-      for(const s of [-1,1])m.box(0xffcd71,s*.337,.117,0,.046,.099,.16);
-      // Leave a narrow seam between courses and inset the continuous core.
-      for(let k=-4;k<=4;k++){
-        const hot=.156+.053*(1-k*k/16);
-        m.box(color(owner),k*.095,hot-.036,0,.093,.083,.152);
-        for(const s of [-1,1]){
-          m.box(k%2?0xf6dba3:0xbe9357,k*.095,hot-.012,s*.087,.09,.087,.038);
-        }
-      }
-      for(const t of [-1,1]){
-        m.drum(0x4c3421,t*.25,.212,-.079,.018,.25);
-        m.box(color(owner),t*.25,.299,-.079,.091,.105,.034);
-        m.ball(0xffcb52,t*.25,.369,-.079,.022,.027,.022);
-      }
-      if(level===3){
-        // Centre each paver on its block, with the top .009 above the deck.
-        for(let j=-4;j<=4;j++)for(const side of [-1,1]){
-          m.box(j%2?0xc69a62:0xd9bd84,j*.095,.211-.053*j*j/16,side*.024,.085,.025,.039);
-        }
-      }
-      put(owner,'road'+i,p,m.mesh(),yaw);
+      put(owner,'road'+i,p,roadModel(look(owner).roads,color(owner),level),yaw);
     }
   }
   if(preview)return pieces;
@@ -683,7 +657,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       focus=null;flyStart={time:performance.now(),yaw};
     }
     watching=v.phase==='over';
-    const stamp=JSON.stringify([v.buildings,v.roads,v.sea?.ships,v.robber,v.sea?.pirate,
+    const stamp=JSON.stringify([v.looks,v.buildings,v.roads,v.sea?.ships,v.robber,v.sea?.pirate,
       v.ck?.raids,v.ck?.units,v.ck?.merchant,v.players.map(p=>[p.color,p.landings])]);
     if(fresh||stamp!==lastPieces){
       shadowDirty=true;

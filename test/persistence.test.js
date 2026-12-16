@@ -384,3 +384,20 @@ test('TV host and phone keep separate capabilities across a restart',async t=>{
   restored.send({t:'join',code:tv.code,token:guest.token,rejoinOnly:true});
   await restored.wait(m=>m.tv && m.you===0 && m.guestRematch);
 });
+
+test('players share only their own validated cosmetic choices outside the game state',async t=>{
+  const server=startServer(tmpFile());
+  await server.ready;
+  const a=client(server.port),b=client(server.port);
+  t.after(async()=>{a.close();b.close();await server.stop()});
+  await Promise.all([a.open,b.open]);
+  const look={buildings:'japan',roads:'rome',ships:'nordic'};
+  a.send({t:'create',name:'Red',look});
+  const {code}=await a.wait(m=>m.t==='joined');
+  b.send({t:'join',code,name:'Blue',look:{buildings:'gothic',ships:'__proto__',roads:['rome'],seat:0}});
+  for(const socket of [a,b]){
+    const room=await socket.wait(m=>m.t==='room'&&m.view);
+    assert.deepEqual(room.players.map(p=>p.look),[look,{buildings:'gothic',ships:'classic',roads:'classic'}]);
+    assert.ok(!room.view.players.some(p=>p.look));
+  }
+});

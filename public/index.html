@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','turnPic.js','client.js'];
+  const files=['island.js','wardrobe.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -117,6 +117,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <h1 class="logo"><span>Traders</span> <span class="vs">VS</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
   </header>
   <div class="lobby-card">
+    <button type="button" id="collection" style="float:right;padding:6px 12px">◆ Collection</button>
     <h2>Start a game</h2>
     <nav><button id="onlineTab" aria-pressed="true">Online</button><button id="localTab" aria-pressed="false">Pass &amp; play</button><button id="tvTab" aria-pressed="false">TV</button></nav>
     <p id="tvHint" hidden>Show the board on this screen. Players join on their phones with a code.</p>
@@ -283,6 +284,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <div id="oops" class="hidden" role="alert"><p><b>Something went wrong.</b> <span id="oopsText"></span></p><div class="row"><button id="oopsCopy">Copy</button><button id="oopsReload" class="primary">Reload</button><button id="oopsClose" aria-label="Dismiss">✕</button></div></div>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
+<script src="wardrobe.js?v=build1"></script>
 <script src="cities.js?v=build1"></script>
 <script src="engine.js?v=build1"></script>
 <script src="cardFace.js?v=build1"></script>

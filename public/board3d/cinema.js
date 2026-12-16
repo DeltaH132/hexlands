@@ -11,7 +11,7 @@ export function snapshot(view,frame){
     if(water)ships[id]=owner;
   }
   for(const [id,owner,rank] of frame.units||[])units[id]={owner,rank};
-  return {board:view.board,buildings,roads,robber:frame.robber,
+  return {looks:view.looks,board:view.board,buildings,roads,robber:frame.robber,
     players:view.players.map(({color})=>({color,landings:[]})),
     sea:view.sea?{ships,pirate:frame.pirate}:null,ck:view.ck?{units,raids:1}:null};
 }
