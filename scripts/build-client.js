@@ -13,8 +13,8 @@ async function build(){
   fs.cpSync(path.join(src,'art'),path.join(out,'art'),{
     recursive:true,filter:file=>fs.statSync(file).isDirectory()||/\.(json|webp|png|svg|jpe?g)$/i.test(file)
   });
-  for(const ext of ['mp3','ogg','m4a']){
-    const file='audio/theme-main.'+ext;
+  for(const name of ['theme-main.mp3','theme-main.ogg','theme-main.m4a','sfx-good.mp3','sfx-bad.mp3']){
+    const file='audio/'+name;
     if(fs.existsSync(path.join(src,file)))fs.cpSync(path.join(src,file),path.join(out,file));
   }
   const html=fs.readFileSync(path.join(src,'index.html'),'utf8');

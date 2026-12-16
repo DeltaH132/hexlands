@@ -802,6 +802,7 @@
           s.players.forEach((q, i) => { if (i !== p) { n += q.res[a.r]; q.res[a.r] = 0; } });
           pl.res[a.r] += n;
           log(s, `${pl.name} cornered the market: collected ${n} ${a.r}.`);
+          s.log.at(-1).monopoly=true;
         }
         break;
       }

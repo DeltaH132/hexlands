@@ -861,6 +861,7 @@
     if (tv && first.t==='join') first.host=true;
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); }
     lobbyMsg('Connecting…');
+    let lastSoundView=null;
     ws = new WebSocket(wsURL());
     ws.onopen = () => { ws.send(JSON.stringify({...first,look:window.wardrobe?.current})); };
     ws.onmessage = (ev) => {
@@ -889,6 +890,7 @@
         if(tv) return screenRoom(m);
         if(phone) document.body.classList.toggle('hostReplay',!m.guestRematch);
         if (!m.view) {
+          lastSoundView=null;
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'');
@@ -919,6 +921,8 @@
           const first = !V;
           if (V && m.view.seq<V.seq) extras.clearSpeech?.();
           V = m.view;
+          window.GameAudio.notify(lastSoundView,V);
+          lastSoundView=V;
           offerUntil=m.offerMs!=null ? Date.now()+m.offerMs : 0;
           if (m.speech && m.speech.seat!==me) {
             const seat=m.speech.seat, bot=!!roomPlayers[seat]?.bot;
@@ -957,7 +961,7 @@
       const p = E.actor(localState);
       const r = E.act(localState, p, action);
       if (!r.ok) toast(r.error);
-      refreshLocal();
+      refreshLocal(r.ok?V:null);
     } else if (ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ t: 'act', action }));
     } else if (market.open) {
@@ -965,10 +969,12 @@
     } else toast('Not connected');
   }
 
-  function refreshLocal() {
+  function refreshLocal(before) {
     const a = E.actor(localState);
     me = a;
     V = E.view(localState, a);
+    // The device still belongs to the acting seat until the handoff.
+    if(before)window.GameAudio.notify(before,before.me===a?V:E.view(localState,before.me));
     if (localState.phase === 'over') { V = E.view(localState, a); $('pass').classList.add('hidden'); }
     else if (lastLocalActor !== null && a !== lastLocalActor) {
       market.close();
@@ -1837,11 +1843,17 @@
   $('sound').checked=store.get('hx-silent')!=='true';
   $('sound').onchange=()=>store.set('hx-silent',String(!$('sound').checked));
   function unlock(){
-    if(!$('sound').checked||!window.AudioContext)return;
-    try{if(!audio){audio=new AudioContext();victoryGain=window.GameAudio.route(audio,'Effects');} if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}
+    if(!window.AudioContext)return;
+    try{
+      if(!audio){
+        audio=new AudioContext();
+        victoryGain=window.GameAudio.route(audio,'Effects');
+        window.GameAudio.prepare(audio,victoryGain);
+      }
+      if(audio.state!=='running')audio.resume().catch(()=>{});
+    }catch{}
   }
-  document.addEventListener('pointerdown',unlock);
-  document.addEventListener('keydown',unlock);
+  for(const event of ['pointerdown','touchend','click','keydown'])document.addEventListener(event,unlock);
   function celebrate(){
     if(audio&&$('sound').checked){
       [392,493.88,587.33,783.99,987.77,1174.66].forEach((hz,i)=>{

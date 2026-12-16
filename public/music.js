@@ -36,6 +36,59 @@
     update(false);
   }
 
+  // Only compare consecutive live snapshots. A new socket starts with no baseline.
+  function cue(before,view){
+    const me=view.me;
+    if(!before||me!==before.me||!Number.isInteger(me)||!view.players[me]||
+       view.seq!==before.seq+1||before.phase==='over')return;
+    const mine=view.players[me], old=before.players[me];
+    const discard=v=>v.pending?.type==='discard'&&v.pending.need[me];
+    const units=v=>Object.values(v.ck?.units||{}).filter(u=>u.owner===me).length;
+    const hurt=view.events.some(e=>{
+      if(e.seq!==view.seq)return false;
+      if(e.steal?.from===me||e.monopoly&&mine.resCount<old.resCount)return true;
+      const card=e.play;
+      if(!card||card.p===me)return false;
+      if(card.gifts?.some(g=>g.from===me&&g.count>0))return true;
+      if(['Wedding','Sabotage'].includes(card.name))return card.peers?.includes(me);
+      if(['Diplomacy','Guild Dues','Commercial Harbor'].includes(card.name))return card.peer===me;
+      return card.name==='Espionage'&&card.from===me;
+    });
+    const pirate=view.sea?.pirate;
+    const blocked=view.robber!==before.robber&&view.board.hexes[view.robber]?.verts.some(v=>view.buildings[v]?.owner===me);
+    const raided=pirate!=null&&pirate!==before.sea?.pirate&&view.board.hexes[pirate].edges.some(e=>
+      view.sea.ships[e]!=null&&view.roads[e]===me);
+    const lostAward=['longestRoad','largestArmy'].some(k=>before[k]===me&&view[k]!==me);
+    const pillaged=Object.entries(before.buildings).some(([v,b])=>b.owner===me&&
+      (b.type==='city'&&view.buildings[v]?.type!=='city'||b.wall&&!view.buildings[v]?.wall));
+    // A personal loss takes precedence over the rival's point announcement.
+    if(hurt||blocked||raided||lostAward||pillaged||units(view)<units(before)||
+       mine.vp<old.vp||discard(view)&&!discard(before))return 'bad';
+    if(mine.vp>old.vp)return 'good';
+    if(view.players.some((p,i)=>p.vp>before.players[i].vp))return 'other';
+  }
+
+  const clips={};
+  let output;
+  function prepare(ctx,bus){
+    output=bus;
+    for(const name of ['good','bad']){
+      fetch('audio/sfx-'+name+'.mp3?v=1').then(r=>r.arrayBuffer())
+        .then(data=>ctx.decodeAudioData(data)).then(buffer=>{clips[name]=buffer}).catch(()=>{});
+    }
+  }
+  function notify(before,view){
+    if(document.hidden||output?.context.state!=='running')return;
+    const sound=cue(before,view);
+    const buffer=clips[sound==='other'?'good':sound];
+    if(!buffer)return;
+    const ctx=output.context, sample=ctx.createBufferSource(), volume=ctx.createGain();
+    sample.buffer=buffer;
+    volume.gain.value=sound==='other'?0.55:1;
+    sample.connect(volume).connect(output);
+    sample.start();
+  }
+
   let context,fade,source,active=false,playing=false,timer;
   function sync(){
     const on=active&&!document.hidden;
@@ -84,5 +137,5 @@
   for(const event of ['pointerdown','touchend','click','keydown'])
     document.addEventListener(event,unlock,true);
   document.addEventListener('visibilitychange',sync);
-  window.GameAudio={route,get unlocked(){return !!context},play(on){active=on;sync()}};
+  window.GameAudio={route,cue,notify,prepare,get unlocked(){return !!context},play(on){active=on;sync()}};
 })();
