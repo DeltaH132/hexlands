@@ -119,7 +119,7 @@ function worker(color){
 }
 
 // All timers belong to the local renderer. Match events are read only.
-export function life(scene,board,level){
+export function life(scene,board,level,plus=false){
   const root=new G.Group(), animated=[], crew=[], fleet=[];
   scene.add(root);
   function add(o,x,y,z,fn){
@@ -231,7 +231,7 @@ export function life(scene,board,level){
     });
   }
   const carts=[];
-  if(level>=2)for(let i=0;i<5;i++){
+  if(level>=2&&!plus)for(let i=0;i<5;i++){
     const m=new Model();
     m.box(0x80402c,0,.055,0,.122,.075,.083);
     m.ball(0xffdf9a,0,.08,0,.066,.056,.045);
@@ -295,7 +295,7 @@ export function life(scene,board,level){
     return fleet.length>0;
   }
   tick(0);
-  return {tick,sync,convoy,shore:coast.userData,dispose(){
+  return {root,tick,sync,convoy,shore:coast.userData,dispose(){
     if(level===3)coast.material.dispose();
     root.children.forEach(o=>o.geometry.dispose());
     scene.remove(root);

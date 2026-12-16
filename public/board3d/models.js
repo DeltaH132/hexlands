@@ -214,7 +214,7 @@ export function vessel(c,pirate=false,trim='classic'){
       m.stone(i%3?0x88c7ce:0xdcffff,.305-.76*t,-.036,z,.056,.012,.011+.011*t,side*.27);
     }
   }
-  const sails=new Model();
+  const sails=new Model(),cloth=[];
   for(const [x,w,h] of [[-.072,.373,.472],[.19,.203,.31]]){
     m.drum(timber,x,.21+h/2,0,.016,h+.17);
     sails.box(brass,0,.18+h,0,w+.045,.023,.025);
@@ -233,6 +233,7 @@ export function vessel(c,pirate=false,trim='classic'){
       sails.ball(cream,0,.2+h/2,.079,.047,.048,.018);
       for(const sign of [-1,1])sails.ball(ink,sign*.02,.206+h/2,.095,.011,.013,.007);
     }
+    cloth.push([m.xyz.length/3,sails.xyz.length/3]);
     // Set the canvas across the hull so even a northbound ship shows its colours.
     for(let i=0;i<sails.xyz.length;i+=3){
       const [u,v,w]=sails.xyz.slice(i,i+3);
@@ -242,7 +243,7 @@ export function vessel(c,pirate=false,trim='classic'){
     sails.xyz.length=sails.rgb.length=0;
   }
   pennant(m,pirate?0xde3933:trim==='royal'?brass:trim==='jade'?0x43dfae:c,-.072,.51,0);
-  const obj=m.mesh();obj.scale.setScalar(s);return obj;
+  const obj=m.mesh();obj.userData.cloth=cloth;obj.scale.setScalar(s);return obj;
 }
 export function figure(c,unit){
   const m=new Model(), knight=!!unit, metal=unit?.active?brass:0x9faabe;
@@ -269,4 +270,17 @@ export function merchant(c){
   for(let i=0;i<3;i++) m.drum(brass,0,.13+i*.046,0,.126,.04);
   m.stone(0x52ecac,0,.282,0,.101,.122,.098);
   return m.mesh();
+}
+
+// Deform only the sewn panels, leaving mast, deck and hull rigid.
+export function billow(o,time){
+  if(!o.visible||!o.userData.cloth)return;
+  const pos=o.geometry.attributes.position;
+  const original=o.userData.rest??=pos.array.slice();
+  for(const [start,n] of o.userData.cloth)for(let i=start;i<start+n;i++){
+    const x=original[i*3],y=original[i*3+1],z=original[i*3+2];
+    const gust=Math.sin(time*3.2+y*9+o.position.x+x*6)*.022+.013*Math.cos(time*1.4);
+    pos.setX(i,x+gust*.5);pos.setZ(i,z+gust*.866);
+  }
+  pos.needsUpdate=true;
 }

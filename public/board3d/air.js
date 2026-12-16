@@ -76,7 +76,7 @@ export function air(scene){
     mesh.geometry.setAttribute('position',new G.Float32BufferAttribute(points,3));
     mesh.geometry.setAttribute('plume',new G.Float32BufferAttribute(params,2));
   }
-  return {sync,tick(t){material.uniforms.clock.value=t*.001},
+  return {mesh,sync,tick(t){material.uniforms.clock.value=t*.001},
     resize(px){material.uniforms.pixels.value=px},
     dispose(){scene.remove(mesh);mesh.geometry.dispose();material.dispose()}};
 }
