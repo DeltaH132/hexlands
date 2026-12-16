@@ -1,3 +1,4 @@
+import {offshoreModels} from './fog.js';
 import {houseModel,roadModel,shipModel,watchModel} from './civilizations.js';
 import {precipitation} from './weather.js';
 import {activity,canSpectate} from './activity.js';
@@ -236,6 +237,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   surface.renderOrder=-1;
   const board=new G.WebGLRenderTarget(1,1,{samples:level>=2?4:0,colorSpace:G.SRGBColorSpace});
   const uniforms=water.material.uniforms;
+  const offshore=offshoreModels(uniforms);
   function optics(){
     board.depthTexture?.dispose();
     board.depthTexture=plus?new G.DepthTexture(1,1):null;
@@ -430,6 +432,11 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         orientMap(eye);
         draw();return;
       }
+      if(!motion.matches&&lastTime!=null)elapsed=(elapsed+now-lastTime)%24000;
+      lastTime=now;
+      // Open water repeats twice per full shoreline cycle.
+      water.material.uniforms.phase.value=(elapsed%12000)*Math.PI/6000;
+      water.material.uniforms.shorePhase.value=elapsed*Math.PI/12000;
       if(tileGlow&&(tileGlow.alpha!==1||!tileGlow.to))fadeTile(now);
       if(dirty||moves.length){
         board.setSize(canvas.width,canvas.height);
@@ -441,11 +448,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         renderer.setRenderTarget(null);
         dirty=moves.length>0;
       }
-      if(!motion.matches&&lastTime!=null)elapsed=(elapsed+now-lastTime)%24000;
-      lastTime=now;
-      // Open water repeats twice per full shoreline cycle.
-      water.material.uniforms.phase.value=(elapsed%12000)*Math.PI/6000;
-      water.material.uniforms.shorePhase.value=elapsed*Math.PI/12000;
       renderer.render(water,eye);
       if(running)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
       if(!tour&&(target||amount))paintLift(now);
@@ -671,9 +673,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       atmosphere?.dispose();
       atmosphere=level===3?air(scene,plus,tabletop):null;
       town?.dispose();
-      town=plus?village(scene,b,tabletop):null;
+      town=plus?village(scene,b,tabletop,offshore):null;
       shadowAt=-Infinity;
-      world=life(scene,b,level,plus,tabletop);
+      world=life(scene,b,level,plus,tabletop,offshore);
       uniforms.skerries.value.set(level?world.shore.left:-100,world.shore.right);
       if(level===3)uniforms.convoy.value=world.convoy;
       island=terrain(b,level,tabletop);

@@ -1,4 +1,4 @@
-import {horizon} from './fog.js';
+import {horizon,fogUniforms} from './fog.js';
 import {spectator} from './spectate.js';
 import * as G from './three.js';
 
@@ -31,9 +31,8 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
   dialog.showModal();
   function restore(){parent.prepend(canvas);dialog.close();dialog.remove()}
   const camera=new G.PerspectiveCamera(51,1,.028,110);
-  const fog={walking:{value:!replay}};
-  for(const key of ['fogRadius','detail','weather','storm','mist','sunset','morning','lattice'])
-    fog[key]=uniforms[key];
+  const fog={...fogUniforms(uniforms),walking:{value:!replay}};
+  if(replay)fog.shorePhase={value:0};
   const ocean=new G.Mesh(new G.PlaneGeometry(130,130,174,174),new G.ShaderMaterial({
     uniforms:{...fog,tableMap:uniforms.tableMap,tabletop:uniforms.tabletop,coast:uniforms.coast,span:uniforms.span,time:{value:0},night:{value:0}},
     vertexShader:`uniform bool tabletop;uniform float time;varying vec3 p;
@@ -57,10 +56,10 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
         c=mix(c,vec3(.67,.81,.9),smoothstep(18.,42.,dist)*smoothstep(.48,.95,length(p.xy)/max(dist,.01)));
         if(!tabletop){
           float edge=length(p.xy)-fogRadius;
-          if(!walking||edge<3.)c=seaFog(c,p.xy,time*.26,0.);
+          if(!walking||edge<5.)c=seaFog(c,p.xy,shorePhase,0.);
           if(walking&&edge>1.){
             vec3 ray=vec3(p.x,-.157+p.z,-p.y)-cameraPosition;
-            c=mix(c,horizonFog(c,ray,time),smoothstep(1.,3.,edge));
+            c=mix(c,horizonFog(c,ray),smoothstep(1.,5.,edge));
           }
         }
         gl_FragColor=vec4(c*(1.-.66*night),1.);
@@ -79,7 +78,7 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
         c+=vec3(1.,.66,.25)*(.44*pow(glow,11.)+1.6*pow(glow,840.));
         if(!tabletop&&walking){
           c=mix(vec3(.67,.81,.9),c,smoothstep(0.,.12,h));
-          c=horizonFog(c,d,time);
+          c=horizonFog(c,d);
         }
         vec3 dark=vec3(.014,.03,.093)+.17*pow(1.-h,7.);
         if(!tabletop&&walking)dark=mix(c*.34,dark,smoothstep(0.,.24,h));
@@ -91,6 +90,7 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
   scene.add(ocean,sky);
   function backdrop(eye,time,night){
     sky.position.copy(eye.position);
+    if(replay)fog.shorePhase.value=time*.26;
     for(const obj of [ocean,sky]){
       obj.material.uniforms.time.value=time;obj.material.uniforms.night.value=night;
     }

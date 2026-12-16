@@ -194,7 +194,7 @@ function gulls(){
 }
 
 // All timers belong to the local renderer. Match events are read only.
-export function life(scene,board,level,plus=false,tabletop=false){
+export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
   const root=new G.Group(), animated=[], crew=[], fleet=[];
   scene.add(root);
   function add(o,x,y,z,fn){
@@ -269,7 +269,7 @@ export function life(scene,board,level,plus=false,tabletop=false){
   }
   if(!tabletop&&level>=2){
     const {flock,fly}=gulls();
-    add(flock,0,0,0,(_,t)=>fly(left,right,t));
+    add(offshore(flock),0,0,0,(_,t)=>fly(left,right,t));
   }
   // Small coastal schooners stay outside the playable shipping lanes.
   let traffic=1;
@@ -278,7 +278,7 @@ export function life(scene,board,level,plus=false,tabletop=false){
   if(!tabletop)for(let j=0;j<(level>1?3:1);j++){
     const boat=vessel([0xc25c32,0x197275,0x764158][j]);
     boat.scale.multiplyScalar(level===3 ? .92 : .71);
-    add(boat,left,-.064,0,(o,t)=>{
+    add(offshore(boat),left,-.064,0,(o,t)=>{
       const a=t*cruise+j*2.094;
       o.visible=j<traffic;
       o.position.x=cx+rx*Math.cos(a);
@@ -338,7 +338,10 @@ export function life(scene,board,level,plus=false,tabletop=false){
     lastTurn=v.harvest?.turn;
     if(raids!=null&&raids<v.ck?.raids){
       clear(fleet);raidAt=now;
-      for(let i=0;i<3;i++)fleet.push(add(vessel(0x5d1934,true),left-1.7,-.064,2.79+i*1.06));
+      for(let i=0;i<3;i++){
+        const boat=vessel(0x5d1934,true);
+        fleet.push(add(tabletop?boat:offshore(boat),left-1.7,-.064,2.79+i*1.06));
+      }
     }
     raids=v.ck?.raids;
   }

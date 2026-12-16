@@ -260,8 +260,8 @@ export function sea(){
     }
   };
   water.setCoast=(hexes,ports=[])=>{
-    mat.uniforms.fogRadius.value=Math.max(...hexes.map(h=>Math.hypot(h.x,h.y)+2.1),
-      ...ports.map(p=>Math.hypot(p.x,p.y)+1.1));
+    mat.uniforms.fogRadius.value=Math.max(...hexes.map(h=>Math.hypot(h.x,h.y)+2.9),
+      ...ports.map(p=>Math.hypot(p.x,p.y)+1.9));
     const {data,span}=shoreMask(mat.uniforms.tabletop.value?hexes.map(({x,y})=>({x,y})):hexes);
     coast.image.data=data;
     coast.needsUpdate=true;

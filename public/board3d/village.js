@@ -136,7 +136,7 @@ function remove(o){
   o.traverse(n=>{n.geometry?.dispose();if(n.userData.owned)n.material.dispose()});
 }
 
-export function village(scene,board,tabletop=false){
+export function village(scene,board,tabletop=false,offshore=o=>o){
   const root=new G.Group(),traffic=new G.Group(),effects=new G.Group();
   root.add(traffic,effects);scene.add(root);
   const actors=[],travel=[],events=[],jobs=new Map();
@@ -167,7 +167,7 @@ export function village(scene,board,tabletop=false){
     // Share the schooners' pace so each group stays in a gap between boats.
     for(let j=0;j<4;j++){
       const whale=j===3;
-      add(cetacean(whale),(o,t)=>{
+      add(offshore(cetacean(whale)),(o,t)=>{
         const a=t*cruise+(whale?Math.PI:.85+j*.19),jump=t*2.15-j*.95;
         o.scale.setScalar(whale?1.87:.66);
         o.position.set(cx+rx*Math.cos(a),whale?-.206+.085*Math.sin(t*.75):-.21+.262*Math.sin(jump),rz*Math.sin(a));
@@ -218,7 +218,7 @@ export function village(scene,board,tabletop=false){
          board.ports.some(q=>q!==p&&Math.hypot(x-q.x,z-q.y)<clearance+.4))continue;
       const skiff=vessel(0xc87940);skiff.scale.setScalar(.49);
       fishing.push({x,z,skiff});
-      add(skiff,(o,t)=>{
+      add(offshore(skiff),(o,t)=>{
         // Rotate a local oval into the port's outward frame. The bow is +X.
         const a=t*.23+i,c=Math.cos(a),s=Math.sin(a);
         o.position.set(x-u*reach*c-v*beam*s,.012*Math.sin(3*t+i)-.114,z-v*reach*c+u*beam*s);
