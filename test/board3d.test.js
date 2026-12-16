@@ -534,3 +534,37 @@ test('civilization sets keep piece identities and support mixed seats and animat
   assert.equal(variants.size,6);
   assert.equal(JSON.stringify(v),before);
 });
+
+test('civilization miniatures stay within Classic proportions at all detail levels',async t=>{
+  const {pieces,Box3,Vector3}=await loadScene(t);
+  const {packs,clean}=require('../public/wardrobe');
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase'});
+  v.buildings={0:{owner:0,type:'settlement'},1:{owner:0,type:'city'},2:{owner:0,type:'city',metro:'Science',wall:true}};
+  v.roads={2:0,3:0};
+  v.sea.ships={2:0};
+  v.ck.units={4:{owner:0,active:true,rank:2}};
+  function measure(models){
+    const dims=new Map();
+    for(const [key,obj] of models){
+      if(/^(home|ship|knight|road)/.test(key)){
+        obj.rotation.set(0,0,0);
+        dims.set(key,new Box3().setFromObject(obj).getSize(new Vector3()));
+      }
+      obj.geometry.dispose();
+    }
+    return dims;
+  }
+  for(const level of [0,1,2,3]){
+    const reference=measure(pieces(v,'classic',level));
+    for(const id of Object.keys(packs)){
+      const looks=[clean({buildings:id,ships:id,roads:id})];
+      for(const [key,size] of measure(pieces({...v,looks},'classic',level))){
+        const base=reference.get(key);
+        for(const axis of ['x','y','z']){
+          const ratio=size[axis]/base[axis];
+          assert.ok(ratio>.85&&ratio<1.15,level+' '+id+' '+key+' '+axis+' '+ratio);
+        }
+      }
+    }
+  }
+});

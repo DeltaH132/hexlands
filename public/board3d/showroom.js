@@ -25,14 +25,14 @@ function stage(canvas){
   const renderer=new G.WebGLRenderer({canvas,alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
   const scene=new G.Scene(),camera=new G.OrthographicCamera(-2,2,1.4,-1.4,.1,20);
-  camera.position.set(0,3.65,6);camera.lookAt(0,.22,0);
+  camera.position.set(0,3.65,6);camera.lookAt(0,.36,0);
   const sun=new G.DirectionalLight(0xffe0ad,2.25);
   sun.position.set(-3,6,4);
   const base=plinth(),models=new G.Group();
   base.add(models);
   scene.add(base,sun,new G.HemisphereLight(0xfff6ed,0xffcbba,1.63));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame,drag,boat,angle=-.12,auto=!motion.matches;
+  let frame,drag,boat,metro=false,angle=-.12,auto=!motion.matches;
   function draw(t=0){
     cancelAnimationFrame(frame);
     base.rotation.y=angle;
@@ -46,7 +46,7 @@ function stage(canvas){
   function size(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
-    const k=Math.max(1.78/w,1.26/h);
+    const k=Math.max(1.78/w,(metro?1.64:1.45)/h);
     Object.assign(camera,{left:-w*k,right:w*k,top:h*k,bottom:-h*k});
     camera.updateProjectionMatrix();
     renderer.setSize(w,h,false);draw();
@@ -69,18 +69,19 @@ function stage(canvas){
   return {
     show({buildings,roads,ships},tier){
       clear();
+      metro=tier==='metro';
       let trim='classic';
       try{trim=localStorage.getItem('hx-harbor-trim')||trim}catch{}
       const c=0xc93236;
       function place(o,x,y,z,scale=1,yaw=0){
         o.position.set(x,y,z);o.scale.setScalar(scale);o.rotation.y=yaw;models.add(o);
       }
-      place(houseModel(buildings,c,{type:tier==='settlement'?tier:'city',metro:tier==='metro'?'Science':false},2,trim,true),0,.122,-.48,1.43);
-      place(houseModel(buildings,c,{type:'settlement'},1,trim,true),-.775,.12,.016,1.09,.21);
-      place(watchModel(buildings,c,{rank:2,active:true}),.787,.121,.014,1.09,-.27);
-      place(roadModel(roads,c,3),.075,.117,.19,1.12);
+      place(houseModel(buildings,c,{type:tier==='settlement'?tier:'city',metro:tier==='metro'?'Science':false},2,trim,true),0,.122,-.48,1.23);
+      place(houseModel(buildings,c,{type:'settlement'},1,trim,true),-.775,.12,.016,1.23,.21);
+      place(watchModel(buildings,c,{rank:2,active:true}),.787,.121,.014,1,-.27);
+      place(roadModel(roads,c,3),.075,.117,.19,1);
       boat=shipModel(ships,c,trim);
-      place(boat,-.49,-.025,1.075,1.16,-.14);
+      place(boat,-.49,-.025,1.075,.93,-.14);
       size();
     },
     spin(){auto=!auto;draw();return auto},

@@ -71,11 +71,12 @@ export function pennant(m,c,x=0,y=0,z=0){
 const accents={jade:0x15bb96,royal:brass,amethyst:0x9654cf,copper:0xd26a39};
 const stripes={jade:0x6ed2b6,royal:0xffcf63,amethyst:0xcb9af5,copper:0xf19862};
 
-export function building(c,b,growth=0,trim='classic',ultra=false){
+export function building(c,b,growth=0,trim='classic',ultra=false,style=null){
   const m=new Model(), city=b.type==='city', castle=b.metro, r=castle ? .34 : city ? .29 : .238;
   m.drum(ink,0,.047,0,r,.094,r,8,Math.PI/8);
   m.drum(c,0,.107,0,r,.054,r*.94,8,Math.PI/8,'top');
   function house(x,z,w,h){
+    if(style)return style.house(m,x,z,w,h);
     m.box(cream,x,.1+h/2,z,w,h,w*.86);
     m.box(timber,x,.1+h*.85,z,w*1.02,.017,w*.89);
     m.box(0xe5ba80,x,.1+h,z,w*.72,w*.59,w*.715,0,Math.PI/4);
@@ -105,6 +106,7 @@ export function building(c,b,growth=0,trim='classic',ultra=false){
     m.box(cream,x+w*.29,.17+h+w*.32,z-w*.22,.069,.028,.072);
   }
   function tower(x,z,h,r,roof){
+    if(style)return style.tower(m,x,z,h,r);
     m.drum(0xc49d74,x,h/2+.09,z,r,h,r*.85,8,0,'bottom');
     m.drum(brass,x,h+.08,z,r*1.06,.052,r*1.1,8);
     for(let i=0;i<6;i++){
@@ -212,7 +214,7 @@ export function building(c,b,growth=0,trim='classic',ultra=false){
   return m.mesh();
 }
 
-export function vessel(c,pirate=false,trim='classic'){
+export function vessel(c,pirate=false,trim='classic',style=null){
   const m=new Model(), s=pirate?1.45:1.17;
   // Planked hull with raised stern, gilded rubbing strakes and a tapered bow.
   for(let i=0;i<13;i++){
@@ -235,24 +237,28 @@ export function vessel(c,pirate=false,trim='classic'){
       m.stone(i%3?0x88c7ce:0xdcffff,-.39-.42*t,-.036,z,.056,.012,.011+.011*t,side*.27);
     }
   }
+  style?.hull(m);
   const sails=new Model(),cloth=[];
   for(const [x,w,h] of [[-.072,.373,.472],[.19,.203,.31]]){
     m.drum(timber,x,.21+h/2,0,.016,h+.17);
-    sails.box(brass,0,.18+h,0,w+.045,.023,.025);
-    for(let j=0;j<9;j++){
-      const a=(j+.5)/9;
-      sails.box(pirate?(j===0||j===8?0xc73928:c):(j<2||j===8?c:j%2?(stripes[trim]??cream):cream),0,.18+a*h,.06*Math.sin(a*Math.PI),
-        w*(1-.18*a),h/8,.018,0,0,.55*Math.cos(a*Math.PI));
-    }
-    if(!pirate){
-      for(const side of [-1,1]){
-        sails.box(c,0,.2+.49*h,.06+.016*side,w*.336,h*.27,.018,0,.785);
-        sails.box(brass,0,.2+.49*h,.06+.03*side,w*.114,h*.108,.014,0,.785);
+    if(style)style.sail(sails,w,h,x>0);
+    else{
+      sails.box(brass,0,.18+h,0,w+.045,.023,.025);
+      for(let j=0;j<9;j++){
+        const a=(j+.5)/9;
+        sails.box(pirate?(j===0||j===8?0xc73928:c):(j<2||j===8?c:j%2?(stripes[trim]??cream):cream),0,.18+a*h,.06*Math.sin(a*Math.PI),
+          w*(1-.18*a),h/8,.018,0,0,.55*Math.cos(a*Math.PI));
       }
-    }
-    if(pirate){
-      sails.ball(cream,0,.2+h/2,.079,.047,.048,.018);
-      for(const sign of [-1,1])sails.ball(ink,sign*.02,.206+h/2,.095,.011,.013,.007);
+      if(!pirate){
+        for(const side of [-1,1]){
+          sails.box(c,0,.2+.49*h,.06+.016*side,w*.336,h*.27,.018,0,.785);
+          sails.box(brass,0,.2+.49*h,.06+.03*side,w*.114,h*.108,.014,0,.785);
+        }
+      }
+      if(pirate){
+        sails.ball(cream,0,.2+h/2,.079,.047,.048,.018);
+        for(const sign of [-1,1])sails.ball(ink,sign*.02,.206+h/2,.095,.011,.013,.007);
+      }
     }
     cloth.push([m.xyz.length/3,sails.xyz.length/3]);
     // Set the canvas across the hull so even a northbound ship shows its colours.
