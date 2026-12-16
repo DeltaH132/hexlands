@@ -5,7 +5,7 @@ import {canSpectate} from './activity.js';
 import {preferences,style,chime,soundscape} from './harbor.js';
 const svg=document.getElementById('board'), wrap=svg.parentElement;
 import {insights} from './insights.js';
-const inspect=insights(svg);
+const inspect=insights(svg,()=>{if(isTile(seat))select(null)});
 const canvas=document.createElement('canvas');
 canvas.className='modelCanvas';
 canvas.setAttribute('aria-hidden','true');
@@ -76,7 +76,7 @@ function mode(on){
   toggle.textContent=on?'2D':'3D';
   toggle.title='Switch to '+toggle.textContent+' board';
   toggle.setAttribute('aria-label',toggle.title);
-  if(!on){districts?.(false);inspect(null);scene?.stop();drag?.clear()}
+  if(!on){districts?.(false);inspect.sync(null);scene?.stop();drag?.clear()}
 }
 function fail(error){
   console.warn('3D board unavailable. Using standard board.',error);
@@ -87,7 +87,7 @@ function fail(error){
 }
 export function sync(v,botMove=false){
   view=v;
-  if(view?.board==null||svg.dataset.kind&&seat!==all)resetFocus();
+  if(isTile(seat)||isTile(pendingSeat)||view?.board==null||svg.dataset.kind&&seat!==all)resetFocus();
   else if(!active&&seat!=null)vectorFocus(selection(seat));
   if(!wanted||!view?.board||loading)return;
   if(!scene){
@@ -103,7 +103,7 @@ export function sync(v,botMove=false){
     if(!active)mode(true);
     showTours(true);
     decorate(view,true);
-    inspect(view);
+    inspect.sync(view);
     scene.sync(view,botMove);
     districts?.(!!view.ck);
   }catch(error){fail(error)}
@@ -183,12 +183,31 @@ function vectorFocus(group){
   svg.append(overlay);
   if(!old)overlay.animate([{opacity:0},{opacity:1}],200);
 }
+// A tile shares the focus gesture and is mutually exclusive with seat/eye focus.
+const isTile=value=>value!=null&&typeof value==='object';
+function lightTile(h){
+  for(const el of svg.querySelectorAll('.tokenLit'))el.classList.remove('tokenLit');
+  if(active){
+    scene.lightTile(h);
+    inspect.token(h);
+  }
+  if(!h)return;
+  const i=view.board.hexes.indexOf(h);
+  svg.querySelector(`[data-token="${i}"]`)?.classList.add('tokenLit');
+  if(active)return;
+  svg.querySelector(`[data-yield="${i}"]`)?.classList.add('tokenLit');
+  for(const el of svg.querySelectorAll('[data-corner],[data-border]')){
+    if(h.verts.includes(+el.dataset.corner)||h.edges.includes(+el.dataset.border))el.classList.add('tokenLit');
+  }
+}
 function select(owner){
   clearTimeout(timer);
   pendingSeat=owner;
   if(owner===seat)return;
+  const tile=isTile(owner);
+  if(tile||isTile(seat))lightTile(tile?owner:null);
   seat=owner;
-  const group=selection(owner);
+  const group=tile?null:selection(owner);
   if(active)scene.highlight(group);
   else vectorFocus(group);
 }
@@ -204,6 +223,8 @@ function resetFocus(){
 }
 function hit(e){
   if(svg.dataset.kind)return null;
+  const token=e.target.closest('[data-token]');
+  if(token&&!inspect.heat())return view?.board?.hexes[token.dataset.token]??null;
   if(active)return scene.pick(e.clientX,e.clientY);
   const id=e.target.closest('[data-seat]')?.dataset.seat;
   return id==null?null:+id;
@@ -211,6 +232,7 @@ function hit(e){
 function hover(owner){
   if(seat===all||owner===pendingSeat)return;
   clearTimeout(timer);
+  if(isTile(owner)||isTile(seat))return select(owner);
   pendingSeat=owner;
   timer=setTimeout(()=>select(owner),owner==null?115:75);
 }

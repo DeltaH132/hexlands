@@ -1,5 +1,5 @@
 // Read-only highlights use the same projected vertices as the hit targets.
-export function insights(svg){
+export function insights(svg,clearToken){
   const ns='http://www.w3.org/2000/svg';
   const layer=document.createElementNS(ns,'g');
   layer.id='oddsOverlay';
@@ -28,7 +28,7 @@ export function insights(svg){
   document.addEventListener('keydown',e=>{
     if(!state||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.key.toLowerCase()!=='h'||
       e.target.closest('input,textarea,select,[contenteditable]')||document.querySelector('dialog[open]')||!svg.clientWidth)return;
-    heat=!heat;reset();
+    clearToken();heat=!heat;reset();
   });
   svg.addEventListener('pointerleave',reset);
   svg.addEventListener('pointermove',e=>{
@@ -48,26 +48,20 @@ export function insights(svg){
       hint.hidden=false;
       return;
     }
-    const matrix=svg.getScreenCTM();if(!matrix)return;
-    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());
-    const n=hexes.find(h=>h.num&&Math.hypot(h.x-p.x,h.y-p.y)<.42)?.num;
-    if(last===n)return;
-    reset();last=n;
-    if(!n)return;
-    for(const [i,h] of hexes.entries())if(h.num===n){
-      circle(h,.52,'none',i===state.robber?'#e6583e':'#fffad9');
-      if(i!==state.robber)for(const v of h.verts){
-        const b=state.buildings[v];
-        if(b)circle(vertices[v],.39,'none',state.players[b.owner].color);
-      }
-    }
-    hint.textContent='Roll '+n+'  ·  '+(odds(n)*100/36).toFixed(1)+'% on two dice';
-    hint.hidden=false;
+    if(last!=null)reset();
   });
-  return v=>{
+  function token(h){
+    if(!state||heat)return;
+    reset();
+    if(!h)return;
+    hint.textContent='Roll '+h.num+'  ·  '+(odds(h.num)*100/36).toFixed(1)+'% on two dice';
+    hint.hidden=false;
+  }
+  function sync(v){
     state=v;
     if(!v){heat=false;layer.remove()}
     else if(layer.parentNode!==svg)svg.insertBefore(layer,svg.querySelector('[data-token]'));
     reset();
-  };
+  }
+  return {sync,token,heat:()=>heat};
 }

@@ -10,7 +10,11 @@ export function terrain(board,level=0,tabletop=false){
   m.bullion=new Model();
   m.bullion.rigid=true;
   m.pastures=[];
+  // Retain per-tile draw ranges in the batched meshes for token highlights.
+  const starts=[],goldStarts=[];
   board.hexes.forEach((h,i)=>{
+    starts.push(m.xyz.length/3);
+    goldStarts.push(m.bullion.xyz.length/3);
     const {x,y,res}=h;
     if(res==='sea'){
       m.drum(0x146781,x,-.213,y,.984,.074,.977,6);
@@ -51,6 +55,8 @@ export function terrain(board,level=0,tabletop=false){
       }
     }
   });
+  starts.push(m.xyz.length/3);
+  goldStarts.push(m.bullion.xyz.length/3);
   for(const p of board.ports){
     const [a,b]=board.edges[p.edge].v.map(i=>board.vertices[i]);
     for(const t of [.27,.73]){
@@ -72,10 +78,12 @@ export function terrain(board,level=0,tabletop=false){
     }
   }
   const mesh=m.mesh();
+  mesh.userData.starts=starts;
   mesh.userData.props=m.props;
   if(m.pastures.length)flocks(mesh,m.pastures);
   if(m.bullion.xyz.length){
     const gold=m.bullion.mesh();
+    gold.userData.starts=goldStarts;
     gold.userData.props=m.bullion.props;
     gold.material=new G.MeshStandardMaterial({vertexColors:true,flatShading:true,
       metalness:.53,roughness:.32,emissive:0x754000});

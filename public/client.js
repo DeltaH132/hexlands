@@ -705,7 +705,7 @@
       <path class="wallJoints" stroke="#722e25" stroke-width="1.6" d="M-22 11v5m5 2v4m6-8v4"/>
       <path fill="${color}" stroke-width="1.5" d="M-27 5l8 2v5l-8-2ZM-14 8l8 1v5l-8-1Z"/>
     </g></g>`;
-    return `<g data-seat="${V.buildings[v].owner}" ${preview?'':`data-wall="${v}"`} transform="translate(${x} ${y}) scale(.01)" pointer-events="none"
+    return `<g data-seat="${V.buildings[v].owner}" data-corner="${v}" ${preview?'':`data-wall="${v}"`} transform="translate(${x} ${y}) scale(.01)" pointer-events="none"
         stroke="#351e17" stroke-width="2.5" stroke-linejoin="round" fill="none">
       ${side(1)}${side(-1)}
       <g class="wallSection">
@@ -748,13 +748,13 @@
     let out='';
     for(const [v,u] of Object.entries(c.units)){
       const {x,y}=V.board.vertices[v];
-      out+=`<g data-seat="${u.owner}" transform="translate(${x} ${y})"><g class="knight ${u.active?'on':'off'}" data-knight="${v}" data-piece="knight${v}-${u.owner}-${u.rank}-${u.active}">
+      out+=`<g data-seat="${u.owner}" data-corner="${v}" transform="translate(${x} ${y})"><g class="knight ${u.active?'on':'off'}" data-knight="${v}" data-piece="knight${v}-${u.owner}-${u.rank}-${u.active}">
         <title>${esc(V.players[u.owner].name)} · rank ${u.rank} knight · ${u.active?'active':'inactive'}</title><circle r=".36" fill="transparent"/>${knightMark(V.players[u.owner].color,u.rank,u.active)}</g></g>`;
     }
     for(const [v,b] of Object.entries(V.buildings)){
       const {x,y}=V.board.vertices[v];
       // A track-coloured halo under the castle makes the metropolis and its track readable at a glance.
-      if(b.metro)out+=`<g data-seat="${b.owner}"><circle class="metroHalo ${b.metro}" cx="${x}" cy="${y-.12}" r=".46"/>`+extras.metropolis(x,y,V.players[b.owner].color,b.metro,v)+'</g>';
+      if(b.metro)out+=`<g data-seat="${b.owner}" data-corner="${v}"><circle class="metroHalo ${b.metro}" cx="${x}" cy="${y-.12}" r=".46"/>`+extras.metropolis(x,y,V.players[b.owner].color,b.metro,v)+'</g>';
       if(b.wall) out+=cityWall(v,x,y,V.players[b.owner].color);
 
     }
@@ -1224,7 +1224,7 @@
       if (hx.num) {
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';
-        h += `<g data-token="${i}"${dim}><circle cx="${hx.x}" cy="${hx.y + .08}" r=".36" fill="url(#tok)" stroke="#b9a172" stroke-width=".025" filter="url(#sh)"/>`;
+        h += `<polygon data-yield="${i}" points="${hexPoints(hx.x,hx.y,.98)}" fill="#fffbd4" opacity="0" pointer-events="none"/><g data-token="${i}"${dim}><circle cx="${hx.x}" cy="${hx.y + .08}" r=".36" fill="url(#tok)" stroke="#b9a172" stroke-width=".025" filter="url(#sh)"/>`;
         h += `<text x="${hx.x}" y="${hx.y + .17}" font-size="${hot ? .34 : .3}" font-weight="800" text-anchor="middle" fill="${hot ? '#c0392b' : '#2a2118'}" font-family="Georgia,serif">${hx.num}</text>`;
         const n = PIPS[hx.num];
         for (let k = 0; k < n; k++) h += `<circle cx="${hx.x + (k - (n - 1) / 2) * .075}" cy="${hx.y + .3}" r=".026" fill="${hot ? '#c0392b' : '#2a2118'}"/>`;
@@ -1254,7 +1254,7 @@
       if(V.sea?.ships[k]!=null){
         h+=window.ShipArt.ship(V.players[V.roads[k]].color,a,b,'ship'+k,V.roads[k]);continue;
       }
-      h += `<g data-seat="${V.roads[k]}" data-piece="e${k}" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})">
+      h += `<g data-seat="${V.roads[k]}" data-border="${k}" data-piece="e${k}" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})">
         <rect x="-.37" y="-.074" width=".74" height=".148" fill="${V.players[V.roads[k]].color}" stroke="#241b19" stroke-width=".039"/></g>`;
     }
     B.vertices.forEach(({x,y,edges},i)=>{
@@ -1263,7 +1263,7 @@
       if(!roads.length)return;
       const owner=V.roads[roads[0]];
       if(roads.some(e=>V.roads[e]!==owner))return;
-      h+=`<circle data-seat="${owner}" cx="${x}" cy="${y}" r=".136" fill="${V.players[owner].color}" stroke="#241b19" stroke-width=".039" pointer-events="none"/>`;
+      h+=`<circle data-seat="${owner}" data-corner="${i}" cx="${x}" cy="${y}" r=".136" fill="${V.players[owner].color}" stroke="#241b19" stroke-width=".039" pointer-events="none"/>`;
     });
     // edge targets
     T.e.forEach((k) => {
@@ -1284,7 +1284,7 @@
       const b = V.buildings[k], vx = B.vertices[k], col = V.players[b.owner].color;
       if(b.metro)continue;
       const d = buildingPath(vx.x,vx.y,b.type==='city');
-      h += `<path data-seat="${b.owner}" data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".042" stroke-linejoin="round"/>`;
+      h += `<path data-seat="${b.owner}" data-corner="${k}" data-piece="v${k}${b.type}" d="${d}" fill="${col}" stroke="#1d150d" stroke-width=".042" stroke-linejoin="round"/>`;
     }
     // pirate, ringed in red: its edges are closed to ship building and voyages
     const ph=V.sea&&B.hexes[V.sea.pirate];

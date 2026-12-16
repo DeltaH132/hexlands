@@ -52,15 +52,16 @@ export function pieces(v,trim='classic',level=0,preview=false){
     mesh.position.set(p.x,height,p.y);
     mesh.rotation.y=heading;
     pieces.set(key,mesh);
+    return mesh;
   }
   for(const [i,b] of Object.entries(v.buildings)){
       const links=vertices[i].edges.filter(e=>v.roads[e]===b.owner).length;
       const model=houseModel(look(b.owner).buildings,color(b.owner),b,links,trim,level===3);
       model.geometry.scale(1.23,1.24,1.23);
-      put(b.owner,'home'+i+JSON.stringify(b),vertices[i],model,-.32);
+      put(b.owner,'home'+i+JSON.stringify(b),vertices[i],model,-.32).userData.corner=+i;
     }
   for(const [i,u] of Object.entries(v.ck?.units||{}))
-    put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],watchModel(look(u.owner).buildings,color(u.owner),u));
+    put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],watchModel(look(u.owner).buildings,color(u.owner),u)).userData.corner=+i;
   for(const [i,owner] of Object.entries(v.roads)){
     const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const yaw=Math.atan2(a.y-b.y,b.x-a.x);
@@ -68,9 +69,9 @@ export function pieces(v,trim='classic',level=0,preview=false){
       const mooring=berth(v,i),ship=shipModel(look(owner).ships,color(owner),trim);
       ship.scale.setScalar(mooring.scale);
       // Lift small hulls above shoreline rocks and shallow water.
-      put(owner,'ship'+owner+'-'+i,mooring,ship,yaw,-.059);
+      put(owner,'ship'+owner+'-'+i,mooring,ship,yaw,-.059).userData.border=+i;
     }else{
-      put(owner,'road'+i,p,roadModel(look(owner).roads,color(owner),level),yaw);
+      put(owner,'road'+i,p,roadModel(look(owner).roads,color(owner),level),yaw).userData.border=+i;
     }
   }
   if(preview)return pieces;
@@ -424,11 +425,13 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         if(!tour.replay)soundscape(eye,latest,uniforms.weather.value);
         draw();return;
       }
+      if(tileGlow&&(tileGlow.alpha!==1||!tileGlow.to))fadeTile(now);
       if(dirty||moves.length){
         board.setSize(canvas.width,canvas.height);
         renderer.setRenderTarget(board);
         renderer.setClearAlpha(0);
         renderer.render(scene,eye);
+        if(tileGlow)paintTile(eye);
         orientMap(eye);
         renderer.setRenderTarget(null);
         dirty=moves.length>0;
@@ -524,6 +527,50 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     target=group?1:0;
     changedAt=performance.now();
     draw();
+  }
+  // Blend onto the visible surfaces before water compositing. Keep the board's
+  // depth buffer, so a nearby roof or bandit in front never receives the wash.
+  const wash=new G.Scene();
+  wash.overrideMaterial=new G.MeshBasicMaterial({color:0xfff8d6,transparent:true,
+    depthWrite:false,side:G.DoubleSide,forceSinglePass:true});
+  let tileGlow;
+  function lightTile(h){
+    if(h&&!tour)tileGlow={h,start:performance.now(),alpha:0,to:1};
+    else if(tileGlow)Object.assign(tileGlow,{start:performance.now(),to:0});
+    draw();
+  }
+  function fadeTile(now){
+    const g=tileGlow,step=Math.max(0,now-g.start)/175;
+    g.start=now;
+    g.alpha+=G.MathUtils.clamp(g.to-g.alpha,-step,step);
+    dirty=true;
+    if(g.alpha!==g.to)draw();
+    else if(!g.to)tileGlow=null;
+  }
+  function paintTile(eye){
+    const {h,alpha}=tileGlow,i=latest.board.hexes.indexOf(h);
+    if(i<0)return;
+    const tiles=[];
+    for(const mesh of [island,...island.children]){
+      const starts=mesh.userData.starts;
+      if(!starts||starts[i]===starts[i+1])continue;
+      mesh.geometry.setDrawRange(starts[i],starts[i+1]-starts[i]);
+      tiles.push(mesh);
+    }
+    renderer.autoClear=false;
+    wash.children.push(...tiles);
+    wash.overrideMaterial.opacity=.046*alpha;
+    renderer.render(wash,eye);
+    for(const mesh of tiles)mesh.geometry.setDrawRange(0,Infinity);
+    wash.children.length=0;
+    for(const obj of objects.values()){
+      const {corner,border}=obj.userData;
+      if(h.verts.includes(corner)||h.edges.includes(border))wash.children.push(obj);
+    }
+    wash.overrideMaterial.opacity=.085*alpha;
+    if(wash.children.length)renderer.render(wash,eye);
+    wash.children.length=0;
+    renderer.autoClear=true;
   }
   let previews=[],hovered;
   function previewModels(v){
@@ -714,7 +761,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;
     zoom=next;layout();
   }
-  return {pickPreview,pick,highlight,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
+  return {pickPreview,pick,highlight,lightTile,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
     quality(value){
       endTour();
       plus=value===4;level=Math.min(3,value);
@@ -734,6 +781,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       tilt=G.MathUtils.clamp(tilt+delta.tilt,0,.94);
       layout();
     },
-    stop(){endTour();amount=target=0;svg.classList.remove('showNumbers');svg.style.removeProperty('--piece-dim');focus=flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
+    stop(){endTour();tileGlow=null;amount=target=0;svg.classList.remove('showNumbers');svg.style.removeProperty('--piece-dim');focus=flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
   };
 }
