@@ -31,7 +31,17 @@
     desert:'<path fill="#dc9142" d="M0 39L17 14 29 25 36 19 48 39Z"/>'
   };
   const icon = k => `<svg class="resource" role="img" aria-label="${k}" viewBox="0 0 48 48">${art[k]}</svg>`;
+  const bandit=window.CardFace?.bandit||'';
+  const banditText=(msg,event)=>(
+    /\b(?:bandit|robber)\b|^Seven!| rolled 7\.| discarded \d+ cards\.| played Knight\./i.test(msg) ||
+    event?.steal?.at?.kind==='v' ? bandit : '')+esc(msg);
+  function banditPrompt(pd){
+    return pd?.type==='discard'||pd?.type==='steal'&&!pd.pirate||
+      pd?.type==='robber'&&(pd.only||robberPick)!=='pirate';
+  }
   const stamp = (k,x,y,size) => `<g transform="translate(${x-size/2} ${y-size/2}) scale(${size/48})">${art[k]}</g>`;
+  for(const el of document.querySelectorAll('label[for="friendlyRobber"],#sevenRule'))
+    el.insertAdjacentHTML('afterbegin',bandit);
   const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -92,9 +102,9 @@
     <li>Roll the event die first. Ships advance toward a raid. A colored gate draws a matching progress card if your track covers the red die.</li>
     <li>Cities on forest, pasture and mountain tiles produce one basic card plus paper, cloth or coin. Fields and hills give two basic cards. Trade all eight types.</li>
     <li>Spend commodities on improvements. At level 4, claim a metropolis worth 2 extra points. Level 5 can take it from a rival.</li>
-    <li>Recruit knights with sheep and ore. Activate with wheat. Only active knights defend. A knight can move or chase the bandit starting on your next turn.</li>
+    <li>${bandit}Recruit knights with sheep and ore. Activate with wheat. Only active knights defend. A knight can move or chase the bandit starting on your next turn.</li>
     <li>Every seventh ship brings a raid. Match the number of cities to defend the island. The strongest defender earns a point. Tied defenders choose a progress deck. If defense fails, the weakest vulnerable players lose a city each.</li>
-    <li>The bandit starts on the desert. On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
+    <li>${bandit}The bandit starts on the desert. On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
     <li>Longest Road still scores 2. Progress cards replace development cards and there is no Largest Army. Play or return progress cards until you have at most four at turn end.</li>`;
   const classicHelp=document.querySelector('.rules ul').innerHTML;
   const groups=new Map();
@@ -116,11 +126,11 @@
     <li>Each player earns +${m.bonus} VP once per outer island, on their first settlement there. Flags mark landings. Ember Isle and Sunspire have gold. Choose one basic resource per settlement or two per city, never commodities.</li>
     <li>A ship costs wood and sheep. Join roads to ships at your own building. Move one older open ship per turn without stranding a knight. The longest route of at least five earns 2 VP.</li>
     <li>Use the event die, commodities, improvements, walls, metropolises and progress cards. Every seventh barbarian step attacks all islands together. All cities count and all active knights defend, even at sea.</li>
-    <li>The bandit starts on the desert and the pirate at sea; neither moves until the first raid. On a seven, discard half above your limit (7 plus 2 per wall). After the first raid, move the bandit on land or the pirate at sea and steal from a neighbouring building or ship. Nobody can build or move a ship on the pirate's edges.</li>
-    <li>Knights travel along ships and can chase the adjacent pirate or bandit. Taxation moves only the bandit. Road Building allows ships. Diplomacy replaces like with like. Merchants cannot occupy gold.</li>`:`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
+    <li>${bandit}The bandit starts on the desert and the pirate at sea; neither moves until the first raid. On a seven, discard half above your limit (7 plus 2 per wall). After the first raid, move the bandit on land or the pirate at sea and steal from a neighbouring building or ship. Nobody can build or move a ship on the pirate's edges.</li>
+    <li>${bandit}Knights travel along ships and can chase the adjacent pirate or bandit. Taxation moves only the bandit. Road Building allows ships. Diplomacy replaces like with like. Merchants cannot occupy gold.</li>`:`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
     <li>Ships cost one wood and one sheep. Connect roads to ships through your own settlement or city. The longest route of five or more earns 2 VP.</li>
     <li>Move one open end ship per turn, starting the turn after construction. Nobody can build or move a ship on the pirate's edges.</li>
-    <li>The bandit starts on the desert and the pirate at sea. On a seven or a knight, move either the bandit to a land tile or the pirate to another sea tile. The bandit robs a neighbouring building, the pirate robs a neighbouring ship.</li>
+    <li>${bandit}The bandit starts on the desert and the pirate at sea. On a seven or a knight, move either the bandit to a land tile or the pirate to another sea tile. The bandit robs a neighbouring building, the pirate robs a neighbouring ship.</li>
     <li>Gold produces your choice of resource. Earn ${m.bonus} bonus VP on your first settlement on each new island. Reach ${m.target} VP to win.</li>`;
   $('capacity').onchange=$('diceMode').onchange=()=>{
     const duel=selectedMap().map==='duel';
@@ -470,7 +480,7 @@
       const key=c.card+'|'+c.label;
       if(seen.has(key)) return '';
       seen.add(key);
-      return `<button data-order="${c.id}">${E.ALL.includes(c.label)?icon(c.label):''}${esc(c.label)}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
+      return `<button data-order="${c.id}">${E.ALL.includes(c.label)?icon(c.label):''}${banditText(c.label)}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
     }).join('');
   }
   let returningWard=null;
@@ -526,7 +536,7 @@
       if(seen.has(key)) continue;
       seen.add(key);
       const multi=Array.isArray(c.target);
-      buttons.push(`<button class="${c.label==='Activate'?'primary':''}" ${multi?`data-kmove="${esc(key)}"`:`data-korder="${c.id}"`}>${esc(c.label)}${c.card?` · ${esc(c.card)}`:''}${c.detail&&!multi?`<small>${c.label==='Activate'?icon('wheat')+' ':''}${esc(c.detail)}</small>`:''}</button>`);
+      buttons.push(`<button class="${c.label==='Activate'?'primary':''}" ${multi?`data-kmove="${esc(key)}"`:`data-korder="${c.id}"`}>${banditText(c.label)}${c.card?` · ${esc(c.card)}`:''}${c.detail&&!multi?`<small>${c.label==='Activate'?icon('wheat')+' ':''}${esc(c.detail)}</small>`:''}</button>`);
     }
     let note='';
     if(mine&&!u.active&&!here.some(c=>c.label==='Activate')) note=`<p class="why"><b>Activate</b> · ${knightReason(u)}</p>`;
@@ -607,7 +617,7 @@
         const buttons=(name==='Alchemy'&&alchemyPicker(list))||`<div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div>`;
         if(CF?.find(name)) return `<section class="progress${isNew?' fresh':''}">${isNew?'<span class="newMark">New</span>':''}${CF.html(name,{size:'row',count})}${buttons}</section>`;
         return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(name)} ×${count}</b>
-          <p>${(V.sea&&voyageCardText[name])||cardText[name]}</p>${buttons}</section>`;
+          <p>${banditText((V.sea&&voyageCardText[name])||cardText[name])}</p>${buttons}</section>`;
       }).join('')+`<div class="ck-actions">${choiceButtons(actions.filter(c=>!c.card))}</div>`;
   }
   function renderCouncil() {
@@ -1066,7 +1076,7 @@
   function guard(part,fn) { try { fn(); } catch (e) { reportError(part,e); } }
   function toast(msg) {
     const t = $('toast');
-    t.textContent = msg; t.classList.remove('hidden');
+    t.innerHTML = banditText(msg); t.classList.remove('hidden');
     clearTimeout(toastT);
     toastT = setTimeout(() => t.classList.add('hidden'), 2600);
   }
@@ -1238,6 +1248,48 @@
   const compactBoard=matchMedia('(max-width:600px),(max-height:500px)');
   compactBoard.addEventListener('change',()=>{if(V) drawBoard()});
 
+  // Legal targets already exclude protected seats. Only public hand counts are needed.
+  function theftSeats(hx){
+    const owners=hx.res==='sea'?hx.edges.filter(e=>V.sea.ships[e]!=null).map(e=>V.roads[e]):
+      hx.verts.map(v=>V.buildings[v]?.owner);
+    return [...new Set(owners)].filter(p=>p!==me&&V.players[p]?.resCount);
+  }
+  function moveHints(B,T){
+    let art=`<defs><g id="wagonHint">${bandit}</g></defs><g class="moveHints" pointer-events="none">`;
+    for(const i of T.h){
+      const hx=B.hexes[i], seats=theftSeats(hx);
+      art+=`<g transform="translate(${hx.x} ${hx.y})">
+        <polygon points="${hexPoints(0,0,.91)}" fill="#082439" fill-opacity=".15" stroke="#49321c" stroke-width=".135" stroke-linejoin="round"/>
+        ${hx.res==='sea'?'':'<use href="#wagonHint" transform="translate(-.345 -.795) scale(.0215)"/>'}
+        ${seats.map((p,j)=>`<circle cx="${(j-(seats.length-1)/2)*.3}" cy=".56" r=".13" fill="${V.players[p].color}" stroke="#fff" stroke-width=".045"/>`).join('')}
+      </g>`;
+    }
+    for(const id of [V.robber,V.sea?.pirate]){
+      const tile=B.hexes[id];
+      if(tile)art+=`<g transform="translate(${tile.x} ${tile.y})" stroke="#fff1cb" stroke-width=".065">
+        <circle r=".31" fill="#a5212a"/><path d="M-.13-.13L.13.13M-.13.13L.13-.13" stroke-linecap="round"/></g>`;
+    }
+    return art+'</g>';
+  }
+  function confirmMove(el){
+    const h=+el.dataset.h, hx=V.board.hexes[h], seq=V.seq;
+    const names=theftSeats(hx).map(p=>esc(V.players[p].name)).join(' / ');
+    const label=hx.res==='sea'?'Move pirate':bandit+'Move bandit';
+    const tile=esc(hx.res[0].toUpperCase()+hx.res.slice(1))+(hx.num?' · '+hx.num:'');
+    confirmBuild.innerHTML=`<div><strong>${tile}</strong> · ${names?'Steal from '+names:'No theft'}</div>
+      <button>Cancel</button> <button class="primary" data-move>${label}</button>`;
+    el.classList.add('moveChosen');
+    confirmBuild.addEventListener('close',()=>el.classList.remove('moveChosen'),{once:true});
+    confirmBuild.onclick=e=>{
+      const button=e.target.closest('button');
+      if(!button)return;
+      confirmBuild.close();
+      if(button.hasAttribute('data-move')&&V?.seq===seq&&targets().h.includes(h))send({type:'moveRobber',h});
+    };
+    const rect=el.getBoundingClientRect();
+    showConfirm(rect,rect.left+rect.width/2);
+  }
+
   function drawBoard(prev) {
     guard('minimap',drawMap);
     const svg = $('board');
@@ -1302,17 +1354,21 @@
     // bandit: on the desert from the start; in Cities & Knights it waits (faded) for the first raid
     const waiting=V.ck&&!V.ck.raids;
     const rb = B.hexes[V.robber];
-    if(rb) h += `<g data-slide="bandit" data-at="${V.robber}"${waiting?' class="waiting"':''}><g data-piece="bandit${V.robber}" filter="url(#sh)"><title>Bandit${waiting?' · moves after the first raid':''}</title><path transform="translate(${rb.x-.55} ${rb.y+.14})" fill="transparent" d="M-.2 .34V.26Q-.1 .15 -.085 -.09A.155 .155 0 1 1 .085 -.09Q.1 .15 .2 .26V.34Z"/><g pointer-events="none">${caravan(rb.x-.47,rb.y+.45,.007,40)}</g></g></g>`;
+    const wagon=rb&&(compactBoard.matches?caravan(rb.x-.41,rb.y+.4,.0085,40):caravan(rb.x-.47,rb.y+.45,.007,40));
+    if(rb) h += `<g data-slide="bandit" data-at="${V.robber}"${waiting?' class="waiting"':''}><g data-piece="bandit${V.robber}" filter="url(#sh)"><title>Bandit${waiting?' · moves after the first raid':''}</title><path transform="translate(${rb.x-.55} ${rb.y+.14})" fill="transparent" d="M-.2 .34V.26Q-.1 .15 -.085 -.09A.155 .155 0 1 1 .085 -.09Q.1 .15 .2 .26V.34Z"/><g pointer-events="none">${wagon}</g></g></g>`;
     // hex targets
     const swapPick=!!(selection?.swap||window.SwapAnim?.isFirstPick(selection));
     const picking=T.kind==='moveRobber'||swapPick;
+    const previewMove=!tv&&T.kind==='moveRobber'&&(phone||compactBoard.matches);
+    if(confirmBuild.open&&confirmBuild.querySelector('[data-move]')&&(!previewMove||prev?.seq!==V.seq))confirmBuild.close();
     $('game').classList.toggle('banditPick',picking);
     $('game').classList.toggle('swapPick',swapPick);
     if(picking) B.hexes.forEach((hx,i)=>{
       if(swapPick&&(i===selection.swap?.first||hx.res==='sea'))return;
-      if(!T.h.includes(i))h+=`<polygon points="${hexPoints(hx.x,hx.y,1)}" fill="#001d32" opacity=".16" pointer-events="none"/>`;
+      if(!T.h.includes(i))h+=`<polygon points="${hexPoints(hx.x,hx.y,1)}" fill="#001d32" opacity="${previewMove ? .34 : .16}" pointer-events="none"/>`;
     });
-    T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target" data-h="${i}" points="${hexPoints(hx.x, hx.y, .95)}"/>`; });
+    if(previewMove)h+=moveHints(B,T);
+    T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target${previewMove?' moveOption':''}" data-h="${i}" points="${hexPoints(hx.x,hx.y,previewMove ? .91 : .95)}"/>`; });
     // roads
     for (const k in V.roads) {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
@@ -1444,6 +1500,7 @@
     if (knight && !el && !kind && V?.ck) { openKnight(+knight.dataset.knight, knight); return; }
     if (!kind) return;
     if (!el) return;
+    if(kind==='moveRobber'&&el.matches('.moveOption'))return confirmMove(el);
     if(phone && !confirm('Confirm this location?')) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if(kind==='moveShip'){
@@ -1481,6 +1538,8 @@
       if (pd.type === 'robber') {
         const pick=pd.only||robberPick;
         if(!mine) return [`${cur} is moving the ${pd.only||(V.sea?'bandit or pirate':'bandit')}…`, false];
+        if(mobile.matches) return [!V.sea?'Move the bandit · tap a tile':
+          pick==='pirate'?'Move pirate · tap a sea tile':pick==='bandit'?'Move bandit · tap a land tile':'Move the bandit or pirate', true];
         if(!V.sea) return ['Move the bandit: click a tile', true];
         return [pick==='pirate'?'Move the pirate: click a sea tile':pick==='bandit'?'Move the bandit: click a land tile':'Move the bandit (land) or the pirate (sea)', true];
       }
@@ -1606,7 +1665,7 @@
       badge.classList.toggle('safe',hand?.level==='safe');
       // Two parts so the badge can stack them beside the fan on wide screens; a safe hand needs only the count.
       badge.innerHTML=!hand?'':hand.level==='safe'?`<b>Hand ${hand.held}/${hand.limit}</b>`:
-        `<b>Hand ${hand.held}/${hand.limit}</b><i> · </i><span>${hand.over?`Lose ${hand.lose} on 7`:'At limit'}</span>`;
+        `<b>Hand ${hand.held}/${hand.limit}</b><i> · </i><span>${bandit}${hand.over?`Lose ${hand.lose} on 7`:'At limit'}</span>`;
       badge.title=!hand?'':`${hand.held} of ${hand.limit} cards before a 7 costs you half your hand`;
       renderDice();
     });
@@ -1618,9 +1677,9 @@
       const pd=V.pending;
       if (!pd) h=V.rolled?action('endTurn','End turn'):action('roll','⚄  Roll dice');
       else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
-      else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">Steal from ${esc(V.players[c].name)}</button>`).join('');
+      else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">${pd.pirate?'':bandit}Steal from ${esc(V.players[c].name)}</button>`).join('');
       else if (pd.type==='robber' && V.sea && !pd.only) h=['bandit','pirate'].map(k=>
-        `<button class="${robberPick===k?'primary':''}" data-a="robberPick" data-k="${k}" aria-pressed="${robberPick===k}">${k==='bandit'?'Move bandit · land':'Move pirate · sea'}</button>`).join('');
+        `<button class="${robberPick===k?'primary':''}" data-a="robberPick" data-k="${k}" aria-pressed="${robberPick===k}">${k==='bandit'?bandit+'Move bandit · land':'Move pirate · sea'}</button>`).join('');
     }
     if (V.pending?.type!=='robber') robberPick=null;
     if(V.ck && V.phase==='main' && myTurn() && V.rolled && !V.pending && !V.trade && !build && myPl().devCount>4)
@@ -1792,7 +1851,7 @@
     panel.innerHTML=rows.map(r=>{
       const place=r.key&&r.key!=='dev'||r.order;
       const attr=place?`data-filter="${r.label}" aria-pressed="${filter===r.label}"`:r.attr;
-      return `<button ${attr} title="${esc(r.reason)}" ${r.ready?'':'disabled'}><span>${r.label}</span><span>${costStr(r.cost||{})}</span></button>`;
+      return `<button ${attr} title="${esc(r.reason)}" ${r.ready?'':'disabled'}><span>${banditText(r.label)}</span><span>${costStr(r.cost||{})}</span></button>`;
     }).join('');
     panel.hidden=false;
   }
@@ -1829,7 +1888,7 @@
     const options=spots.get(id);
     if(!options)return;
     const rect=$('board').querySelector('[data-spot="'+id+'"]').getBoundingClientRect();
-    confirmBuild.innerHTML=options.map((r,i)=>`<div><strong>${r.label}</strong> ${costStr(r.cost)} <button class="primary" data-choice="${i}">Build</button></div>`).join('')+'<button>Cancel</button>';
+    confirmBuild.innerHTML=options.map((r,i)=>`<div><strong>${banditText(r.label)}</strong> ${costStr(r.cost)} <button class="primary" data-choice="${i}">Build</button></div>`).join('')+'<button>Cancel</button>';
     confirmBuild.onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
@@ -1837,10 +1896,14 @@
       const choice=options[b.dataset.choice];
       if(choice)send(choice.action);
     };
+    showConfirm(rect,ev.clientX,ev.clientY);
+  }
+  function showConfirm(rect,x,y){
     confirmBuild.showModal();
     const {offsetWidth:w,offsetHeight:h}=confirmBuild;
-    confirmBuild.style.left=Math.max(8,Math.min(innerWidth-w-8,ev.clientX-w/2))+'px';
-    confirmBuild.style.top=Math.max(8,Math.min(rect.top,ev.clientY-22)-h-10)+'px';
+    confirmBuild.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';
+    const top=(y==null?rect.top:Math.min(rect.top,y-22))-h-10;
+    confirmBuild.style.top=(y==null&&top<8?Math.min(innerHeight-h-8,rect.bottom+10):Math.max(8,top))+'px';
   }
   function renderBuild() {
     const pl=myPl();
@@ -1854,9 +1917,9 @@
     const rows=buildRows();
     $('buildBox').classList.toggle('compact',!!V.ck);
     const row=V.ck?r=>`<button ${r.attr} ${r.ready?'':'disabled'}>
-        <span>${r.label}</span><span class="cost">${costStr(r.cost||{})}${r.left?`<small>${r.left}</small>`:''}</span><small>${r.reason}</small></button>`:
+        <span>${banditText(r.label)}</span><span class="cost">${costStr(r.cost||{})}${r.left?`<small>${r.left}</small>`:''}</span><small>${r.reason}</small></button>`:
       r=>`<button ${r.attr} ${r.ready?'':'disabled'}>
-        <span>${r.label}${r.left?` <small>· ${r.left}</small>`:''}</span><span class="cost">${costStr(r.cost||{})}</span><small>${r.reason}</small></button>`;
+        <span>${banditText(r.label)}${r.left?` <small>· ${r.left}</small>`:''}</span><span class="cost">${costStr(r.cost||{})}</span><small>${r.reason}</small></button>`;
     const strength=V.ck?`<small class="kstrength">${knightStrip(pl)} Strength ${pl.knights} · barbarians ${V.ck.attack} · ${7-V.ck.ship} to raid</small>`:'';
     $('buildBox').innerHTML=Object.entries(rows).filter(([,list])=>list.length).map(([name,list])=>
       `<h4>${name}${name==='Knights'?strength:''}</h4><div class="buildGroup">${list.map(row).join('')}</div>`).join('');
@@ -2021,7 +2084,7 @@
     else h += '<div class="devs">' + keys.map((c) => {
       const n = counts[c];
       const playable = c !== 'vp' && n.ready > 0;
-      return `<div class="dev ${c}">${crest(c)}<b>${E.DEV_NAMES[c]} ×${n.ready + n.fresh}</b><span class="new">${desc[c]}${n.fresh ? ` · ${n.fresh} new` : ''}</span>
+      return `<div class="dev ${c}">${crest(c)}<b>${E.DEV_NAMES[c]} ×${n.ready + n.fresh}</b><span class="new">${banditText(desc[c])}${n.fresh ? ` · ${n.fresh} new` : ''}</span>
         ${c === 'vp' ? '' : `<button class="tiny" data-a="playDev" data-c="${c}" ${canPlay && playable ? '' : 'disabled'}>Play</button>`}</div>`;
     }).join('') + '</div>';
     $('devBox').innerHTML = h + '</div>';
@@ -2207,8 +2270,8 @@
       const track=e.gate?.track||e.drew?.track||e.play?.track;
       // Gate lines are rebuilt from the structured data so the history explains the rule.
       const text=e.gate&&window.GateCards?.logLine?GateCards.logLine(e.gate,V.players):e.msg;
-      if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${window.GateCards?.icon||''}</i>${esc(text)}</div>`;
-      return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${esc(e.msg)}</div>`;
+      if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${window.GateCards?.icon||''}</i>${banditText(text,e)}</div>`;
+      return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${banditText(e.msg,e)}</div>`;
     });
     el.innerHTML = lines.join('');
     if (atBottom || lines.length !== lastLogLen) el.scrollTop = el.scrollHeight;
@@ -2232,7 +2295,7 @@
     const chosen = E.sumRes(ui.discard);
     const discardRow=rs=>`<div class="stepgrid" style="grid-template-columns:repeat(${rs.length},1fr)">${rs.map(r=>`<span class="h">${chip(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
       ${rs.map(r=>`<div class="step"><button data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>`;
-    openModal(`<h3>Discard ${amt} cards</h3><p>You rolled into a seven with too many cards. Choose ${amt} to give back.</p>
+    openModal(`<h3>${bandit}Discard ${amt} cards</h3><p>You rolled into a seven with too many cards. Choose ${amt} to give back.</p>
       ${discardRow(E.RES)}${V.ck?discardRow(E.GOODS):''}
       <div class="row" style="margin-top:12px"><span class="grow">${chosen} / ${amt} selected</span><button class="primary" data-a="discard" ${chosen === amt ? '' : 'disabled'}>Discard</button></div>`);
   }
@@ -2368,7 +2431,7 @@
     if (theft) {
       stealSeq=V.seq;
       $('toast').classList.add('hidden');
-      $('stealNotice').textContent=window.StealAnim.caption(V,theft);
+      $('stealNotice').innerHTML=(theft.at?.kind==='v'?bandit:'')+esc(window.StealAnim.caption(V,theft));
       if (!isBot(theft.to)) stealTimer=setTimeout(clearStealNotice,3000);
     } else if (!swapped && prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
         V.phase!=='over' && prev.me===me) {
@@ -2410,7 +2473,7 @@
     let st='';
     guard('status',()=>{
       const [text, mine] = statusText(); st=text;
-      $('status').textContent = st;
+      $('status').innerHTML = banditPrompt(V.pending)?bandit+esc(st):banditText(st);
       $('status').classList.toggle('mine', !!mine);
     });
     guard('turn picture',()=>window.TurnPic?.update($('turnPic'),V,mode==='online'?extras.remote:extras.local,matchMedia('(prefers-reduced-motion: reduce)').matches));
@@ -2580,7 +2643,7 @@
   }
   function tvPopup(lines,roll){
     const box=document.createElement('div');
-    box.textContent=lines.join('  ·  ');
+    box.innerHTML=lines.map(e=>typeof e==='string'?esc(e):banditText(e.msg,e)).join('  ·  ');
     $('tvFeed').append(box);
     const motion=!reducedMotion();
     const animation=box.animate([{opacity:0,transform:motion?'translateY(18px)':'none'},
@@ -2615,7 +2678,7 @@
       $('startBots').onclick=()=>emitTV({t:'startBots'});
       $('waitHint').textContent='Start with two or more players.';
     } else {
-      const prompts={discard:'Discard cards',robber:'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
+      const prompts={discard:'Discard cards',robber:V.pending?.only==='pirate'?'Move the pirate':V.sea&&!V.pending?.only?'Move the bandit or pirate':'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
       const action=V.pending?prompts[V.pending.type]||V.pending.type:V.trade?'Trade':
         V.phase==='setup'?'Place '+V.setup.need:'Turn '+V.turnNo+(V.rolled?'':' · Roll dice');
       const turn=V.phase==='over'?V.players[V.winner].name+' wins!':V.players[V.actor].name+' · '+action;
@@ -2630,7 +2693,7 @@
       $('codeTag').textContent='Room '+m.code;
       $('goal').textContent='First to '+V.vpTarget+' points';
       $('phase').textContent='Room '+m.code+' · '+(V.ck?'Cities & Knights':V.sea?'Seafarers':'Classic');
-      $('status').textContent=turn;
+      $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+esc(turn);
       window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
       renderDice();
       renderPlayers();
@@ -2646,7 +2709,7 @@
       window.StealAnim?.sync(prev,V,{board:$('board'),players:$('players'),icon});
       if(prev && V.seq>prev.seq){
         if(V.phase==='over' && prev.phase!=='over')celebrate();
-        const lines=V.events.filter(e=>e.seq>prev.seq).map(e=>e.msg);
+        const lines=V.events.filter(e=>e.seq>prev.seq);
         V.players.forEach((p,i)=>{
           const gain=p.vp-prev.players[i].vp;
           if(gain>0)lines.push(p.name+' +'+gain+' VP');
@@ -2693,7 +2756,7 @@
     const rows=Object.values(buildRows()).flat().filter(row=>row.cost && Object.keys(row.cost).length);
     $('pocket').innerHTML=`<h2>${myTurn()?'Your turn':esc(V.players[E.actor(V)].name)+'’s turn'} <span>${pl.totalVP} / ${V.vpTarget} VP</span></h2>
       ${rows.map(({cost,label})=>'<div>'+label+'<span>'+Object.entries(cost).map(([k,n])=>icon(k).repeat(n)).join('')+'</span><b>'+(E.hasRes(pl.res,cost)?'✓':'')+'</b></div>').join('')}
-      <section>${V.log.slice(-3).reverse().map(line=>'<p>'+esc(line)+'</p>').join('')}</section>`;
+      <section>${V.events.slice(-3).reverse().map(e=>'<p>'+banditText(e.msg,e)+'</p>').join('')}</section>`;
   }
   let previousPhoneView;
   if(tv || phone){

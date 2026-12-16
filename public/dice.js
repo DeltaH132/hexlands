@@ -16,6 +16,7 @@ window.TableDice = (() => {
       `<strong class="${gate?'gate':''}">Rolled ${total}${event&&!gate?' · '+event:''}${gate?window.GateCards.bannerLine(gate):''}</strong>`;
     const result=stage.querySelector('strong');
     if (botName) result.textContent=botName+' rolled '+total;
+    if (total===7 && window.CardFace?.bandit) result.insertAdjacentHTML("afterbegin",window.CardFace.bandit);
     let content=result;
     stage.hidden = false;
     try {

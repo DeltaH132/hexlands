@@ -131,6 +131,18 @@
   }
 
   // ---------- rendering ----------
+  // Keep the hood, lamp and wagon wheels legible even at log-line size.
+  const bandit = `<svg class="banditIcon" aria-hidden="true" viewBox="0 0 32 28" width="26" height="23">
+    <g fill="#252033" stroke="#fff1cb" stroke-width="1.5" stroke-linejoin="round">
+      <path d="M2 18V11a9 9 0 0 1 18 0v7Z"/>
+      <path d="M17 16l2-8q4-10 9 0l2 8Z"/>
+      <path fill="#854628" d="M2 14h28l-2 6H4Z"/>
+      <circle cx="9" cy="21" r="5"/><circle cx="23" cy="21" r="5"/>
+    </g>
+    <path fill="#847596" d="M6 13Q6 5 12 4Q9 7 9 13Z"/>
+    <path fill="#ffb337" d="M21 8h6l-1 2h-4ZM8 20h2v2H8zm14 0h2v2h-2z"/>
+    <rect x="26" y="12" width="5" height="6" rx="1" fill="#ffdf62" stroke="#642e19"/>
+  </svg>`;
   let icons = { icon: () => '', emblem: () => '', mode: () => ({}) };
   // The client supplies its icon artwork: icon(resource) and emblem(dev key) return SVG markup.
   function configure(o) { icons = { ...icons, ...o }; }
@@ -166,7 +178,7 @@
       <div class="cfHead"><b class="cfName">${esc(c.name)}</b>${count}</div>
       ${slot(c.id)}
       <small class="cfType">${esc(typeOf(c))}</small>
-      <p class="cfText">${esc(text)}</p>${opts.note ? `<p class="cfNote">${esc(opts.note)}</p>` : ''}${opts.extra || ''}</div>`;
+      <p class="cfText">${text.includes('bandit')?bandit:''}${esc(text)}</p>${opts.note ? `<p class="cfNote">${esc(opts.note)}</p>` : ''}${opts.extra || ''}</div>`;
   }
   // opts.tone colours the back by deck (a progress track, 'development'); the art stays shared.
   function back(opts = {}) {
@@ -270,7 +282,7 @@
   const forSeat = seat => { if (revealEl && revealSeat != null && revealSeat !== seat) dismiss(); hidePeek(); };
 
   const api = {
-    CARDS, BACK, TILES, PROGRESS, TONE, find, describe, nameOf, art, slot, html, back, gallery,
+    bandit, CARDS, BACK, TILES, PROGRESS, TONE, find, describe, nameOf, art, slot, html, back, gallery,
     configure, load, setManifest, whenReady, reveal, dismiss, forSeat, hidePeek, slug,
     ids: () => CARDS.map(c => c.id).concat(BACK.id, TILES)
   };
