@@ -1,3 +1,4 @@
+import {construction,homeDuration} from './settlement.js';
 import {offshoreModels} from './fog.js';
 import {houseModel,roadModel,shipModel,watchModel} from './civilizations.js';
 import {precipitation} from './weather.js';
@@ -150,7 +151,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(tour.replay)town.root.visible=world.root.visible=atmosphere.mesh.visible=false;
     layout();
   }
-  let atmosphere,focus,restyling=false;
+  let works,building=false,atmosphere,focus,restyling=false;
   let level=Math.min(3,quality),world,worldTime=0,previousTick=-Infinity,watching=false,flyStart=null;
   const rates=[0,8,16,24];
   const pixels=()=>Math.min(devicePixelRatio||1,[1,1.25,1.75,2][level]);
@@ -214,7 +215,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
     }
     if(world&&!uniforms.tabletop.value)points.push(world.shore.right,1.81,-.84);
-    if(level===3)for(const {x,y,res} of v.board.hexes){
+    if(level===3)for(const i of works.ready){
+      const {x,y,res}=v.board.hexes[i];
       if(res==='brick')points.push(x-.43,.135,y+.48,x+.31,.135,y+.26);
       if(res==='gold')points.push(x-.473,.301,y+.175);
       if(res==='ore')points.push(x+.46,.2,y+.38);
@@ -268,6 +270,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   reset();
 
   let idleTimer;
+  function relight(v){
+    lights(v);
+    atmosphere?.sync(v,world.shore.left,world.shore.right,works.ready);
+  }
   function paint(now){
     clearTimeout(idleTimer);
     frame=0;
@@ -294,6 +300,12 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         zoom=1+.24*Math.sin(f*Math.PI);
         layout();
         if(f>=1||motion.matches)flyStart=null;
+      }
+      if(building){
+        const result=works.tick(now);
+        building=result.running;
+        if(result.changed){relight(latest);survey(latest)}
+        dirty=shadowDirty=true;
       }
       const running=level>0&&!motion.matches;
       if(world&&running&&worldTime-previousTick>=1000/rates[level]){
@@ -372,7 +384,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
       if(moves.length)dirty=true;
       moves=moves.filter(({obj,start,from,to,construct,botMove,kind,original})=>{
-        const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/(kind==='bandit'?820:construct?940:botMove?700:500)));
+        const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/(kind==='bandit'?820:construct?homeDuration:botMove?700:500)));
         obj.position.lerpVectors(from,to,1-(1-f)**3);
         if(kind==='bandit'){
           const heading=Math.atan2(from.z-to.z,to.x-from.x);
@@ -452,7 +464,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(running)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
       if(!tour&&(target||amount))paintLift(now);
       if(plus)soundscape(eye,latest,uniforms.weather.value);
-      if((previews.length&&!motion.matches)||tour||moves.length||running||focus||flyStart)draw();
+      if((previews.length&&!motion.matches)||tour||building||moves.length||running||focus||flyStart)draw();
       else if(wagon&&!motion.matches)idleTimer=setTimeout(draw,125);
     }catch(error){fail(error)}
   }
@@ -557,18 +569,19 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   function paintTile(eye){
     const {h,alpha}=tileGlow,i=latest.board.hexes.indexOf(h);
     if(i<0)return;
-    const tiles=[];
+    for(const child of island.children)if(child.userData.tile!=null&&child.userData.tile!==i)
+      child.geometry.setDrawRange(0,0);
     for(const mesh of [island,...island.children]){
       const starts=mesh.userData.starts;
-      if(!starts||starts[i]===starts[i+1])continue;
+      if(!starts)continue;
       mesh.geometry.setDrawRange(starts[i],starts[i+1]-starts[i]);
-      tiles.push(mesh);
     }
     renderer.autoClear=false;
-    wash.children.push(...tiles);
+    wash.children.push(island);
     wash.overrideMaterial.opacity=.046*alpha;
     renderer.render(wash,eye);
-    for(const mesh of tiles)mesh.geometry.setDrawRange(0,Infinity);
+    for(const mesh of [island,...island.children])if(mesh.userData.count!=null||mesh.userData.tile!=null)
+      mesh.geometry.setDrawRange(0,mesh.userData.count??Infinity);
     wash.children.length=0;
     for(const obj of objects.values()){
       const {corner,border}=obj.userData;
@@ -642,6 +655,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   }
   function dispose(obj){scene.remove(obj);obj.geometry.dispose()}
   function sync(v,botMove=false){
+    const resetView=!active||v.connection!==latest?.connection||document.hidden||
+      v.seq<sequence||v.seq>sequence+1;
     active=true;
     const b=v.board, key=JSON.stringify([b.hexes.map(h=>[h.x,h.y,h.res]),b.ports]);
     const tabletop=style.surface!=='ocean';
@@ -664,6 +679,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(fresh){
       sun.position.set(-6,level===3?5.65:8,-4);
       if(island){
+        works.dispose();
         if(island.material.userData.wind)island.material.dispose();
         for(const o of island.children){o.geometry.dispose();o.material.dispose();o.dispose?.()}
         dispose(island);
@@ -714,30 +730,31 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         };
       }
       scene.add(island);
+      works=construction(island,world,town,level);
       bounds=[...b.vertices.map(p=>({...p,r:.14})),...b.ports.map(p=>({...p,r:.42}))];
       focus=flyStart=null;
       if(signature!==key)reset();
       signature=key;
     }
     previewModels(v);
-    town?.sync(v,worldTime,!motion.matches&&!fresh);
-    if(!motion.matches)world?.sync(v,worldTime);
+    town?.sync(v,worldTime,!motion.matches&&!fresh&&!resetView);
     if(style.camera&&!fresh&&v.phase==='over'&&!watching&&!motion.matches&&level){
       focus=null;flyStart={time:performance.now(),yaw};
     }
     watching=v.phase==='over';
     const stamp=JSON.stringify([v.looks,v.buildings,v.roads,v.sea?.ships,v.robber,v.sea?.pirate,
       v.ck?.raids,v.ck?.units,v.ck?.merchant,v.players.map(p=>[p.color,p.landings])]);
-    if(fresh||stamp!==lastPieces){
+    if(fresh||resetView||stamp!==lastPieces){
       shadowDirty=true;
-      lights(v);
-      atmosphere?.sync(v,world.shore.left,world.shore.right);
       clearings(island,v);
+      const start=performance.now();
+      building=works.sync(v,start,fresh||resetView||restyling,motion.matches).running;
+      relight(v);
       const next=pieces(v,style.trim,level);
       moves=[];
       for(const [id,obj] of next){
         scene.add(obj);
-        if(fresh||motion.matches||restyling||id.startsWith('junctions'))continue;
+        if(fresh||resetView||motion.matches||restyling||id.startsWith('junctions'))continue;
         // Existing ships may settle into a new berth after a nearby build.
         if(id.startsWith('ship')&&objects.has(id))continue;
         const source=objects.get(id)||(id.startsWith('ship')&&[...objects].find(([k])=>k.startsWith(id.split('-')[0]+'-')&&!next.has(k))?.[1]);
@@ -745,7 +762,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         if(from.distanceTo(to)>.001){
           const kind=id.match(/^[a-z]+/)[0];
           const construct=['home','road','ship'].includes(kind);
-          const start=performance.now();
           moves.push({obj,from,to,botMove,start,kind,construct,original:kind==='home'||(plus&&kind==='road')?obj.geometry.attributes.position.array.slice():null});
           if(construct)chime(kind==='ship');
           if(style.camera && v.phase!=='setup' && !watching && zoom===1 && level && !v.pending && !v.trade &&
@@ -760,6 +776,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       survey(v);
       lastPieces=stamp;restyling=false;
     }
+    if(!motion.matches)world.sync(v,worldTime,works.ready,fresh||resetView);
     rebuilding=false;
     layout();
   }

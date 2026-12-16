@@ -45,13 +45,14 @@ function mine(m,x,z,level){
   }
   m.box(wood,x,.25,cart,.195,.104,.234);
   m.box(iron,x,.306,cart,.215,.024,.255);
-  m.prop(start,x,0,z+.22);
+
   for(const [u,v,y] of [[-.034,-.045,.328],[.033,.041,.33],[.022,-.023,.357]])
-    m.bullion.stone(0xffcd35,x+u,y,cart+v,.059,.046,.061,y*20);
+    m.stone(0xffcd35,x+u,y,cart+v,.059,.046,.061,y*20);
   if(level)for(const u of [.205,.338]){
     m.box(0xaf6835,x+u,.135,z+.29,.119,.122,.12);
     for(const s of [-1,1])m.box(0x643c29,x+u+s*.04,.135,z+.29,.014,.13,.128);
   }
+  m.prop(start,x,0,z+.22);
 }
 
 export function landscape(m,h,index,level,plot){
@@ -68,6 +69,7 @@ export function landscape(m,h,index,level,plot){
     return .027+w*(res==='desert' ? .137*(.5+.5*cos(11*v+3*sin(3*u)+cos(7*u+phase))):
       (res==='sheep' ? .23 : res==='wood' ? .093 : res==='brick' ? .046 : .074)*swell);
   };
+  m.built.ground=(a,b)=>altitude(a-x,b-z);
   const n=[5,8,11,14][level];
   const vertex=(u,v)=>[x+u,altitude(u,v),z+v];
   for(let side=0;side<6;side++){
@@ -156,14 +158,14 @@ export function landscape(m,h,index,level,plot){
     formation(.332,-.302,peaks[2]+bias,.37,true);
     if(kind!==2)formation(.525,.018,.26+.071*kind,.25,true);
     for(let k=0;k<4+kind;k++)pine(-.64+k*.071,.022+k*.073,.2+rand()*.13);
-    const start=m.xyz.length,X=x+.46,Z=z+.24;
-    m.box(0x211f23,X,.14,Z,.198,.225,.15);
+    const start=m.built.xyz.length,X=x+.46,Z=z+.24;
+    m.built.box(0x211f23,X,.14,Z,.198,.225,.15);
     for(const s of [-1,1]){
-      m.box(0x945523,X+s*.108,.148,Z+.068,.04,.26,.044);
-      m.box(0x653f26,X+s*.071,.088,Z+.186,.021,.022,.23);
+      m.built.box(0x945523,X+s*.108,.148,Z+.068,.04,.26,.044);
+      m.built.box(0x653f26,X+s*.071,.088,Z+.186,.021,.022,.23);
     }
-    m.box(0xf7b95d,X,.267,Z+.069,.303,.047,.058);
-    m.prop(start,X,0,Z);
+    m.built.box(0xf7b95d,X,.267,Z+.069,.303,.047,.058);
+    m.built.prop(start,X,0,Z);
   }else if(res==='gold'){
     formation(-.32,-.362,.522,.325,false,true);
     formation(.06,-.474,.481,.286,false,true);
@@ -172,14 +174,14 @@ export function landscape(m,h,index,level,plot){
     formation(-.145,-.49,.59,.219,false);
     formation(-.336,-.157,.407,.193,false);
     formation(-.096,-.072,.267,.153,false);
-    mine(m,x-.313,z+.058,level);
+    mine(m.built,x-.313,z+.058,level);
   }else if(res==='brick'){
     for(const [j,[u,v,H,r]] of [[-.46,-.2,.33,.266],[-.2,-.46,.54,.328],[.15,-.48,.445,.304],[.426,-.25,.335,.296],[.56,.044,.246,.212]].entries())
       if(j!==kind||kind===4)formation(u+.06*cos(phase+u),v+.06*sin(phase+v),
         .54*H*(.68+.39*rand()+(j===(kind+2)%5? .59:0)),r,false);
-    const start=m.xyz.length;
-    for(let k=0;k<7;k++)m.box(0x9a2914,x+.425+k%3*.088,.121+.058*Math.floor(k/3),z+.32,.081,.054,.181);
-    m.prop(start,x+.51,0,z+.32);
+    const start=m.built.xyz.length;
+    for(let k=0;k<7;k++)m.built.box(0x9a2914,x+.425+k%3*.088,.121+.058*Math.floor(k/3),z+.32,.081,.054,.181);
+    m.built.prop(start,x+.51,0,z+.32);
   }else if(res==='wheat'){
     // Crops follow the contour of each field, with a gap for the mill.
     const a=grainAngle,mill=plot?.mill??true,mx=plot?.millX??-.28;
@@ -191,49 +193,49 @@ export function landscape(m,h,index,level,plot){
       m.box(choose([0xe49914,0xffba16,0xffd33f,0xffcb2e]),x+dx,y+.029,z+dz,.049,.063+rand()*.045,.142,a);
     }
     const X=x+mx,Z=z-.403;
-    const start=m.xyz.length;
+    const start=m.built.xyz.length;
     if(mill){
-      for(const sign of [-1,1])m.box(0x462519,X+sign*.074,.246,Z+.091,.029,.09,.03);
-      m.drum(0xffe7b3,X,.226,Z,.154,.47,.091,10);
-      m.drum(0x754220,X,.294,Z,.132,.043,.132,10);
-      m.box(0x30191a,X,.143,Z+.128,.068,.164,.029);
-      m.drum(0x993614,X,.527,Z,.16,.19,.004,10);
+      for(const sign of [-1,1])m.built.box(0x462519,X+sign*.074,.246,Z+.091,.029,.09,.03);
+      m.built.drum(0xffe7b3,X,.226,Z,.154,.47,.091,10,0,'none');
+      m.built.drum(0x754220,X,.294,Z,.132,.043,.132,10);
+      m.built.box(0x30191a,X,.143,Z+.128,.068,.164,.029);
+      m.built.drum(0x993614,X,.527,Z,.16,.19,.004,10);
       if(!level)for(let k=0;k<4;k++){
         const t=k*PI/2+.42;
-        m.box(0xfff6ce,X+cos(t)*.16,.39+sin(t)*.16,Z+.159,.307,.051,.021,0,t);
+        m.built.box(0xfff6ce,X+cos(t)*.16,.39+sin(t)*.16,Z+.159,.307,.051,.021,0,t);
       }
     }else if(kind%2){
       // Timber granary with a pitched roof and double doors.
-      m.box(0xbc5726,X,.19,Z,.355,.31,.251);
+      m.built.box(0xbc5726,X,.19,Z,.355,.31,.251);
       for(const s of [-1,1]){
-        m.box(0x58382d,X+s*.099,.384,Z,.251,.037,.32,0,-s*.56);
-        m.box(0x563625,X+s*.046,.181,Z+.132,.084,.19,.018);
-        m.box(0xffd789,X+s*.15,.19,Z+.132,.021,.29,.018);
+        m.built.box(0x58382d,X+s*.099,.384,Z,.251,.037,.32,0,-s*.56);
+        m.built.box(0x563625,X+s*.046,.181,Z+.132,.084,.19,.018);
+        m.built.box(0xffd789,X+s*.15,.19,Z+.132,.021,.29,.018);
       }
-      m.box(0xffd789,X,.312,Z+.139,.35,.022,.025);
+      m.built.box(0xffd789,X,.312,Z+.139,.35,.022,.025);
     }else{
       for(let j=0;j<2;j++){
         const u=X+.186*j;
-        m.drum(0xf2d09a,u,.207,Z,.098,.367,.095,10);
-        m.drum(0x98432c,u,.45,Z,.126,.14,0,10);
-        for(const y of [.165,.33])m.drum(0x694232,u,y,Z,.1,.023,.1,10);
+        m.built.drum(0xf2d09a,u,.207,Z,.098,.367,.095,10,0,'none');
+        m.built.drum(0x98432c,u,.45,Z,.126,.14,0,10);
+        for(const y of [.165,.33])m.built.drum(0x694232,u,y,Z,.1,.023,.1,10);
       }
     }
-    m.prop(start,X,0,Z);
+    m.built.prop(start,X,0,Z);
     for(let k=0;k<3+kind;k++){
       const u=(mx>0?-1:1)*(.53-.118*(k%3)),v=.21+.124*Math.floor(k/3);
-      const start=m.xyz.length;
-      m.drum(0xc47819,x+u,.15,z+v,.063,.162,.076,8);
-      m.drum(0xffde62,x+u,.254,z+v,.089,.087,.005,8);
-      m.prop(start,x+u,0,z+v);
+      const start=m.built.xyz.length;
+      m.built.drum(0xc47819,x+u,.15,z+v,.063,.162,.076,8,0,'none');
+      m.built.drum(0xffde62,x+u,.254,z+v,.089,.087,.005,8);
+      m.built.prop(start,x+u,0,z+v);
     }
   }else if(res==='sheep'){
-    m.pastures.push({x,z,phase,altitude});
+    m.pastures.push({x,z,phase,altitude,index,kind});
     for(let k=-3;k<=3;k++){
-      const start=m.xyz.length,u=k*.133,v=-.54+.21*sin(phase)*u,y=altitude(u,v);
-      m.box(0x90552b,x+u,y+.069,z+v,.033,.163,.032);
-      if(k<3)m.box(0xd19655,x+u+.064,y+.094,z+v+.014*sin(phase),.152,.033,.022,-.21*sin(phase));
-      m.prop(start,x+u,y,z+v);
+      const start=m.built.xyz.length,u=k*.133,v=-.54+.21*sin(phase)*u,y=altitude(u,v);
+      m.built.box(0x90552b,x+u,y+.069,z+v,.033,.163,.032);
+      if(k<3)m.built.box(0xd19655,x+u+.064,y+.094,z+v+.014*sin(phase),.152,.033,.022,-.21*sin(phase));
+      m.built.prop(start,x+u,y,z+v);
     }
     pine(.39,-.52,.31+.091*kind);
     if(kind%2)pine(.551,-.34,.321);
@@ -300,12 +302,20 @@ export function clearings(mesh,v){
     }
   let next=0;
   const props=mesh.userData.props;
+  const omitted=[];
+  const starts=mesh.userData.originalStarts??=mesh.userData.starts;
   for(let i=0;i<attr.count;i++){
     if(props[next]?.start===i){
-      const {x,z,end}=props[next++];
+      const prop=props[next++],{x,z,end}=prop;
       const near=bins.get(Math.floor(x)*64+Math.floor(z));
       const hide=near?.some(([a,b,r])=>(x-a)**2+(z-b)**2<(r+.04)**2);
-      for(;i<end;i++)attr.setY(i,heights[i]-(hide?2:0));
+      if(mesh.userData.works){
+        prop.blocked=hide;
+        i=end-1;
+        continue;
+      }
+      if(hide)omitted.push([i,end]);
+      for(;i<end;i++)attr.setY(i,heights[i]);
       i--;
       continue;
     }
@@ -319,6 +329,22 @@ export function clearings(mesh,v){
     }
     attr.setY(i,.055+(y-.055)*margin);
   }
+  if(mesh.userData.works)return;
+  // Skip cleared miniatures in the draw stream, including shadow passes.
+  let index=mesh.geometry.index;
+  if(!index){
+    index=new G.BufferAttribute(new Uint32Array(attr.count),1);
+    mesh.geometry.setIndex(index);
+  }
+  let count=0,cursor=0;
+  for(const [a,b] of [...omitted,[attr.count,attr.count]]){
+    while(cursor<a)index.array[count++]=cursor++;
+    cursor=b;
+  }
+  mesh.geometry.setDrawRange(0,count);
+  mesh.userData.count=count;
+  if(starts)mesh.userData.starts=starts.map(n=>n-omitted.reduce((sum,[a,b])=>sum+(b<=n?b-a:0),0));
+  index.needsUpdate=true;
   attr.needsUpdate=true;
   mesh.geometry.computeVertexNormals();
 }

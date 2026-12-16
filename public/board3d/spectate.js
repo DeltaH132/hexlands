@@ -18,7 +18,7 @@ function heights(roots,moves){
       for(let k=0;k<(o.isInstancedMesh?o.count:1);k++){
         if(o.isInstancedMesh){o.getMatrixAt(k,matrix);matrix.premultiply(o.matrixWorld)}
         else matrix.copy(o.matrixWorld);
-        for(let i=0;i<(index||position).count;i+=3){
+        for(let i=0;i<Math.min(o.geometry.drawRange.count,(index||position).count);i+=3){
           vertex(a,i);vertex(b,i+1);vertex(c,i+2);
           const h=Math.max(a.y,b.y,c.y);
           if(h<.28)continue;

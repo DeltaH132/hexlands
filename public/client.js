@@ -47,7 +47,7 @@
   let me = 0;               // my seat (online) / current actor (local)
   let localState = null;
   let lastLocalActor = null;
-  let ws = null, roomCode = null, roomPlayers = [], chat = [], reconnectTimer = null;
+  let connection = 0, ws = null, roomCode = null, roomPlayers = [], chat = [], reconnectTimer = null;
   let seaShip=false,origin=null,lastRoute=null;
   let robberPick=null;      // null shows both, or 'bandit' | 'pirate' while choosing which one moves
   let build = null;         // 'road' | 'settlement' | 'city'
@@ -863,6 +863,7 @@
     lobbyMsg('Connecting…');
     let lastSoundView=null;
     ws = new WebSocket(wsURL());
+    connection++;
     ws.onopen = () => { ws.send(JSON.stringify({...first,look:window.wardrobe?.current})); };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
@@ -1341,7 +1342,7 @@
     svg.modelLayer.then(layer => {
       if(V!==snapshot||!layer)return;
       const looks=mode==='online'?roomPlayers.map(p=>p.look):V.players.map(()=>window.wardrobe?.current);
-      layer.sync({...snapshot,looks},botMove);
+      layer.sync({...snapshot,looks,connection},botMove);
     });
   }
 

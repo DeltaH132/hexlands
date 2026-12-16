@@ -46,7 +46,7 @@ export function air(scene,plus,tabletop=false){
   const mesh=new G.Points(new G.BufferGeometry(),material);
   mesh.frustumCulled=false;
   scene.add(mesh);
-  function sync(v,left,right){
+  function sync(v,left,right,ready){
     const points=[],params=[];
     function emit(x,y,z,kind,count){
       for(let j=0;j<count;j++){
@@ -54,8 +54,8 @@ export function air(scene,plus,tabletop=false){
         params.push(kind,j/count+Math.abs(Math.sin(x*13+z*7)));
       }
     }
-    for(const {x,y:z,res} of v.board.hexes){
-      if(res==='brick'){
+    for(const [i,{x,y:z,res}] of v.board.hexes.entries()){
+      if(res==='brick'&&ready.has(i)){
         emit(x-.43,.47,z+.26,0,12);
         emit(x+.31,.41,z+.04,0,10);
       }

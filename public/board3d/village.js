@@ -153,12 +153,13 @@ export function village(scene,board,tabletop=false,offshore=o=>o){
   board.hexes.forEach((h,i)=>{
     if(h.res==='wood'||h.res==='wheat'){
       const job={until:-1};jobs.set(i,job);
-      add(person(h.res==='wood'?0xc44422:0x246da0,h.res),(o,t)=>{
+      const worker=add(person(h.res==='wood'?0xc44422:0x246da0,h.res),(o,t)=>{
         const busy=t<job.until,phase=i*13+t*.69;
         o.position.set(h.x+.24*Math.sin(phase),.136+.01*Math.sin(t*7),h.y+.55+.061*Math.cos(phase));
         o.rotation.y=Math.cos(phase)>0? .48:2.63;
         o.userData.stride((busy?13:6)*t+i,busy||Math.sin(phase)>.22);
       });
+      worker.userData.tile=i;
     }
   });
   if(!tabletop)coastalLife();

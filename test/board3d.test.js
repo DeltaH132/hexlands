@@ -17,7 +17,7 @@ async function loadScene(t){
   const {landing}=await import(pathToFileURL(path.join(dir,'dice.js')));
   const {plots}=await import(pathToFileURL(path.join(dir,'plots.js')));
   const {cascade,precipitation}=await import(pathToFileURL(path.join(dir,'weather.js')));
-  return {terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  return {terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'settlement.js'))),...await import(pathToFileURL(path.join(dir,'activity.js'))),...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('minimap rotation follows camera yaw independently of tilt',async t=>{
@@ -567,4 +567,61 @@ test('civilization miniatures stay within Classic proportions at all detail leve
       }
     }
   }
+});
+
+test('only occupied land corners settle a plot, until the last building leaves',async t=>{
+  const {settled}=await loadScene(t);
+  const h={res:'wood',verts:[1,4,8,12,13,15]},buildings={0:{owner:1,type:'city'}};
+  assert.equal(settled(h,buildings),false);
+  buildings[1]={owner:0,type:'settlement'};
+  assert.equal(settled(h,buildings),true);
+  buildings[8]={owner:1,type:'city',metro:'Science'};
+  delete buildings[1];
+  assert.equal(settled(h,buildings),true);
+  for(const res of ['sea','desert'])assert.equal(settled({...h,res},buildings),false);
+  delete buildings[8];
+  assert.equal(settled(h,buildings),false);
+});
+
+test('scenery waits for construction, survives upgrades and resets on catch-up',async t=>{
+  const {terrain,clearings,construction,Group}=await loadScene(t);
+  const v=engine.createGame(['A','B'],{rng:()=>.314});
+  const pasture=v.board.hexes.find(h=>h.res==='sheep');
+  const corner=pasture.verts.find(k=>v.board.hexes.filter(h=>h.verts.includes(k)&&h.res!=='desert').length===3);
+  assert.notEqual(corner,undefined);
+  const island=terrain(v.board,3),works=construction(island,{root:new Group()},null,3);
+  const props=island.children.find(o=>o.userData.works);
+  const dog=island.children.find(o=>o.userData.tile===v.board.hexes.indexOf(pasture));
+  const sync=(time,instant=false,reduced=false)=>{
+    clearings(island,v);
+    return works.sync(v,time,instant,reduced);
+  };
+  sync(0,true);
+  assert.equal(props.geometry.drawRange.count,0);
+  assert.equal(dog.visible,false);
+  v.buildings[corner]={owner:0,type:'settlement'};
+  sync(100);
+  works.tick(1339);
+  assert.equal(props.visible,false);
+  works.tick(1600);
+  assert.ok(props.geometry.drawRange.count>0);
+  works.tick(2020);
+  assert.equal(works.ready.size,3);
+  assert.ok(dog.visible);
+  v.buildings[corner].type='city';
+  assert.equal(sync(2500).running,false);
+  delete v.buildings[corner];
+  sync(3000);
+  works.tick(3300);
+  assert.equal(props.visible,false);
+  assert.equal(dog.visible,false);
+  v.buildings[corner]={owner:1,type:'city'};
+  assert.equal(sync(3500,true).running,false);
+  assert.equal(works.ready.size,3);
+  delete v.buildings[corner];
+  sync(4000,false,true);
+  works.tick(4110);
+  assert.ok(props.material.transparent);
+  works.tick(4220);
+  assert.equal(props.geometry.drawRange.count,0);
 });

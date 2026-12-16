@@ -245,12 +245,13 @@ export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
   const styles=plots(board.hexes);
   for(const [i,h] of board.hexes.entries()){
     if(level===3 && h.res==='ore'){
-      add(mineCart(),h.x+.46,.163,h.y+.37,(o,t)=>{
+      const cart=add(mineCart(),h.x+.46,.163,h.y+.37,(o,t)=>{
         const f=.5+.5*Math.sin(t*.93+i);
         o.position.x=h.x+.46-.205*f;
         o.position.z=h.y+.37+.279*f;
         o.rotation.y=-.62;
       });
+      cart.userData.tile=i;
     }
     if(h.res==='wheat'&&styles[i].mill){
       const m=new Model();
@@ -264,7 +265,7 @@ export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
         for(const r of [.139,.186,.23,.28])m.box(0x75462c,r*Math.cos(a),r*Math.sin(a),.031,.009,.078,.012,0,a);
       }
       m.ball(0x8d4324,0,0,.037,.04,.04,.024);
-      add(m.mesh(),h.x+styles[i].millX,.392,h.y-.245,(o,t)=>o.rotation.z=i+t*.88);
+      add(m.mesh(),h.x+styles[i].millX,.392,h.y-.245,(o,t)=>o.rotation.z=i+t*.88).userData.tile=i;
     }
   }
   if(!tabletop&&level>=2){
@@ -311,7 +312,8 @@ export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
     for(const o of list){root.remove(o);o.geometry.dispose()}
     list.length=0;
   }
-  function sync(v,now){
+  function sync(v,now,ready,instant=false){
+    if(instant||crew.some(o=>ready&&!ready.has(o.userData.plot)))clear(crew);
     traffic=1+Math.floor(Object.keys(v.buildings).length/5);
     const busy=Object.keys(v.roads).filter(i=>v.sea?.ships[i]==null &&
       board.edges[i].v.some(k=>v.buildings[k]?.type==='city'));
@@ -322,21 +324,22 @@ export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
       o.userData.start=v.ck?.units[ends[0]]? .35:.12;
       o.userData.end=v.ck?.units[ends[1]]? .65:.88;
     });
-    if(lastTurn!==v.harvest?.turn&&v.harvest?.turn===v.turnNo){
+    if(!instant&&lastTurn!==v.harvest?.turn&&v.harvest?.turn===v.turnNo){
       clear(crew);
       harvestAt=now;
       const drawn=new Set();
       for(const {h,p} of v.harvest.sources||[]){
         const tile=board.hexes[h];
-        if(!tile||drawn.has(h))continue;
+        if(!tile||drawn.has(h)||ready&&!ready.has(h))continue;
         drawn.add(h);
         const o=add(worker(v.players[p].color),tile.x,.048,tile.y+.48);
         o.userData.x=tile.x;
+        o.userData.plot=h;
         crew.push(o);
       }
     }
     lastTurn=v.harvest?.turn;
-    if(raids!=null&&raids<v.ck?.raids){
+    if(!instant&&raids!=null&&raids<v.ck?.raids){
       clear(fleet);raidAt=now;
       for(let i=0;i<3;i++){
         const boat=vessel(0x5d1934,true);

@@ -1,3 +1,7 @@
+export function settled(h,buildings){
+  return h.res!=='sea'&&h.res!=='desert'&&h.verts?.some(i=>!!buildings[i])===true;
+}
+
 export const canSpectate=quality=>Number.isInteger(quality)&&quality>=0&&quality<=4;
 
 // Compare public snapshots, including the seat-filtered event stream for thefts.
@@ -64,7 +68,8 @@ export function scenery(v,shore,level,ocean){
   const {vertices,ports,hexes}=v.board;
   const homes=Object.keys(v.buildings).sort((a,b)=>Number(!!v.buildings[b].metro)-Number(!!v.buildings[a].metro));
   return [vertices[homes[0]],hexes[v.robber],ports[0],
-    ...hexes.filter(h=>h.res==='gold'),
+    ...hexes.filter(h=>settled(h,v.buildings)),
+    ...hexes.filter(h=>h.res==='gold'&&!settled(h,v.buildings)),
     ocean&&{x:shore.right,y:-.84,height:1.24},
     ocean&&level&&{x:shore.left,y:.25,height:.86},
     ...homes.slice(1).map(i=>vertices[i]),...ports.slice(1),
