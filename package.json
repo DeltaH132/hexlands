@@ -3,7 +3,18 @@
   "version": "1.0.0",
   "description": "Hexlands - a 2-player hex island trading and building game",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "qrcode-generator": "^1.4.4", "three": "0.170.0", "ws": "^8.18.0" }
+  "scripts": {
+    "build": "node scripts/build-client.js",
+    "start": "node scripts/build-client.js && node server.js --built",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "qrcode-generator": "^1.4.4",
+    "three": "0.170.0",
+    "ws": "^8.18.0"
+  }
 }

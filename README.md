@@ -15,6 +15,8 @@ Run `node --test` to check the shared engine.
     npm install
     npm start        # http://localhost:3000
 
+Use `npm run dev` for readable client files during local development. `npm start` rebuilds the generated `dist-client/` directory and serves minified browser assets without source maps. Restart after changing the client. Browser assets remain downloadable, so keep secrets and private logic on the server.
+
 ## Deploy on Render
 1. Push this folder to a GitHub (or GitLab) repo.
 2. In Render: New + > Web Service > pick the repo.

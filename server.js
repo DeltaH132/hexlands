@@ -16,7 +16,8 @@ function validBot(bot) {
 }
 
 const PORT = process.env.PORT || 3000;
-const PUBLIC = path.join(__dirname, 'public');
+const built = process.argv.includes('--built');
+const PUBLIC = path.join(__dirname, built ? 'dist-client' : 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -45,8 +46,8 @@ const server = http.createServer((req, res) => {
   if (url.startsWith('/play/')) url = url.slice(5);
   if (url === '/tv') url = '/';
   if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
-  if (url === '/engine.js') return sendFile(res, path.join(__dirname, 'shared', 'engine.js'));
-  if (url === '/board3d/three.js') return sendFile(res, path.join(__dirname, 'node_modules/three/build/three.module.min.js'));
+  if (!built && url === '/engine.js') return sendFile(res, path.join(__dirname, 'shared', 'engine.js'));
+  if (!built && url === '/board3d/three.js') return sendFile(res, path.join(__dirname, 'node_modules/three/build/three.module.min.js'));
   if (url === '/') url = '/index.html';
   const fp = path.join(PUBLIC, path.normalize(url));
   if (!fp.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
