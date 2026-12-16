@@ -84,8 +84,8 @@ export function sync(v,botMove=false){
   if(!wanted||!view?.board||loading)return;
   if(!scene){
     loading=Promise.all([styled,import('./scene.js?v=fort1'),import('./districts.js')]).then(([,module,models])=>{
-      districts=models.districtViews();
       scene=module.create(canvas,svg,fail,+quality.value,style,chime,soundscape);
+      districts=models.districtViews(scene.renderer);
       loading=null;
       sync(view);
     }).catch(error=>{loading=null;fail(error)});
