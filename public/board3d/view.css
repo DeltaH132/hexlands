@@ -73,3 +73,11 @@ body[data-harbor]:not([data-harbor=""]) #players .leaderMark{color:#c07b12;font-
   .leaderMark{animation:crownLift 2.5s ease-in-out infinite;display:inline-block}
   @keyframes crownLift{50%{transform:translateY(-2px) rotate(-8deg)}}
 }
+
+dialog.hxCinema[open]{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:hidden;border:0;border-radius:0;background:#0a3646;color:#ffedc6}
+.hxCinema .modelCanvas{pointer-events:auto;touch-action:none;cursor:grab}
+.hxCinema section,.hxCinema footer{position:absolute;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;background:#073847e8;border:1px solid #f8deaa70;border-radius:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:95%;font:14px system-ui}
+.hxCinema section{top:4%}.hxCinema footer{bottom:5%}
+.hxCinema button,.hxTours button{background:#ffedc6;color:#123a41;padding:9px 12px;border-radius:10px;font-weight:bold;white-space:nowrap;touch-action:none}
+.hxCinema input{width:min(60vw,560px)}
+.hxTours:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}

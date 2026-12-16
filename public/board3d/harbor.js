@@ -75,3 +75,39 @@ export function chime(ship){
     osc.connect(g).connect(master);osc.start(t);osc.stop(t+.34);
   }
 }
+
+// Short procedural calls with screen-relative stereo and distance rolloff.
+let nextCall=0;
+export function soundscape(camera,view,rain){
+  if(!style.audio||context?.state!=='running'||!context.createStereoPanner)return;
+  const now=context.currentTime;
+  if(now<nextCall)return;
+  nextCall=now+1.15+Math.random()*1.95;
+  const places=[];
+  function source(p,kind){
+    const q=camera.position.clone().set(p.x,.2,p.y).project(camera);
+    if(q.z< -1||q.z>1||Math.abs(q.x)>1.15||Math.abs(q.y)>1.15)return;
+    const distance=camera.isOrthographicCamera?(camera.right-camera.left)*(.21+Math.hypot(q.x,q.y)):camera.position.distanceTo({x:p.x,y:0,z:p.y});
+    places.push({kind,pan:Math.max(-1,Math.min(1,q.x)),gain:Math.min(1.2,2.7/(.75+distance))});
+  }
+  for(const h of view.board.hexes)if(h.res==='wood')source(h,'bird');
+  for(const p of view.board.ports)source(p,'pier');
+  for(const k of Object.keys(view.buildings))source(view.board.vertices[k],'market');
+  if(!places.length)return;
+  places.sort((a,b)=>b.gain-a.gain);
+  const {kind,pan,gain}=places[Math.floor(Math.random()*Math.min(places.length,3))];
+  const thunder=rain>.6&&Math.random()<.3;
+  for(let j=0;j<(thunder?5:kind==='market'?8:3);j++){
+    const osc=context.createOscillator(),g=context.createGain(),side=context.createStereoPanner();
+    const t=now+j*.117,span=thunder?1.61:kind==='pier'? .66:.13+Math.random()*.12;
+    const hz=thunder?55+Math.random()*48:kind==='bird'?1910+Math.random()*780:kind==='pier'?362:125+Math.random()*135;
+    osc.type=kind==='market'?'triangle':'sine';
+    osc.frequency.setValueAtTime(hz,t);
+    osc.frequency.exponentialRampToValueAtTime(hz*(thunder? .41:kind==='bird'?1.38:kind==='pier'? .73:.92),t+span);
+    side.pan.value=pan;
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime((thunder? .18:kind==='bird'? .053:.085)*gain,t+.036);
+    g.gain.exponentialRampToValueAtTime(.0001,t+span);
+    osc.connect(g).connect(side).connect(master);osc.start(t);osc.stop(t+span+.02);
+  }
+}

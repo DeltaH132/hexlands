@@ -14,7 +14,7 @@ async function loadScene(t){
   fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
   fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
   const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
-  return {terrain,...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  return {terrain,...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('3D pan follows both drag axes while normal and Shift orbit invert yaw and tilt',async t=>{
@@ -176,4 +176,64 @@ test('Ultra wakes follow moving ships and disappear when traffic falls',async t=
   assert.equal(active(8000),1);
   world.dispose();
   assert.equal(scene.children.length,0);
+});
+
+test('Ultra+ traces connected award paths with the same breaks as the game',async t=>{
+  const {route}=await loadScene(t);
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase'});
+  const ring=v.board.hexes.find(h=>h.res!=='sea').verts;
+  const edges=ring.map((i,j)=>v.board.vertices[i].edges.find(e=>v.board.edges[e].v.includes(ring[(j+1)%6])));
+  for(const e of edges)v.roads[e]=0;
+  function verify(){
+    const path=route(v,0);
+    assert.equal(path.length,engine.roadLength(v,0));
+    assert.equal(new Set(path.map(s=>s[2])).size,path.length);
+    path.slice(1).forEach(([a],j)=>assert.equal(path[j][1],a));
+  }
+  verify();
+  v.sea.ships[edges[1]]=0;verify();
+  v.buildings[ring[1]]={owner:0,type:'settlement'};verify();
+  v.buildings[ring[4]]={owner:1,type:'city'};verify();
+});
+
+test('Ultra+ events expire, release their scene and never mutate a match',async t=>{
+  const {Scene,village,vessel,billow}=await loadScene(t);
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase'});
+  const scene=new Scene(),town=village(scene,v.board);
+  town.sync(v,0,false);
+  const ring=v.board.hexes.find(h=>h.res!=='sea').verts;
+  for(const k of ring)for(const e of v.board.vertices[k].edges)v.roads[e]=0;
+  v.buildings[ring[2]]={owner:0,type:'city'};
+  v.longestRoad=v.largestArmy=v.winner=0;v.robber=(v.robber+1)%v.board.hexes.length;
+  v.harvest={turn:v.turnNo,sources:[{h:0}]};
+  const before=JSON.stringify(v);
+  town.sync(v,100,true);town.tick(500);
+  const effects=town.root.children[1];
+  const count=effects.children.length;
+  assert.ok(count>20);
+  town.sync(v,600,true);assert.equal(effects.children.length,count);
+  town.root.traverse(o=>assert.ok(o.position.toArray().every(Number.isFinite)));
+  town.tick(13000);assert.equal(effects.children.length,0);
+  town.dispose();assert.equal(scene.children.length,0);
+  assert.equal(JSON.stringify(v),before);
+  const ship=vessel(0x003344),pos=ship.geometry.attributes.position;
+  const hull=pos.getX(0),sail=ship.userData.cloth[0][0],x=pos.getX(sail);
+  billow(ship,1);
+  assert.equal(pos.getX(0),hull);assert.notEqual(pos.getX(sail),x);
+  ship.geometry.dispose();
+});
+
+test('3D time-lapse builds only from recorded public pieces',async t=>{
+  const {snapshot,pieces}=await loadScene(t);
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase'});
+  const frame={homes:[[0,1,3]],routes:[[1,0,1]],units:[[2,0,2]],robber:1,pirate:2};
+  const replay=snapshot(v,frame);
+  assert.ok(replay.buildings[0].metro);
+  assert.equal(replay.sea.ships[1],0);
+  assert.equal(replay.players[0].res,undefined);
+  assert.equal(replay.players[1].dev,undefined);
+  const models=pieces(replay,'classic',3);
+  assert.ok(models.has('ship0-1'));
+  models.forEach(o=>o.geometry.dispose());
+  assert.deepEqual(v.buildings,{});
 });

@@ -1,6 +1,6 @@
 // This module owns only the view preference, camera controls and renderer.
 // A failed graphics import must leave the game's normal SVG fully usable.
-import {preferences,style,chime} from './harbor.js';
+import {preferences,style,chime,soundscape} from './harbor.js';
 const svg=document.getElementById('board'), wrap=svg.parentElement;
 import {insights} from './insights.js';
 const inspect=insights(svg);
@@ -11,7 +11,7 @@ canvas.hidden=true;
 wrap.prepend(canvas);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=duel1',import.meta.url);
+css.href=new URL('./view.css?v=plus1',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -27,20 +27,38 @@ let view,scene,loading,drag,blocked=false,wanted=true,active=false;
 try{wanted=localStorage.getItem(preference)!=='2D'}catch{}
 const picker=document.createElement('label');
 picker.className='modelQuality';
-picker.innerHTML='3D graphics <select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option></select>';
+picker.innerHTML='3D graphics <select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option><option value="4">Ultra+</option></select>';
 document.getElementById('codeTag').after(picker);
 const quality=picker.querySelector('select');
 quality.value=matchMedia('(pointer: coarse)').matches?'1':'2';
 try{
   const saved=localStorage.getItem('hexlands-detail');
-  if(/^[0-3]$/.test(saved))quality.value=saved;
+  if(/^[0-4]$/.test(saved))quality.value=saved;
 }catch{}
 quality.onchange=()=>{
   try{localStorage.setItem('hexlands-detail',quality.value)}catch{}
   try{scene?.quality(+quality.value);sync(view)}catch(error){fail(error)}
 };
 const decorate=preferences(picker,()=>{scene?.restyle();sync(view)});
+const tours=document.createElement('div');
+tours.className='hxTours';
+picker.after(tours);
+for(const [mode,title] of [['walk','Explore'],['orbit','Spectate'],['replay','3D time-lapse']]){
+  const el=document.createElement('button');el.type='button';el.textContent=title;
+  el.onclick=()=>{
+    document.getElementById('tableMenu').close();
+    scene.tour(mode);
+  };
+  tours.append(el);
+}
+function showTours(on){
+  tours.hidden=!on||quality.value!=='4';
+  const note=document.querySelector('.harborPrefs small');
+  if(note)note.textContent=quality.value==='4'?'H for roll odds · Auto weather cycles through seasons. Enable sounds for spatial audio. Return with Esc.':'Press H for roll odds. Weather and lighting use Medium graphics or higher.';
+  tours.lastElementChild.hidden=view?.phase!=='over'||!view.chronicle?.frames?.length;
+}
 function mode(on){
+  showTours(on);
   decorate(view,on);
   picker.hidden=!on;
   active=on;
@@ -63,8 +81,8 @@ export function sync(v,botMove=false){
   view=v;
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=duel1')]).then(([,module])=>{
-      scene=module.create(canvas,svg,fail,+quality.value,style,chime);
+    loading=Promise.all([styled,import('./scene.js?v=plus1')]).then(([,module])=>{
+      scene=module.create(canvas,svg,fail,+quality.value,style,chime,soundscape);
       loading=null;
       sync(view);
     }).catch(error=>{loading=null;fail(error)});
@@ -72,6 +90,7 @@ export function sync(v,botMove=false){
   }
   try{
     if(!active)mode(true);
+    showTours(true);
     decorate(view,true);
     inspect(view);
     scene.sync(view,botMove);

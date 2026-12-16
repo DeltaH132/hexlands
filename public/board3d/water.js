@@ -42,11 +42,12 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    uniforms:{living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;
     void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
-    uniform sampler2D lattice;
+    uniform sampler2D lattice,depthMap;
+    uniform float living,focus,morning,flash;
     uniform vec2 skerries;
     uniform vec4 convoy[3];
     float noise(vec2 p){
@@ -57,6 +58,24 @@ export function sea(){
     uniform float weather,mist,season,span,phase,shorePhase,sunset,storm,detail,night;
     void main(){
       vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
+      if(living>.5 && focus>.01 && tile.a>.99){
+        vec2 size=vec2(textureSize(board,0));
+        vec2 uv=gl_FragCoord.xy/size;
+        float center=texture2D(depthMap,vec2(.5)).r;
+        float depth=texture2D(depthMap,uv).r;
+        float blur=focus*smoothstep(.006,.031,abs(depth-center));
+        if(blur>.06){
+          vec3 sum=tile.rgb;
+          float weight=1.;
+          for(int j=0;j<10;j++){
+            float a=float(j)*2.4;
+            vec2 tap=uv+vec2(cos(a),sin(a))*sqrt(float(j)+1.)*1.36*blur/size;
+            vec4 sampleColor=texture2D(board,tap);
+            sum+=sampleColor.rgb;weight+=sampleColor.a;
+          }
+          tile.rgb=sum/weight;
+        }
+      }
       vec3 c=tile.rgb;
       if(tile.a<1.){
         vec2 p=world*vec2(4.,14.);
@@ -128,6 +147,20 @@ export function sea(){
           water+=vec3(.1,.22,.23)*smoothstep(.78,.92,ripples)*wash;
           water=mix(water,vec3(.83,1.,.94),foam*smoothstep(.2,.73,chop)*.66);
         }
+        if(living>.5){
+          vec2 size=vec2(textureSize(board,0));
+          vec2 uv=gl_FragCoord.xy/size;
+          float wash=1.-smoothstep(.15,1.,d);
+          float sand=noise(world*12.+.1*ripples);
+          float coral=smoothstep(.53,.71,noise(world*6.))*smoothstep(.33,.64,sand);
+          water=mix(water,mix(vec3(.04,.65,.49),vec3(.86,.32,.19),sand),.49*wash*coral);
+          float breaker=fract(d*1.65+phase*4./6.2831853+.13*wind);
+          water+=vec3(.52,.81,.86)*wash*(1.-smoothstep(.0,.16,breaker))*smoothstep(.2,.69,ripples);
+          // Fetch a broken reflection along the screen-space water normal.
+          vec2 reflected=uv+vec2((swell-.5)*.015,.012+.085*d+.014*(glint-.5));
+          vec4 shore=texture2D(board,reflected);
+          water=mix(water,shore.rgb,shore.a*(.09+.27*wind)*wash);
+        }
         c+=water*(1.-tile.a);
       }
       if(detail>.5){
@@ -136,11 +169,11 @@ export function sea(){
       }
       if(season<0. && tile.a>.5){
         float green=smoothstep(.01,.13,c.g-c.r)*(1.-smoothstep(.07,.23,c.b));
-        c=mix(c,vec3(c.g*1.55,.49*c.g,.08*c.g),green*(.4+.54*noise(world*4.)));
+        c=mix(c,vec3(c.g*1.55,.49*c.g,.08*c.g),-season*green*(.4+.54*noise(world*4.)));
       }
       if(season>0. && tile.a>.5){
         float dust=smoothstep(.04,.45,c.g+noise(world*7.)*.22-c.r*.33);
-        c=mix(c,vec3(.73,.87,.98),dust*.71);
+        c=mix(c,vec3(.73,.87,.98),season*dust*.71);
       }
       c*=mix(vec3(1.),vec3(1.1,.77,.62),sunset);
       float glow=smoothstep(.52,.86,c.r)*(1.-smoothstep(.06,.21,c.b))*smoothstep(.16,.33,c.g);
@@ -163,7 +196,7 @@ export function sea(){
       if(season>0.){
         vec2 snow=gl_FragCoord.xy/32.+vec2(.33*sin(phase+world.y),phase*6./6.2831853);
         float seed=noise(floor(snow)*3.1);
-        c+=.58*step(.41,seed)*(1.-smoothstep(.018,.083,length(fract(snow)-vec2(seed,1.-seed))));
+        c+=season*.58*step(.41,seed)*(1.-smoothstep(.018,.083,length(fract(snow)-vec2(seed,1.-seed))));
       }
       if(detail>2.5){
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
@@ -175,6 +208,24 @@ export function sea(){
         c*=.83+.26*smoothstep(.015,.46,max(c.r,c.g));
         c+=haze*(sun*(.29+.61*rays)+.073*smoothstep(.54,.88,rays)*smoothstep(.4,1.,screen.y));
         c*=1.-.22*smoothstep(.28,.72,length(screen-.5));
+      }
+      if(living>.5){
+        vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
+        float clouds=noise(world*.33+vec2(cos(shorePhase),sin(shorePhase))*.86);
+        float plume=0.;
+        for(int i=0;i<6;i++){
+          float h=float(i)*.14;
+          plume+=smoothstep(.49,.92,noise(world*.63+vec2(-h,h)+.26*cos(shorePhase)));
+        }
+        c*=1.-.16*smoothstep(.46,.78,clouds);
+        c+=vec3(1.,.76,.43)*.026*plume*(1.-night)*(1.-weather);
+        c=mix(c,vec3(.76,.85,.91),(.24*morning+.33*storm)*clouds);
+        if(weather>.35&&flash>.5){
+          float pulse=pow(max(0.,cos(phase-1.1)),250.);
+          float offset=(noise(vec2(screen.y*38.,1.))-.5)*.032;
+          float bolt=abs(screen.x-.79-.27*(1.-screen.y)+offset);
+          c+=vec3(.53,.72,1.)*pulse*weather*(.15+exp(-490.*bolt)*smoothstep(.68,.83,screen.y));
+        }
       }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
