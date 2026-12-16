@@ -1313,7 +1313,7 @@
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
     if(tv||phone) return;
-    svg.modelLayer ??= import('./board3d/view.js?v=kingdoms1').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=eye1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
   }

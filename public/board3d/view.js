@@ -12,7 +12,7 @@ canvas.hidden=true;
 wrap.prepend(canvas);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=coast2',import.meta.url);
+css.href=new URL('./view.css?v=eye1',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -82,11 +82,11 @@ function fail(error){
 }
 export function sync(v,botMove=false){
   view=v;
-  if(svg.dataset.kind||view?.board==null)resetFocus();
-  else if(!active&&seat!=null)vectorFocus(seat);
+  if(view?.board==null||svg.dataset.kind&&seat!==all)resetFocus();
+  else if(!active&&seat!=null)vectorFocus(selection(seat));
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=coast2'),import('./districts.js')]).then(([,module,models])=>{
+    loading=Promise.all([styled,import('./scene.js?v=eye1'),import('./districts.js')]).then(([,module,models])=>{
       scene=module.create(canvas,svg,fail,+quality.value,style,chime,soundscape);
       districts=models.districtViews(scene.renderer);
       loading=null;
@@ -147,18 +147,28 @@ wrap.addEventListener('click',e=>{
 
 // Keep the original SVG targets in place for clicks and card animations.
 let seat=null,pendingSeat=null,timer,press,overlay;
-function vectorFocus(owner){
+const all=Symbol('all');
+function selection(owner){
+  if(owner==null)return null;
+  return {owners:new Set(owner===all?[...view.players.keys(),null]:[owner]),tokens:owner===all};
+}
+function vectorFocus(group){
   const old=overlay;
   overlay=null;
   if(old){
-    if(owner!=null)old.remove();
+    if(group)old.remove();
     else old.animate([{opacity:1},{opacity:0}],200).onfinish=()=>old.remove();
   }
-  if(owner==null)return;
+  if(!group)return;
   overlay=document.createElementNS(svg.namespaceURI,'g');
   overlay.setAttribute('class','pieceLift');
   overlay.innerHTML='<rect x="-50" y="-50" width="100" height="100" fill="black" opacity=".68"/>';
-  for(const piece of svg.querySelectorAll(':scope > [data-seat="'+owner+'"]')){
+  for(const piece of svg.children){
+    if(piece.hasAttribute('data-token')){
+      if(!group.tokens)continue;
+    }else if(piece.hasAttribute('data-seat')){
+      if(!group.owners.has(+piece.dataset.seat))continue;
+    }else if(!group.owners.has(null)||!piece.matches('[data-slide],[data-piece^="merchant"],:has(> [data-piece^="claim-"])'))continue;
     const copy=piece.cloneNode(true);
     for(const el of [copy,...copy.querySelectorAll('*')]){
       for(const key of Object.keys(el.dataset))delete el.dataset[key];
@@ -173,14 +183,17 @@ function select(owner){
   pendingSeat=owner;
   if(owner===seat)return;
   seat=owner;
-  if(active)scene.highlight(owner);
-  else vectorFocus(owner);
+  const group=selection(owner);
+  if(active)scene.highlight(group);
+  else vectorFocus(group);
 }
 function clearPress(){
   clearTimeout(press?.timer);
   press=null;
 }
 function resetFocus(){
+  held.clear();
+  eye.classList.remove('revealing');
   clearPress();
   select(null);
 }
@@ -191,7 +204,7 @@ function hit(e){
   return id==null?null:+id;
 }
 function hover(owner){
-  if(owner===pendingSeat)return;
+  if(seat===all||owner===pendingSeat)return;
   clearTimeout(timer);
   pendingSeat=owner;
   timer=setTimeout(()=>select(owner),owner==null?115:75);
@@ -204,6 +217,7 @@ wrap.addEventListener('pointermove',e=>{
 wrap.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hover(null)});
 document.addEventListener('pointerdown',e=>{
   clearPress();
+  if(eye.contains(e.target)||seat===all)return;
   if(e.pointerType!=='touch'||!e.isPrimary||!wrap.contains(e.target))return select(null);
   const owner=hit(e);
   if(owner==null)return select(null);
@@ -213,5 +227,30 @@ document.addEventListener('pointerdown',e=>{
   },400)};
 },true);
 for(const type of ['pointerup','pointercancel'])document.addEventListener(type,clearPress,true);
+const eye=document.getElementById('revealEye');
+eye.hidden=false;
+const held=new Set();
+function reveal(input,on){
+  if(on)held.add(input);
+  else if(!held.delete(input))return;
+  eye.classList.toggle('revealing',held.size>0);
+  if(held.size)select(all);
+  else if(seat===all)select(null);
+}
+eye.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')reveal('hover',true)});
+eye.addEventListener('pointerleave',e=>reveal(e.pointerType==='mouse'?'hover':e.pointerId,false));
+eye.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse')return;
+  eye.setPointerCapture(e.pointerId);
+  reveal(e.pointerId,true);
+});
+eye.addEventListener('lostpointercapture',e=>reveal(e.pointerId,false));
+eye.addEventListener('contextmenu',e=>e.preventDefault());
+for(const type of ['keydown','keyup'])eye.addEventListener(type,e=>{
+  if(e.key!==' '&&e.key!=='Enter')return;
+  e.preventDefault();
+  reveal(e.key,type==='keydown');
+});
+eye.addEventListener('blur',()=>{reveal(' ',false);reveal('Enter',false)});
 window.addEventListener('blur',resetFocus);
 mode(false);

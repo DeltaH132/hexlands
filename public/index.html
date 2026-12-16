@@ -205,7 +205,13 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>
   <div id="fleet"></div>
-  <div id="hand" aria-label="Your hand"><div id="stealNotice" role="status"></div><div id="safety" role="status"></div></div>
+  <div id="hand" aria-label="Your hand"><div id="stealNotice" role="status"></div><div id="safety" role="status"></div>
+    <button id="revealEye" type="button" aria-label="Show all pieces and numbers" hidden>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/>
+      </svg>
+    </button>
+  </div>
   <div id="dock">
     <div id="minimap" hidden>
       <button id="mapToggle" aria-controls="mapArt">Minimap</button>

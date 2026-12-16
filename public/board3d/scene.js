@@ -162,7 +162,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   function startTour(mode){
     if(!active||tour||!latest||(mode==='orbit'?!canSpectate(plus?4:level):!plus))return;
     if(mode==='replay'&&(latest.phase!=='over'||!latest.chronicle?.frames?.length))return;
-    amount=target=0;svg.style.removeProperty('--piece-dim');
+    amount=target=0;svg.classList.remove('showNumbers');svg.style.removeProperty('--piece-dim');
     tour=cinema({mode,heat,view:latest,canvas,scene,uniforms,pieces,objects,style,close:endTour,reduced:motion.matches});
     surface.visible=tour.spectate;shadowDirty=true;
     if(tour.replay)town.root.visible=world.root.visible=atmosphere.mesh.visible=false;
@@ -517,10 +517,13 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   lift.add(shade);
   const lampsForLift=scene.children.filter(o=>o.isLight);
   let selected=null,amount=0,target=0,changedAt=0;
-  function highlight(owner){
-    if(tour)owner=null;
-    if(owner!=null)selected=owner;
-    target=owner==null?0:1;
+  function highlight(group){
+    if(tour)group=null;
+    if(group){
+      selected=group;
+      svg.classList.toggle('showNumbers',group.tokens);
+    }
+    target=group?1:0;
     changedAt=performance.now();
     draw();
   }
@@ -538,10 +541,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     amount+=G.MathUtils.clamp(target-amount,-step,step);
     svg.style.setProperty('--piece-dim',1-amount);
     if(amount!==target)draw();
-    if(!amount)return;
+    if(!amount){if(!target)svg.classList.remove('showNumbers');return}
     shade.material.uniforms.amount.value=.68*amount;
     lift.children.push(...lampsForLift);
-    for(const obj of objects.values())if(obj.userData.owner===selected)lift.children.push(obj);
+    for(const obj of objects.values())if(selected.owners.has(obj.userData.owner))lift.children.push(obj);
     renderer.autoClear=false;
     renderer.clearDepth();
     renderer.render(lift,camera);
@@ -690,6 +693,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       tilt=G.MathUtils.clamp(tilt+delta.tilt,0,.94);
       layout();
     },
-    stop(){endTour();amount=target=0;svg.style.removeProperty('--piece-dim');focus=flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
+    stop(){endTour();amount=target=0;svg.classList.remove('showNumbers');svg.style.removeProperty('--piece-dim');focus=flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
   };
 }
