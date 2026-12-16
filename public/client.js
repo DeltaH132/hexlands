@@ -870,7 +870,7 @@
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
     extras.remote.length=0;
     exitBuild();mode = null; V = null; localState = null; build = null;
-    manualBoard=false;
+    showCosts=false;
     store.del(prefix+'active');
     history.replaceState(null, '', location.pathname);
     $('pass').classList.add('hidden'); closeModal();
@@ -2630,7 +2630,7 @@
   });
 
   // The controller uses the normal player controls. The screen renders only public HUD components.
-  let tvTargets, manualBoard=false, lastPick='';
+  let tvTargets, showCosts=false, lastPick='';
   const emitTV = data => ws?.readyState===1 && ws.send(JSON.stringify(data));
   let inviteCode, inviteMarkup;
   function invite(code) {
@@ -2743,15 +2743,16 @@
       lastPick=required?msg:'';
       previousPhoneView=V;
     }
-    if(required) manualBoard=false;
-    if(!required && !manualBoard){
+    // A placement borrows the board without changing the controller’s selected view.
+    const showMap=required||!showCosts;
+    if(!showMap){
       $('game').classList.remove('zoomMap');
       $('magnify').textContent='2×';
     }
-    $('game').classList.toggle('showMap',required||manualBoard);
+    $('game').classList.toggle('showMap',showMap);
     $('phoneMap').hidden=required;
-    $('phoneMap').textContent=manualBoard?'Costs':'Board';
-    if (required || manualBoard) return;
+    $('phoneMap').textContent=showCosts?'Board':'Costs';
+    if (showMap) return;
     const pl=myPl();
     const rows=Object.values(buildRows()).flat().filter(row=>row.cost && Object.keys(row.cost).length);
     $('pocket').innerHTML=`<h2>${myTurn()?'Your turn':esc(V.players[E.actor(V)].name)+'’s turn'} <span>${pl.totalVP} / ${V.vpTarget} VP</span></h2>
@@ -2771,8 +2772,8 @@
       document.querySelector('#lobby .eyebrow').textContent='◆  TV controller  ◆';
       $('joinBtn').textContent='Join game';
       $('game').insertAdjacentHTML('beforeend','<aside id="pocket"></aside>');
-      $('tools').insertAdjacentHTML('beforeend','<button id="phoneMap">Board</button><button id="magnify">2×</button>');
-      $('phoneMap').onclick=()=>{manualBoard=!manualBoard;phoneTable(targets());};
+      $('tools').insertAdjacentHTML('beforeend','<button id="phoneMap">Costs</button><button id="magnify">2×</button>');
+      $('phoneMap').onclick=()=>{showCosts=!showCosts;phoneTable(targets());};
       $('magnify').onclick=()=>{$('magnify').textContent=$('game').classList.toggle('zoomMap')?'1×':'2×';};
       $('historyBtn').textContent='Chat & log';
     }
