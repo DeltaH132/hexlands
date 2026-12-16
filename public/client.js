@@ -1289,11 +1289,11 @@
       if (hx.num) {
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';
-        h += `<polygon data-yield="${i}" points="${hexPoints(hx.x,hx.y,.98)}" fill="#fffbd4" opacity="0" pointer-events="none"/><g data-token="${i}"${dim}><circle cx="${hx.x}" cy="${hx.y + .08}" r=".36" fill="url(#tok)" stroke="#b9a172" stroke-width=".025" filter="url(#sh)"/>`;
+        h += `<polygon data-yield="${i}" points="${hexPoints(hx.x,hx.y,.98)}" fill="#fffbd4" opacity="0" pointer-events="none"/><g data-token="${i}"${dim}><g class="tokenFace"><circle cx="${hx.x}" cy="${hx.y + .08}" r=".36" fill="url(#tok)" stroke="#b9a172" stroke-width=".025" filter="url(#sh)"/>`;
         h += `<text x="${hx.x}" y="${hx.y + .17}" font-size="${hot ? .34 : .3}" font-weight="800" text-anchor="middle" fill="${hot ? '#c0392b' : '#2a2118'}" font-family="Georgia,serif">${hx.num}</text>`;
         const n = PIPS[hx.num];
         for (let k = 0; k < n; k++) h += `<circle cx="${hx.x + (k - (n - 1) / 2) * .075}" cy="${hx.y + .3}" r=".026" fill="${hot ? '#c0392b' : '#2a2118'}"/>`;
-        h += `</g>`;
+        h += `</g></g>`;
       }
       if (V.dice && V.phase !== 'setup' && hx.num === V.dice[0] + V.dice[1] && i !== V.robber) {
         h += `<polygon points="${hexPoints(hx.x, hx.y, .93)}" fill="none" stroke="#fff6c8" stroke-width=".07" opacity=".9"/>`;

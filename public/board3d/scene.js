@@ -10,7 +10,7 @@ import {air} from './air.js';
 import {clearings} from './landscape.js';
 import {life} from './islands.js';
 import {sea} from './water.js?v=duel1';
-import {projectLabels} from './labels.js?v=round1';
+import {labelAnchors,projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
 import {Model, vessel, caravan, merchant, pennant} from './models.js';
@@ -154,9 +154,20 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   let works,building=false,atmosphere,focus,restyling=false;
   let level=Math.min(3,quality),world,worldTime=0,previousTick=-Infinity,watching=false,flyStart=null;
   const rates=[0,8,16,24];
-  const pixels=()=>Math.min(devicePixelRatio||1,[1,1.25,1.75,2][level]);
+  // High resolves a multisampled board and shades the ocean at canvas size.
+  // Keep the HUD and SVG at native resolution, even on a Retina display.
+  const tv=location.pathname==='/tv';
+  let slow=0,reduced=false,width=0,height=0;
+  function pixels(){
+    let cap=level===0?1:level===1?1.25:2;
+    if(level===2){
+      const budget=Math.sqrt(2400000/(width*height));
+      cap=Math.min(tv?1.25:1.5,Math.max(1,budget));
+      if(reduced)cap=Math.max(.8,cap*.8);
+    }
+    return Math.min(devicePixelRatio||1,cap);
+  }
   const renderer=new G.WebGLRenderer({canvas,antialias:false,alpha:false});
-  renderer.setPixelRatio(pixels());
   renderer.shadowMap.enabled=level>0;
   renderer.shadowMap.type=G.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
@@ -265,7 +276,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       mapArt.style.setProperty('--heading',angle+'rad');
     }
   }
-  let ambient=false;
+  let ambient=false,orbitTime=0;
   let yaw,tilt,zoom,dx,dy,active=false;
   function reset(){yaw=-.16;tilt=.777;zoom=1;dx=dy=0}
   reset();
@@ -286,9 +297,16 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         m.material.opacity=m===hovered ? .94 : motion.matches ? .57 : .54+.17*Math.sin(now*.003);
         m.material.emissiveIntensity=m===hovered ? 1.5 : m.material.opacity;
       }
+      // Drop once after sustained misses, never on a single popup or GC.
+      // Retry full detail on resize or a quality change to avoid oscillation.
+      if(level===2&&!reduced&&!motion.matches&&lastTime!=null){
+        slow=now-lastTime>23?slow+1:Math.max(0,slow-1);
+        if(slow>=8){reduced=true;layout()}
+      }
       // Keep the TV overlays in place while gently orbiting the whole island.
       if(ambient&&level&&!motion.matches&&!focus&&!flyStart){
-        yaw=-.16+.45*Math.sin(worldTime*.00016);
+        if(lastTime!=null)orbitTime+=Math.min(100,now-lastTime);
+        yaw=-.16+.45*Math.sin(orbitTime*.00016);
         layout();
       }
       if(focus){
@@ -483,13 +501,18 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   }
   document.addEventListener('visibilitychange',resume);
   motion.addEventListener('change',resume);
+  let labels;
   function layout(){
     dirty=true;
     if(!active||!bounds||!svg.clientWidth)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,W=svg.clientWidth,H=svg.clientHeight;
     if(!w||!h||!H)return;
-    if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))
-      renderer.setSize(w,h,false);
+    if(width!==w||height!==h){
+      width=w;height=h;slow=0;reduced=false;
+    }
+    const ratio=pixels();
+    if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
+      renderer.setDrawingBufferSize(w,h,ratio);
     const u=Math.cos(yaw),v=Math.sin(yaw),t=Math.cos(tilt),s=Math.sin(tilt);
     let low=Infinity,high=-Infinity,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
     for(const {x,y,r} of bounds){
@@ -509,19 +532,21 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     camera.position.set(v*s*30,t*30,u*s*30);
     camera.up.set(-v*t,s,-u*t);
     camera.lookAt(0,0,0);
-    Object.assign(camera,{left:-cx/scale,right:(w-cx)/scale,top:cy/scale,bottom:(cy-h)/scale});
+    camera.left=-cx/scale;camera.right=(w-cx)/scale;
+    camera.top=cy/scale;camera.bottom=(cy-h)/scale;
     camera.updateProjectionMatrix();
 
     // Orthographic projection restricted to y=0 is affine. Apply exactly that
     // mapping to the native SVG so hits, labels and card flights share pixels.
     const box=svg.viewBox.baseVal,k=scale/Math.min(W/box.width,H/box.height);
-    svg.style.setProperty('--projection','matrix('+[k*u,k*v*t,-k*v,k*u*t,cx-midX,cy-midY].join(',')+')');
+    svg.style.setProperty('--projection',`matrix(${k*u},${k*v*t},${-k*v},${k*u*t},${cx-midX},${cy-midY})`);
     const overhead=zoom*Math.min(W/(right-left+.34),H/(high-low+.59));
-    projectLabels(svg,u,v,t,s,scale,overhead);
+    projectLabels(labels??=labelAnchors(svg),u,v,t,s,scale,overhead);
     draw();
   }
   // Invention adds its effects after the main SVG redraw.
   new MutationObserver(records=>{
+    labels=null;
     if(active&&records.some(r=>[...r.addedNodes].some(n=>n.id==='swapFx')))layout();
   }).observe(svg,{childList:true});
   const game=document.getElementById('game');
@@ -663,6 +688,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   function sync(v,botMove=false){
     const resetView=!active||v.connection!==latest?.connection||document.hidden||
       v.seq<sequence||v.seq>sequence+1;
+    labels=null;
     active=true;
     const b=v.board, key=JSON.stringify([b.hexes.map(h=>[h.x,h.y,h.res]),b.ports]);
     const tabletop=style.surface!=='ocean';
@@ -675,7 +701,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(v.spectator){
       const choosing=svg.querySelector('.v-target,.e-target,.hex-target');
       ambient=v.phase==='main'&&!choosing&&!v.pending&&!v.trade;
-      if(choosing){focus=flyStart=null;reset()}
+      if(choosing){focus=flyStart=null;orbitTime=0;reset()}
     }
     const picking=tour?.spectate&&svg.querySelector('.v-target,.e-target,.hex-target');
     if(tour&&((fresh&&!rebuilding)||picking||(!tour.spectate&&turn!==v.turnNo)||
@@ -809,7 +835,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       lanterns.material.uniforms.ambient.value=plus;
       flyStart=null;
       signature=null;
-      renderer.setPixelRatio(pixels());
+      slow=0;reduced=false;
       renderer.shadowMap.enabled=level>0;
       board.dispose();optics();
       board.samples=level>=2?4:0;
