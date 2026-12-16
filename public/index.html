@@ -207,6 +207,10 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div id="fleet"></div>
   <div id="hand" aria-label="Your hand"><div id="stealNotice" role="status"></div><div id="safety" role="status"></div></div>
   <div id="dock">
+    <div id="minimap" hidden>
+      <button id="mapToggle" aria-controls="mapArt">Minimap</button>
+      <svg id="mapArt" role="img" aria-label="Island and player pieces"></svg>
+    </div>
     <button id="myTracks" data-popup="tracks" hidden aria-label="City improvements: your levels. Open to improve."></button>
     <button data-popup="cards" id="devBtn" hidden>Cards</button>
     <button data-popup="workshop" id="buildBtn" hidden>Build</button>
