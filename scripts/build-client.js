@@ -13,6 +13,10 @@ async function build(){
   fs.cpSync(path.join(src,'art'),path.join(out,'art'),{
     recursive:true,filter:file=>fs.statSync(file).isDirectory()||/\.(json|webp|png|svg|jpe?g)$/i.test(file)
   });
+  for(const ext of ['mp3','ogg','m4a']){
+    const file='audio/theme-main.'+ext;
+    if(fs.existsSync(path.join(src,file)))fs.cpSync(path.join(src,file),path.join(out,file));
+  }
   const html=fs.readFileSync(path.join(src,'index.html'),'utf8');
   fs.writeFileSync(path.join(out,'index.html'),html.replace(/<script>([\s\S]*?)<\/script>/g,
     (_,body)=>'<script>'+esbuild.transformSync(body,options).code+'</script>'));

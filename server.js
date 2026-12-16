@@ -18,7 +18,9 @@ function validBot(bot) {
 const PORT = process.env.PORT || 3000;
 const built = process.argv.includes('--built');
 const PUBLIC = path.join(__dirname, built ? 'dist-client' : 'public');
+const audioTypes={'.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
 const MIME = {
+  ...audioTypes,
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.ico': 'image/x-icon', '.json': 'application/json',
@@ -27,7 +29,8 @@ const MIME = {
 function sendFile(res, fp) {
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const cache=audioTypes[path.extname(fp)]?'public, max-age=31536000, immutable':'no-cache';
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream', 'Cache-Control': cache });
     res.end(data);
   });
 }
@@ -44,6 +47,16 @@ const server = http.createServer((req, res) => {
   }
   if (url === '/qr.js') return sendFile(res, require.resolve('qrcode-generator'));
   if (url.startsWith('/play/')) url = url.slice(5);
+  if (url === '/audio/themes.json') {
+    const themes=[];
+    for(const [ext,type] of Object.entries(audioTypes)){
+      const file='audio/theme-main'+ext;
+      const stat=fs.statSync(path.join(PUBLIC,file),{throwIfNoEntry:false});
+      if(stat?.isFile())themes.push({type,url:file+'?v='+stat.mtimeMs+'-'+stat.size});
+    }
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+    return res.end(JSON.stringify(themes));
+  }
   if (url === '/tv') url = '/';
   if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
   if (!built && url === '/engine.js') return sendFile(res, path.join(__dirname, 'shared', 'engine.js'));

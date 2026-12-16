@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','wardrobe.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','turnPic.js','client.js'];
+  const files=['island.js','wardrobe.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','music.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -264,8 +264,10 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 </dialog>
 <dialog id="tableMenu" aria-label="Game menu">
   <div class="row"><h2 class="grow">Traders VS Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
+  <div id="volumes"></div>
   <p id="codeTag"></p><p id="goal">First to 10 points wins.</p>
-  <div id="privateScore"></div><div id="scores"></div><label class="sound"><input id="sound" type="checkbox" checked> Victory sound</label>
+  <div id="privateScore"></div><div id="scores"></div>
+  <label class="sound"><input id="sound" type="checkbox" checked> Victory sound</label>
   <label class="sound"><input id="speechEnabled" type="checkbox" checked> Show chat bubbles</label>
   <label class="sound"><input id="banterEnabled" type="checkbox" checked> Bot banter</label>
   <div id="scenario"></div><button id="cardGuideBtn" class="wide" data-popup="cardGuide">What the cards do</button><button id="menuBtn" class="wide">Leave game</button>
@@ -301,6 +303,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="steal.js?v=build1"></script>
 <script src="handFans.js?v=build1"></script>
 <script src="recap.js?v=build1"></script>
+<script src="music.js?v=build1"></script>
 <script src="turnPic.js?v=build1"></script>
 <script src="client.js?v=build1"></script>
 </body>

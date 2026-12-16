@@ -1,7 +1,7 @@
 import {finishCanvas} from './finishes.js';
 // Local presentation preferences only. No game actions or network messages.
-export const style={surface:'ocean',dice:'classic',sky:'cycle',weather:'auto',camera:true,trim:'classic',audio:false};
-let context,master,surfGain;
+export const style={surface:'ocean',dice:'classic',sky:'cycle',weather:'auto',camera:true,trim:'classic'};
+let context,effects,master,surfGain;
 function stored(key){try{return localStorage.getItem('hx-harbor-'+key)}catch{}}
 function save(key,value){try{localStorage.setItem('hx-harbor-'+key,value)}catch{}}
 export function preferences(picker,refresh){
@@ -27,8 +27,7 @@ export function preferences(picker,refresh){
   box.innerHTML=`<label>Light<select name="sky"><option value="cycle">Day & night</option><option value="day">Day</option><option value="dusk">Sunset</option><option value="night">Moonlight</option></select></label>
     <label>Weather<select name="weather"><option value="auto">Passing showers</option><option value="clear">Clear</option><option value="mist">Sea mist</option><option value="rain">Rain</option><option value="autumn">Autumn</option><option value="snow">Winter</option></select></label>
     <small>Press H for roll odds. Weather and lighting use Medium graphics or higher.</small>
-    <label><input type="checkbox" name="camera"> Cinematic camera</label>
-    <label><input type="checkbox" name="audio"> Sea & construction sounds</label>`;
+    <label><input type="checkbox" name="camera"> Cinematic camera</label>`;
   const trimLabel=looks.querySelector('[name=trim]').parentElement;
   picker.after(looks,box);
   function paint(){
@@ -50,19 +49,21 @@ export function preferences(picker,refresh){
       save(key,style[key]);paint();syncAudio(!box.hidden);refresh(key);
     };
   }
+  let wasActive=false;
   return (v,on)=>{
     trimLabel.hidden=box.hidden=!on;
     paint();
-    if(!on)syncAudio(false);
+    if(on!==wasActive){wasActive=on;syncAudio(on);}
   };
 }
 function syncAudio(active){
-  const playing=active&&style.audio&&!document.hidden;
+  const playing=active&&window.GameAudio.unlocked&&!document.hidden;
   if(!playing){if(context?.state==='running')context.suspend().catch(()=>{});return}
   if(!window.AudioContext)return;
   if(!context){
     context=new AudioContext();
-    master=context.createGain();master.gain.value=.15;master.connect(context.destination);
+    master=window.GameAudio.route(context,'Ambience',.15);
+    effects=window.GameAudio.route(context,'Effects',.15);
     const surf=context.createBuffer(2,context.sampleRate*6,context.sampleRate);
     for(let i=0;i<2;i++){
       const a=surf.getChannelData(i);
@@ -77,23 +78,23 @@ function syncAudio(active){
   context.resume().catch(()=>{});
 }
 const awake=()=>syncAudio(!!document.querySelector('#game:not(.hidden) .modelBoard'));
-document.addEventListener('pointerdown',awake);
+for(const event of ['pointerdown','keydown','click','touchend'])document.addEventListener(event,awake);
 document.addEventListener('visibilitychange',awake);
 new MutationObserver(awake).observe(document.getElementById('game'),{attributes:true,attributeFilter:['class']});
 export function chime(ship){
-  if(!style.audio||context?.state!=='running')return;
+  if(context?.state!=='running')return;
   for(const [j,hz] of (ship?[392,587]:[176,264,352]).entries()){
     const t=context.currentTime+j*.105,osc=context.createOscillator(),g=context.createGain();
     osc.type=ship?'sine':'triangle';osc.frequency.value=hz;
     g.gain.setValueAtTime(.44,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);
-    osc.connect(g).connect(master);osc.start(t);osc.stop(t+.34);
+    osc.connect(g).connect(effects);osc.start(t);osc.stop(t+.34);
   }
 }
 
 // Short procedural calls with screen-relative stereo and distance rolloff.
 let nextCall=0;
 export function soundscape(camera,view,rain){
-  if(!style.audio||context?.state!=='running'||!context.createStereoPanner)return;
+  if(context?.state!=='running'||!context.createStereoPanner)return;
   const now=context.currentTime;
   if(now<nextCall)return;
   nextCall=now+1.15+Math.random()*1.95;

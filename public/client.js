@@ -782,6 +782,7 @@
     return n;
   }
   function show(id) {
+    if(id!=='game')window.GameAudio.play(false);
     ['lobby', 'waiting', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
   }
   $('createBtn').onclick = () => {
@@ -1832,12 +1833,12 @@
       ],{duration:1050,easing:'ease-out'});
     });
   }
-  let audio;
+  let audio,victoryGain;
   $('sound').checked=store.get('hx-silent')!=='true';
   $('sound').onchange=()=>store.set('hx-silent',String(!$('sound').checked));
   function unlock(){
     if(!$('sound').checked||!window.AudioContext)return;
-    try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}
+    try{if(!audio){audio=new AudioContext();victoryGain=window.GameAudio.route(audio,'Effects');} if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}
   }
   document.addEventListener('pointerdown',unlock);
   document.addEventListener('keydown',unlock);
@@ -1848,7 +1849,7 @@
         tone.type='sine';tone.frequency.value=hz;
         vol.gain.setValueAtTime(.001,t);vol.gain.exponentialRampToValueAtTime(.085,t+.025);
         vol.gain.exponentialRampToValueAtTime(.001,t+.8);
-        tone.connect(vol).connect(audio.destination);tone.start(t);tone.stop(t+.85);
+        tone.connect(vol).connect(victoryGain);tone.start(t);tone.stop(t+.85);
       });
     }
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -2177,6 +2178,7 @@
     const invention=!selection && swapManual!==V.seq && window.SwapAnim?.pickState(V,me);
     if(invention) selection={seq:V.seq,kind:'h',label:'Swap numbers',swap:{first:invention.first,second:null},
       options:V.ck.choices.filter(c=>c.kind==='h'&&c.label==='Swap numbers')};
+    window.GameAudio.play(V.phase!=='over'&&!$('game').classList.contains('hidden'));
     $('game').classList.toggle('party',V.players.length>2);
     $('game').classList.toggle('expanded',!!V.ck);
     document.body.classList.toggle('expansion',!!V.ck);
