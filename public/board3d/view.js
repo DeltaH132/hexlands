@@ -86,7 +86,7 @@ export function sync(v,botMove=false){
   else if(!active&&seat!=null)vectorFocus(selection(seat));
   if(!wanted||!view?.board||loading)return;
   if(!scene){
-    loading=Promise.all([styled,import('./scene.js?v=eye1'),import('./districts.js')]).then(([,module,models])=>{
+    loading=Promise.all([styled,import('./scene.js?v=build1'),import('./districts.js')]).then(([,module,models])=>{
       scene=module.create(canvas,svg,fail,+quality.value,style,chime,soundscape);
       districts=models.districtViews(scene.renderer);
       loading=null;
@@ -254,3 +254,8 @@ for(const type of ['keydown','keyup'])eye.addEventListener(type,e=>{
 eye.addEventListener('blur',()=>{reveal(' ',false);reveal('Enter',false)});
 window.addEventListener('blur',resetFocus);
 mode(false);
+
+svg.pickPreview=e=>active?scene.pickPreview(e.clientX,e.clientY):e.target.closest('[data-spot]')?.dataset.spot;
+wrap.addEventListener('pointermove',e=>{
+  if(active)svg.style.cursor=svg.dataset.kind==='preview'&&svg.pickPreview(e)?'pointer':'';
+});

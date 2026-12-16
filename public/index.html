@@ -92,7 +92,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <link rel="stylesheet" href="recap.css?v=tv2">
 <link rel="stylesheet" href="style.css?v=tv2">
 <link rel="stylesheet" href="table.css?v=tv2">
-<link rel="stylesheet" href="cities.css?v=tv2">
+<link rel="stylesheet" href="cities.css?v=build1">
 <link rel="stylesheet" href="voyage.css?v=tv2">
 <link rel="stylesheet" href="extras.css?v=tv2">
 <link rel="stylesheet" href="party.css?v=tv2">
@@ -213,6 +213,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     </button>
   </div>
   <div id="dock">
+    <div id="buildPanel" hidden></div>
     <div id="minimap" hidden>
       <button id="mapToggle" aria-controls="mapArt">Minimap</button>
       <svg id="mapArt" role="img" aria-label="Island and player pieces"></svg>
@@ -240,6 +241,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <p class="note" id="eventNote" hidden></p>
   <div class="ck-actions" id="eventChoices"></div>
 </dialog>
+<dialog id="buildConfirm"></dialog>
 <dialog id="workshop" aria-labelledby="buildTitle">
   <div class="row"><h2 id="buildTitle" class="grow">Build</h2><button data-close aria-label="Close build menu">✕</button></div>
   <p id="builder"></p><div id="buildBox"></div>
@@ -291,13 +293,13 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="pick.js?v=tv2"></script>
 <script src="tableExtras.js?v=tv2"></script>
 <script src="swap.js?v=tv2"></script>
-<script src="route.js?v=tv2"></script>
+<script src="route.js?v=build1"></script>
 <script src="boardLand.js?v=tv2"></script>
 <script src="ships.js?v=tv2"></script>
 <script src="steal.js?v=tv2"></script>
 <script src="handFans.js?v=tv2"></script>
 <script src="recap.js?v=tv2"></script>
 <script src="turnPic.js?v=tv2"></script>
-<script src="client.js?v=tv2"></script>
+<script src="client.js?v=build1"></script>
 </body>
 </html>

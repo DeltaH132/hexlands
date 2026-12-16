@@ -698,14 +698,14 @@
   }
   // Mirror the two faces around the gate. Keep the old .54-wide base and
   // leave the top of the city visible even on the smallest board.
-  function cityWall(v,x,y,color) {
+  function cityWall(v,x,y,color,preview=false) {
     const side=sign=>`<g transform="scale(${sign} 1)"><g class="wallSection">
       <path fill="${sign===1?'#db633e':'#943c2f'}" d="M-27 6l8 2v4l5 1V9l8 1v4l6 1v9l-17-1-10-4Z"/>
       <path fill="#602c22" opacity=".45" stroke="none" d="M-27 9l9 2v12l-9-4Z"/>
       <path class="wallJoints" stroke="#722e25" stroke-width="1.6" d="M-22 11v5m5 2v4m6-8v4"/>
       <path fill="${color}" stroke-width="1.5" d="M-27 5l8 2v5l-8-2ZM-14 8l8 1v5l-8-1Z"/>
     </g></g>`;
-    return `<g data-seat="${V.buildings[v].owner}" data-wall="${v}" transform="translate(${x} ${y}) scale(.01)" pointer-events="none"
+    return `<g data-seat="${V.buildings[v].owner}" ${preview?'':`data-wall="${v}"`} transform="translate(${x} ${y}) scale(.01)" pointer-events="none"
         stroke="#351e17" stroke-width="2.5" stroke-linejoin="round" fill="none">
       ${side(1)}${side(-1)}
       <g class="wallSection">
@@ -845,7 +845,7 @@
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
     extras.remote.length=0;
-    mode = null; V = null; localState = null; build = null;
+    exitBuild();mode = null; V = null; localState = null; build = null;
     manualBoard=false;
     store.del(prefix+'active');
     history.replaceState(null, '', location.pathname);
@@ -1117,6 +1117,7 @@
     const tracks=$('myTracks');
     new ResizeObserver(()=>{
       mini.style.setProperty('--tracks',tracks.offsetHeight?tracks.offsetHeight+8+'px':'0px');
+      positionPanel();
     }).observe(tracks);
   }
   let mapped,mapSeq;
@@ -1296,6 +1297,7 @@
       const vx = B.vertices[v];
       h += `<circle class="v-target ${selection?'ordered':''}${selection?.metro?' metroPick '+selection.metro:''}" data-v="${v}" cx="${vx.x}" cy="${vx.y}" r="${T.kind === 'buildCity' || selection ? .27 : .14}" ${T.kind === 'buildCity' ? 'fill-opacity=".35"' : ''}/>`;
     });
+    h+=ghosts(svg,B);
     if (svg.lastMarkup !== h) {
       const oldWalls=V.ck && prev?.ck && V.seq>=prev.seq && !matchMedia('(prefers-reduced-motion: reduce)').matches
         ? wallNodes(svg) : null;
@@ -1309,11 +1311,11 @@
       if (botMove) pulseBotMove(svg,prev);
       window.ShipArt.afterDraw(svg, oldShips);
     }
-    svg.dataset.kind = T.kind || '';
+    svg.dataset.kind = building?'preview':T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
     if(tv||phone) return;
-    svg.modelLayer ??= import('./board3d/view.js?v=eye1').catch(error => console.warn('Using 2D', error));
+    svg.modelLayer ??= import('./board3d/view.js?v=build1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => { if (V===snapshot) layer?.sync(snapshot,botMove); });
   }
@@ -1337,6 +1339,10 @@
   $('board').addEventListener('click', (ev) => {
     if(tv) return;
     const kind = $('board').dataset.kind;
+    if(kind==='preview'){
+      const pick=$('board').pickPreview;
+      return chooseSpot(pick?pick(ev):ev.target.closest('[data-spot]')?.dataset.spot,ev);
+    }
     const el = ev.target.closest('[data-v],[data-e],[data-h]');
     const knight = ev.target.closest('[data-knight]');
     if (knight && !el && !kind && V?.ck) { openKnight(+knight.dataset.knight, knight); return; }
@@ -1451,6 +1457,12 @@
   document.addEventListener('click', e=>{
     const trigger=e.target.closest('[data-popup]');
     if (trigger && !trigger.disabled) {
+      if(trigger.id==='buildBtn'&&desktop.matches&&!phone&&!tv){
+        closePopups();
+        if(building)exitBuild();else building=true;
+        render();
+        return;
+      }
       const dialog=$(trigger.dataset.popup);
       if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
@@ -1611,7 +1623,7 @@
     const piece=(k,label,left,legal)=>{
       const cost=E.COST[k], missing=need(cost);
       const reason=!left?'Sold out':!legal?'No legal location':missing.length?'Need '+missing.join(', '):!V.rolled?'After rolling':k==='dev'?'Draw card':'Choose location';
-      return {attr:`data-a="build" data-k="${k}"`,label,left:left+' left',cost,reason,ready:!!(left&&legal&&!missing.length&&V.rolled)};
+      return {key:k,attr:`data-a="build" data-k="${k}"`,label,left:left+' left',cost,reason,ready:!!(left&&legal&&!missing.length&&V.rolled)};
     };
     let cityLeft=pl.pieces.city;
     if(V.ck && Object.values(V.buildings).some(b=>b.owner===me && b.fallen)) cityLeft++;
@@ -1627,7 +1639,7 @@
         labels=[].concat(labels);
         const c=first(labels), missing=cost?need(cost):[];
         const reason=c?(c.target==null?'Tap to do it':'Choose on the board'):!V.rolled?'After rolling':why()||(missing.length?'Need '+missing.join(', '):'Not available now');
-        return {attr:c?(labels.length>1?`data-orders="${esc(labels.join('|'))}"`:`data-order="${c.id}"`):'',label:name,left,cost,reason,ready:!!c};
+        return {order:cost&&labels[0],attr:c?(labels.length>1?`data-orders="${esc(labels.join('|'))}"`:`data-order="${c.id}"`):'',label:name,left,cost,reason,ready:!!c};
       };
       const units=Object.entries(V.ck.units).filter(([,u])=>u.owner===me).map(([v,u])=>({...u,v:+v}));
       const byRank=r=>units.filter(u=>u.rank===r).length;
@@ -1654,10 +1666,90 @@
       reason:!V.rolled?'After rolling':E.movable(V,me).length?'One open end per turn':'No open end to move',ready:!!(V.rolled&&E.movable(V,me).length)});
     return rows;
   }
+  const desktop=matchMedia('(min-width:821px) and (min-height:601px)');
+  const panel=$('buildPanel'), confirmBuild=$('buildConfirm');
+  let building=false, filter=null, spots=new Map();
+  function exitBuild(){
+    building=false;
+    filter=null;
+    panel.hidden=true;
+    confirmBuild.close();
+    spots.clear();
+  }
+  desktop.onchange=()=>{if(building){exitBuild();render();}};
+  function positionPanel(){
+    if(panel.hidden||!mini.offsetParent)return;
+    panel.style.bottom=mini.offsetParent.offsetHeight-mini.offsetTop+8+'px';
+    panel.style.maxHeight=Math.max(80,mini.getBoundingClientRect().top-116)+'px';
+  }
+  new ResizeObserver(positionPanel).observe(mini);
+  function prepareBuild(){
+    if(!building)return;
+    if(!myTurn()||V.phase!=='main'||V.pending||V.trade||selection||build)return exitBuild();
+    confirmBuild.close();
+    const rows=Object.values(buildRows()).flat();
+    if(!rows.some(r=>r.ready&&r.label===filter))filter=null;
+    spots=window.RoutePick.buildSpots(V,me,E,rows,filter);
+    panel.innerHTML=rows.map(r=>{
+      const place=r.key&&r.key!=='dev'||r.order;
+      const attr=place?`data-filter="${r.label}" aria-pressed="${filter===r.label}"`:r.attr;
+      return `<button ${attr} title="${esc(r.reason)}" ${r.ready?'':'disabled'}><span>${r.label}</span><span>${costStr(r.cost||{})}</span></button>`;
+    }).join('');
+    panel.hidden=false;
+  }
+  panel.onclick=e=>{
+    const b=e.target.closest('button');
+    if(!b)return;
+    const k=b.dataset.filter;
+    if(k){filter=filter===k?null:k;render();}
+  };
+  function ghosts(svg,B){
+    svg.previews=[];
+    let h='';
+    for(const [id,options] of spots){
+      // On a shared coast, show the ship and put its action first for Enter.
+      if(options[1]?.key==='ship')options.reverse();
+      const {key,order}=options[0],i=+id.slice(1),color=myPl().color;
+      svg.previews.push({id,i,key,order,owner:me,color});
+      let shape;
+      if(id[0]==='e'){
+        const [a,b]=B.edges[i].v.map(v=>B.vertices[v]);
+        shape=key==='ship'?window.ShipArt.ship(color,a,b,'preview'+i,me):
+          `<rect x="-.41" y="-.09" width=".82" height=".18" rx=".04" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})"/>`;
+      }else{
+        const {x,y}=B.vertices[i],unit=V.ck?.units[i];
+        shape=order==='Build wall'?cityWall(i,x,y,color,true):
+          order?`<g transform="translate(${x} ${y})">${knightMark(color,(unit?.rank||1)+(order==='Promote'?1:0),order==='Activate'||unit?.active)}</g>`:
+          `<path d="${buildingPath(x,y,key==='city')}"/>`;
+      }
+      h+=`<g class="buildGhost" data-spot="${id}" fill="${color}"><title>${options.map(r=>r.label).join(' / ')}</title>${shape}</g>`;
+    }
+    return h;
+  }
+  function chooseSpot(id,ev){
+    const options=spots.get(id);
+    if(!options)return;
+    const rect=$('board').querySelector('[data-spot="'+id+'"]').getBoundingClientRect();
+    confirmBuild.innerHTML=options.map((r,i)=>`<div><strong>${r.label}</strong> ${costStr(r.cost)} <button class="primary" data-choice="${i}">Build</button></div>`).join('')+'<button>Cancel</button>';
+    confirmBuild.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      confirmBuild.close();
+      const choice=options[b.dataset.choice];
+      if(choice)send(choice.action);
+    };
+    confirmBuild.showModal();
+    const {offsetWidth:w,offsetHeight:h}=confirmBuild;
+    confirmBuild.style.left=Math.max(8,Math.min(innerWidth-w-8,ev.clientX-w/2))+'px';
+    confirmBuild.style.top=Math.max(8,Math.min(rect.top,ev.clientY-22)-h-10)+'px';
+  }
   function renderBuild() {
     const pl=myPl();
     const available=V.phase==='main' && myTurn() && !V.trade && !V.pending && !build;
     $('buildBtn').hidden=!available;
+    $('buildBtn').textContent=building?'Done building':'Build';
+    positionPanel();
+    if (building)return;
     if (!available) { $('workshop').close(); $('buildBox').replaceChildren(); return; }
     $('builder').textContent=pl.name+' · '+(V.rolled?'Choose what to build':'Roll first to start building');
     const rows=buildRows();
@@ -2173,6 +2265,8 @@
     previousView=V;
     if (build && (!canBuildNow() || V.trade)) build = null;
     $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
+    if(prev?.me!==me||prev?.turnNo!==V.turnNo)exitBuild();
+    prepareBuild();
     guard('board',()=>drawBoard(prev));
     // After the board, so the card leaves from where the bandit or pirate lands.
     guard('steal',()=>window.StealAnim?.sync(prev,V,{board:$('board'),hand:$('hand'),players:$('players'),icon}));
@@ -2244,7 +2338,7 @@
       case 'switchRoute':seaShip=!seaShip;render();break;
       case 'pickRoute':seaShip=!!b.dataset.ship;render();break;
       case 'roll': send({ type: 'roll' }); break;
-      case 'endTurn': build = null; send({ type: 'endTurn' }); break;
+      case 'endTurn': exitBuild(); build = null; send({ type: 'endTurn' }); break;
       case 'endRoadBuilding': send({ type: 'endRoadBuilding' }); break;
       case 'steal': send({ type: 'steal', target: +b.dataset.t }); break;
       case 'robberPick': robberPick=robberPick===b.dataset.k?null:b.dataset.k; render(); break;
@@ -2275,7 +2369,7 @@
         else send({ type: 'playDev', card: c });
         break;
       }
-      case 'market': build=null; render(); openMarket(); break;
+      case 'market': exitBuild();build=null; render(); openMarket(); break;
       case 'closeMarket': market.close(); break;
       case 'bank': case 'player': tab=a; drawMarket(); break;
       case 'selectBank':
@@ -2344,7 +2438,7 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !rollPrompt.hidden) { dismissRollPrompt(); return; }
-    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if (build||selection) { selection=null; build = null; render(); } }
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if(building){exitBuild();render();return;} if (build||selection) { selection=null; build = null; render(); } }
   });
 
   // Both companion layouts use the existing SVG and the phone uses the normal

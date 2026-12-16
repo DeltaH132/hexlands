@@ -43,7 +43,7 @@ export function berth(v,id){
     y:y+shift*(b.y-a.y)+(land?drift*(y-land.y):0),scale};
 }
 
-export function pieces(v,trim='classic',level=0){
+export function pieces(v,trim='classic',level=0,preview=false){
   const pieces=new Map(), {vertices,edges,hexes}=v.board;
   const color=i=>v.players[i].color;
   function put(owner,key,p,mesh,heading=0,height=.018){
@@ -99,6 +99,7 @@ export function pieces(v,trim='classic',level=0){
       put(owner,'road'+i,p,m.mesh(),yaw);
     }
   }
+  if(preview)return pieces;
   // Batch the junctions. Never bridge different players or cover a building.
   const junctions=new Map();
   vertices.forEach(({x,y,edges},i)=>{
@@ -289,6 +290,11 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(!active||!canvas.clientWidth)return;
     try{
       if(!motion.matches&&lastTime!=null)worldTime+=Math.min(500,now-lastTime);
+      for(const m of previews){
+        m.visible=!target&&!tour;
+        m.material.opacity=m===hovered ? .94 : motion.matches ? .57 : .54+.17*Math.sin(now*.003);
+        m.material.emissiveIntensity=m===hovered ? 1.5 : m.material.opacity;
+      }
       if(focus){
         const f=Math.min(1,(now-focus.start)/1650);
         const ease=motion.matches?0:Math.sin(f*Math.PI)**2;
@@ -448,7 +454,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(running)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
       if(!tour&&(target||amount))paintLift(now);
       if(plus)soundscape(eye,latest,uniforms.weather.value);
-      if(tour||moves.length||running||focus||flyStart)draw();
+      if((previews.length&&!motion.matches)||tour||moves.length||running||focus||flyStart)draw();
     }catch(error){fail(error)}
   }
   function draw(){if(active&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
@@ -529,6 +535,43 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     target=group?1:0;
     changedAt=performance.now();
     draw();
+  }
+  let previews=[],hovered;
+  function previewModels(v){
+    for(const m of previews){dispose(m);m.material.dispose();}
+    previews=[];
+    for(const {id,i,key,order,owner,color} of svg.previews||[]){
+      const buildings={},roads={},units={},ships={};
+      if(id[0]==='e'){
+        roads[i]=owner;
+        if(key==='ship')ships[i]=owner;
+      }else if(order&&order!=='Build wall'){
+        const u=v.ck.units[i];
+        units[i]={owner,rank:(u?.rank||1)+(order==='Promote'?1:0),active:order==='Activate'||u?.active};
+      }else buildings[i]={owner,type:key||'city',wall:!!order};
+      const state={...v,buildings,roads,ck:{units},sea:{...v.sea,ships}};
+      const m=pieces(state,style.trim,level,true).values().next().value;
+      m.userData.spot=id;
+      m.position.y+=.05;
+      m.material=m.material.clone();
+      m.material.transparent=true;
+      m.material.side=G.FrontSide;
+      m.material.depthWrite=false;
+      m.material.depthTest=false;
+      m.material.emissive.set(color);
+      m.renderOrder=10;
+      m.castShadow=false;
+      previews.push(m);
+      scene.add(m);
+    }
+  }
+  function pickPreview(x,y){
+    if(tour||!previews.length)return;
+    const rect=canvas.getBoundingClientRect();
+    ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},camera);
+    hovered=ray.intersectObjects(previews,false)[0]?.object;
+    draw();
+    return hovered?.userData.spot;
   }
   function pick(x,y){
     if(tour)return null;
@@ -626,6 +669,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       focus=flyStart=null;signature=key;
       reset();
     }
+    previewModels(v);
     town?.sync(v,worldTime,!motion.matches&&!fresh);
     if(!motion.matches)world?.sync(v,worldTime);
     if(style.camera&&!fresh&&v.phase==='over'&&!watching&&!motion.matches&&level){
@@ -674,7 +718,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;
     zoom=next;layout();
   }
-  return {pick,highlight,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
+  return {pickPreview,pick,highlight,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
     quality(value){
       endTour();
       plus=value===4;level=Math.min(3,value);

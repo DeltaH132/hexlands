@@ -11,7 +11,32 @@
       // ship: true / false for an edge, from what it can take and the toggle.
       isShip:(e,preferShip)=>shipSet.has(e)&&(!roadSet.has(e)||!!preferShip)};
   }
-  const api={options};
+  // Keep every action on shared corners and coastlines for the confirmation dialog.
+  function buildSpots(V,me,E,rows,filter){
+    const spots=new Map();
+    for(const r of rows){
+      if(!r.ready||filter&&filter!==r.label)continue;
+      if(r.key&&r.key!=='dev'||r.order){
+        const add=(id,action)=>{
+          if(!spots.has(id))spots.set(id,[]);
+          spots.get(id).push({...r,action});
+        };
+        if(r.order){
+          for(const c of V.ck.choices)if(!c.card&&c.label===r.order)
+            add('v'+c.target,{type:'cities',id:c.id,seq:V.seq});
+        }else if(r.key==='road'||r.key==='ship'){
+          const ship=r.key==='ship';
+          for(const e of ship?E.legalShips(V,me):E.legalRoads(V,me))add('e'+e,{type:'buildRoad',ship,e});
+        }else{
+          const city=r.key==='city';
+          for(const v of city?E.legalCities(V,me):E.legalSettlements(V,me,false))
+            add('v'+v,{type:city?'buildCity':'buildSettlement',v});
+        }
+      }
+    }
+    return spots;
+  }
+  const api={options,buildSpots};
   if(typeof module!=='undefined'&&module.exports) module.exports=api;
   else root.RoutePick=api;
 })(typeof window!=='undefined'?window:this);
