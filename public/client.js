@@ -570,12 +570,38 @@
     const trigger=e.target.closest('[data-order]');
     if(trigger && V?.ck) cityOrder(+trigger.dataset.order,trigger.closest('.ward')?.dataset.ward);
   });
+  function alchemyFace(color,value) {
+    return TableDice.face(value).replace('Rolled ',color+' ');
+  }
+  function alchemyPicker(list) {
+    const die=(color,value)=>`<div class="alchemyDie" data-color="${color}" data-value="${value}">
+      <button data-step="1" aria-label="Increase ${color} die">▲</button>
+      <button data-step="-1" aria-label="Decrease ${color} die">▼</button>
+      <div aria-live="polite">${alchemyFace(color,value)}</div></div>`;
+    const choice=list.find(c=>c.label==='Red 4 · White 2');
+    if(!choice) return '';
+    return `<div class="alchemy">${die('White',2)}${die('Red',4)}
+      <button class="primary" data-order="${choice.id}">Roll Dice</button></div>`;
+  }
+  $('devBox').addEventListener('click',e=>{
+    const step=e.target.closest('[data-step]');
+    if(!step) return;
+    const die=step.closest('.alchemyDie'),picker=die.parentElement;
+    const value=(+die.dataset.value+Number(step.dataset.step)+5)%6+1;
+    die.dataset.value=value;
+    die.querySelector('[aria-live]').innerHTML=alchemyFace(die.dataset.color,value);
+    const [white,red]=picker.querySelectorAll('.alchemyDie');
+    const label=`Red ${red.dataset.value} · White ${white.dataset.value}`;
+    const choice=V.ck.choices.find(c=>c.card==='Alchemy'&&c.label===label);
+    picker.querySelector('[data-order]').dataset.order=choice.id;
+  });
   function progressView(pl) {
     const actions=V.ck.choices.filter(c=>c.group==='Progress');
-    $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · Play any number after rolling.</p>`+
+    $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · ${!V.rolled&&pl.dev.includes('Alchemy')?'Play Alchemy before rolling.':'Play any number after rolling.'}</p>`+
       [...new Set(pl.dev)].map(name=>{
         const list=actions.filter(c=>c.card===name), isNew=window.GateCards?.freshFor(me).includes(name);
-        const count=pl.dev.filter(c=>c===name).length, buttons=`<div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div>`;
+        const count=pl.dev.filter(c=>c===name).length;
+        const buttons=(name==='Alchemy'&&alchemyPicker(list))||`<div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div>`;
         if(CF?.find(name)) return `<section class="progress${isNew?' fresh':''}">${isNew?'<span class="newMark">New</span>':''}${CF.html(name,{size:'row',count})}${buttons}</section>`;
         return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(name)} ×${count}</b>
           <p>${(V.sea&&voyageCardText[name])||cardText[name]}</p>${buttons}</section>`;
