@@ -54,3 +54,10 @@ orbit follow the normal player view. No event sends a new game action.
 
 The independent Render service follows 3D. Its rooms and storage are separate
 from the original main service. Start and join a match at the same hostname.
+
+## Geometry efficiency
+
+Skip faces underground or inside another mesh, including bottom caps on grounded
+parts. Keep any lip you can see from a low angle. Batch or instance repeated
+details and check triangles and calls in `renderer.info.render` on a busy board
+when adding models.

@@ -95,11 +95,11 @@ export function grain(m,x,z,height,rand,phase,a,mx,mill){
 }
 function kiln(m,x,z,h){
   const start=m.xyz.length;
-  m.drum(0x57261b,x,.13,z,.207,.23,.184,14);
-  for(let i=0;i<5;i++)m.drum(i%2?0x9d4426:0xb65a30,x,.247+i*.035,z,.197-.021*i,.035,.177-.021*i,14);
-  m.drum(0x733525,x,.383+h/2,z,.082,h,.059,12);
+  m.drum(0x57261b,x,.13,z,.207,.23,.184,14,0,'bottom');
+  for(let i=0;i<5;i++)m.drum(i%2?0x9d4426:0xb65a30,x,.247+i*.035,z,.197-.021*i,.035,.177-.021*i,14,0,i?'top':'both');
+  m.drum(0x733525,x,.383+h/2,z,.082,h,.059,12,0,'none');
   m.drum(0x392826,x,.388+h,z,.082,.04,.083,12);
-  m.drum(0x1d191d,x,.411+h,z,.06,.008,.06,12);
+  m.drum(0x1d191d,x,.411+h,z,.06,.008,.06,12,0,'top');
   m.box(0x27111a,x,.147,z+.183,.18,.17,.056);
   for(let i=0;i<7;i++){
     const a=i*PI/6;

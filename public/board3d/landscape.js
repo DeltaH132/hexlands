@@ -16,11 +16,11 @@ function triangle(m,a,b,c,color,k=1){
   hue.set(color).multiplyScalar(k);
   for(let j=0;j<3;j++)m.rgb.push(hue.r,hue.g,hue.b);
 }
-function patch(m,lo,hi,c,k){
+function patch(m,lo,hi,c,k,tip=false){
   for(let i=0;i<lo.length;i++){
     const j=(i+1)%lo.length;
     triangle(m,lo[i],hi[i],lo[j],c[i],k);
-    triangle(m,lo[j],hi[i],hi[j],c[i],k*.94);
+    if(!tip)triangle(m,lo[j],hi[i],hi[j],c[i],k*.94);
   }
 }
 
@@ -104,21 +104,39 @@ export function landscape(m,h,index,level,plot){
   function formation(u,v,H,R,alpine,vein=false){
     const count=level===3?25:level?16:8;
     const ribs=Array.from({length:count},(_,i)=>[i*tau/count+rand()*.18,.66+rand()*.48,rand()]);
+    // Group neighbouring facets into broad, uneven spurs. Keep the tile's
+    // random stream intact so the trees and mine stay put.
+    const axis=phase+u*17+v*31, folds=2+Math.floor(ribs[0][2]*3);
+    if(alpine)for(const rib of ribs){
+      const a=rib[0]+axis;
+      rib[0]=a+.28*sin(2*a+phase)+.08*sin(3*a-axis);
+      rib[1]=.53*rib[1]+.41+.12*cos(folds*a+axis);
+    }
     const layers=alpine?[0,.26,.48,.66,.78,.91,1]:[0,.22,.29,.48,.54,.72,.79,.96,1];
     let prev;
     for(const [i,t] of layers.entries()){
       const r=alpine?Math.pow(1-t,.88):1-t*.47-(i%2)*.077+.088*sin(i*.82+phase);
-      const ring=ribs.map(([a,rho,j])=>[
-        x+u+R*(cos(a)*r*rho+.16*t),
-        H*(t+(j-.5)*min(t,1-t)*(alpine ? .82 : .32))+.024,
-        z+v+R*(sin(a)*r*rho-.09*t)]);
+      const ring=ribs.map(([a,rho,j])=>{
+        if(alpine){
+          // A crooked crest and a high shoulder on one side of the summit.
+          const bend=sin(PI*t), shoulder=max(0,cos(a-axis))**8;
+          const spur=i===3&&folds===3?shoulder:0;
+          const radius=r*rho*(1+.32*bend*shoulder+.38*spur);
+          return [x+u+R*(cos(a)*radius+t*(.13+.21*cos(axis))+.12*bend*sin(axis)),
+            H*(t+((j-.5)*.7+.35*shoulder)*min(t,1-t)+.105*spur)+.024,
+            z+v+R*(sin(a)*radius+t*(-.08+.2*sin(axis))-.1*bend*cos(axis))];
+        }
+        return [x+u+R*(cos(a)*r*rho+.16*t),
+          H*(t+(j-.5)*min(t,1-t)*.32)+.024,
+          z+v+R*(sin(a)*r*rho-.09*t)];
+      });
       if(prev){
         const paints=ribs.map(([a,rho,q])=>alpine?
           (t>.78||t>.63&&q>.44?choose([0xe9f5ff,0xfffcf4,0xbecfe3]):
           choose([0x383649,0x514f60,0x76717b,0x868798,0xaaa2a0])):
           (res==='gold'?choose([0x323134,0x4a484a,0x636162]):
           [0,0x88321e,0xe58844,0xaf3821,0xffad58,0xc04120,0xeb7135,0xb13b20,0xf99c57][i]));
-        patch(m,prev,ring,paints,.99);
+        patch(m,prev,ring,paints,.99,alpine&&t===1);
       }
       // Follow a short exposed ledge on each of the two rear outcrops.
       if(vein&&i===6){

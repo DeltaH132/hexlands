@@ -34,9 +34,16 @@ export class Model {
   box(c,...args){this.add(cube,c,...args)}
   stone(c,...args){this.add(rock,c,...args)}
   ball(c,...args){this.add(orb,c,...args)}
-  drum(c,x,y,z,r,h,top=r,n=12,yaw=0){
-    const k=n+'/'+(top/r).toFixed(4);
-    if(!cylinders.has(k)) cylinders.set(k,new G.CylinderGeometry(top/r,1,1,n));
+  drum(c,x,y,z,r,h,top=r,n=12,yaw=0,caps='both'){
+    const k=n+'/'+(top/r).toFixed(4)+'/'+caps;
+    if(!cylinders.has(k)){
+      const geo=new G.CylinderGeometry(top/r,1,1,n);
+      // Model.add copies the index, so omit buried caps before batching.
+      if(caps!=='both')geo.setIndex(geo.groups.flatMap(({materialIndex,start,count})=>
+        materialIndex===0||caps===(materialIndex===1?'top':'bottom')?
+          Array.from(geo.index.array.subarray(start,start+count)):[]));
+      cylinders.set(k,geo);
+    }
     this.add(cylinders.get(k),c,x,y,z,r,h,r,yaw);
   }
   beam(c,a,b,width,height=width){
@@ -67,7 +74,7 @@ const stripes={jade:0x6ed2b6,royal:0xffcf63,amethyst:0xcb9af5,copper:0xf19862};
 export function building(c,b,growth=0,trim='classic',ultra=false){
   const m=new Model(), city=b.type==='city', castle=b.metro, r=castle ? .34 : city ? .29 : .238;
   m.drum(ink,0,.047,0,r,.094,r,8,Math.PI/8);
-  m.drum(c,0,.107,0,r,.054,r*.94,8,Math.PI/8);
+  m.drum(c,0,.107,0,r,.054,r*.94,8,Math.PI/8,'top');
   function house(x,z,w,h){
     m.box(cream,x,.1+h/2,z,w,h,w*.86);
     m.box(timber,x,.1+h*.85,z,w*1.02,.017,w*.89);
@@ -98,8 +105,7 @@ export function building(c,b,growth=0,trim='classic',ultra=false){
     m.box(cream,x+w*.29,.17+h+w*.32,z-w*.22,.069,.028,.072);
   }
   function tower(x,z,h,r,roof){
-    m.drum(0xc49d74,x,h/2+.09,z,r,h,r*.85,8);
-    m.drum(cream,x,h/2+.11,z,r*.94,h-.05,r*.85,8);
+    m.drum(0xc49d74,x,h/2+.09,z,r,h,r*.85,8,0,'bottom');
     m.drum(brass,x,h+.08,z,r*1.06,.052,r*1.1,8);
     for(let i=0;i<6;i++){
       const a=i*tau/6;

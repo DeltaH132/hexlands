@@ -66,8 +66,8 @@ export function houseModel(id,c,b,links,trim,ultra){
   const m=new Model(),city=b.type==='city',metro=b.metro,wall=walls[id];
   const r=metro?.345:city?.29:.235,accent=trims[trim]||gold;
   m.drum(ink,0,.045,0,r,.09,r,8);
-  m.drum(c,0,.105,0,r,.055,r*.97,8);
-  m.drum(accent,0,.14,0,r*.97,.018,r*.91,8);
+  m.drum(c,0,.105,0,r,.055,r*.97,8,0,'top');
+  m.drum(accent,0,.14,0,r*.97,.018,r*.91,8,0,'top');
   function tower(x,z,w,h,main=false){
     const y=.145+h;
     m.box(wall,x,.145+h/2,z,w*1.64,h,w*1.64);
