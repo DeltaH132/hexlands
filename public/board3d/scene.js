@@ -234,6 +234,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(world)points.push(world.shore.right,1.81,-.84);
     if(level===3)for(const {x,y,res} of v.board.hexes){
       if(res==='brick')points.push(x-.43,.135,y+.48,x+.31,.135,y+.26);
+      if(res==='gold')points.push(x-.473,.301,y+.175);
       if(res==='ore')points.push(x+.46,.2,y+.38);
     }
     lampGeo.dispose();

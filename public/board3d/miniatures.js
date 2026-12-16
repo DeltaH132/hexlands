@@ -127,7 +127,7 @@ export function finishTile(m,h,altitude,rand){
     for(let i=0;i<7;i++)m.box(0x5e3c2d,X-.035*i,.106,Z+.14+.048*i,.184,.024,.024,.48);
     for(const s of [-1,1])m.box(0xd5aa71,X-.12+s*.052,.125,Z+.286,.017,.02,.42,-.62);
     m.prop(start,X,0,Z);
-    for(let j=0;j<12;j++)(res==='gold'?m.bullion:m).stone(res==='gold'?0xffcf37:0x646375,x-.25+.4*rand(),.096,z+.49+.18*rand(),.066,.063,.082,j);
+    if(res==='ore')for(let j=0;j<12;j++)m.stone(0x646375,x-.25+.4*rand(),.096,z+.49+.18*rand(),.066,.063,.082,j);
   }
   if(res==='sheep'){
     fence(m,x-.57,z-.19,-1.05,4,ground);

@@ -24,6 +24,36 @@ function patch(m,lo,hi,c,k){
   }
 }
 
+// A recessed portal and a short loading track on the west side of the tile.
+function mine(m,x,z,level){
+  const wood=0x94512c,iron=0x34313a,start=m.xyz.length;
+  m.box(0x090811,x,.242,z-.065,.32,.34,.13);
+  for(const s of [-1,1]){
+    m.box(wood,x+s*.158,.23,z+.023,.056,.37,.115);
+    if(level)m.box(0xc48346,x+s*.114,.351,z+.065,.035,.134,.042,0,-s*.76);
+    m.box(0x726f77,x+s*.076,.125,z+.31,.023,.028,.62);
+  }
+  m.box(0xb57138,x,.419,z+.025,.425,.067,.144);
+  for(let i=0;i<7;i++)m.box(0x603923,x,.085,z+.041+i*.089,.251,.06,.043);
+  m.box(0xffde79,x-.16,.301,z+.117,.055,.074,.054);
+  for(const y of [.26,.345])m.box(iron,x-.16,y,z+.117,.069,.016,.069);
+
+  const cart=z+.384;
+  for(const s of [-1,1]){
+    for(const t of [-1,1])m.stone(iron,x+s*.081,.175,cart+t*.073,.021,.043,.043);
+    if(level)m.box(iron,x+s*.071,.249,cart,.016,.103,.243);
+  }
+  m.box(wood,x,.25,cart,.195,.104,.234);
+  m.box(iron,x,.306,cart,.215,.024,.255);
+  m.prop(start,x,0,z+.22);
+  for(const [u,v,y] of [[-.034,-.045,.328],[.033,.041,.33],[.022,-.023,.357]])
+    m.bullion.stone(0xffcd35,x+u,y,cart+v,.059,.046,.061,y*20);
+  if(level)for(const u of [.205,.338]){
+    m.box(0xaf6835,x+u,.135,z+.29,.119,.122,.12);
+    for(const s of [-1,1])m.box(0x643c29,x+u+s*.04,.135,z+.29,.014,.13,.128);
+  }
+}
+
 export function landscape(m,h,index,level,plot){
   const {x,y:z,res}=h,colors=palettes[res];
   let seed=plot?.seed??(index+33)*23485;
@@ -71,7 +101,7 @@ export function landscape(m,h,index,level,plot){
   }
 
   // A single mineral formation carries the same fault lines all the way up.
-  function formation(u,v,H,R,alpine){
+  function formation(u,v,H,R,alpine,vein=false){
     const count=level===3?25:level?16:8;
     const ribs=Array.from({length:count},(_,i)=>[i*tau/count+rand()*.18,.66+rand()*.48,rand()]);
     const layers=alpine?[0,.26,.48,.66,.78,.91,1]:[0,.22,.29,.48,.54,.72,.79,.96,1];
@@ -90,11 +120,13 @@ export function landscape(m,h,index,level,plot){
           [0,0x88321e,0xe58844,0xaf3821,0xffad58,0xc04120,0xeb7135,0xb13b20,0xf99c57][i]));
         patch(m,prev,ring,paints,.99);
       }
-      if(res==='gold'&&(i===3||i===6||i===8)){
-        for(let k=i%3;k<count;k+=4){
-          const [X,Y,Z]=ring[k];
-          m.bullion.stone(0xffc327,X,Y,Z,.049,.032,.042,k);
-          m.bullion.stone(0xffe374,X+.043,Y+.017,Z,.024,.018,.03,k);
+      // Follow a short exposed ledge on each of the two rear outcrops.
+      if(vein&&i===6){
+        const k=Math.floor(count*.19);
+        for(let j=k;j<k+Math.ceil(count*.14);j++){
+          const [X,Y,Z]=ring[j],[A,B,C]=ring[j+1];
+          m.bullion.stone(0xffd046,(X+A)/2,(Y+B)/2,(Z+C)/2,
+            hypot(A-X,C-Z)*.68,.019,.026,Math.atan2(Z-C,A-X));
         }
       }
       prev=ring;
@@ -132,14 +164,22 @@ export function landscape(m,h,index,level,plot){
     }
     m.box(0xf7b95d,X,.267,Z+.069,.303,.047,.058);
     m.prop(start,X,0,Z);
-  }else if(res==='brick'||res==='gold'){
+  }else if(res==='gold'){
+    formation(-.32,-.362,.522,.325,false,true);
+    formation(.06,-.474,.481,.286,false,true);
+    formation(.39,-.295,.324,.273,false);
+    formation(-.556,-.105,.292,.18,false);
+    formation(-.145,-.49,.59,.219,false);
+    formation(-.336,-.157,.407,.193,false);
+    formation(-.096,-.072,.267,.153,false);
+    mine(m,x-.313,z+.058,level);
+  }else if(res==='brick'){
     for(const [j,[u,v,H,r]] of [[-.46,-.2,.33,.266],[-.2,-.46,.54,.328],[.15,-.48,.445,.304],[.426,-.25,.335,.296],[.56,.044,.246,.212]].entries())
       if(j!==kind||kind===4)formation(u+.06*cos(phase+u),v+.06*sin(phase+v),
-        (res==='brick' ? .54 : 1)*H*(.68+.39*rand()+(j===(kind+2)%5? .59:0)),r,false);
+        .54*H*(.68+.39*rand()+(j===(kind+2)%5? .59:0)),r,false);
     const start=m.xyz.length;
-    const stack=res==='gold'?m.bullion:m;
-    for(let k=0;k<7;k++)stack.box(res==='gold'?0xffcd25:0x9a2914,x+.425+k%3*.088,.121+.058*Math.floor(k/3),z+.32,.081,.054,.181);
-    if(res==='brick')m.prop(start,x+.51,0,z+.32);
+    for(let k=0;k<7;k++)m.box(0x9a2914,x+.425+k%3*.088,.121+.058*Math.floor(k/3),z+.32,.081,.054,.181);
+    m.prop(start,x+.51,0,z+.32);
   }else if(res==='wheat'){
     // Crops follow the contour of each field, with a gap for the mill.
     const a=grainAngle,mill=plot?.mill??true,mx=plot?.millX??-.28;
@@ -223,6 +263,7 @@ export function landscape(m,h,index,level,plot){
       const c=choose([0x628527,0xbadc44,0x93b72f,0xffffc0,0x88a826]);
       triangle(m,[x+u-.019,y-.01,z+v],[x+u,y+.036+rand()*.047,z+v+.022],[x+u+.024,y,z+v],c);
     }else if(k%3===0&&res!=='wheat'){
+      if(res==='gold'&&v>-.08&&u<.62)continue;
       const r=.029+rand()*.059;
       m.stone(res==='gold'?0x23232b:colors[k%3],x+u,y,z+v,r,r*.78,r*.82,a);
     }
