@@ -36,11 +36,11 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
   }
   const camera=new G.PerspectiveCamera(51,1,.028,110);
   const ocean=new G.Mesh(new G.PlaneGeometry(130,130,174,174),new G.ShaderMaterial({
-    uniforms:{coast:uniforms.coast,span:uniforms.span,time:{value:0},night:{value:0}},
-    vertexShader:`uniform float time;varying vec3 p;
-      void main(){p=position;p.z=.023*sin(p.x*4.+time*2.)*cos(p.y*6.-time);
+    uniforms:{tableMap:uniforms.tableMap,tabletop:uniforms.tabletop,coast:uniforms.coast,span:uniforms.span,time:{value:0},night:{value:0}},
+    vertexShader:`uniform bool tabletop;uniform float time;varying vec3 p;
+      void main(){p=position;if(!tabletop)p.z=.023*sin(p.x*4.+time*2.)*cos(p.y*6.-time);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-    fragmentShader:`uniform float time,night,span;uniform sampler2D coast;varying vec3 p;
+    fragmentShader:`uniform float time,night,span;uniform sampler2D coast,tableMap;uniform bool tabletop;varying vec3 p;
       void main(){
         float dist=length(vec3(p.x,-.16,-p.y)-cameraPosition);
         float f=sin(25.*p.y+2.*time+sin(12.*p.x-time))+sin(43.*p.y-3.*time+sin(p.x*18.));
@@ -53,11 +53,12 @@ export function cinema({mode,view,heat,canvas,scene,uniforms,pieces,objects,styl
         float shine=exp(-.26*abs(p.x+3.-p.y*.27));
         c+=vec3(1.,.7,.37)*shine*smoothstep(.55,2.,f);
         c+=.021*f+.26*smoothstep(1.75,2.,f);
+        if(tabletop)c=texture2D(tableMap,p.xy*.092).rgb*(.33+.67*smoothstep(0.,.88,d));
         gl_FragColor=vec4(mix(c,vec3(.67,.81,.9),smoothstep(18.,42.,dist)*smoothstep(.48,.95,length(p.xy)/max(dist,.01)))*(1.-.66*night),1.);
         #include <colorspace_fragment>
       }`
   }));
-  ocean.rotation.x=-Math.PI/2;ocean.position.y=-.157;
+  ocean.rotation.x=-Math.PI/2;ocean.position.y=uniforms.tabletop.value?-.205:-.157;
   const sky=new G.Mesh(new G.SphereGeometry(72,24,14),new G.ShaderMaterial({
     side:G.BackSide,depthWrite:false,uniforms:{night:{value:0},time:{value:0}},
     vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,

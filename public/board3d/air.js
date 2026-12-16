@@ -1,7 +1,7 @@
 import * as G from './three.js';
 
 // One transparent draw for kiln smoke, chimney trails, pollen and waterfall mist.
-export function air(scene,plus){
+export function air(scene,plus,tabletop=false){
   const material=new G.ShaderMaterial({
     transparent:true,depthWrite:false,
     uniforms:{clock:{value:0},pixels:{value:1}},
@@ -67,8 +67,8 @@ export function air(scene,plus){
       const {x,y}=v.board.vertices[id];
       emit(x+.125,.558,y-.016,0,9);
     }
-    emit(right+.49,1,-.64,0,8);
-    for(let i=-7;i<=7;i++){
+    if(!tabletop)emit(right+.49,1,-.64,0,8);
+    if(!tabletop)for(let i=-7;i<=7;i++){
       emit(left+.043*i,.60,.975,2,7);
       emit(left+.047*i,-.126,1.33,2,8);
     }

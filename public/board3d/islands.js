@@ -186,7 +186,7 @@ function gulls(){
 }
 
 // All timers belong to the local renderer. Match events are read only.
-export function life(scene,board,level,plus=false){
+export function life(scene,board,level,plus=false,tabletop=false){
   const root=new G.Group(), animated=[], crew=[], fleet=[];
   scene.add(root);
   function add(o,x,y,z,fn){
@@ -201,6 +201,7 @@ export function life(scene,board,level,plus=false){
   const beam={value:0};
   const lamp=new G.Mesh(new G.CylinderGeometry(.148,.148,.222,12),
     new G.MeshBasicMaterial({color:0xffef99}));
+  coast.visible=lamp.visible=!tabletop;
   add(lamp,right,1.79,-.84);
   function dispose(){
     falls?.material.dispose();
@@ -232,6 +233,7 @@ export function life(scene,board,level,plus=false){
         gl_FragColor=vec4(1.,.83,.42,fade*(.085+.46*dark));
       }`
   })),right,1.79,-.84,(o,t)=>o.rotation.y=-.39*t+.7);
+  cone.visible=falls.visible=!tabletop;
   const styles=plots(board.hexes);
   for(const [i,h] of board.hexes.entries()){
     if(level===3 && h.res==='ore'){
@@ -257,7 +259,7 @@ export function life(scene,board,level,plus=false){
       add(m.mesh(),h.x+styles[i].millX,.392,h.y-.245,(o,t)=>o.rotation.z=i+t*.88);
     }
   }
-  if(level>=2){
+  if(!tabletop&&level>=2){
     const {flock,fly}=gulls();
     add(flock,0,0,0,(_,t)=>fly(left,right,t));
   }
@@ -265,7 +267,7 @@ export function life(scene,board,level,plus=false){
   let traffic=1;
   const convoy=Array.from({length:3},()=>new G.Vector4(100,100,0,0));
   const {cx,rx,rz}=shippingLane(board,left,right);
-  for(let j=0;j<(level>1?3:1);j++){
+  if(!tabletop)for(let j=0;j<(level>1?3:1);j++){
     const boat=vessel([0xc25c32,0x197275,0x764158][j]);
     boat.scale.multiplyScalar(level===3 ? .92 : .71);
     add(boat,left,-.064,0,(o,t)=>{

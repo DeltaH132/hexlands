@@ -61,6 +61,9 @@ export function pennant(m,c,x=0,y=0,z=0){
   m.box(c,x+.089,y+.222,z,.18,.11,.019,0,-.08);
   m.box(c,x+.18,y+.21,z-.018,.056,.1,.02,.65,-.1);
 }
+const accents={jade:0x15bb96,royal:brass,amethyst:0x9654cf,copper:0xd26a39};
+const stripes={jade:0x6ed2b6,royal:0xffcf63,amethyst:0xcb9af5,copper:0xf19862};
+
 export function building(c,b,growth=0,trim='classic',ultra=false){
   const m=new Model(), city=b.type==='city', castle=b.metro, r=castle ? .34 : city ? .29 : .238;
   m.drum(ink,0,.047,0,r,.094,r,8,Math.PI/8);
@@ -157,7 +160,7 @@ export function building(c,b,growth=0,trim='classic',ultra=false){
     }
   }
   // A roadside stall and a lit gate grow with the owner's local network.
-  const accent=trim==='jade'?0x15bb96:trim==='royal'?brass:c;
+  const accent=accents[trim]??c;
   if(growth){
     const z=r+.026;
     for(const side of [-1,1]){
@@ -232,7 +235,7 @@ export function vessel(c,pirate=false,trim='classic'){
     sails.box(brass,0,.18+h,0,w+.045,.023,.025);
     for(let j=0;j<9;j++){
       const a=(j+.5)/9;
-      sails.box(pirate?(j===0||j===8?0xc73928:c):(j<2||j===8?c:trim==='jade'&&j%2?0x6ed2b6:trim==='royal'&&j%2?0xffcf63:cream),0,.18+a*h,.06*Math.sin(a*Math.PI),
+      sails.box(pirate?(j===0||j===8?0xc73928:c):(j<2||j===8?c:j%2?(stripes[trim]??cream):cream),0,.18+a*h,.06*Math.sin(a*Math.PI),
         w*(1-.18*a),h/8,.018,0,0,.55*Math.cos(a*Math.PI));
     }
     if(!pirate){
@@ -254,7 +257,7 @@ export function vessel(c,pirate=false,trim='classic'){
     }
     sails.xyz.length=sails.rgb.length=0;
   }
-  pennant(m,pirate?0xde3933:trim==='royal'?brass:trim==='jade'?0x43dfae:c,-.072,.51,0);
+  pennant(m,pirate?0xde3933:(stripes[trim]??c),-.072,.51,0);
   const obj=m.mesh();obj.userData.cloth=cloth;obj.scale.setScalar(s);return obj;
 }
 export function figure(c,unit){

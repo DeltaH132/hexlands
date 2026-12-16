@@ -1,3 +1,4 @@
+import {finishCanvas} from './finishes.js';
 import * as G from './three.js';
 
 // Point-up hex with the radius of terrain's turquoise waterline.
@@ -42,7 +43,7 @@ export function sea(){
   lattice.magFilter=lattice.minFilter=G.LinearFilter;
   lattice.needsUpdate=true;
   const mat=new G.ShaderMaterial({
-    uniforms:{spot:{value:0},flight:{value:0},living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
+    uniforms:{tableMap:{value:null},tabletop:{value:false},spot:{value:0},flight:{value:0},living:{value:0},morning:{value:0},depthMap:{value:null},focus:{value:0},flash:{value:0},convoy:{value:Array.from({length:3},()=>new G.Vector4(100,100,0,0))},weather:{value:0},mist:{value:0},season:{value:0},skerries:{value:new G.Vector2(-100,100)},night:{value:0},sunset:{value:0},storm:{value:0},detail:{value:0},lattice:{value:lattice},coast:{value:coast},span:{value:1},phase:{value:0},shorePhase:{value:0},board:{value:null}},
     vertexShader:`varying vec2 world;
     void main(){world=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 world;
@@ -54,7 +55,8 @@ export function sea(){
       vec2 f=fract(p);
       return texture2D(lattice,(floor(p)+f*f*(3.-2.*f)+.5)/127.).r;
     }
-    uniform sampler2D coast,board;
+    uniform sampler2D coast,board,tableMap;
+    uniform bool tabletop;
     uniform float weather,mist,season,span,phase,shorePhase,sunset,storm,detail,night;
     void main(){
       vec4 tile=texelFetch(board,ivec2(gl_FragCoord.xy),0);
@@ -83,7 +85,13 @@ export function sea(){
         }
       }
       vec3 c=tile.rgb;
-      if(tile.a<1.){
+      if(tabletop && tile.a<1.){
+        vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
+        float light=1.18-.62*smoothstep(.18,.86,length(screen-vec2(.38,.64)));
+        float edge=texture2D(coast,world*vec2(1.,-1.)/span+.5).r;
+        vec3 finish=texture2D(tableMap,world*.092).rgb;
+        c+=finish*light*(.33+.67*smoothstep(.0,.88,edge))*(1.-tile.a);
+      }else if(tile.a<1.){
         vec2 p=world*vec2(4.,14.);
         vec2 orbit=vec2(cos(phase),sin(phase));
         float swell=noise(p*.26+.15*orbit);
@@ -236,8 +244,22 @@ export function sea(){
   const water=new G.Mesh(new G.PlaneGeometry(120,120),mat);
   water.rotation.x=-Math.PI/2;
   water.position.y=-.159;
+  water.setFinish=name=>{
+    const tile=finishCanvas(name);
+    const {tableMap,tabletop}=mat.uniforms;
+    tableMap.value?.dispose();
+    tabletop.value=!!tile;
+    water.position.y=tile?-.205:-.159;
+    tableMap.value=null;
+    if(tile){
+      const map=new G.CanvasTexture(tile);
+      map.wrapS=map.wrapT=G.RepeatWrapping;
+      map.colorSpace=G.SRGBColorSpace;
+      tableMap.value=map;
+    }
+  };
   water.setCoast=hexes=>{
-    const {data,span}=shoreMask(hexes);
+    const {data,span}=shoreMask(mat.uniforms.tabletop.value?hexes.map(({x,y})=>({x,y})):hexes);
     coast.image.data=data;
     coast.needsUpdate=true;
     mat.uniforms.span.value=span;

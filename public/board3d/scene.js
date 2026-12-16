@@ -232,7 +232,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         points.push(.75*a.x+.25*b.x,.39,.75*a.y+.25*b.y);
       }
     }
-    if(world)points.push(world.shore.right,1.81,-.84);
+    if(world&&!uniforms.tabletop.value)points.push(world.shore.right,1.81,-.84);
     if(level===3)for(const {x,y,res} of v.board.hexes){
       if(res==='brick')points.push(x-.43,.135,y+.48,x+.31,.135,y+.26);
       if(res==='gold')points.push(x-.473,.301,y+.175);
@@ -270,7 +270,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   let dirty=true,lastTime,elapsed=0;
   scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let shadowDirty=true, island, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
+  let shadowDirty=true, island, finish, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
   // The rendered camera's right vector also works for tour and replay cameras.
   const mapArt=document.getElementById('mapArt');
   let heading;
@@ -601,7 +601,13 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   function sync(v,botMove=false){
     active=true;
     const b=v.board, key=JSON.stringify([b.hexes.map(h=>[h.x,h.y,h.res]),b.ports]);
-    const fresh=signature!==key;
+    const tabletop=style.surface!=='ocean';
+    const fresh=signature!==key||tabletop!==uniforms.tabletop.value;
+    if(finish!==style.surface){
+      water.setFinish(style.surface);
+      surface.position.copy(water.position);
+      finish=style.surface;
+    }
     const picking=tour?.spectate&&svg.querySelector('.v-target,.e-target,.hex-target');
     if(tour&&(fresh||picking||turn!==v.turnNo||
       sequence!==v.seq&&(!tour.spectate||v.pending||v.trade||v.phase==='over')))endTour();
@@ -622,14 +628,14 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       water.setCoast(b.hexes);
       world?.dispose();
       atmosphere?.dispose();
-      atmosphere=level===3?air(scene,plus):null;
+      atmosphere=level===3?air(scene,plus,tabletop):null;
       town?.dispose();
-      town=plus?village(scene,b):null;
+      town=plus?village(scene,b,tabletop):null;
       shadowAt=-Infinity;
-      world=life(scene,b,level,plus);
+      world=life(scene,b,level,plus,tabletop);
       uniforms.skerries.value.set(level?world.shore.left:-100,world.shore.right);
       if(level===3)uniforms.convoy.value=world.convoy;
-      island=terrain(b,level);
+      island=terrain(b,level,tabletop);
       if(level>=2){
         // Move only elevated green foliage. Keep the tile rims and hit plane still.
         const wind={value:0};
@@ -666,8 +672,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
       scene.add(island);
       bounds=[...b.vertices.map(p=>({...p,r:.14})),...b.ports.map(p=>({...p,r:.42}))];
-      focus=flyStart=null;signature=key;
-      reset();
+      focus=flyStart=null;
+      if(signature!==key)reset();
+      signature=key;
     }
     previewModels(v);
     town?.sync(v,worldTime,!motion.matches&&!fresh);

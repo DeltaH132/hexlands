@@ -5,7 +5,7 @@ import {Model} from './models.js';
 
 import {landscape} from './landscape.js';
 
-export function terrain(board,level=0){
+export function terrain(board,level=0,tabletop=false){
   const m=new Model(),styles=plots(board.hexes);
   m.bullion=new Model();
   m.bullion.rigid=true;
@@ -32,11 +32,11 @@ export function terrain(board,level=0){
       return;
     }
     for(const [r,r2,height,level,col] of [
-      [1.137,1.125,.038,-.166,0x47bbae],[1.087,1.026,.068,-.134,0xd0995b],
+      [1.137,1.125,.038,-.166,tabletop?0x693d27:0x47bbae],[1.087,1.026,.068,-.134,0xd0995b],
       [.999,.997,.085,-.088,0x58382b],[.996,.982,.073,-.023,0x85592d],[.982,.954,.034,.01,0xffce72]
     ]) m.drum(col,x,level,y,r,height,r2,6);
     landscape(m,h,i,level,styles[i]);
-    if(!level)return;
+    if(!level||tabletop)return;
     // Rock strata on exposed coast edges only. Leave the vertices clear for buildings.
     for(let j=0;j<6;j++){
       const edge=board.edges[h.edges[j]];

@@ -135,7 +135,7 @@ function remove(o){
   o.traverse(n=>{n.geometry?.dispose();if(n.userData.owned)n.material.dispose()});
 }
 
-export function village(scene,board){
+export function village(scene,board,tabletop=false){
   const root=new G.Group(),traffic=new G.Group(),effects=new G.Group();
   root.add(traffic,effects);scene.add(root);
   const actors=[],travel=[],events=[],jobs=new Map();
@@ -160,45 +160,48 @@ export function village(scene,board){
       });
     }
   });
-  const rx=Math.max(...board.vertices.map(p=>Math.abs(p.x)))+1.13;
-  const rz=Math.max(...board.vertices.map(p=>Math.abs(p.y)))+1;
-  for(let j=0;j<4;j++){
-    const whale=j===3;
-    add(cetacean(whale),(o,t)=>{
-      const a=t*(whale? .047:.115)+.39+j*.153+(whale?Math.PI:0),jump=t*2.15-j*.95;
-      o.scale.setScalar(whale?1.87:.66);
-      o.position.set(rx*Math.cos(a),whale?-.206+.085*Math.sin(t*.75):-.21+.262*Math.sin(jump),rz*Math.sin(a));
-      o.rotation.y=Math.atan2(-rz*Math.cos(a),-rx*Math.sin(a));
-      o.rotation.z=whale? .085*Math.cos(t*.75):.63*Math.cos(jump);
+  if(!tabletop)coastalLife();
+  function coastalLife(){
+    const rx=Math.max(...board.vertices.map(p=>Math.abs(p.x)))+1.13;
+    const rz=Math.max(...board.vertices.map(p=>Math.abs(p.y)))+1;
+    for(let j=0;j<4;j++){
+      const whale=j===3;
+      add(cetacean(whale),(o,t)=>{
+        const a=t*(whale? .047:.115)+.39+j*.153+(whale?Math.PI:0),jump=t*2.15-j*.95;
+        o.scale.setScalar(whale?1.87:.66);
+        o.position.set(rx*Math.cos(a),whale?-.206+.085*Math.sin(t*.75):-.21+.262*Math.sin(jump),rz*Math.sin(a));
+        o.rotation.y=Math.atan2(-rz*Math.cos(a),-rx*Math.sin(a));
+        o.rotation.z=whale? .085*Math.cos(t*.75):.63*Math.cos(jump);
+      });
+    }
+    // Seed spray along exposed edges only. One mesh for the entire coast.
+    const spray=new Model();
+    board.hexes.forEach((h,i)=>{
+      if(h.res==='sea')return;
+      h.edges.forEach((edge,j)=>{
+        if(board.edges[edge].hexes.some(k=>k!==i&&board.hexes[k].res!=='sea'))return;
+        const a=j*Math.PI/3;
+        for(let n=-3;n<=3;n++){
+          const d=1.052+.092*Math.cos(n*67+edge);
+          spray.stone(0xbdfafa,h.x+d*Math.cos(a)-n*.129*Math.sin(a),-.174,h.y+d*Math.sin(a)+n*.129*Math.cos(a),.024,.034,.022);
+        }
+      });
+    });
+    const foam=spray.mesh();
+    foam.castShadow=false;
+    const vertices=foam.geometry.attributes.position;
+    const rest=vertices.array.slice();
+    add(foam,(_,t)=>{
+      for(let i=0;i<vertices.count;i+=60){
+        const q=Math.max(0,Math.sin(2.62*t+rest[i*3]*4+rest[i*3+2]*2));
+        const y=.129*q**5;
+        for(let j=i;j<Math.min(vertices.count,i+60);j++)vertices.setY(j,rest[j*3+1]+y);
+      }
+      vertices.needsUpdate=true;
     });
   }
-  // Seed spray along exposed edges only. One mesh for the entire coast.
-  const spray=new Model();
-  board.hexes.forEach((h,i)=>{
-    if(h.res==='sea')return;
-    h.edges.forEach((edge,j)=>{
-      if(board.edges[edge].hexes.some(k=>k!==i&&board.hexes[k].res!=='sea'))return;
-      const a=j*Math.PI/3;
-      for(let n=-3;n<=3;n++){
-        const d=1.052+.092*Math.cos(n*67+edge);
-        spray.stone(0xbdfafa,h.x+d*Math.cos(a)-n*.129*Math.sin(a),-.174,h.y+d*Math.sin(a)+n*.129*Math.cos(a),.024,.034,.022);
-      }
-    });
-  });
-  const foam=spray.mesh();
-  foam.castShadow=false;
-  const vertices=foam.geometry.attributes.position;
-  const rest=vertices.array.slice();
-  add(foam,(_,t)=>{
-    for(let i=0;i<vertices.count;i+=60){
-      const q=Math.max(0,Math.sin(2.62*t+rest[i*3]*4+rest[i*3+2]*2));
-      const y=.129*q**5;
-      for(let j=i;j<Math.min(vertices.count,i+60);j++)vertices.setY(j,rest[j*3+1]+y);
-    }
-    vertices.needsUpdate=true;
-  });
   const fishing=[];
-  for(const [i,p] of board.ports.entries()){
+  if(!tabletop)for(const [i,p] of board.ports.entries()){
     if(i%3)continue;
     const r=Math.hypot(p.x,p.y)||1;
     const skiff=vessel(0xc87940);skiff.scale.setScalar(.49);

@@ -12,7 +12,7 @@ canvas.hidden=true;
 wrap.prepend(canvas);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=eye1',import.meta.url);
+css.href=new URL('./view.css?v=table1',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -40,7 +40,11 @@ quality.onchange=()=>{
   try{localStorage.setItem('hexlands-detail',quality.value)}catch{}
   try{scene?.quality(+quality.value);sync(view)}catch(error){fail(error)}
 };
-const decorate=preferences(picker,()=>{scene?.restyle();sync(view)});
+const decorate=preferences(picker,key=>{
+  if(!active||key==='dice')return;
+  if(key!=='surface')scene?.restyle();
+  sync(view);
+});
 const tours=document.createElement('div');
 tours.className='hxTours';
 picker.after(tours);

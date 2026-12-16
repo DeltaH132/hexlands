@@ -1,47 +1,59 @@
+import {finishCanvas} from './finishes.js';
 // Local presentation preferences only. No game actions or network messages.
-export const style={sky:'cycle',weather:'auto',camera:true,trim:'classic',audio:false};
-let context,master;
+export const style={surface:'ocean',dice:'classic',sky:'cycle',weather:'auto',camera:true,trim:'classic',audio:false};
+let context,master,surfGain;
 function stored(key){try{return localStorage.getItem('hx-harbor-'+key)}catch{}}
 function save(key,value){try{localStorage.setItem('hx-harbor-'+key,value)}catch{}}
 export function preferences(picker,refresh){
   const box=document.createElement('div');
+  const looks=document.createElement('div');
+  looks.className='harborPrefs hxLooks';
+  looks.innerHTML=`<strong>Appearance</strong>
+    <div class="hxSample" aria-hidden="true">
+      <svg viewBox="0 0 72 64" width="64" height="56">
+        <path fill="#593929" d="M36 3 68 19V47L36 63 4 47V19Z"/>
+        <path fill="#729457" stroke="#f6ca7d" stroke-width="3" d="M36 3 66 18V41L36 56 6 41V18Z"/>
+        <path fill="#ffdfaa" d="M20 25H50V42H20Z"/>
+        <path fill="#773c2a" d="M31 42V32Q36 25 41 32V42Z"/>
+        <path fill="currentColor" stroke="#593929" d="M17 26 26 10 35 26ZM37 26 46 10 55 26Z"/>
+        <path stroke="currentColor" stroke-width="4" d="M19 43H52"/>
+      </svg>
+      ${window.TableDice.face(5)}${window.TableDice.face(3)}
+    </div>
+    <label>Surface<select name="surface"><option value="ocean">Ocean</option><option value="walnut">Walnut tabletop</option><option value="maple">Maple tabletop</option><option value="ebony">Ebony tabletop</option><option value="felt">Emerald felt</option></select></label>
+    <label>Dice<select name="dice"><option value="classic">Classic</option><option value="onyx">Onyx & gold</option><option value="cobalt">Blue porcelain</option><option value="jade">Jade & ivory</option><option value="plum">Plum & pearl</option></select></label>
+    <label>3D pieces<select name="trim"><option value="classic">Classic</option><option value="royal">Royal brass</option><option value="jade">Jade fleet</option><option value="amethyst">Amethyst</option><option value="copper">Copper</option></select></label>`;
   box.className='harborPrefs';
   box.innerHTML=`<label>Light<select name="sky"><option value="cycle">Day & night</option><option value="day">Day</option><option value="dusk">Sunset</option><option value="night">Moonlight</option></select></label>
     <label>Weather<select name="weather"><option value="auto">Passing showers</option><option value="clear">Clear</option><option value="mist">Sea mist</option><option value="rain">Rain</option><option value="autumn">Autumn</option><option value="snow">Winter</option></select></label>
-    <label>Table style<select name="trim"><option value="classic">Classic</option><option value="royal">Royal brass</option><option value="jade">Jade fleet</option></select></label>
     <small>Press H for roll odds. Weather and lighting use Medium graphics or higher.</small>
     <label><input type="checkbox" name="camera"> Cinematic camera</label>
     <label><input type="checkbox" name="audio"> Sea & construction sounds</label>`;
-  picker.after(box);
-  const choices=box.querySelector('[name=trim]');
-  function unlock(){
-    const n=Number(stored('completed'))||0;
-    for(const [i,text] of [[1,'Royal brass'],[2,'Jade fleet']]){
-      const locked=n<i;
-      choices.options[i].disabled=locked;
-      choices.options[i].textContent=text+(locked?' · finish '+i+' game'+(i>1?'s':''):'');
-    }
+  const trimLabel=looks.querySelector('[name=trim]').parentElement;
+  picker.after(looks,box);
+  function paint(){
+    const body=document.body;
+    body.dataset.diceSkin=style.dice;
+    body.dataset.harbor=box.hidden?'':style.trim;
+    if(body.dataset.surface===style.surface)return;
+    const tile=finishCanvas(style.surface);
+    if(tile)body.style.setProperty('--hx-finish','url('+tile.toDataURL('image/jpeg',.94)+')');
+    else body.style.removeProperty('--hx-finish');
+    body.dataset.surface=style.surface;
   }
-  unlock();
-  for(const el of box.querySelectorAll('select,input')){
+  for(const group of [looks,box])for(const el of group.querySelectorAll('select,input')){
     const key=el.name, value=stored(key);
     if(el.type==='checkbox') el.checked=style[key]=value==null?style[key]:value==='true';
     else if([...el.options].some(o=>o.value===value&&!o.disabled))el.value=style[key]=value;
     el.onchange=()=>{
       style[key]=el.type==='checkbox'?el.checked:el.value;
-      save(key,style[key]);syncAudio(true);refresh();
+      save(key,style[key]);paint();syncAudio(!box.hidden);refresh(key);
     };
   }
-  let seen;
   return (v,on)=>{
-    box.hidden=!on;
-    document.body.dataset.harbor=on?style.trim:'';
+    trimLabel.hidden=box.hidden=!on;
+    paint();
     if(!on)syncAudio(false);
-    if(v?.phase==='over' && on && seen!==v){
-      seen=v;
-      const id=[v.seq,v.winner,v.board.hexes.map(h=>h.num).join('.')].join('/');
-      if(stored('last')!==id){save('last',id);save('completed',(+stored('completed')||0)+1);unlock()}
-    }
   };
 }
 function syncAudio(active){
@@ -58,8 +70,10 @@ function syncAudio(active){
     }
     const source=context.createBufferSource(),filter=context.createBiquadFilter();
     source.buffer=surf;source.loop=true;filter.frequency.value=680;
-    source.connect(filter).connect(master);source.start();
+    surfGain=context.createGain();
+    source.connect(filter).connect(surfGain).connect(master);source.start();
   }
+  surfGain.gain.value=style.surface==='ocean'?1:0;
   context.resume().catch(()=>{});
 }
 const awake=()=>syncAudio(!!document.querySelector('#game:not(.hidden) .modelBoard'));

@@ -77,6 +77,7 @@ test('3D miniatures use finite geometry and never write to game state',async t=>
     const before=JSON.stringify(s);
     validate(terrain(s.board));
     validate(terrain(s.board,3));
+    validate(terrain(s.board,3,true));
     const all=pieces(s);
     assert.ok(all.has('road1'));
     if(s.sea)assert.ok(all.has('ship3-2')&&all.has('pirate'));
@@ -428,4 +429,28 @@ test('schooners clear the skerries, ports and playable coast on every map',async
     }
     coast.geometry.dispose();
   }
+});
+
+test('tabletop removes ambient traffic while keeping ships and distinct cosmetic trims',async t=>{
+  const {Scene,life,pieces}=await loadScene(t);
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase',rng:()=>.314});
+  v.sea.ships[2]=0;
+  v.roads[2]=0;
+  v.buildings[0]={owner:0,type:'settlement'};
+  const before=JSON.stringify(v);
+  const world=life(new Scene(),v.board,3,true,true);
+  world.sync(v,5000);
+  world.tick(5000);
+  assert.ok(world.convoy.every(w=>!w.z&&!w.w));
+  world.dispose();
+  const colors=new Set();
+  for(const trim of ['classic','royal','jade','amethyst','copper']){
+    const models=pieces(v,trim,3);
+    assert.ok(models.has('pirate'));
+    const ship=models.get('ship0-2');
+    colors.add(ship.geometry.attributes.color.array.join(','));
+    models.forEach(m=>m.geometry.dispose());
+  }
+  assert.equal(colors.size,5);
+  assert.equal(JSON.stringify(v),before);
 });
