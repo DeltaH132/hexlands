@@ -584,7 +584,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;
     zoom=next;layout();
   }
-  return {sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
+  return {renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
     quality(value){
       endTour();
       plus=value===4;level=Math.min(3,value);

@@ -182,9 +182,9 @@ export function district(track,level,held,preview=true){
   return group;
 }
 
-// Render all six views through one small offscreen context. The SVG stays as
+// Render all six views through the board renderer. The SVG stays as
 // the layout and flight anchor, so the original controls and hit areas survive.
-export function districtViews(){
+export function districtViews(renderer){
   const panel=document.getElementById('myTracks'),dialog=document.getElementById('tracks');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const scene=new G.Scene(),camera=new G.OrthographicCamera(-1.18,1.18,1.3275,-1.3275,.1,16);
@@ -194,18 +194,37 @@ export function districtViews(){
   camera.position.set(0,3.43,6);
   camera.lookAt(0,.76,0);
   const cache=new Map(),views=new Map();
-  let renderer,frame,enabled=false,failed=false;
+  let frame,retry,enabled=false,delay=1000;
+  const target=new G.WebGLRenderTarget(352,396,{samples:4,colorSpace:G.SRGBColorSpace});
+  const pixels=new Uint8Array(352*396*4),imageData=new ImageData(352,396);
+  const still=document.createElement('canvas');
+  still.width=352;still.height=396;
   const ns='http://www.w3.org/2000/svg';
-  function draw(model,angle){
-    if(!renderer){
-      renderer=new G.WebGLRenderer({alpha:true,antialias:true});
-      renderer.setSize(352,396,false);
-      renderer.domElement.addEventListener('webglcontextlost',fallback);
-      renderer.domElement.addEventListener('webglcontextrestored',()=>{failed=false;apply()});
-    }
+  // Read a dedicated target, never the composited board canvas.
+  function draw(model,angle,canvas){
+    const previous=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
     model.rotation.y=angle;
-    scene.add(model);renderer.render(scene,camera);scene.remove(model);
-    return renderer.domElement;
+    scene.add(model);
+    try{
+      renderer.setRenderTarget(target);
+      renderer.setClearAlpha(0);
+      renderer.render(scene,camera);
+      pixels.fill(0);
+      renderer.readRenderTargetPixels(target,0,0,352,396,pixels);
+    }finally{
+      scene.remove(model);
+      renderer.setRenderTarget(previous);
+      renderer.setClearAlpha(alpha);
+    }
+    if(!pixels.some((value,i)=>i%4===3&&value)){
+      // Retry without multisampling if the driver failed to resolve the target.
+      target.dispose();target.samples=0;
+      throw Error('Empty district render target');
+    }
+    // WebGL rows start at the bottom.
+    const stride=352*4;
+    for(let y=0;y<396;y++)imageData.data.set(pixels.subarray(y*stride,(y+1)*stride),(395-y)*stride);
+    canvas.getContext('2d').putImageData(imageData,0,0);
   }
   function release(model){
     for(const o of model.children){
@@ -222,8 +241,11 @@ export function districtViews(){
     views.clear();
   }
   function fallback(e){
-    failed=true;clear();
-    console.warn('District models unavailable',e);
+    if(retry||!enabled)return;
+    clear();
+    if(delay===1000)console.warn('District models unavailable, retrying:',e);
+    retry=setTimeout(()=>{retry=null;apply()},delay);
+    delay=Math.min(30000,delay*2);
     for(const el of document.querySelectorAll('.district .hxModel'))el.remove();
   }
   function redraw(){
@@ -231,14 +253,12 @@ export function districtViews(){
     if(!enabled)return;
     try{
       for(const {model,canvas,angle} of views.values()){
-        if(!canvas.isConnected)continue;
-        canvas.getContext('2d').clearRect(0,0,352,396);
-        canvas.getContext('2d').drawImage(draw(model,angle),0,0);
+        if(canvas.isConnected)draw(model,angle,canvas);
       }
     }catch(e){fallback(e)}
   }
   function apply(){
-    if(!enabled||failed)return;
+    if(!enabled||retry)return;
     try{
       for(const [sky,entry] of views)if(!sky.isConnected||(!dialog.open&&!entry.compact)||entry.key!==sky.querySelector(".hxModel")?.dataset.key){
         entry.canvas.remove();release(entry.model);views.delete(sky);
@@ -259,8 +279,12 @@ export function districtViews(){
         if(image?.dataset.key!==key){
           if(!cache.has(key)){
             const model=district(track,level,held);
-            cache.set(key,draw(model,angle).toDataURL());
-            release(model);
+            try{
+              draw(model,angle,still);
+              const url=still.toDataURL();
+              if(!url.startsWith('data:image/png'))throw Error('District PNG export failed');
+              cache.set(key,url);
+            }finally{release(model)}
           }
           if(!image){
             image=document.createElementNS(ns,'image');
@@ -268,6 +292,10 @@ export function districtViews(){
             image.classList.add('hxModel');svg.append(image);
           }
           image.dataset.key=key;
+          image.onerror=()=>{
+            if(!image.isConnected)return;
+            cache.delete(key);fallback(Error('District PNG failed to load'));
+          };
           image.setAttribute('href',cache.get(key));
         }
         // The compact panel persists between upgrades while dialog nodes are replaced.
@@ -312,6 +340,7 @@ export function districtViews(){
     if(!on){
       if(!enabled)return;
       enabled=false;observer.disconnect();clear();
+      clearTimeout(retry);retry=null;delay=1000;
       for(const el of document.querySelectorAll('.district .hxModel'))el.remove();
       return;
     }
