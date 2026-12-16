@@ -30,10 +30,11 @@ export function fir(m,x,y,z,h,seed){
 }
 function fence(m,x,z,a,n,ground){
   for(let i=0;i<n;i++){
-    const X=x+.132*i*cos(a),Z=z+.132*i*sin(a),Y=ground(X,Z);
+    const start=m.xyz.length,X=x+.132*i*cos(a),Z=z+.132*i*sin(a),Y=ground(X,Z);
     m.box(0x583222,X,Y+.078,Z,.025,.166,.027,-a);
     if(i<n-1)for(const dy of [.055,.113])
       m.box(0xa5693c,X+.066*cos(a),Y+dy,Z+.066*sin(a),.148,.022,.018,-a,Math.atan2(ground(X+.132*cos(a),Z+.132*sin(a))-Y,.132));
+    m.prop(start,X,Y,Z);
   }
 }
 export function wildwood(m,x,z,ground,rand,kind,phase){
@@ -42,16 +43,18 @@ export function wildwood(m,x,z,ground,rand,kind,phase){
     const a=i*2.399+phase,r=.17+.55*Math.sqrt((i+.5)/count);
     const u=r*cos(a),v=r*sin(a);
     if(v>.27&&abs(u-.14)<.16)continue;
-    const y=ground(u,v),h=(.38+.38*rand())*(1-.56*v);
+    const start=m.xyz.length,y=ground(u,v),h=(.38+.38*rand())*(1-.56*v);
     if(kind%2&&i%3===0){
       m.drum(0x593327,x+u,y+h*.21,z+v,.031,h*.48,.023,6);
       m.stone(kind===1?0x76a43e:0x487429,x+u,y+h*.61,z+v,.155,h*.29,.147,a);
     }else fir(m,x+u,y-.02,z+v,h,i+kind);
+    m.prop(start,x+u,y,z+v,min(.86,.46/h));
   }
   for(let j=0;j<6;j++){
-    const p=x+.3+.032*(j%3),q=z+.43+.072*(j%3),y=ground(p-x,q-z)+.04+.071*Math.floor(j/3);
+    const start=m.xyz.length,p=x+.3+.032*(j%3),q=z+.43+.072*(j%3),y=ground(p-x,q-z)+.04+.071*Math.floor(j/3);
     m.box(0x57321e,p,y,q,.28,.068,.064,.28);
     m.box(0xd19b55,p+.13,y,q-.037,.03,.056,.055,.28);
+    m.prop(start,p,y,q);
   }
 }
 export function grain(m,x,z,height,rand,phase,a,mx,mill){
@@ -81,15 +84,17 @@ export function grain(m,x,z,height,rand,phase,a,mx,mill){
     }
   }
   if(!mill)return;
-  const X=x+mx,Z=z-.403;
+  const start=m.xyz.length,X=x+mx,Z=z-.403;
   for(let j=0;j<12;j++){
     const t=j*tau/12;
     m.box(0x6c351a,X+.123*cos(t),.311,Z+.123*sin(t),.016,.055,.022,-t);
     if(j%3===0)m.box(0xffbd32,X+.121*cos(t),.393,Z+.121*sin(t),.026,.048,.036,-t);
   }
   m.drum(0x562b1c,X,.465,Z,.157,.03,.157,12);
+  m.prop(start,X,0,Z);
 }
 function kiln(m,x,z,h){
+  const start=m.xyz.length;
   m.drum(0x57261b,x,.13,z,.207,.23,.184,14);
   for(let i=0;i<5;i++)m.drum(i%2?0x9d4426:0xb65a30,x,.247+i*.035,z,.197-.021*i,.035,.177-.021*i,14);
   m.drum(0x733525,x,.383+h/2,z,.082,h,.059,12);
@@ -102,6 +107,7 @@ function kiln(m,x,z,h){
   }
   m.box(0xff6107,x,.115,z+.219,.126,.081,.014);
   m.box(0xffca33,x,.116,z+.227,.082,.056,.012);
+  m.prop(start,x,.045,z,.72);
 }
 export function finishTile(m,h,altitude,rand){
   const {x,y:z,res}=h;
@@ -111,7 +117,7 @@ export function finishTile(m,h,altitude,rand){
     kiln(m,x+.31,z+.04,.135);
   }
   if(res==='ore'||res==='gold'){
-    const X=x+.46,Z=z+.24;
+    const start=m.xyz.length,X=x+.46,Z=z+.24;
     if(res==='gold')m.box(0x32231c,X,.145,Z,.221,.228,.173);
     for(const s of [-1,1]){
       m.box(0x603518,X+s*.081,.316,Z+.071,.211,.047,.267,0,-s*.5);
@@ -120,7 +126,8 @@ export function finishTile(m,h,altitude,rand){
     }
     for(let i=0;i<7;i++)m.box(0x5e3c2d,X-.035*i,.106,Z+.14+.048*i,.184,.024,.024,.48);
     for(const s of [-1,1])m.box(0xd5aa71,X-.12+s*.052,.125,Z+.286,.017,.02,.42,-.62);
-    for(let j=0;j<12;j++)m.stone(res==='gold'?0xffcf37:0x646375,x-.25+.4*rand(),.096,z+.49+.18*rand(),.066,.063,.082,j);
+    m.prop(start,X,0,Z);
+    for(let j=0;j<12;j++)(res==='gold'?m.bullion:m).stone(res==='gold'?0xffcf37:0x646375,x-.25+.4*rand(),.096,z+.49+.18*rand(),.066,.063,.082,j);
   }
   if(res==='sheep'){
     fence(m,x-.57,z-.19,-1.05,4,ground);

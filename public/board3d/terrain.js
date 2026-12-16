@@ -1,3 +1,4 @@
+import * as G from './three.js';
 import {plots} from './plots.js';
 import {rockyShore} from './miniatures.js';
 import {Model} from './models.js';
@@ -6,6 +7,9 @@ import {landscape} from './landscape.js';
 
 export function terrain(board,level=0){
   const m=new Model(),styles=plots(board.hexes);
+  m.bullion=new Model();
+  m.bullion.rigid=true;
+  m.pastures=[];
   board.hexes.forEach((h,i)=>{
     const {x,y,res}=h;
     if(res==='sea'){
@@ -67,5 +71,47 @@ export function terrain(board,level=0){
       }
     }
   }
-  return m.mesh();
+  const mesh=m.mesh();
+  mesh.userData.props=m.props;
+  if(m.pastures.length)flocks(mesh,m.pastures);
+  if(m.bullion.xyz.length){
+    const gold=m.bullion.mesh();
+    gold.userData.props=m.bullion.props;
+    gold.material=new G.MeshStandardMaterial({vertexColors:true,flatShading:true,
+      metalness:.53,roughness:.32,emissive:0x754000});
+    mesh.add(gold);
+  }
+  return mesh;
+}
+
+// A common arc keeps the flock inside the smallest road and city setbacks
+// even when every corner is occupied. The back slope is reserved for fences.
+function flocks(mesh,pastures){
+  const m=new Model();
+  m.ball(0xfffbe7,0,.121,0,.134,.099,.102);
+  m.ball(0x34292a,.115,.128,.043,.065,.068,.059);
+  for(const sign of [-1,1])m.box(0x46312d,.071*sign,.038,0,.03,.088,.071);
+  const body=m.mesh(),sheep=new G.InstancedMesh(body.geometry,body.material.clone(),4*pastures.length);
+  sheep.castShadow=sheep.receiveShadow=true;
+  sheep.frustumCulled=false;
+  mesh.add(sheep);
+  const pose=new G.Object3D(),spacing=[[-.54,.49],[-.06,.386],[.05,.586],[.55,.48]];
+  mesh.userData.graze=t=>{
+    let i=0;
+    for(const {x,z,phase,altitude} of pastures){
+      const beat=.26*t+phase,drift=.55*G.MathUtils.clamp(1.18*Math.sin(beat),-1,1);
+      const turn=Math.tanh(6*Math.cos(beat));
+      for(let j=0;j<4;j++){
+        const [offset,r]=spacing[j],a=drift+offset+.026*Math.sin(phase+4*j);
+        const u=r*Math.sin(a),v=r*Math.cos(a);
+        pose.position.set(x+u,altitude(u,v),z+v);
+        pose.rotation.set(0,a+Math.PI*.5*(1-turn)+.15*Math.sin(i),-.12+.13*Math.sin(2*t+i));
+        pose.scale.setScalar(.7+.04*Math.cos(i));
+        pose.updateMatrix();
+        sheep.setMatrixAt(i++,pose.matrix);
+      }
+    }
+    sheep.instanceMatrix.needsUpdate=true;
+  };
+  mesh.userData.graze(0);
 }

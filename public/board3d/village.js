@@ -159,17 +159,6 @@ export function village(scene,board){
         o.userData.stride((busy?13:6)*t+i,busy||Math.sin(phase)>.22);
       });
     }
-    if(h.res==='sheep')for(let j=0;j<2;j++){
-      const m=new Model();
-      m.ball(0xfff4d2,0,.077,0,.082,.061,.054);
-      m.ball(0x3a2c2c,.073,.062,0,.034,.041,.032);
-      for(const x of [-.042,.042])m.box(brown,x,.025,0,.018,.053,.064);
-      add(m.mesh(),(o,t)=>{
-        const a=t*.44+j*Math.PI+i;
-        o.position.set(h.x+.36*Math.sin(a),.16+.013*Math.sin(t*5),h.y+.376+.12*Math.cos(a));
-        o.rotation.y=Math.atan2(.12*Math.sin(a),.36*Math.cos(a));o.rotation.z=-.18+.22*Math.sin(a*5);
-      });
-    }
   });
   const rx=Math.max(...board.vertices.map(p=>Math.abs(p.x)))+1.13;
   const rz=Math.max(...board.vertices.map(p=>Math.abs(p.y)))+1;

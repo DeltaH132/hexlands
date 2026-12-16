@@ -166,17 +166,6 @@ export function life(scene,board,level,plus=false){
       m.ball(0x8d4324,0,0,.037,.04,.04,.024);
       add(m.mesh(),h.x+styles[i].millX,.392,h.y-.245,(o,t)=>o.rotation.z=i+t*.88);
     }
-    if(h.res==='sheep'){
-      const m=new Model();
-      m.ball(0xfff5dc,0,.102,0,.132,.101,.096);
-      m.ball(0x362832,.122,.089,.028,.066,.068,.067);
-      for(const s of [-1,1])m.box(0x352832,.061*s,.039,0,.032,.078,.082);
-      add(m.mesh(),h.x,0,h.y-.49,(o,t)=>{
-        o.position.x=h.x+.053+.105*Math.sin(t*.76+i);
-        o.position.y=.157+.012*Math.sin(t*4+i);
-        o.rotation.z=-.16-.24*Math.cos(t*1.6+i);
-      });
-    }
   }
   if(level>=2){
     for(let i=0;i<4;i++){

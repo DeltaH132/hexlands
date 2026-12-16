@@ -8,9 +8,20 @@ const point = new G.Vector3(), transform = new G.Matrix4(), tint = new G.Color()
 const tau = 2*Math.PI;
 export class Model {
   xyz = []; rgb = [];
+  props = [];
+  // Keep each miniature rigid when clearing terrain for a new piece.
+  prop(start,x,y,z,scale=1){
+    if(scale!==1)for(let i=start;i<this.xyz.length;i+=3){
+      this.xyz[i]=x+(this.xyz[i]-x)*scale;
+      this.xyz[i+1]=y+(this.xyz[i+1]-y)*scale;
+      this.xyz[i+2]=z+(this.xyz[i+2]-z)*scale;
+    }
+    this.props.push({start:start/3,end:this.xyz.length/3,x,z});
+  }
   add(geo, color, x,y,z, w,h,d, yaw=0, roll=0, pitch=0) {
     transform.makeRotationFromEuler(new G.Euler(pitch,yaw,roll,'YXZ'));
     transform.scale(point.set(w,h,d)).setPosition(x,y,z);
+    const start=this.xyz.length;
     const p=geo.attributes.position, index=geo.index;
     tint.set(color);
     for(let i=0;i<(index||p).count;i++){
@@ -18,6 +29,7 @@ export class Model {
       this.xyz.push(point.x,point.y,point.z);
       this.rgb.push(tint.r,tint.g,tint.b);
     }
+    if(this.rigid)this.prop(start,x,y,z);
   }
   box(c,...args){this.add(cube,c,...args)}
   stone(c,...args){this.add(rock,c,...args)}

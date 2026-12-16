@@ -308,6 +308,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(world&&running&&worldTime-previousTick>=1000/rates[level]){
         previousTick=worldTime;
         const storm=world.tick(worldTime);
+        island.userData.graze?.(worldTime*.001);
         atmosphere?.tick(worldTime);
         town?.tick(worldTime);
         objects.forEach(o=>{
@@ -570,6 +571,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       sun.position.set(-6,level===3?5.65:8,-4);
       if(island){
         if(island.material.userData.wind)island.material.dispose();
+        for(const o of island.children){o.geometry.dispose();o.material.dispose();o.dispose?.()}
         dispose(island);
       }
       water.setCoast(b.hexes);
