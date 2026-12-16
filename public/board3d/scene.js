@@ -11,7 +11,7 @@ import {sea} from './water.js?v=duel1';
 import {projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
-import {Model, vessel, figure, merchant, pennant} from './models.js';
+import {Model, vessel, caravan, merchant, pennant} from './models.js';
 
 // Project the active camera's right vector onto the board, ignoring tilt.
 export function mapHeading(eye){
@@ -91,7 +91,7 @@ export function pieces(v,trim='classic',level=0,preview=false){
   for(const [owner,hubs] of junctions)put(owner,'junctions'+owner,{x:0,y:0},hubs.mesh());
   const waiting=v.ck&&!v.ck.raids;
   const thief=hexes[v.robber], pirate=hexes[v.sea?.pirate], trader=v.ck?.merchant;
-  if(thief)put(null,'bandit',{x:thief.x-.519,y:thief.y+.255},figure(),0,waiting ? -.105 : .02);
+  if(thief)put(null,'bandit',{x:thief.x-.48,y:thief.y+.36},caravan(level,waiting),-.79,.058);
   if(pirate){
     const port=v.board.ports.find(p=>Math.hypot(p.x-pirate.x,p.y-pirate.y)<.85);
     const a=port?Math.atan2(pirate.y-port.y,pirate.x-port.x):0;
@@ -259,7 +259,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   function reset(){yaw=-.16;tilt=.777;zoom=1;dx=dy=0}
   reset();
 
+  let idleTimer;
   function paint(now){
+    clearTimeout(idleTimer);
     frame=0;
     if(!active||!canvas.clientWidth)return;
     try{
@@ -354,11 +356,23 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       lamps.fade.value=uniforms.night.value+.37*uniforms.sunset.value+(level===3 ? .36 : 0);
       lamps.time.value=worldTime*.001;
       lanterns.visible=lamps.fade.value>.04;
+      const wagon=objects.get('bandit');
+      if(wagon&&!motion.matches&&(!level||dirty||moves.length)){
+        wagon.userData.trot(worldTime,moves.some(move=>move.obj===wagon));
+        dirty=true;
+      }
       if(moves.length)dirty=true;
       moves=moves.filter(({obj,start,from,to,construct,botMove,kind,original})=>{
-        const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/(construct?940:botMove?700:500)));
+        const f=motion.matches?1:Math.min(1,Math.max(0,(now-start)/(kind==='bandit'?820:construct?940:botMove?700:500)));
         obj.position.lerpVectors(from,to,1-(1-f)**3);
-        if(construct){
+        if(kind==='bandit'){
+          const heading=Math.atan2(from.z-to.z,to.x-from.x);
+          const delta=heading+.79;
+          obj.rotation.y=-.79+Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,f*6,(1-f)*6);
+          obj.position.lerpVectors(from,to,f*f*(3-2*f));
+          obj.userData.roll(obj.position.distanceTo(from));
+          obj.position.y+=.115*Math.sin(Math.PI*f);
+        }else if(construct){
           const t=1-(1-f)**2;
           obj.position.copy(to);
           if(kind==='road'&&plus){
@@ -429,6 +443,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(!tour&&(target||amount))paintLift(now);
       if(plus)soundscape(eye,latest,uniforms.weather.value);
       if((previews.length&&!motion.matches)||tour||moves.length||running||focus||flyStart)draw();
+      else if(wagon&&!motion.matches)idleTimer=setTimeout(draw,125);
     }catch(error){fail(error)}
   }
   function draw(){if(active&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
