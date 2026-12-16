@@ -46,7 +46,8 @@ export function berth(v,id){
 export function pieces(v,trim='classic',level=0){
   const pieces=new Map(), {vertices,edges,hexes}=v.board;
   const color=i=>v.players[i].color;
-  function put(key,p,mesh,heading=0,height=.018){
+  function put(owner,key,p,mesh,heading=0,height=.018){
+    mesh.userData.owner=owner;
     mesh.position.set(p.x,height,p.y);
     mesh.rotation.y=heading;
     pieces.set(key,mesh);
@@ -55,10 +56,10 @@ export function pieces(v,trim='classic',level=0){
       const links=vertices[i].edges.filter(e=>v.roads[e]===b.owner).length;
       const model=building(color(b.owner),b,links,trim,level===3);
       model.geometry.scale(1.23,1.24,1.23);
-      put('home'+i+JSON.stringify(b),vertices[i],model,-.32);
+      put(b.owner,'home'+i+JSON.stringify(b),vertices[i],model,-.32);
     }
   for(const [i,u] of Object.entries(v.ck?.units||{}))
-    put('knight'+i+JSON.stringify(u),vertices[i],outpost(color(u.owner),u));
+    put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],outpost(color(u.owner),u));
   for(const [i,owner] of Object.entries(v.roads)){
     const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const yaw=Math.atan2(a.y-b.y,b.x-a.x);
@@ -66,7 +67,7 @@ export function pieces(v,trim='classic',level=0){
       const mooring=berth(v,i),ship=vessel(color(owner),false,trim);
       ship.scale.setScalar(mooring.scale);
       // Lift small hulls above shoreline rocks and shallow water.
-      put('ship'+owner+'-'+i,mooring,ship,yaw,-.059);
+      put(owner,'ship'+owner+'-'+i,mooring,ship,yaw,-.059);
     }else{
       const m=new Model();
       m.box(0x512d1b,0,.048,0,.859,.09,.187);
@@ -95,42 +96,44 @@ export function pieces(v,trim='classic',level=0){
           m.box(j%2?0xc69a62:0xd9bd84,j*.095,.211-.053*j*j/16,side*.024,.085,.025,.039);
         }
       }
-      put('road'+i,p,m.mesh(),yaw);
+      put(owner,'road'+i,p,m.mesh(),yaw);
     }
   }
   // Batch the junctions. Never bridge different players or cover a building.
-  const hubs=new Model();
+  const junctions=new Map();
   vertices.forEach(({x,y,edges},i)=>{
     if(v.buildings[i]||v.ck?.units[i])return;
     const roads=edges.filter(e=>v.roads[e]!=null&&v.sea?.ships[e]==null);
     if(!roads.length)return;
     const owner=v.roads[roads[0]];
     if(roads.some(e=>v.roads[e]!==owner))return;
+    if(!junctions.has(owner))junctions.set(owner,new Model());
+    const hubs=junctions.get(owner);
     hubs.drum(0x512d1b,x,.056,y,.136,.098,.136,6);
     hubs.drum(color(owner),x,.146,y,.128,.103,.128,6);
     hubs.drum(0xffcd71,x,.201,y,.065,.017,.065,6);
   });
-  if(hubs.xyz.length)put('junctions',{x:0,y:0},hubs.mesh());
+  for(const [owner,hubs] of junctions)put(owner,'junctions'+owner,{x:0,y:0},hubs.mesh());
   const waiting=v.ck&&!v.ck.raids;
   const thief=hexes[v.robber], pirate=hexes[v.sea?.pirate], trader=v.ck?.merchant;
-  if(thief)put('bandit',{x:thief.x-.519,y:thief.y+.255},figure(),0,waiting ? -.105 : .02);
+  if(thief)put(null,'bandit',{x:thief.x-.519,y:thief.y+.255},figure(),0,waiting ? -.105 : .02);
   if(pirate){
     const port=v.board.ports.find(p=>Math.hypot(p.x-pirate.x,p.y-pirate.y)<.85);
     const a=port?Math.atan2(pirate.y-port.y,pirate.x-port.x):0;
     const corsair=vessel(0x222033,true);
     if(pirate.edges.some(e=>v.sea.ships[e]!=null))corsair.scale.setScalar(1.01);
-    put('pirate',{x:pirate.x+(port ? .35 : 0)*Math.cos(a),y:pirate.y+(port ? .35 : 0)*Math.sin(a)},corsair,-.39,waiting?-.27:-.08);
+    put(null,'pirate',{x:pirate.x+(port ? .35 : 0)*Math.cos(a),y:pirate.y+(port ? .35 : 0)*Math.sin(a)},corsair,-.39,waiting?-.27:-.08);
   }
   if(trader){
     const t=hexes[trader.h];
-    put('merchant',{x:t.x+.495,y:t.y+.23},merchant(color(trader.p)));
+    put(null,'merchant',{x:t.x+.495,y:t.y+.23},merchant(color(trader.p)));
   }
   if(v.sea?.map==='chase')v.players.forEach((player,seat)=>{
     for(const id of player.landings){
       const h=hexes.find(t=>t.island===id),m=new Model();
       pennant(m,player.color,(seat-(v.players.length-1)/2)*.32,.32,-.42);
       m.drum(0x643e24,(seat-(v.players.length-1)/2)*.32,.17,-.42,.016,.36);
-      put('claim'+id+'-'+seat,h,m.mesh());
+      put(null,'claim'+id+'-'+seat,h,m.mesh());
     }
   });
   if(waiting){
@@ -159,6 +162,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   function startTour(mode){
     if(!active||tour||!latest||(mode==='orbit'?!canSpectate(plus?4:level):!plus))return;
     if(mode==='replay'&&(latest.phase!=='over'||!latest.chronicle?.frames?.length))return;
+    amount=target=0;svg.style.removeProperty('--piece-dim');
     tour=cinema({mode,heat,view:latest,canvas,scene,uniforms,pieces,objects,style,close:endTour,reduced:motion.matches});
     surface.visible=tour.spectate;shadowDirty=true;
     if(tour.replay)town.root.visible=world.root.visible=atmosphere.mesh.visible=false;
@@ -439,6 +443,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       water.material.uniforms.shorePhase.value=elapsed*Math.PI/12000;
       renderer.render(water,eye);
       if(running)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
+      if(!tour&&(target||amount))paintLift(now);
       if(plus)soundscape(eye,latest,uniforms.weather.value);
       if(tour||moves.length||running||focus||flyStart)draw();
     }catch(error){fail(error)}
@@ -498,6 +503,51 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(game.classList.contains('hidden'))endTour();
   }).observe(game,{attributes:true,attributeFilter:['class']});
   window.addEventListener('resize',()=>{if(tour)layout()});
+  // Borrow the live meshes and lights without reparenting them or rebuilding shadows.
+  const lift=new G.Scene(), ray=new G.Raycaster();
+  const shade=new G.Mesh(new G.PlaneGeometry(2,2),new G.ShaderMaterial({
+    depthWrite:false,depthTest:false,blending:G.CustomBlending,
+    blendSrc:G.SrcAlphaFactor,blendDst:G.OneMinusSrcAlphaFactor,
+    uniforms:{amount:{value:0}},
+    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:'uniform float amount;void main(){gl_FragColor=vec4(0.,0.,0.,amount);}'
+  }));
+  shade.frustumCulled=false;
+  shade.renderOrder=-1;
+  lift.add(shade);
+  const lampsForLift=scene.children.filter(o=>o.isLight);
+  let selected=null,amount=0,target=0,changedAt=0;
+  function highlight(owner){
+    if(tour)owner=null;
+    if(owner!=null)selected=owner;
+    target=owner==null?0:1;
+    changedAt=performance.now();
+    draw();
+  }
+  function pick(x,y){
+    if(tour)return null;
+    const rect=canvas.getBoundingClientRect();
+    ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},camera);
+    const hits=[];
+    for(const obj of objects.values())if(obj.userData.owner!=null)ray.intersectObject(obj,false,hits);
+    return hits[0]?.object.userData.owner??null;
+  }
+  function paintLift(now){
+    const step=Math.max(0,now-changedAt)/200;
+    changedAt=now;
+    amount+=G.MathUtils.clamp(target-amount,-step,step);
+    svg.style.setProperty('--piece-dim',1-amount);
+    if(amount!==target)draw();
+    if(!amount)return;
+    shade.material.uniforms.amount.value=.68*amount;
+    lift.children.push(...lampsForLift);
+    for(const obj of objects.values())if(obj.userData.owner===selected)lift.children.push(obj);
+    renderer.autoClear=false;
+    renderer.clearDepth();
+    renderer.render(lift,camera);
+    renderer.autoClear=true;
+    lift.children.length=1;
+  }
   function dispose(obj){scene.remove(obj);obj.geometry.dispose()}
   function sync(v,botMove=false){
     active=true;
@@ -589,7 +639,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       moves=[];
       for(const [id,obj] of next){
         scene.add(obj);
-        if(fresh||motion.matches||restyling||id==='junctions')continue;
+        if(fresh||motion.matches||restyling||id.startsWith('junctions'))continue;
         // Existing ships may settle into a new berth after a nearby build.
         if(id.startsWith('ship')&&objects.has(id))continue;
         const source=objects.get(id)||(id.startsWith('ship')&&[...objects].find(([k])=>k.startsWith(id.split('-')[0]+'-')&&!next.has(k))?.[1]);
@@ -620,7 +670,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;
     zoom=next;layout();
   }
-  return {renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
+  return {pick,highlight,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
     quality(value){
       endTour();
       plus=value===4;level=Math.min(3,value);
@@ -640,6 +690,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       tilt=G.MathUtils.clamp(tilt+delta.tilt,0,.94);
       layout();
     },
-    stop(){endTour();focus=flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
+    stop(){endTour();amount=target=0;svg.style.removeProperty('--piece-dim');focus=flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
   };
 }

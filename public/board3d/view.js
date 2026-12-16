@@ -48,6 +48,7 @@ for(const [mode,title] of [['walk','Explore'],['orbit','Spectate'],['replay','3D
   const el=document.createElement('button');el.type='button';el.textContent=title;
   el.onclick=()=>{
     document.getElementById('tableMenu').close();
+    resetFocus();
     scene.tour(mode);
   };
   tours.append(el);
@@ -60,6 +61,7 @@ function showTours(on){
   tours.lastElementChild.hidden=quality.value!=='4'||view?.phase!=='over'||!view.chronicle?.frames?.length;
 }
 function mode(on){
+  resetFocus();
   showTours(on);
   decorate(view,on);
   picker.hidden=!on;
@@ -78,9 +80,10 @@ function fail(error){
   toggle.title='3D needs WebGL 2 and the 3D files. Click to retry.';
   toggle.setAttribute('aria-label',toggle.title);
 }
-mode(false);
 export function sync(v,botMove=false){
   view=v;
+  if(svg.dataset.kind||view?.board==null)resetFocus();
+  else if(!active&&seat!=null)vectorFocus(seat);
   if(!wanted||!view?.board||loading)return;
   if(!scene){
     loading=Promise.all([styled,import('./scene.js?v=coast2'),import('./districts.js')]).then(([,module,models])=>{
@@ -122,8 +125,9 @@ wrap.addEventListener('wheel',e=>{
     e.clientY-rect.top-parseFloat(getComputedStyle(svg.parentElement).paddingTop)-svg.clientHeight/2);
 },{passive:false});
 wrap.addEventListener('pointerdown',e=>{
-  if(!active||e.button!==0||!e.isPrimary)return;
+  if(e.button!==0||!e.isPrimary)return;
   blocked=false;
+  if(!active)return;
   drag={id:e.pointerId,x:e.clientX,y:e.clientY};
 });
 wrap.addEventListener('pointermove',e=>{
@@ -138,5 +142,76 @@ wrap.addEventListener('pointermove',e=>{
 for(const type of ['pointerup','pointercancel','lostpointercapture'])
   wrap.addEventListener(type,e=>{if(drag?.id===e.pointerId)drag=null});
 wrap.addEventListener('click',e=>{
-  if(active&&blocked&&e.detail){e.stopPropagation();blocked=false}
+  if(blocked&&e.detail){e.stopPropagation();blocked=false}
 },true);
+
+// Keep the original SVG targets in place for clicks and card animations.
+let seat=null,pendingSeat=null,timer,press,overlay;
+function vectorFocus(owner){
+  const old=overlay;
+  overlay=null;
+  if(old){
+    if(owner!=null)old.remove();
+    else old.animate([{opacity:1},{opacity:0}],200).onfinish=()=>old.remove();
+  }
+  if(owner==null)return;
+  overlay=document.createElementNS(svg.namespaceURI,'g');
+  overlay.setAttribute('class','pieceLift');
+  overlay.innerHTML='<rect x="-50" y="-50" width="100" height="100" fill="black" opacity=".68"/>';
+  for(const piece of svg.querySelectorAll(':scope > [data-seat="'+owner+'"]')){
+    const copy=piece.cloneNode(true);
+    for(const el of [copy,...copy.querySelectorAll('*')]){
+      for(const key of Object.keys(el.dataset))delete el.dataset[key];
+    }
+    overlay.append(copy);
+  }
+  svg.append(overlay);
+  if(!old)overlay.animate([{opacity:0},{opacity:1}],200);
+}
+function select(owner){
+  clearTimeout(timer);
+  pendingSeat=owner;
+  if(owner===seat)return;
+  seat=owner;
+  if(active)scene.highlight(owner);
+  else vectorFocus(owner);
+}
+function clearPress(){
+  clearTimeout(press?.timer);
+  press=null;
+}
+function resetFocus(){
+  clearPress();
+  select(null);
+}
+function hit(e){
+  if(svg.dataset.kind)return null;
+  if(active)return scene.pick(e.clientX,e.clientY);
+  const id=e.target.closest('[data-seat]')?.dataset.seat;
+  return id==null?null:+id;
+}
+function hover(owner){
+  if(owner===pendingSeat)return;
+  clearTimeout(timer);
+  pendingSeat=owner;
+  timer=setTimeout(()=>select(owner),owner==null?115:75);
+}
+wrap.addEventListener('pointermove',e=>{
+  if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6)resetFocus();
+  if(e.pointerType==='touch'||!e.isPrimary||e.buttons||drag)return;
+  hover(hit(e));
+});
+wrap.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hover(null)});
+document.addEventListener('pointerdown',e=>{
+  clearPress();
+  if(e.pointerType!=='touch'||!e.isPrimary||!wrap.contains(e.target))return select(null);
+  const owner=hit(e);
+  if(owner==null)return select(null);
+  press={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+    select(owner===seat?null:owner);
+    blocked=true;
+  },400)};
+},true);
+for(const type of ['pointerup','pointercancel'])document.addEventListener(type,clearPress,true);
+window.addEventListener('blur',resetFocus);
+mode(false);

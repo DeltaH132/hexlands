@@ -104,3 +104,7 @@ dialog.hxCinema[open]{position:fixed;inset:0;width:100vw;height:100dvh;max-width
 #myTracks .mt.ready:has(.hxModel){box-shadow:inset 0 0 0 1px #ffd174,inset 0 0 14px #ffbc4140,0 0 7px #ffd17455}
 #myTracks .hxDistrict{position:absolute;object-fit:contain}
 #myTracks .mt:has(.hxDistrict) .hxModel,body:has(#tracks.flying) #myTracks .hxDistrict{visibility:hidden}
+.modelBoard #board :is([data-token],.harbour,#oddsOverlay){opacity:var(--piece-dim,1)}
+.board-wrap:not(.modelBoard) #board[data-kind=""] > [data-seat]{pointer-events:visiblePainted}
+#board .pieceLift,#board .pieceLift *{pointer-events:none!important}
+.board-wrap:not(.modelBoard) #board:has(> .pieceLift){overflow:visible}

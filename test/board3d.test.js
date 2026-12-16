@@ -391,3 +391,24 @@ test('weather overlaps on transitions, skips clear skies and preserves the board
   assert.equal(renderer.autoClear,true);
   assert.deepEqual(draws,[[0,24.1,.7],[1,24.1,.3]]);
 });
+
+test('focus keeps junction batches separate and excludes neutral pieces',async t=>{
+  const {pieces}=await loadScene(t);
+  const s=engine.createGame(['A','B','C'],{mode:'sea',map:'horizon'});
+  s.roads={0:0,6:1,88:2};
+  s.sea.ships[88]=2;
+  s.buildings[15]={owner:1,type:'city'};
+  const models=pieces(s);
+  assert.equal(models.get('junctions0').userData.owner,0);
+  assert.equal(models.get('junctions1').userData.owner,1);
+  assert.equal(models.has('junctions2'),false);
+  assert.equal(models.get('road0').userData.owner,0);
+  assert.equal(models.get('ship2-88').userData.owner,2);
+  assert.equal(models.get('bandit').userData.owner,null);
+  assert.equal([...models].find(([id])=>id.startsWith('home'))[1].userData.owner,1);
+  const ck=engine.createGame(['A','B','C'],{mode:'cities'});
+  ck.ck.units[5]={owner:2,rank:1,active:true};
+  ck.buildings[10]={owner:0,type:'city',metro:'Science'};
+  const owned=[...pieces(ck).values()].map(o=>o.userData.owner).filter(i=>i!=null);
+  assert.deepEqual(owned,[0,2]);
+});
