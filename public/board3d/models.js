@@ -226,7 +226,7 @@ export function vessel(c,pirate=false,trim='classic'){
     for(let i=0;i<13;i++){
       const t=i/12;
       const z=side*(.075+.19*Math.pow(t,.65));
-      m.stone(i%3?0x88c7ce:0xdcffff,.305-.76*t,-.036,z,.056,.012,.011+.011*t,side*.27);
+      m.stone(i%3?0x88c7ce:0xdcffff,-.39-.42*t,-.036,z,.056,.012,.011+.011*t,side*.27);
     }
   }
   const sails=new Model(),cloth=[];

@@ -12,7 +12,7 @@ function tree(m,x,y,z,h){
 }
 
 // Keep decorative skerries outside the playable footprint, including ports.
-function limits(board){
+export function limits(board){
   const points=[...board.vertices,...board.ports];
   const right=Math.max(...points.map(p=>p.x))+1.6;
   const left=Math.min(...points.map(p=>p.x))-1.61;
@@ -338,7 +338,7 @@ export function life(scene,board,level,plus=false,tabletop=false){
     lastTurn=v.harvest?.turn;
     if(raids!=null&&raids<v.ck?.raids){
       clear(fleet);raidAt=now;
-      for(let i=0;i<3;i++)fleet.push(add(vessel(0x5d1934,true),left,-.064,1.61+i*.69));
+      for(let i=0;i<3;i++)fleet.push(add(vessel(0x5d1934,true),left-1.7,-.064,2.79+i*1.06));
     }
     raids=v.ck?.raids;
   }
@@ -355,8 +355,11 @@ export function life(scene,board,level,plus=false,tabletop=false){
     const r=Math.max(0,(now-raidAt)/4800);
     if(r>=1)clear(fleet);
     fleet.forEach((o,i)=>{
-      o.position.x=left-1.7+Math.sin(r*Math.PI)*(2.95-.32*i);
-      o.rotation.y=-Math.PI*r;
+      // Sweep around the south side of the falls, facing the tangent.
+      const a=r*Math.PI,reach=2.45-.32*i;
+      o.position.x=left-1.7+reach*Math.sin(a);
+      o.position.z=2.79+i*1.06+.92*(1-Math.cos(a));
+      o.rotation.y=Math.atan2(-.92*Math.sin(a),reach*Math.cos(a));
       o.rotation.z=.085*Math.sin(i+3*t);
     });
     return fleet.length>0;

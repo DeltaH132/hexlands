@@ -414,6 +414,27 @@ test('focus keeps junction batches separate and excludes neutral pieces',async t
   assert.deepEqual(owned,[0,2]);
 });
 
+test('port skiffs turn continuously with the bow along their travel',async t=>{
+  const {Scene,village}=await loadScene(t);
+  const {board}=engine.createGame(['A','B']);
+  const town=village(new Scene(),board);
+  const boats=town.root.children.filter(o=>o.userData.cloth);
+  assert.ok(boats.length);
+  town.tick(0);
+  const last=boats.map(o=>o.position.clone());
+  for(let step=1;step<=360;step++){
+    town.tick(step*1000*Math.PI/180/.23);
+    boats.forEach((o,i)=>{
+      const dx=o.position.x-last[i].x,dz=o.position.z-last[i].z;
+      const forward=dx*Math.cos(o.rotation.y)-dz*Math.sin(o.rotation.y);
+      assert.ok(forward>.999*Math.hypot(dx,dz));
+      assert.ok(board.ports.every(p=>Math.hypot(o.position.x-p.x,o.position.z-p.y)>.44));
+      last[i].copy(o.position);
+    });
+  }
+  town.dispose();
+});
+
 test('schooners clear the skerries, ports and playable coast on every map',async t=>{
   const {shippingLane,islands}=await loadScene(t);
   for(const map of ['classic',...Object.keys(engine.maps)]){

@@ -144,7 +144,7 @@ export function sea(){
             float aft=-dot(rel,boat.zw);
             float across=dot(rel,vec2(-boat.w,boat.z));
             float ribbon=abs(abs(across+.085*aft*aft)-(.12+.14*aft+.065*(surface-.5)));
-            float strength=smoothstep(-.17,.22,aft)*(1.-smoothstep(.54,1.83,aft));
+            float strength=smoothstep(.36,.57,aft)*(1.-smoothstep(.54,1.83,aft));
             water+=vec3(.024,.76,.97)*strength*exp(-12.*ribbon)*(.6+surface);
             water+=vec3(.62,1.,1.)*strength*(1.-smoothstep(.005,.038,ribbon))*smoothstep(.28,.65,facets);
           }

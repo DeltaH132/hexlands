@@ -1,4 +1,4 @@
-import {shippingLane,cruise} from './islands.js';
+import {shippingLane,cruise,limits} from './islands.js';
 import * as G from './three.js';
 import {Model,vessel} from './models.js';
 
@@ -202,17 +202,30 @@ export function village(scene,board,tabletop=false){
     });
   }
   const fishing=[];
-  if(!tabletop)for(const [i,p] of board.ports.entries()){
-    if(i%3)continue;
-    const r=Math.hypot(p.x,p.y)||1;
-    const skiff=vessel(0xc87940);skiff.scale.setScalar(.49);
-    fishing.push({p,skiff});
-    add(skiff,(o,t)=>{
-      const a=t*.23+i,d=.31+.67*(1-Math.cos(a));
-      o.position.set(p.x+p.x/r*d,.012*Math.sin(3*t+i)-.114,p.y+p.y/r*d);
-      o.rotation.y=Math.atan2(-p.y,p.x)+Math.PI*(.5+.5*Math.tanh(6*Math.sin(a)));
-      o.rotation.z=.08*Math.cos(2*t);
-    });
+  if(!tabletop){
+    const {left,right}=limits(board);
+    const {cx,rx,rz}=shippingLane(board,left,right);
+    // Reserve the whole turning circle, including the hull, before launching.
+    const reach=.55,beam=.41,clearance=reach+.26;
+    for(const [i,p] of board.ports.entries()){
+      if(fishing.length>=Math.ceil(board.ports.length/3))break;
+      const r=Math.hypot(p.x,p.y)||1,u=p.x/r,v=p.y/r;
+      const x=p.x+u,z=p.y+v;
+      if(Math.hypot(x-left,z-.25)<1.75+clearance ||
+         Math.hypot(x-right,z+.84)<1.75+clearance ||
+         Math.hypot((x-cx)/rx,z/rz)+(clearance+.85)/Math.min(rx,rz)>1 ||
+         board.hexes.some(h=>h.res!=='sea'&&Math.hypot(x-h.x,z-h.y)<1+clearance) ||
+         board.ports.some(q=>q!==p&&Math.hypot(x-q.x,z-q.y)<clearance+.4))continue;
+      const skiff=vessel(0xc87940);skiff.scale.setScalar(.49);
+      fishing.push({x,z,skiff});
+      add(skiff,(o,t)=>{
+        // Rotate a local oval into the port's outward frame. The bow is +X.
+        const a=t*.23+i,c=Math.cos(a),s=Math.sin(a);
+        o.position.set(x-u*reach*c-v*beam*s,.012*Math.sin(3*t+i)-.114,z-v*reach*c+u*beam*s);
+        o.rotation.y=Math.atan2(-v*reach*s-u*beam*c,u*reach*s-v*beam*c);
+        o.rotation.z=.08*Math.cos(2*t);
+      });
+    }
   }
 
   function streets(v){
@@ -224,12 +237,8 @@ export function village(scene,board,tabletop=false){
       const [a,b]=board.edges[k].v.map(i=>board.vertices[i]);
       return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     });
-    for(const {p,skiff} of fishing){
-      const r=Math.hypot(p.x,p.y)||1;
-      skiff.visible=!ships.some(({x,y})=>{
-        const d=G.MathUtils.clamp(((x-p.x)*p.x+(y-p.y)*p.y)/r,.31,1.65);
-        return Math.hypot(x-p.x-d*p.x/r,y-p.y-d*p.y/r)<1.05;
-      });
+    for(const {x,z,skiff} of fishing){
+      skiff.visible=!ships.some(p=>Math.hypot(x-p.x,z-p.y)<1.6);
     }
     [...traffic.children].forEach(remove);
     const colors=v.players.map(p=>p.color);
