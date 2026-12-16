@@ -36,12 +36,17 @@ function fence(m,x,z,a,n,ground){
       m.box(0xa5693c,X+.066*cos(a),Y+dy,Z+.066*sin(a),.148,.022,.018,-a,Math.atan2(ground(X+.132*cos(a),Z+.132*sin(a))-Y,.132));
   }
 }
-export function wildwood(m,x,z,ground,rand){
-  for(let i=0;i<39;i++){
-    const a=i*2.399,r=.17+.55*Math.sqrt((i+.5)/39);
+export function wildwood(m,x,z,ground,rand,kind,phase){
+  const count=27+kind*5;
+  for(let i=0;i<count;i++){
+    const a=i*2.399+phase,r=.17+.55*Math.sqrt((i+.5)/count);
     const u=r*cos(a),v=r*sin(a);
     if(v>.27&&abs(u-.14)<.16)continue;
-    fir(m,x+u,ground(u,v)-.02,z+v,(.38+.38*rand())*(1-.56*v),i);
+    const y=ground(u,v),h=(.38+.38*rand())*(1-.56*v);
+    if(kind%2&&i%3===0){
+      m.drum(0x593327,x+u,y+h*.21,z+v,.031,h*.48,.023,6);
+      m.stone(kind===1?0x76a43e:0x487429,x+u,y+h*.61,z+v,.155,h*.29,.147,a);
+    }else fir(m,x+u,y-.02,z+v,h,i+kind);
   }
   for(let j=0;j<6;j++){
     const p=x+.3+.032*(j%3),q=z+.43+.072*(j%3),y=ground(p-x,q-z)+.04+.071*Math.floor(j/3);
@@ -49,12 +54,12 @@ export function wildwood(m,x,z,ground,rand){
     m.box(0xd19b55,p+.13,y,q-.037,.03,.056,.055,.28);
   }
 }
-export function grain(m,x,z,height,rand,phase){
+export function grain(m,x,z,height,rand,phase,a,mx,mill){
   // Bent rows, broken into sunlit heads and shadowed stalks.
   for(let row=-15;row<=15;row++){
     const path=(j,off)=>{
       const v=j*.084,u=row*.048+.09*sin(2.8*v+phase)+off;
-      const a=.43*sin(phase),X=u*cos(a)+v*sin(a),Z=v*cos(a)-u*sin(a);
+      const X=u*cos(a)+v*sin(a),Z=v*cos(a)-u*sin(a);
       return [X,Z];
     };
     const point=(j,w,h)=>{
@@ -63,7 +68,7 @@ export function grain(m,x,z,height,rand,phase){
     };
     for(let j=-10;j<10;j++){
       const [u,v]=path(j+.5,0);
-      if(max(abs(u),.5*abs(u)+.866*abs(v))>.733||hypot(u+.28,v+.403)<.18)continue;
+      if(max(abs(u),.5*abs(u)+.866*abs(v))>.733||hypot(u-mx,v+.403)<.225)continue;
       const y=.085+.02*rand()+.009*cos(row);
       const l=point(j,-.019,y),r=point(j,.019,y),L=point(j+1,-.019,y),R=point(j+1,.019,y);
       quad(m,l,L,R,r,row%5===0?0xd38714:0xf9b82e,.82+.28*rand());
@@ -75,7 +80,8 @@ export function grain(m,x,z,height,rand,phase){
       }
     }
   }
-  const X=x-.28,Z=z-.403;
+  if(!mill)return;
+  const X=x+mx,Z=z-.403;
   for(let j=0;j<12;j++){
     const t=j*tau/12;
     m.box(0x6c351a,X+.123*cos(t),.311,Z+.123*sin(t),.016,.055,.022,-t);

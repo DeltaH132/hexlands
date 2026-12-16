@@ -24,12 +24,13 @@ function patch(m,lo,hi,c,k){
   }
 }
 
-export function landscape(m,h,index,level){
+export function landscape(m,h,index,level,plot){
   const {x,y:z,res}=h,colors=palettes[res];
-  let seed=(index+33)*23485;
+  let seed=plot?.seed??(index+33)*23485;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const choose=a=>a[Math.floor(rand()*a.length)];
-  const phase=rand()*tau;
+  const phase=plot?.phase??rand()*tau, kind=plot?.kind??0;
+  const grainAngle=plot?.fieldAngle??phase;
   const altitude=(u,v)=>{
     const edge=max(abs(u),.5*abs(u)+.8660254*abs(v));
     const w=min(1,max(0,(.825-edge)*4));
@@ -44,7 +45,7 @@ export function landscape(m,h,index,level){
     const p=(i,j)=>vertex(.954*(i*cos(a)+j*cos(b))/n,.954*(i*sin(a)+j*sin(b))/n);
     for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){
       const A=p(i,j),B=p(i+1,j),C=p(i,j+1);
-      const biome=.46+.22*sin(A[0]*5+A[2]*4)+.21*cos(A[2]*9-A[0]*2)+.13*rand();
+      const biome=.46+.09*sin(phase)+.22*sin(A[0]*5+A[2]*4)+.21*cos(A[2]*9-A[0]*2)+.13*rand();
       const c=hue.set(colors[0]).lerp(new G.Color(colors[1]),min(1,biome*2))
         .lerp(new G.Color(colors[2]),max(0,biome*2-1)).getHex();
       triangle(m,A,C,B,c,.85+rand()*.22);
@@ -93,12 +94,12 @@ export function landscape(m,h,index,level){
   }
 
   if(res==='wood'){
-    if(level===3)wildwood(m,x,z,altitude,rand);
-    else for(let i=0;i<23;i++){
+    if(level===3)wildwood(m,x,z,altitude,rand,kind,phase);
+    else for(let i=0;i<17+kind*3;i++){
       const a=i*2.4+phase,r=.34+rand()*.38;
       const u=r*cos(a),v=r*sin(a);
       const size=(.33+rand()*.37)*(.77-.33*sin(a));
-      if(i%3||!level)pine(u,v,size);
+      if(i%(kind+2)||!level)pine(u,v,size);
       else{
         const y=altitude(u,v);
         m.drum(0x704021,x+u,y+.112,z+v,.028,.25,.02,5);
@@ -106,12 +107,13 @@ export function landscape(m,h,index,level){
       }
     }
   }else if(res==='ore'){
-    const bias=.125*sin(phase);
-    formation(-.34,-.262,.49+rand()*.24-bias,.405,true);
-    formation(-.021+bias,-.39,.807+rand()*.201,.438,true);
-    formation(.332,-.302,.65+bias,.37,true);
-    formation(.525,.018,.39,.25,true);
-    for(let k=0;k<6;k++)pine(-.64+k*.07,.027+k*.077,.2+rand()*.13);
+    const bias=.103*sin(phase);
+    const peaks=[[.5,.99,.6],[.88,.58,.84],[.93,.78,.38],[.4,.73,.97],[.71,1.08,.77]][kind];
+    formation(-.34,-.262,peaks[0]+rand()*.07-bias,.405,true);
+    formation(-.021+bias,-.39,peaks[1]+rand()*.069,.438,true);
+    formation(.332,-.302,peaks[2]+bias,.37,true);
+    if(kind!==2)formation(.525,.018,.26+.071*kind,.25,true);
+    for(let k=0;k<4+kind;k++)pine(-.64+k*.071,.022+k*.073,.2+rand()*.13);
     const X=x+.46,Z=z+.24;
     m.box(0x211f23,X,.14,Z,.198,.225,.15);
     for(const s of [-1,1]){
@@ -120,53 +122,76 @@ export function landscape(m,h,index,level){
     }
     m.box(0xf7b95d,X,.267,Z+.069,.303,.047,.058);
   }else if(res==='brick'||res==='gold'){
-    for(const [u,v,H,r] of [[-.46,-.2,.33,.266],[-.2,-.46,.54,.328],[.15,-.48,.445,.304],[.426,-.25,.335,.296],[.56,.044,.246,.212]])
-      formation(u+.05*cos(phase+u),v+.06*sin(phase+v),H*(.73+.51*rand()),r,false);
+    for(const [j,[u,v,H,r]] of [[-.46,-.2,.33,.266],[-.2,-.46,.54,.328],[.15,-.48,.445,.304],[.426,-.25,.335,.296],[.56,.044,.246,.212]].entries())
+      if(j!==kind||kind===4)formation(u+.06*cos(phase+u),v+.06*sin(phase+v),
+        H*(.68+.39*rand()+(j===(kind+2)%5? .59:0)),r,false);
     for(let k=0;k<7;k++)m.box(res==='gold'?0xffcd25:0x9a2914,x+.425+k%3*.088,.121+.058*Math.floor(k/3),z+.32,.081,.054,.181);
   }else if(res==='wheat'){
     // Crops follow the contour of each field, with a gap for the mill.
-    const a=.34*sin(phase);
-    if(level===3)grain(m,x,z,altitude,rand,phase);
+    const a=grainAngle,mill=plot?.mill??true,mx=plot?.millX??-.28;
+    if(level===3)grain(m,x,z,altitude,rand,phase,a,mx,mill);
     else for(let k=-11;k<=11;k++)for(let j=-5;j<=5;j++){
       const u=.065*k,v=.141*j,dx=u*cos(a)+v*sin(a),dz=v*cos(a)-u*sin(a);
-      if(max(abs(dx),abs(dx)*.5+.866*abs(dz))>.72||hypot(dx+.28,dz+.4)<.172)continue;
+      if(max(abs(dx),abs(dx)*.5+.866*abs(dz))>.72||hypot(dx-mx,dz+.4)<.237)continue;
       const y=altitude(dx,dz);
       m.box(choose([0xe49914,0xffba16,0xffd33f,0xffcb2e]),x+dx,y+.029,z+dz,.049,.063+rand()*.045,.142,a);
     }
-    for(const sign of [-1,1])m.box(0x462519,x-.28+sign*.074,.246,z-.312,.029,.09,.03);
-    m.drum(0xffe7b3,x-.28,.226,z-.403,.154,.47,.091,10);
-    m.drum(0x754220,x-.28,.294,z-.403,.132,.043,.132,10);
-    m.box(0x30191a,x-.28,.143,z-.275,.068,.164,.029);
-    for(let k=0;k<4;k++){
-      const u=.5+k*.015,v=.17+k*.095;
+    const X=x+mx,Z=z-.403;
+    if(mill){
+      for(const sign of [-1,1])m.box(0x462519,X+sign*.074,.246,Z+.091,.029,.09,.03);
+      m.drum(0xffe7b3,X,.226,Z,.154,.47,.091,10);
+      m.drum(0x754220,X,.294,Z,.132,.043,.132,10);
+      m.box(0x30191a,X,.143,Z+.128,.068,.164,.029);
+      m.drum(0x993614,X,.527,Z,.16,.19,.004,10);
+      if(!level)for(let k=0;k<4;k++){
+        const t=k*PI/2+.42;
+        m.box(0xfff6ce,X+cos(t)*.16,.39+sin(t)*.16,Z+.159,.307,.051,.021,0,t);
+      }
+    }else if(kind%2){
+      // Timber granary with a pitched roof and double doors.
+      m.box(0xbc5726,X,.19,Z,.355,.31,.251);
+      for(const s of [-1,1]){
+        m.box(0x58382d,X+s*.099,.384,Z,.251,.037,.32,0,-s*.56);
+        m.box(0x563625,X+s*.046,.181,Z+.132,.084,.19,.018);
+        m.box(0xffd789,X+s*.15,.19,Z+.132,.021,.29,.018);
+      }
+      m.box(0xffd789,X,.312,Z+.139,.35,.022,.025);
+    }else{
+      for(let j=0;j<2;j++){
+        const u=X+.186*j;
+        m.drum(0xf2d09a,u,.207,Z,.098,.367,.095,10);
+        m.drum(0x98432c,u,.45,Z,.126,.14,0,10);
+        for(const y of [.165,.33])m.drum(0x694232,u,y,Z,.1,.023,.1,10);
+      }
+    }
+    for(let k=0;k<3+kind;k++){
+      const u=(mx>0?-1:1)*(.53-.118*(k%3)),v=.21+.124*Math.floor(k/3);
       m.drum(0xc47819,x+u,.15,z+v,.063,.162,.076,8);
       m.drum(0xffde62,x+u,.254,z+v,.089,.087,.005,8);
     }
-    m.drum(0x993614,x-.28,.527,z-.403,.16,.19,.004,10);
-    if(!level)for(let k=0;k<4;k++){
-      const t=k*PI/2+.42;
-      m.box(0xfff6ce,x-.28+cos(t)*.16,.39+sin(t)*.16,z-.244,.307,.051,.021,0,t);
-    }
   }else if(res==='sheep'){
-    for(const [u,v] of [[-.42,-.28],[.456,-.141],[-.465,.268]]){
+    for(const [a,b] of [[-.42,-.28],[.456,-.141],[-.465,.268],[.32,.212],[-.23,-.453]].slice(0,2+kind%4)){
+      const u=a+.066*cos(phase+a),v=b+.051*sin(phase+b);
       const y=altitude(u,v);
       m.ball(0xfffbe7,x+u,y+.121,z+v,.134,.099,.102);
       m.ball(0x34292a,x+u+.111,y+.128,z+v+.052,.065,.068,.059);
       for(const sign of [-1,1])m.box(0x46312d,x+u+.071*sign,y+.038,z+v,.03,.088,.071);
     }
     for(let k=-3;k<=3;k++){
-      const u=k*.133,v=.568-.116*u,y=altitude(u,v);
+      const u=k*.133,v=.55+.21*sin(phase)*u,y=altitude(u,v);
       m.box(0x90552b,x+u,y+.069,z+v,.033,.163,.032);
-      if(k<3)m.box(0xd19655,x+u+.064,y+.094,z+v-.008,.152,.033,.022,.116);
+      if(k<3)m.box(0xd19655,x+u+.064,y+.094,z+v+.014*sin(phase),.152,.033,.022,-.21*sin(phase));
     }
-    pine(.39,-.52,.372);
+    pine(.39,-.52,.31+.091*kind);
+    if(kind%2)pine(.551,-.34,.321);
+    if(kind===2||kind===4)m.ball(0x349eaa,x-.55,altitude(-.55,.041),z+.041,.163,.034,.105);
   }else{
     for(let i=0;i<18;i++){
       const t=i*.349;
       m.stone(i%3?0xcd873e:0xffcd6d,x+.29+.142*sin(t),.066,z+.306+.13*cos(t),.065,.071,.057,t);
     }
     m.ball(0x1aadaf,x+.29,.081,z+.306,.164,.04,.144);
-    for(const u of [-.38,.46]){
+    for(const u of (kind%2?[-.53,-.27,.46]:[-.38,.46])){
       const y=altitude(u,-.24);
       m.drum(0x78411d,x+u,y+.196,z-.24,.042,.392,.026,7);
       for(let k=0;k<8;k++){

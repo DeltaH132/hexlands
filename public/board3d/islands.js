@@ -1,3 +1,5 @@
+import {plots} from './plots.js';
+import {cascade} from './weather.js';
 import {headlands,mineCart} from './miniatures.js';
 import {Model,vessel} from './models.js';
 import * as G from './three.js';
@@ -20,6 +22,7 @@ export function islands(board,level=0){
       const a=i*2.4,r=.16+Math.sqrt(i/45)*.79;
       const h=(1-r)*(tall?1.32:.98)+.07*Math.sin(7*i);
       const X=x+r*Math.sin(a),Z=z+r*.76*Math.cos(a);
+      if(tall&&Z>.42&&Math.abs(X-x)<.39)continue;
       m.stone(stone[i%5],X,h*.42-.16,Z,.23,h*.74+.1,.22,a);
       if(i%3===1&&r<.72){
         m.stone(0x679638,X,h-.088,Z,.25,.089,.2,a);
@@ -36,6 +39,7 @@ export function islands(board,level=0){
       for(let k=0;k<23;k++){
         const X=x+(k%2?1:-1)*(.29+.41*Math.abs(Math.sin(k*.79)));
         const Z=z+.12+Math.cos(k*4.7)*.52;
+        if(Z>.45&&Math.abs(X-x)<.39)continue;
         const H=(1.39-(Z-z)*.91)*(1.35-Math.abs(X-x))+.17*Math.sin(k*2.);
         m.stone(stone[k%5],X,H*.38-.12,Z,.23,H*.66,.23,k);
         m.stone(0x4f842d,X,H-.124,Z,.22,.092,.19,k);
@@ -51,22 +55,21 @@ export function islands(board,level=0){
       for(let i=0;i<2;i++){
         const y=1.16-i*.615,Z=z+.34+i*.35;
         m.stone(0x504854,x,y-.45,Z-.15,.52,.423,.398);
-        m.drum(0x13b7b7,x,y+.006,Z-.079,.32,.044,.34,14);
-        for(let step=0;step<7;step++){
-          const X=x+.29*Math.sin(step*2.6);
-          m.stone(0x9ff5ef,X,y+.021,Z-.092+.108*Math.cos(step*3),.079,.019,.033,step);
+        // An irregular mossy bank frames the stream above each drop.
+        for(const side of [-1,1])for(let j=0;j<8;j++){
+          const a=j/7,px=x+side*(.264+.061*Math.sin(Math.PI*a)),pz=Z+.051-a*(i? .148:.443);
+          m.stone(stone[(j+2)%5],px,y-.012,pz,.081,.095+.034*Math.cos(j*9),.113,j);
+          if(j%3)m.stone(0x598643,px,y+.069,pz,.083,.027,.084,j);
         }
-        for(let k=0;k<20;k++){
-          m.stone(k%3?0xbdeff0:0xffffff,x+.288*Math.cos(2.4*k),y-.653+.072*Math.sin(3*k),Z+.368+.065*Math.cos(k),.095,.077,.117,k);
+        // Lip rocks and a broad, low patch of foam at each impact.
+        for(const side of [-1,1])for(let j=0;j<6;j++){
+          m.stone(stone[(j+i)%5],x+side*(.307+.035*Math.sin(j*4)),y-.085-.104*j,
+            Z+.107+j*.051,.09,.145,.126,j);
         }
-        for(let j=-4;j<=4;j++){
-          const X=x+j*.052,H=.71+.053*Math.cos(j);
-          for(let k=0;k<4;k++){
-            const f=(k+.5)*.25;
-            m.box([0x4ad0d8,0x86eaf6,0xc6fafa][(j+6+k)%3],X*(1-f)+(X+j*.014)*f,y-H*f,Z+.181+.18*f*f+.031*Math.sin(j*3),.079,H*.321,.083,0,.013*j,-.42*f);
-          }
-          m.ball(0xe5ffff,X,y,Z+.177,.061,.043,.07);
-          m.ball(0xdaffff,X,y-.64,Z+.35,.093,.085,.104);
+        for(let k=0;k<44;k++){
+          const a=k*2.4,r=Math.sqrt(k/44);
+          m.stone(k%3?0xaff4f1:0xf4ffff,x+.317*r*Math.cos(a),i?-.132:.597,
+            Z+.391+.096*r*Math.sin(a),.047,.015+.018*(1-r),.043,a);
         }
       }
     }else{
@@ -128,26 +131,9 @@ export function life(scene,board,level,plus=false){
     return o;
   }
   const coast=islands(board,level);
-  if(level===3){
-    // The falling water is part of the skerry mesh. Animate the turquoise
-    // strips in place, leaving its rock faces and the lighthouse still.
-    const time={value:0};
-    coast.material=coast.material.clone();
-    coast.material.onBeforeCompile=shader=>{
-      shader.uniforms.flow=time;
-      shader.vertexShader='varying vec3 skerry;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\n skerry=position;');
-      shader.fragmentShader='varying vec3 skerry; uniform float flow;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        if(skerry.x<0. && diffuseColor.b>diffuseColor.r*1.35 && diffuseColor.g>.35){
-          float streak=sin(skerry.x*151.+skerry.y*2.);
-          float rush=sin(skerry.y*22.+flow*12.+skerry.x*38.+streak);
-          diffuseColor.rgb*=.87+.13*streak+.19*rush;
-        }
-      `);
-    };
-    animated.push(t=>{time.value=t});
-  }
+  const falls=cascade(coast.userData.left);
+  root.add(falls);
+  animated.push(t=>{falls.material.uniforms.clock.value=t});
   root.add(coast);
   const {left,right}=coast.userData;
   const lamp=new Model();
@@ -156,13 +142,7 @@ export function life(scene,board,level,plus=false){
     o.position.x=right+.18*Math.sin(t*1.9);
     o.position.z=-.84+.18*Math.cos(t*1.9);
   });
-  const spray=new Model();
-  for(let j=0;j<20;j++)spray.ball(j%3?0xefffff:0x98efff,(j%7-3)*.074,(j%5)*.118,0,.024,.055,.021);
-  for(let i=0;i<2;i++)add(spray.mesh(),left,0,.86+i*.35,(o,t)=>{
-    const f=(t*2.1)%1;
-    o.position.y=.57-i*.615-f*.115;
-    o.position.z=.86+i*.35+.028*f;
-  });
+  const styles=plots(board.hexes);
   for(const [i,h] of board.hexes.entries()){
     if(level===3 && h.res==='ore'){
       add(mineCart(),h.x+.46,.163,h.y+.37,(o,t)=>{
@@ -172,7 +152,7 @@ export function life(scene,board,level,plus=false){
         o.rotation.y=-.62;
       });
     }
-    if(h.res==='wheat'){
+    if(h.res==='wheat'&&styles[i].mill){
       const m=new Model();
       for(let k=0;k<4;k++){
         const a=k*Math.PI/2;
@@ -184,7 +164,7 @@ export function life(scene,board,level,plus=false){
         for(const r of [.139,.186,.23,.28])m.box(0x75462c,r*Math.cos(a),r*Math.sin(a),.031,.009,.078,.012,0,a);
       }
       m.ball(0x8d4324,0,0,.037,.04,.04,.024);
-      add(m.mesh(),h.x-.28,.392,h.y-.245,(o,t)=>o.rotation.z=i+t*.88);
+      add(m.mesh(),h.x+styles[i].millX,.392,h.y-.245,(o,t)=>o.rotation.z=i+t*.88);
     }
     if(h.res==='sheep'){
       const m=new Model();
@@ -302,7 +282,7 @@ export function life(scene,board,level,plus=false){
   }
   tick(0);
   return {root,tick,sync,convoy,shore:coast.userData,dispose(){
-    if(level===3)coast.material.dispose();
+    falls.material.dispose();
     root.children.forEach(o=>o.geometry.dispose());
     scene.remove(root);
   }};

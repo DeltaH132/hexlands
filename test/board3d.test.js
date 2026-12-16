@@ -15,7 +15,9 @@ async function loadScene(t){
   fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
   const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
   const {landing}=await import(pathToFileURL(path.join(dir,'dice.js')));
-  return {terrain,landing,...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  const {plots}=await import(pathToFileURL(path.join(dir,'plots.js')));
+  const {cascade,precipitation}=await import(pathToFileURL(path.join(dir,'weather.js')));
+  return {terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('minimap rotation follows camera yaw independently of tilt',async t=>{
@@ -340,4 +342,52 @@ test('crowded 3D ships keep their own edge and clear the land and occupied end',
   assert.ok(models.has('ship1-'+other));
   models.forEach(o=>o.geometry.dispose());
   assert.equal(JSON.stringify(v),before);
+});
+
+test('each hex gets a repeatable scene independent of number token changes',async t=>{
+  const {plots,terrain}=await loadScene(t);
+  for(const map of Object.keys(engine.maps)){
+    const {board}=engine.createGame(['A','B'],{mode:'sea',map});
+    const design=plots(board.hexes);
+    assert.equal(new Set(design.map(d=>d.seed)).size,design.length);
+    assert.deepEqual(design,plots(board.hexes.map(h=>({...h,num:12}))));
+    const fields=design.filter((_,i)=>board.hexes[i].res==='wheat');
+    if(fields.length>1)assert.ok(fields.some(f=>f.mill)&&fields.some(f=>!f.mill));
+  }
+  const {board}=engine.createGame(['A','B']);
+  const first=terrain(board,1),second=terrain(JSON.parse(JSON.stringify(board)),1);
+  for(const key of ['position','color'])assert.ok(first.geometry.attributes[key].array.every(
+    (value,i)=>value===second.geometry.attributes[key].array[i]));
+  first.geometry.dispose();second.geometry.dispose();
+});
+
+test('waterfall banks join a continuous falling surface at each lip',async t=>{
+  const {cascade}=await loadScene(t);
+  const falls=cascade(-5),{position,stream}=falls.geometry.attributes;
+  assert.ok(position.array.every(Number.isFinite));
+  for(const tier of [0,1]){
+    const heights=[];
+    for(let i=0;i<stream.count;i++)
+      if(stream.getZ(i)===tier&&stream.getX(i)===.5)heights.push(position.getY(i));
+    assert.ok(heights[0]-heights.at(-1)>.6);
+    for(let i=1;i<heights.length;i++){
+      assert.ok(heights[i]<=heights[i-1]);
+      assert.ok(heights[i-1]-heights[i]<.05);
+    }
+  }
+  falls.geometry.dispose();falls.material.dispose();
+});
+
+test('weather overlaps on transitions, skips clear skies and preserves the board',async t=>{
+  const {precipitation}=await loadScene(t),showers=precipitation(),draws=[];
+  const renderer={autoClear:true,getSize:v=>v.set(1920,1080),render(mesh){
+    assert.equal(this.autoClear,false);
+    assert.ok(mesh.geometry.instanceCount<=mesh.geometry.attributes.seed.count);
+    const {winter,clock,density}=mesh.material.uniforms;
+    draws.push([winter.value,clock.value,density.value]);
+  }};
+  showers(renderer,null,0,0,-1);
+  showers(renderer,null,24100,.7,.3);
+  assert.equal(renderer.autoClear,true);
+  assert.deepEqual(draws,[[0,24.1,.7],[1,24.1,.3]]);
 });

@@ -16,10 +16,10 @@ export function air(scene){
         vec3 p=position;
         float size;
         if(kind==2.){
-          p.x+=age*.116*sin(seed*139.);
-          p.y+=age*(.29-age*.56);
-          p.z+=age*.27;
-          size=.06+.086*age;
+          p.x+=age*.138*sin(seed*139.);
+          p.y+=age*(.55-age*.62);
+          p.z+=age*(.13+.05*cos(seed*33.));
+          size=.042+.153*age;
         }else if(kind==1.){
           p.x+=.14*sin(seed*22.+clock*.71);
           p.z+=.1*cos(seed*32.+clock*.6);
@@ -40,7 +40,7 @@ export function air(scene){
         float d=length(gl_PointCoord-.5);
         float alpha=(1.-smoothstep(.045,.5,d))*sin(3.14159*age);
         vec3 color=kind==0.?vec3(.74,.71,.67):kind==1.?vec3(1.,.79,.17):vec3(.7,.97,1.);
-        gl_FragColor=vec4(color,alpha*(kind==0.?.23:.88));
+        gl_FragColor=vec4(color,alpha*(kind==0.? .23:kind==2.? .43:.88));
       }`
   });
   const mesh=new G.Points(new G.BufferGeometry(),material);
@@ -68,8 +68,8 @@ export function air(scene){
     }
     emit(right+.49,1,-.64,0,8);
     for(let i=-7;i<=7;i++){
-      emit(left+.05*i,.577,.92,2,7);
-      emit(left+.06*i,-.035,1.31,2,8);
+      emit(left+.043*i,.60,.975,2,7);
+      emit(left+.047*i,-.126,1.33,2,8);
     }
     mesh.geometry.dispose();
     mesh.geometry=new G.BufferGeometry();

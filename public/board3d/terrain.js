@@ -1,10 +1,11 @@
+import {plots} from './plots.js';
 import {rockyShore} from './miniatures.js';
 import {Model} from './models.js';
 
 import {landscape} from './landscape.js';
 
 export function terrain(board,level=0){
-  const m=new Model();
+  const m=new Model(),styles=plots(board.hexes);
   board.hexes.forEach((h,i)=>{
     const {x,y,res}=h;
     if(res==='sea'){
@@ -13,9 +14,16 @@ export function terrain(board,level=0){
         const a=j*Math.PI/3;
         m.box(0x80e1dc,x+.843*Math.cos(a),-.156,y+.843*Math.sin(a),.019,.017,.974,-a);
       }
+      // Different small shoals and wave crests, clear of playable edges.
+      const {phase,kind}=styles[i];
+      for(let k=0;k<3+kind;k++){
+        const a=phase+.43*k,r=.36+.12*Math.cos(k*2.4+phase);
+        m.stone(k%2?0x2a979e:0x317f91,x+r*Math.sin(a),-.16,y+r*Math.cos(a),
+          .041+.022*Math.sin(a),.006,.026,a);
+      }
       for(let j=-1;j<=1;j++){
-        const dx=.18*j;
-        m.box(0x92f3dd,x+dx,-.148,y+.029*Math.abs(j),.166,.017,.023,-j*.23);
+        const dx=.18*j+.13*Math.cos(phase);
+        m.box(0x92f3dd,x+dx,-.148,y+.029*Math.abs(j)+.113*Math.sin(phase),.166,.017,.023,-j*.23+.21*Math.cos(phase));
       }
       return;
     }
@@ -23,7 +31,7 @@ export function terrain(board,level=0){
       [1.137,1.125,.038,-.166,0x47bbae],[1.087,1.026,.068,-.134,0xd0995b],
       [.999,.997,.085,-.088,0x58382b],[.996,.982,.073,-.023,0x85592d],[.982,.954,.034,.01,0xffce72]
     ]) m.drum(col,x,level,y,r,height,r2,6);
-    landscape(m,h,i,level);
+    landscape(m,h,i,level,styles[i]);
     if(!level)return;
     // Rock strata on exposed coast edges only. Leave the vertices clear for buildings.
     for(let j=0;j<6;j++){

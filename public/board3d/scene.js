@@ -1,3 +1,4 @@
+import {precipitation} from './weather.js';
 import {outpost} from './districts.js';
 import {activity,canSpectate} from './activity.js';
 import {village} from './village.js';
@@ -233,6 +234,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   optics();
   uniforms.board.value=board.texture;
   uniforms.detail.value=level;
+  const showers=precipitation();
+  let rain=0,season=0,weatherTime;
   let dirty=true,lastTime,elapsed=0;
   scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -328,6 +331,13 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         uniforms.focus.value=motion.matches?0:G.MathUtils.smoothstep(zoom,1.65,3.5);
         uniforms.flash.value=motion.matches?0:1;
       }
+      // Damp changes in coverage independently of camera and board FPS.
+      const blend=running&&weatherTime!=null?1-Math.exp(-(now-weatherTime)/320):1;
+      rain+=(uniforms.weather.value-rain)*blend;
+      season+=(uniforms.season.value-season)*blend;
+      uniforms.weather.value=rain;
+      uniforms.season.value=season;
+      weatherTime=now;
       const lamps=lanterns.material.uniforms;
       lamps.fade.value=uniforms.night.value+.37*uniforms.sunset.value+(level===3 ? .36 : 0);
       lamps.time.value=worldTime*.001;
@@ -403,6 +413,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       water.material.uniforms.phase.value=(elapsed%12000)*Math.PI/6000;
       water.material.uniforms.shorePhase.value=elapsed*Math.PI/12000;
       renderer.render(water,eye);
+      if(running)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
       if(plus)soundscape(eye,latest,uniforms.weather.value);
       if(tour||moves.length||running||focus||flyStart)draw();
     }catch(error){fail(error)}

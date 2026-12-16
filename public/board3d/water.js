@@ -189,20 +189,7 @@ export function sea(){
       if(weather>0. || mist>0.){
         float veil=smoothstep(.16,.84,noise(world*.72+vec2(cos(shorePhase),sin(shorePhase))));
         c=mix(c,vec3(.56,.68,.74),(.06+.32*veil)*(mist+.26*weather));
-        if(weather>0.){
-          vec2 rain=vec2(gl_FragCoord.x-.26*gl_FragCoord.y,gl_FragCoord.y)/vec2(13.,69.);
-          rain.y+=phase*12./6.2831853;
-          float seed=noise(floor(rain)*5.33);
-          float line=1.-smoothstep(.008,.065,abs(fract(rain.x)-seed));
-          float pulse=pow(max(0.,cos(phase*2.+.2)),130.)*.085;
-          c*=mix(vec3(1.),vec3(.62,.76,.89),weather);
-          c+=vec3(.68,.8,.97)*weather*(pulse+line*.33*smoothstep(.35,.7,seed)*(1.-smoothstep(.0,.18,abs(fract(rain.y)-.5))));
-        }
-      }
-      if(season>0.){
-        vec2 snow=gl_FragCoord.xy/32.+vec2(.33*sin(phase+world.y),phase*6./6.2831853);
-        float seed=noise(floor(snow)*3.1);
-        c+=season*.58*step(.41,seed)*(1.-smoothstep(.018,.083,length(fract(snow)-vec2(seed,1.-seed))));
+        c*=mix(vec3(1.),vec3(.62,.76,.89),weather);
       }
       if(detail>2.5){
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
@@ -227,7 +214,7 @@ export function sea(){
         c+=vec3(1.,.76,.43)*.026*plume*(1.-night)*(1.-weather);
         c=mix(c,vec3(.76,.85,.91),(.24*morning+.33*storm)*clouds);
         if(weather>.35&&flash>.5){
-          float pulse=pow(max(0.,cos(phase-1.1)),250.);
+          float pulse=pow(max(0.,cos(phase-1.1)),95.);
           float offset=(noise(vec2(screen.y*38.,1.))-.5)*.032;
           float bolt=abs(screen.x-.79-.27*(1.-screen.y)+offset);
           c+=vec3(.53,.72,1.)*pulse*weather*(.15+exp(-490.*bolt)*smoothstep(.68,.83,screen.y));
