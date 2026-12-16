@@ -398,3 +398,10 @@
   #chart option{font:600 15px system-ui;color:var(--ink);padding:8px;border-radius:8px}
   #chart option:is(:checked,:hover,:focus){background:#d8eee2}
 }
+
+.alchemy{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;gap:14px 22px;margin:10px auto 4px}
+.alchemyDie{display:grid;grid-template-columns:repeat(2,44px);gap:8px 4px;justify-items:center}
+.alchemyDie button{width:44px;height:44px;padding:0;background:#e1f2e9}
+.alchemyDie [aria-live],.alchemy .primary{grid-column:1/-1}
+.alchemyDie .die{width:48px;height:48px;padding:7px;gap:3px;color:var(--ink);box-shadow:0 3px #d7c79e}
+.alchemyDie[data-color="Red"] .die{color:#fff9e4;background:#c84036;border-color:#ffd5a6;box-shadow:0 3px #8b3225}
