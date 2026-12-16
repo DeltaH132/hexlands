@@ -68,7 +68,7 @@
   const extras=window.TableExtras || {
     local:[], remote:[], valid:()=>false, buttons:()=>'', metropolis:()=>'', react(){}, stats(){}
   };
-  if(!phone&&!tv) guard('profiles',()=>{
+  if(!tv) guard('profiles',()=>{
     extras.init?.(store,key=>{
       if(!V)return;
       if(mode==='online'){
@@ -872,14 +872,21 @@
         drawBoard();
         return;
       }
-      if(tv && (m.t==='portrait'||m.t==='emote')) return;
       if(m.t==='portrait'){
         extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
+        if(tv){
+          const img=document.querySelector('[data-portrait="'+m.seat+'"]');
+          if(img){
+            img.hidden=!extras.remote[m.seat];
+            if(!img.hidden)img.src=extras.remote[m.seat];
+          }
+          return;
+        }
         if(V){renderPlayers();$('scores').innerHTML=$('players').innerHTML;window.TurnPic?.update($('turnPic'),V,extras.remote,true);}
       }else if(m.t==='emote'){
         if(V?.players[m.seat])extras.react(m.seat,m.key,V.players[m.seat].name);
       }else if (m.t === 'joined') {
-        if(!tv&&!phone) ws.send(JSON.stringify({t:'portrait',data:extras.local[0]}));
+        if(!tv) ws.send(JSON.stringify({t:'portrait',data:extras.local[0]}));
         mode = 'online'; roomCode = m.code; me = m.you;
         $('kicked')?.classList.add('hidden');
         store.set(prefix+'token-' + m.code, m.token);
@@ -1112,7 +1119,7 @@
 
   // Keep geometry in board coordinates. Camera movement only rotates the finished layer.
   const mini=$('minimap'),mapToggle=$('mapToggle'),mapArt=$('mapArt');
-  if(!phone&&!tv){
+  if(!phone){
     let folded=false;
     try{folded=localStorage.getItem('hx-map-folded')==='1'}catch{}
     const sync=()=>mapToggle.setAttribute('aria-expanded',String(!folded));
@@ -1143,7 +1150,7 @@
   }
 
   function drawMap(){
-    if(phone||tv||(mapped===V && mapSeq===V.seq))return;
+    if(phone||(mapped===V && mapSeq===V.seq))return;
     const B=V.board,ink='#092634',cream='#fff3cb';
     const radius=Math.max(...B.vertices.map(p=>Math.hypot(p.x,p.y)))+.4;
     const colour=i=>V.players[i].color;
@@ -1346,7 +1353,7 @@
     svg.dataset.kind = building?'preview':T.kind || '';
     lastRoute = T.route || null;
     // The optional model layer shares this exact view and the SVG's legal targets.
-    if(tv||phone) return;
+    if(phone) return;
     svg.modelLayer ??= import('./board3d/view.js?v=build1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => {
@@ -2515,6 +2522,7 @@
     const seats=m.players.map((p,i)=> {
       const pl=V?.players[i];
       return `<div class="tvSeat" style="border-color:${pl?.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>
+        <img alt="" data-portrait="${i}" ${extras.remote[i]?'src="'+extras.remote[i]+'"':'hidden'}>
         <b>${esc(p.name)}</b> ${p.open?'Open':p.bot?'Bot':p.online?'':'Offline'}
         ${pl?`<br>${pl.vp} VP · ${pl.resCount} resources · ${pl.devCount} cards`:''}</div>`;
     }).join('');
@@ -2531,8 +2539,11 @@
     } else {
       const turn=V.phase==='over'?V.players[V.winner].name+' wins!':V.players[V.actor].name+' · '+(V.pending?.type|| (V.trade?'Trade':V.phase==='setup'?'Place '+V.setup.need:'Turn '+V.turnNo));
       panel.innerHTML=invite(m.code)+seats+controls+
+        (m.report?'<button id="tvReport">Match report</button>':'')+
         (V.phase==='over'?'<button id="tvAgain">Rematch</button>':'')+
         '<button id="tvExit">Leave</button><div class="tvLog">'+V.log.slice().reverse().map(line=>'<p>'+esc(line)+'</p>').join('')+'</div>';
+      panel.querySelector('.tvLog').before(mini);
+      $('tvReport')?.addEventListener('click',()=>window.MatchRecap?.open({...V,...m.report},esc));
       $('tvAgain')?.addEventListener('click',()=>emitTV({t:'rematch'}));
       $('tvExit').onclick=leave;
       $('tvTurn').textContent=turn+(V.dice?'   ·   '+V.dice.join(' + ')+' = '+(V.dice[0]+V.dice[1])+(V.ck?.event?' · '+V.ck.event:''):'');
@@ -2584,7 +2595,7 @@
     document.body.classList.add(tv?'tv':'phone');
     document.querySelector('#lobby h2').textContent=tv?'Host on TV':'Join the TV game';
     if(tv){
-      $('game').insertAdjacentHTML('beforeend','<aside id="tvPanel"></aside><div id="tvTurn"></div><div id="tvCaption"></div>');
+      $('game').insertAdjacentHTML('beforeend','<div id="tvCamera"></div><aside id="tvPanel"></aside><div id="tvTurn"></div><div id="tvCaption"></div>');
     } else {
       $('game').insertAdjacentHTML('beforeend','<aside id="pocket"></aside>');
       $('tools').insertAdjacentHTML('beforeend','<button id="mapToggle">Board</button><button id="magnify">2×</button>');

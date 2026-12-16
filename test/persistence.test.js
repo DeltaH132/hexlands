@@ -312,6 +312,11 @@ test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject 
   host.send({t:'startBots'});
   const room=await host.wait(m=>m.view?.spectator);
   assert.equal(JSON.stringify(room).includes(token),false);
+  assert.equal(room.report,undefined);
+  one.send({t:'portrait',data:'data:image/jpeg;base64,/9j/AA=='});
+  await host.wait(m=>m.t==='portrait'&&m.seat===0&&m.data);
+  two.send({t:'emote',seat:0,key:'happy'});
+  await host.wait(m=>m.t==='emote'&&m.seat===1&&m.key==='happy');
   restore.send({t:'join',code,token,rejoinOnly:true});
   await one.wait(m=>m.t==='kicked');
   const seat=await restore.wait(m=>m.view);

@@ -265,6 +265,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       mapArt.style.setProperty('--heading',angle+'rad');
     }
   }
+  let ambient=false;
   let yaw,tilt,zoom,dx,dy,active=false;
   function reset(){yaw=-.16;tilt=.777;zoom=1;dx=dy=0}
   reset();
@@ -284,6 +285,11 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         m.visible=!target&&!tour;
         m.material.opacity=m===hovered ? .94 : motion.matches ? .57 : .54+.17*Math.sin(now*.003);
         m.material.emissiveIntensity=m===hovered ? 1.5 : m.material.opacity;
+      }
+      // Keep the TV overlays in place while gently orbiting the whole island.
+      if(ambient&&level&&!motion.matches&&!focus&&!flyStart){
+        yaw=-.16+.45*Math.sin(worldTime*.00016);
+        layout();
       }
       if(focus){
         const f=Math.min(1,(now-focus.start)/1650);
@@ -665,6 +671,11 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       water.setFinish(style.surface);
       surface.position.copy(water.position);
       finish=style.surface;
+    }
+    if(v.spectator){
+      const choosing=svg.querySelector('.v-target,.e-target,.hex-target');
+      ambient=v.phase==='main'&&!choosing&&!v.pending&&!v.trade;
+      if(choosing){focus=flyStart=null;reset()}
     }
     const picking=tour?.spectate&&svg.querySelector('.v-target,.e-target,.hex-target');
     if(tour&&((fresh&&!rebuilding)||picking||(!tour.spectate&&turn!==v.turnNo)||

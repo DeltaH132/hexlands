@@ -21,13 +21,6 @@ window.TableDice = (() => {
     try {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       let model=document.querySelector('.modelBoard');
-      // The TV has no camera controls. Follow its saved board preferences.
-      if(document.body.classList.contains('tv')){
-        try{
-          model=localStorage.getItem('hexlands-board-view')!=='2D';
-          if(model && localStorage.getItem('hexlands-detail')==='0') return;
-        }catch{}
-      }
       if(model && document.querySelector('.modelQuality select')?.value==='0') return;
       let thrown=false;
       if(model){

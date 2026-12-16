@@ -87,7 +87,7 @@ const {banter}=require('./shared/ai/banter');
 // the screen's socket, room.hostToken lets the screen come back after a reload.
 const TV_IDLE = Number(process.env.HEXLANDS_TV_IDLE_MS) || 2 * 3600 * 1000;
 // What a connection through the phone door (/play/ws) may send. Everything else is refused.
-const GUEST_TYPES = new Set(['join', 'act', 'chat', 'ping', 'rematch', 'tvPick']);
+const GUEST_TYPES = new Set(['join', 'act', 'chat', 'ping', 'rematch', 'tvPick', 'portrait', 'emote']);
 const PICK_KINDS = new Set(['setupSettlement','setupRoad','moveRobber','buildRoad','buildSettlement','buildCity','moveShip','cities']);
 const isHost = (room, ws) => room.tv ? room.host === ws : room.sockets[0] === ws;
 const seated = (room, ws) => ws.seat >= 0 && room.sockets[ws.seat] === ws;
@@ -146,7 +146,16 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
     chat: room.chat.slice(-40), speech, offerMs:room.expiry ? Math.max(0,room.expiry.until-Date.now()) : undefined,
   });
   room.sockets.forEach((ws, i) => sendTo(ws, roomFor(i)));
-  if (room.host) sendTo(room.host, { ...roomFor(-1), host: true });
+  if (room.host) {
+    const message={...roomFor(-1),host:true};
+    // Only the public board replay and numeric totals, after victory.
+    const s=room.state;
+    if(s?.phase==='over' && s.chronicle?.frames?.length){
+      const {frames,stats,partial}=s.chronicle;
+      message.report={vpTarget:s.vpTarget,chronicle:{frames,stats,partial}};
+    }
+    sendTo(room.host,message);
+  }
 }
 
 function seat(ws, room, i, look) {

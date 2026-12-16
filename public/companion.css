@@ -1,7 +1,7 @@
 :is(.tv,.phone) #lobby nav,:is(.tv,.phone) #localPane,:is(.tv,.phone) .divider,
 .phone .edition,.phone #createBtn,.tv .join-row,.tv #lobby .lobby-card>label,
 .tv #waiting p:has(#waitingMode),.tv #copyLink,.phone #copyLink,
-.tv #game>:not(.board-wrap,#tvPanel,#tvTurn,#tvCaption,#toast),
+.tv #game>:not(.board-wrap,#tvPanel,#tvTurn,#tvCaption,#toast,#tvCamera,.reaction),
 .phone #game:not(.showMap) .board-wrap,.phone .showMap #pocket,
 .phone #game:not(.showMap) #magnify {display:none!important}
 .tv #waiting .lobby-card{max-width:920px;width:95vw;padding:24px 30px;display:grid;grid-template-columns:1fr 1fr;gap:10px 32px;align-items:center}
@@ -72,3 +72,13 @@
   .tv #waiting #seatsFilled{font-size:24px}
   #lobby.tvSetup .lobby-card{margin-bottom:52px}
 }
+.tv #tvCamera{position:absolute;top:1vh;left:1vw;display:flex;align-items:center;gap:10px;color:white}
+.tv #tvCamera #boardCamera{position:static;translate:none}
+.tv #tvCamera #boardCamera div{display:none}
+.tv #tvCamera select{width:auto;padding:.4em}
+.tv #minimap{position:static;clear:both;width:12vw;margin:1em auto}
+.tv #mapArt{height:12vw}
+.tv #mapToggle{width:100%;padding:5px}
+.tvSeat img{float:left;width:3em;border-radius:50%;margin-right:.6em}
+.tv #tvTurn,.tv #tvCaption{pointer-events:none;text-shadow:0 1px 4px #032f42}
+.tv #tvTurn{left:17vw;right:34vw;font-size:clamp(20px,2vw,38px)}
