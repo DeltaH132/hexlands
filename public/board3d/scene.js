@@ -369,6 +369,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       uniforms.season.value=season;
       weatherTime=now;
       const lamps=lanterns.material.uniforms;
+      if(world?.beam)world.beam.value=Math.max(uniforms.night.value,uniforms.sunset.value);
       lamps.fade.value=uniforms.night.value+.37*uniforms.sunset.value+(level===3 ? .36 : 0);
       lamps.time.value=worldTime*.001;
       lanterns.visible=lamps.fade.value>.04;
@@ -581,12 +582,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       town?.dispose();
       town=plus?village(scene,b):null;
       shadowAt=-Infinity;
-      world=level?life(scene,b,level,plus):null;
-      if(world){
-        const {left,right}=world.shore;
-        uniforms.skerries.value.set(left,right);
-        if(level===3)uniforms.convoy.value=world.convoy;
-      }else uniforms.skerries.value.set(-100,100);
+      world=life(scene,b,level,plus);
+      uniforms.skerries.value.set(level?world.shore.left:-100,world.shore.right);
+      if(level===3)uniforms.convoy.value=world.convoy;
       island=terrain(b,level);
       if(level>=2){
         // Move only elevated green foliage. Keep the tile rims and hit plane still.

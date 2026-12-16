@@ -18,6 +18,7 @@ export function islands(board,level=0){
   const left=Math.min(...points.map(p=>p.x))-1.61;
   for(const [x,z] of [[right,-.84],[left,.25]]){
     const tall=x===left;
+    if(tall&&!level)continue;
     for(let i=0;i<45;i++){
       const a=i*2.4,r=.16+Math.sqrt(i/45)*.79;
       const h=(1-r)*(tall?1.32:.98)+.07*Math.sin(7*i);
@@ -121,6 +122,69 @@ function worker(color){
   return m.mesh();
 }
 
+// Expand the ellipse until every obstacle fits inside it. A world-space
+// clearance d adds at most d/min(rx,rz) in normalized ellipse coordinates.
+export function shippingLane(board,left,right){
+  const cx=(left+right)/2,points=[...board.vertices,...board.ports];
+  const rx=(right-left)/2+2.3,rz=Math.max(...points.map(p=>Math.abs(p.y)))+1.6;
+  const extent=(x,z,d)=>Math.hypot((x-cx)/rx,z/rz)+d/Math.min(rx,rz);
+  // Loose rocks extend 1.75 from each skerry. Leave room for the bow too.
+  const scale=Math.max(1,extent(left,.25,2.4),extent(right,-.84,2.4),
+    ...points.map(p=>extent(p.x,p.y,1.35)));
+  return {cx,rx:rx*scale,rz:rz*scale};
+}
+
+function gulls(){
+  const m=new Model(),facet=new G.OctahedronGeometry(),white=0xfffdf4;
+  m.add(facet,white,0,0,0,.044,.044,.117);
+  m.add(facet,white,0,.028,.085,.036,.038,.044);
+  m.add(facet,0xf6a323,0,.024,.133,.018,.014,.04);
+  for(const s of [-1,1]){
+    m.add(facet,0x263344,.025*s,.036,.095,.006,.006,.006);
+    m.add(facet,white,.018*s,.006,-.106,.034,.012,.063,-s*.24);
+  }
+  const start=m.xyz.length;
+  for(const s of [-1,1]){
+    const edge=[[.018,.012,.049,-.054],[.111,.055,.059,-.029],
+      [.189,.044,.018,-.046],[.265,.018,-.086,-.086]];
+    for(let i=1;i<edge.length;i++){
+      const [x,y,a,b]=edge[i-1],[X,Y,A,B]=edge[i];
+      const c=new G.Color([white,0xc4d1de,0x354355][i-1]);
+      m.xyz.push(s*x,y,a,s*x,y,b,s*X,Y,A,s*X,Y,A,s*x,y,b,s*X,Y,B);
+      for(let k=0;k<6;k++)m.rgb.push(c.r,c.g,c.b);
+    }
+  }
+  facet.dispose();
+  const bird=m.mesh(),geo=bird.geometry;
+  geo.morphAttributes.position=[-1,1].map(side=>{
+    const pos=geo.attributes.position.clone();
+    for(let i=start/3;i<pos.count;i++){
+      const x=pos.getX(i),span=Math.abs(x)-.018;
+      pos.setY(i,pos.getY(i)+side*span*.67);
+      pos.setX(i,x-Math.sign(x)*span*.25);
+    }
+    return pos;
+  });
+  bird.updateMorphTargets();
+  const flock=new G.InstancedMesh(geo,bird.material,4);
+  flock.frustumCulled=false;
+  return {flock,fly(left,right,t){
+    for(let i=0;i<4;i++){
+      const a=t*.29+i*.27,dx=-1.14*Math.sin(a),dz=1.66*Math.cos(a);
+      bird.position.set((i<2?left:right)+Math.cos(a)*1.14,1.9+.16*Math.sin(i+t),1.66*Math.sin(a)+1.1);
+      bird.rotation.set(-.09*Math.cos(i+t),Math.atan2(dx,dz),.5/Math.hypot(dx,dz)**2,'YXZ');
+      const phase=(t+i*1.71)%5;
+      const flap=phase<1.2?Math.sin(phase*5*Math.PI)*Math.sin(phase*Math.PI/1.2)**2:0;
+      bird.morphTargetInfluences[0]=Math.max(0,-flap);
+      bird.morphTargetInfluences[1]=Math.max(0,flap);
+      bird.updateMatrix();
+      flock.setMatrixAt(i,bird.matrix);
+      flock.setMorphAt(i,bird);
+    }
+    flock.instanceMatrix.needsUpdate=flock.morphTexture.needsUpdate=true;
+  }};
+}
+
 // All timers belong to the local renderer. Match events are read only.
 export function life(scene,board,level,plus=false){
   const root=new G.Group(), animated=[], crew=[], fleet=[];
@@ -131,17 +195,43 @@ export function life(scene,board,level,plus=false){
     return o;
   }
   const coast=islands(board,level);
-  const falls=cascade(coast.userData.left);
-  root.add(falls);
-  animated.push(t=>{falls.material.uniforms.clock.value=t});
+  let falls,cone;
   root.add(coast);
   const {left,right}=coast.userData;
-  const lamp=new Model();
-  lamp.ball(0xffdd66,0,0,0,.083,.087,.082);
-  add(lamp.mesh(),right,1.79,-.84,(o,t)=>{
-    o.position.x=right+.18*Math.sin(t*1.9);
-    o.position.z=-.84+.18*Math.cos(t*1.9);
-  });
+  const beam={value:0};
+  const lamp=new G.Mesh(new G.CylinderGeometry(.148,.148,.222,12),
+    new G.MeshBasicMaterial({color:0xffef99}));
+  add(lamp,right,1.79,-.84);
+  function dispose(){
+    falls?.material.dispose();
+    lamp.material.dispose();
+    cone?.material.dispose();
+    root.children.forEach(o=>{o.geometry.dispose();o.dispose?.()});
+    scene.remove(root);
+  }
+  if(!level)return {root,shore:coast.userData,dispose,sync(){}};
+  falls=cascade(left);
+  root.add(falls);
+  animated.push(t=>{falls.material.uniforms.clock.value=t});
+  const shaft=new G.CylinderGeometry(.39,.07,2.65,24,1,true);
+  shaft.translate(0,1.325,0).rotateZ(-Math.PI/2);
+  cone=add(new G.Mesh(shaft,new G.ShaderMaterial({
+    uniforms:{dark:beam},transparent:true,depthWrite:false,side:G.DoubleSide,
+    blending:G.AdditiveBlending,
+    vertexShader:`varying float along,edge;
+      void main(){
+        along=uv.y;
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        edge=dot(normalMatrix*normal,normalize(mix(-p.xyz,vec3(0,0,1),float(isOrthographic))));
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`varying float along,edge;
+      uniform float dark;
+      void main(){
+        float fade=pow(1.-along,1.5)*smoothstep(0.,.55,abs(edge));
+        gl_FragColor=vec4(1.,.83,.42,fade*(.085+.46*dark));
+      }`
+  })),right,1.79,-.84,(o,t)=>o.rotation.y=-.39*t+.7);
   const styles=plots(board.hexes);
   for(const [i,h] of board.hexes.entries()){
     if(level===3 && h.res==='ore'){
@@ -168,28 +258,20 @@ export function life(scene,board,level,plus=false){
     }
   }
   if(level>=2){
-    for(let i=0;i<4;i++){
-      const m=new Model();
-      m.ball(0xfffdf3,0,0,0,.04,.041,.126);
-      for(const s of [-1,1])m.box(0xfffcf2,s*.099,.034,0,.175,.022,.063,0,s*.38);
-      add(m.mesh(),0,0,0,(o,t)=>{
-        const a=t*.29+i*.27;
-        o.position.set((i<2?left:right)+Math.cos(a)*1.14,1.71+.25*Math.sin(i+t),1.66*Math.sin(a)+1.1);
-        o.rotation.set(.08*Math.sin(t*4),-a,.18*Math.sin(t*3+i));
-      });
-    }
+    const {flock,fly}=gulls();
+    add(flock,0,0,0,(_,t)=>fly(left,right,t));
   }
   // Small coastal schooners stay outside the playable shipping lanes.
   let traffic=1;
   const convoy=Array.from({length:3},()=>new G.Vector4(100,100,0,0));
-  const rx=(right-left)/2+.63,rz=Math.max(...board.vertices.map(v=>Math.abs(v.y)))+1.26;
+  const {cx,rx,rz}=shippingLane(board,left,right);
   for(let j=0;j<(level>1?3:1);j++){
     const boat=vessel([0xc25c32,0x197275,0x764158][j]);
     boat.scale.multiplyScalar(level===3 ? .92 : .71);
     add(boat,left,-.064,0,(o,t)=>{
-      const a=t*.095+j*2.094;
+      const a=t*.039+j*2.094;
       o.visible=j<traffic;
-      o.position.x=(left+right)/2+rx*Math.cos(a);
+      o.position.x=cx+rx*Math.cos(a);
       o.position.z=rz*Math.sin(a);
       o.rotation.y=Math.atan2(-rz*Math.cos(a),-rx*Math.sin(a));
       o.rotation.z=.06*Math.sin(2.8*t+j);
@@ -270,9 +352,5 @@ export function life(scene,board,level,plus=false){
     return fleet.length>0;
   }
   tick(0);
-  return {root,tick,sync,convoy,shore:coast.userData,dispose(){
-    falls.material.dispose();
-    root.children.forEach(o=>o.geometry.dispose());
-    scene.remove(root);
-  }};
+  return {root,tick,sync,convoy,beam,shore:coast.userData,dispose};
 }

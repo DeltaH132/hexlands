@@ -412,3 +412,20 @@ test('focus keeps junction batches separate and excludes neutral pieces',async t
   const owned=[...pieces(ck).values()].map(o=>o.userData.owner).filter(i=>i!=null);
   assert.deepEqual(owned,[0,2]);
 });
+
+test('schooners clear the skerries, ports and playable coast on every map',async t=>{
+  const {shippingLane,islands}=await loadScene(t);
+  for(const map of ['classic',...Object.keys(engine.maps)]){
+    const {board}=engine.createGame(['A','B'],map==='classic'?{}:{mode:'sea',map});
+    const coast=islands(board),{left,right}=coast.userData;
+    const {cx,rx,rz}=shippingLane(board,left,right);
+    const points=[...board.vertices,...board.ports];
+    for(let i=0;i<720;i++){
+      const a=i*Math.PI/360,x=cx+rx*Math.cos(a),z=rz*Math.sin(a);
+      assert.ok(Math.hypot(x-left,z-.25)>=2.39,map);
+      assert.ok(Math.hypot(x-right,z+.84)>=2.39,map);
+      assert.ok(points.every(p=>Math.hypot(x-p.x,z-p.y)>=1.34),map);
+    }
+    coast.geometry.dispose();
+  }
+});
