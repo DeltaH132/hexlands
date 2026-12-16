@@ -15,3 +15,7 @@
 /* Keep the model overlay's original placement marker. */
 #board .modelShipTarget,.modelBoard #board .cutterTarget{display:none}
 .modelBoard #board .modelShipTarget{display:inline}
+@media(max-width:600px),(max-height:500px){
+  .board-wrap:not(.modelBoard) #board .harbour{filter:none}
+  .board-wrap:not(.modelBoard) #board .harbour text{font-size:.238px}
+}

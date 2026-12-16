@@ -1181,6 +1181,9 @@
     mini.hidden=false;
   }
 
+  const compactBoard=matchMedia('(max-width:600px),(max-height:500px)');
+  compactBoard.addEventListener('change',()=>{if(V) drawBoard()});
+
   function drawBoard(prev) {
     guard('minimap',drawMap);
     const svg = $('board');
@@ -1188,6 +1191,13 @@
     if(phone) guard('phone',()=>phoneTable(T));
     const botMove=!!(prev && V.seq>prev.seq && isBot(E.actor(prev)));
     svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):V.duel?'-4.4 -5 8.8 10':'-5.3 -5.0 10.6 10.0');
+    // Include the enlarged signs and their strokes at either end of each axis.
+    if(compactBoard.matches){
+      const box=svg.viewBox.baseVal;
+      const extent=(axis,min)=>Math.max(min,...B.ports.map(p=>Math.abs(p[axis])+.62));
+      const w=extent('x',box.width/2),h=extent('y',box.height/2);
+      svg.setAttribute('viewBox',[-w,-h,2*w,2*h].join(' '));
+    }
     const old = new Set([...svg.querySelectorAll('[data-piece]')].map(el=>el.dataset.piece));
     const oldShips = window.ShipArt.snapshot(svg);
     let h = '';
