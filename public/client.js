@@ -1166,9 +1166,9 @@
     $('game').classList.toggle('swapPick',swapPick);
     if(picking) B.hexes.forEach((hx,i)=>{
       if(swapPick&&(i===selection.swap?.first||hx.res==='sea'))return;
-      if(!T.h.includes(i))h+=`<polygon points="${hexPoints(hx.x,hx.y,1)}" fill="#001d32" opacity=".62" pointer-events="none"/>`;
+      if(!T.h.includes(i))h+=`<polygon points="${hexPoints(hx.x,hx.y,1)}" fill="#001d32" opacity=".16" pointer-events="none"/>`;
     });
-    T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target ${picking?'destination':'glow'}" data-h="${i}" points="${hexPoints(hx.x, hx.y, .95)}"/>`; });
+    T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target" data-h="${i}" points="${hexPoints(hx.x, hx.y, .95)}"/>`; });
     // roads
     for (const k in V.roads) {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];

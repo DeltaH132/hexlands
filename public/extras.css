@@ -43,9 +43,6 @@
 .reaction{position:fixed;top:16%;left:10%;max-width:42%;display:flex;align-items:center;gap:8px;background:#fff9e8;color:#073947;padding:10px 15px;border-radius:21px;box-shadow:0 6px 28px #00263466;pointer-events:none;z-index:40;font:bold 15px system-ui;overflow-wrap:anywhere}
 .reaction b{font-size:37px}
 .reaction[data-seat="1"]{left:auto;right:10%}
-#game.banditPick .board-wrap:before{background:#001b2e;opacity:.46;animation:none}
-.banditPick .destination{fill:#ffffff81;stroke:white;stroke-width:.048;cursor:pointer}
-.banditPick .destination:hover{fill:#ffffffce;stroke:#ffce57;stroke-width:.085}
 .banditPick #status{background:#08303e;padding:5px 10px;border-radius:10px;color:#fff5cc}
 .banditPick #toast{display:none}
 @media(prefers-reduced-motion:no-preference){

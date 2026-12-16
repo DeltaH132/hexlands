@@ -35,9 +35,7 @@
 #swapNote.settled .swapSkip{display:none}
 .swapLog{font-weight:600}
 
-/* Choosing: valid tiles pulse gold, the first pick is ringed and tagged, the preview shows both new numbers. */
-.swapPick .hex-target{fill:#fff3b026;stroke:#ffd84a;stroke-width:.06;animation:swapPulse 1.2s ease-in-out infinite}
-.swapPick .hex-target:hover{fill:#fff3b066}
+/* Choosing: valid tiles are outlined in gold, the first pick is ringed and tagged, the preview shows both new numbers. */
 .swapFirst{fill:#fff3b040;stroke:#ffd84a;stroke-width:.1;stroke-linejoin:round;pointer-events:none}
 .swapTag{pointer-events:none}
 .swapTag rect{fill:#26785b}
@@ -46,7 +44,6 @@
 .swapPreview{pointer-events:none}
 .swapPreview rect{fill:#26785b;stroke:#ffd84a;stroke-width:.03}
 .swapPreview text{fill:#fff3cf;font:800 .19px system-ui,sans-serif}
-@keyframes swapPulse{50%{stroke-width:.11;fill:#fff3b04d}}
 @keyframes swapDash{to{stroke-dashoffset:-.23}}
 
 /* Wide screens: the left column under the raid track and awards, so the board stays clear. */
@@ -72,5 +69,5 @@
   #swapCard{width:92px;height:128px}
 }
 @media (prefers-reduced-motion: reduce){
-  .swapPick .hex-target,.swapArrow{animation:none}
+  .swapArrow{animation:none}
 }

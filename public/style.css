@@ -82,16 +82,14 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 
 /* svg */
 .hex{stroke:#e8d9b0;stroke-width:.06}
-.hex-target{fill:rgba(255,255,255,.0);stroke:none;cursor:pointer}
-.hex-target:hover{fill:rgba(255,255,255,.28)}
-.hex-target.glow{fill:rgba(255,255,255,.12);animation:pulseFill 1.4s ease-in-out infinite}
 .v-target{fill:#fff;stroke:var(--ink);stroke-width:.03;cursor:pointer;animation:pulse 1.2s ease-in-out infinite}
 .v-target:hover{fill:#ffe28a}
 .e-target{stroke:#fff;stroke-width:.17;stroke-linecap:round;opacity:.55;cursor:pointer;animation:pulseOp 1.2s ease-in-out infinite}
 .e-target:hover{opacity:1;stroke:#ffe28a}
 @keyframes pulse{0%,100%{opacity:.95}50%{opacity:.45}}
 @keyframes pulseOp{0%,100%{opacity:.7}50%{opacity:.3}}
-@keyframes pulseFill{0%,100%{fill:rgba(255,255,255,.18)}50%{fill:rgba(255,255,255,.03)}}
+.hex-target{fill:transparent;stroke:#ffe477;stroke-width:.045;stroke-linejoin:round;pointer-events:fill;cursor:pointer}
+.hex-target:hover,.hex-target:active{stroke:#fffbe1;stroke-width:.085}
 text{user-select:none;pointer-events:none}
 
 /* modal */
