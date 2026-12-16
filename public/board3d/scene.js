@@ -18,6 +18,24 @@ export function cameraDrag(x,y,zoom,orbit){
   return {dx:0,dy:0,yaw:-x*.007,tilt:-y*.006};
 }
 
+// Keep a ship tied to its edge. Leave more room for the neighbouring
+// sails at a junction and for towers at either end of a coastal route.
+export function berth(v,id){
+  const {edges,vertices,hexes,ports}=v.board;
+  const edge=edges[id], [a,b]=edge.v.map(k=>vertices[k]);
+  const occupied=edge.v.map(k=>!!(v.buildings[k]||v.ck?.units[k]));
+  const links=[a,b].reduce((n,p)=>n+p.edges.filter(e=>e!==+id&&v.sea.ships[e]!=null).length,0);
+  const port=ports.some(p=>p.edge===+id);
+  const land=edge.hexes.map(h=>hexes[h]).find(h=>h.res!=='sea');
+  const crowd=links+Number(occupied[0])+Number(occupied[1])+Number(port);
+  const scale=Math.max(.55,(land? .83:.93)-.105*Math.min(3,crowd));
+  const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+  const shift=(Number(occupied[0])-Number(occupied[1]))*.074;
+  const drift=land?(port? .16:.28):0;
+  return {x:x+shift*(b.x-a.x)+(land?drift*(x-land.x):0),
+    y:y+shift*(b.y-a.y)+(land?drift*(y-land.y):0),scale};
+}
+
 export function pieces(v,trim='classic',level=0){
   const pieces=new Map(), {vertices,edges,hexes}=v.board;
   const color=i=>v.players[i].color;
@@ -38,7 +56,10 @@ export function pieces(v,trim='classic',level=0){
     const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const yaw=Math.atan2(a.y-b.y,b.x-a.x);
     if(v.sea?.ships[i]!=null){
-      put('ship'+owner+'-'+i,p,vessel(color(owner),false,trim),yaw,-.069);
+      const mooring=berth(v,i),ship=vessel(color(owner),false,trim);
+      ship.scale.setScalar(mooring.scale);
+      // Lift small hulls above shoreline rocks and shallow water.
+      put('ship'+owner+'-'+i,mooring,ship,yaw,-.059);
     }else{
       const m=new Model();
       m.box(0x512d1b,0,.048,0,.859,.09,.187);
@@ -74,7 +95,9 @@ export function pieces(v,trim='classic',level=0){
   if(pirate){
     const port=v.board.ports.find(p=>Math.hypot(p.x-pirate.x,p.y-pirate.y)<.85);
     const a=port?Math.atan2(pirate.y-port.y,pirate.x-port.x):0;
-    put('pirate',{x:pirate.x+(port ? .35 : 0)*Math.cos(a),y:pirate.y+(port ? .35 : 0)*Math.sin(a)},vessel(0x222033,true),-.39,waiting?-.27:-.08);
+    const corsair=vessel(0x222033,true);
+    if(pirate.edges.some(e=>v.sea.ships[e]!=null))corsair.scale.setScalar(1.01);
+    put('pirate',{x:pirate.x+(port ? .35 : 0)*Math.cos(a),y:pirate.y+(port ? .35 : 0)*Math.sin(a)},corsair,-.39,waiting?-.27:-.08);
   }
   if(trader){
     const t=hexes[trader.h];
@@ -513,6 +536,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       for(const [id,obj] of next){
         scene.add(obj);
         if(fresh||motion.matches||restyling)continue;
+        // Existing ships may settle into a new berth after a nearby build.
+        if(id.startsWith('ship')&&objects.has(id))continue;
         const source=objects.get(id)||(id.startsWith('ship')&&[...objects].find(([k])=>k.startsWith(id.split('-')[0]+'-')&&!next.has(k))?.[1]);
         const to=obj.position.clone(),from=source?source.position.clone():to.clone().add(new G.Vector3(0,.42,0));
         if(from.distanceTo(to)>.001){
