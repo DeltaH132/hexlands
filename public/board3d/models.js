@@ -299,3 +299,76 @@ export function billow(o,time){
   }
   pos.needsUpdate=true;
 }
+
+const wheel=new G.CylinderGeometry(1,1,1,10);
+// The caravan faces local +X. Keep the horse and lamp in the same draw call.
+export function caravan(level,waiting){
+  const m=new Model(), spokes=[], wood=0x59372c, hide=0x453338, black=0x171522;
+  m.box(wood,-.145,.145,0,.43,.102,.278);
+  m.box(ink,-.19,.235,0,.35,.104,.285);
+  m.ball(0x393447,-.19,.273,0,.223,.175,.167);
+  for(const s of [-1,1]){
+    m.box(wood,.135,.147,s*.076,.32,.023,.018);
+    for(const x of [-.287,-.026]){
+      m.add(wheel,black,x,.102,s*.156,.104,.043,.104,0,0,Math.PI/2);
+      m.add(wheel,0x926040,x,.102,s*.181,.074,.012,.074,0,0,Math.PI/2);
+      if(level>=2){
+        const start=m.xyz.length/3;
+        for(let j=0;j<4;j++)m.box(wood,x,.102,s*.19,.146,.014,.009,0,j*Math.PI/4);
+        spokes.push({start,end:m.xyz.length/3,x});
+      }
+      if(level)m.ball(brass,x,.102,s*.195,.023,.023,.014);
+    }
+    if(level){
+      m.box(0xa1653c,-.15,.189,s*.145,.42,.021,.019);
+      for(let i=0;i<5;i++)m.box(ink,-.33+i*.07,.238,s*.143,.066,.061+.016*(i%3),.02,0,.12);
+    }
+    if(level>=2)for(const x of [-.29,-.11]){
+      m.box(wood,x,.236,s*.154,.021,.111,.015);
+      m.box(0x976445,x,.353,s*.089,.022,.022,.217,0,0,s*.82);
+    }
+  }
+  // Hood, shadowed face and scarf.
+  m.drum(black,.024,.251,0,.084,.122,.042,7);
+  m.stone(ink,.029,.348,0,.083,.096,.079);
+  m.box(black,.093,.343,0,.028,.066,.097);
+  m.drum(0x992d2b,.04,.302,0,.068,.029);
+  if(level>=2)for(const s of [-1,1])m.box(brass,.109,.355,s*.022,.008,.01,.016);
+  const lamp=m.rgb.length/3;
+  m.box(0xffad38,.027,.236,.151,.049,.07,.043);
+  const horse=m.xyz.length/3;
+  m.stone(hide,.233,.154,0,.147,.084,.083);
+  for(const s of [-1,1])for(const x of [.158,.306])
+    m.box(black,x,.074,s*.043,.036,.146,.032,0,s*.13);
+  if(level)m.box(0xad784a,.214,.189,0,.028,.092,.156);
+  const neck=m.xyz.length/3;
+  m.stone(hide,.316,.238,0,.066,.128,.074,0,-.34);
+  m.stone(black,.296,.276,0,.046,.116,.051,0,-.49);
+  m.stone(hide,.381,.303,0,.098,.064,.062,0,-.55);
+  for(const s of [-1,1]){
+    m.drum(black,.345,.367,s*.034,.021,.067,.002,5);
+    if(level)m.box(0xd29a54,.385,.317,s*.055,.014,.014,.01);
+    if(level>=2)m.box(wood,.24,.263,s*.064,.296,.009,.009,0,.17);
+  }
+  const mesh=m.mesh(),{position,color}=mesh.geometry.attributes;
+  mesh.userData.roll=distance=>{
+    const angle=distance/.104,c=Math.cos(angle),s=Math.sin(angle);
+    for(const wheel of spokes)for(let i=wheel.start;i<wheel.end;i++){
+      const x=m.xyz[i*3]-wheel.x,y=m.xyz[i*3+1]-.102;
+      position.setXY(i,wheel.x+c*x+s*y,.102+c*y-s*x);
+    }
+    position.needsUpdate=true;
+  };
+  mesh.userData.trot=(time,moving)=>{
+    const rise=moving ? .031*Math.abs(Math.sin(time*.017)):0;
+    const nod=moving ? .018*Math.sin(time*.034):.014*Math.sin(time*.0026);
+    for(let i=horse;i<position.count;i++)position.setY(i,m.xyz[i*3+1]+rise+(i>=neck?nod:0));
+    position.needsUpdate=true;
+    if(level>=3&&!waiting){
+      const light=1.72+.29*Math.sin(time*.011)+.23*Math.sin(time*.027);
+      for(let i=lamp;i<horse;i++)color.setXYZ(i,light,.41*light,.042);
+      color.needsUpdate=true;
+    }
+  };
+  return mesh;
+}

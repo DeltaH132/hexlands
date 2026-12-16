@@ -277,3 +277,10 @@ footer button:last-child{flex:1}
 #volumes input { width:100%; min-width:0; margin:0; accent-color:#a75729; height:40px }
 #volumes button { padding:5px; font-size:13px; min-height:36px }
 #volumes output { text-align:right; font-variant-numeric:tabular-nums }
+
+@media (prefers-reduced-motion:no-preference){
+  #board .caravanHorse{animation:caravanNod 1.3s ease-in-out infinite alternate}
+  #board .caravanLamp{animation:caravanGlow .51s ease-in-out infinite alternate}
+}
+@keyframes caravanNod{to{transform:translateY(-2px)}}
+@keyframes caravanGlow{to{opacity:.55}}

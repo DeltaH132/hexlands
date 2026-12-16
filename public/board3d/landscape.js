@@ -278,6 +278,9 @@ export function clearings(mesh,v){
   const heights=mesh.userData.heights??=Float32Array.from({length:attr.count},(_,i)=>attr.getY(i));
   
   const sites=[];
+  // Clear the wagon and its horse along the diagonal beside the token.
+  const camp=v.board.hexes[v.robber];
+  if(camp&&camp.res!=='desert')for(const d of [-.21,0,.21])sites.push([camp.x-.48+d,camp.y+.36+d,.2]);
   for(const id of [...Object.keys(v.buildings),...Object.keys(v.ck?.units||{})]){
     const p=v.board.vertices[id];
     sites.push([p.x,p.y,.395]);

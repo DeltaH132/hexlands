@@ -1128,6 +1128,19 @@
     }).observe(tracks);
   }
   let mapped,mapSeq;
+  function caravan(x,y,size,angle=0){
+    return `<g transform="translate(${x} ${y}) rotate(${angle}) scale(${size})" stroke="#fff1cb" stroke-width="3" stroke-linejoin="round" fill="#242131">
+      <path d="M-47 12V-6C-47-34-8-34-8-6V12Z"/>
+      <path d="M-36 1Q-36-23-26-23M-20 1Q-20-18-24-22" stroke="#82738a" fill="none"/>
+      <path d="M-10 5L-6-12Q1-29 9-12L12 6Z"/><path d="M-3-10H6" stroke="#ffad48"/>
+      <path d="M-47 1H15V12H-47Z" fill="#72432e"/>
+      <circle cx="-34" cy="15" r="10"/><circle cx="-7" cy="15" r="9"/>
+      <g class="caravanHorse"><path d="M11 1L28-2L34-18L38-23L41-16L49-8L46-3L39-5L36 9L42 21H35L29 11H23L17 23H10L15 10Z" fill="#432f34"/>
+      <path d="M13 5L35 1" stroke="#c78c47"/></g>
+      <circle class="caravanLamp" cx="7" cy="2" r="4" fill="#ffac27" stroke="none"/>
+    </g>`;
+  }
+
   function drawMap(){
     if(phone||tv||(mapped===V && mapSeq===V.seq))return;
     const B=V.board,ink='#092634',cream='#fff3cb';
@@ -1157,7 +1170,8 @@
       art+=`<path transform="translate(${p.x} ${p.y})" d="M0 -.34L.25 0 0 .34 -.25 0Z" fill="${colour(u.owner)}"/>`;
     }
     for(const i of [V.robber,V.sea?.pirate]){
-      if(B.hexes[i])art+=`<g stroke="${cream}">${dot(B.hexes[i],.24,ink)}</g>`;
+      if(i===V.robber&&B.hexes[i])art+=caravan(B.hexes[i].x,B.hexes[i].y,.013);
+      else if(B.hexes[i])art+=`<g stroke="${cream}">${dot(B.hexes[i],.24,ink)}</g>`;
     }
     mapArt.setAttribute('viewBox',[-radius,-radius,2*radius,2*radius].join(' '));
     mapArt.innerHTML=`<g stroke="${ink}" stroke-width=".075" stroke-linejoin="round">${art}</g>`;
@@ -1223,7 +1237,7 @@
     // bandit: on the desert from the start; in Cities & Knights it waits (faded) for the first raid
     const waiting=V.ck&&!V.ck.raids;
     const rb = B.hexes[V.robber];
-    if(rb) h += `<g data-slide="bandit" data-at="${V.robber}"${waiting?' class="waiting"':''}><g data-piece="bandit${V.robber}" filter="url(#sh)"><title>Bandit${waiting?' · moves after the first raid':''}</title><path transform="translate(${rb.x-.55} ${rb.y+.14})" fill="#222533" stroke="#fff1cb" stroke-width=".024" d="M-.2 .34V.26Q-.1 .15 -.085 -.09A.155 .155 0 1 1 .085 -.09Q.1 .15 .2 .26V.34Z"/></g></g>`;
+    if(rb) h += `<g data-slide="bandit" data-at="${V.robber}"${waiting?' class="waiting"':''}><g data-piece="bandit${V.robber}" filter="url(#sh)"><title>Bandit${waiting?' · moves after the first raid':''}</title><path transform="translate(${rb.x-.55} ${rb.y+.14})" fill="transparent" d="M-.2 .34V.26Q-.1 .15 -.085 -.09A.155 .155 0 1 1 .085 -.09Q.1 .15 .2 .26V.34Z"/><g pointer-events="none">${caravan(rb.x-.47,rb.y+.45,.007,40)}</g></g></g>`;
     // hex targets
     const swapPick=!!(selection?.swap||window.SwapAnim?.isFirstPick(selection));
     const picking=T.kind==='moveRobber'||swapPick;
@@ -1341,6 +1355,12 @@
       if(was[key]==null||was[key]===at||!from||matchMedia('(prefers-reduced-motion: reduce)').matches||!el.animate) return;
       el.querySelector('[data-piece]')?.classList.remove('land');
       const dx=from.x-B.hexes[at].x,dy=from.y-B.hexes[at].y;
+      if(key==='bandit'){
+        el.querySelector('.caravanHorse').animate([{transform:'translateY(0)'},{transform:'translateY(-5px)'}],
+          {duration:82,iterations:10,direction:'alternate'});
+        el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:820,easing:'ease-in-out'});
+        return;
+      }
       el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx*.5}px,${dy*.5-.6}px)`,offset:.5},{transform:'none'}],
         {duration:620,easing:'ease-in-out'});
     });
