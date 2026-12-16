@@ -14,7 +14,8 @@ async function loadScene(t){
   fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
   fs.copyFileSync(path.join(path.dirname(require.resolve('three')),'three.module.min.js'),path.join(dir,'three.js'));
   const {terrain}=await import(pathToFileURL(path.join(dir,'terrain.js')));
-  return {terrain,...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  const {landing}=await import(pathToFileURL(path.join(dir,'dice.js')));
+  return {terrain,landing,...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('3D pan follows both drag axes while normal and Shift orbit invert yaw and tilt',async t=>{
@@ -281,6 +282,17 @@ test('pedestrians and horses skirt garrisons at bends and road ends',async t=>{
       for(const v of pts)assert.ok(Math.hypot(p.x-v.x,p.y-v.y)>=(cart? .497:.349));
       if(previous)assert.ok(Math.hypot(p.x-previous.x,p.y-previous.y)<.01);
       previous=p;
+    }
+  }
+});
+
+test('each production and event result faces the dice camera at rest',async t=>{
+  const {landing,Vector3}=await loadScene(t);
+  const normals=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  for(const faces of [[2,5,3,4,1,6],['Politics','Ship','Science','Ship','Trade','Ship']]){
+    for(const value of new Set(faces)){
+      const axis=new Vector3(...normals[faces.indexOf(value)]);
+      assert.ok(axis.applyQuaternion(landing(value)).z>.9999);
     }
   }
 });

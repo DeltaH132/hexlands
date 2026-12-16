@@ -20,18 +20,38 @@ window.TableDice = (() => {
     stage.hidden = false;
     try {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const w = stage.clientWidth, h = stage.clientHeight;
-      const animations = [...stage.querySelectorAll('.die')].map((die,i) => {
-        const sign = event ? i-1 : i ? 1 : -1;
-        // The dice take different paths, rebound and settle on their final faces.
-        const points = [[0,.48,.36,840,.75],[.28,.18,-.22,520,1.25],
-          [.51,.065,.09,285,.92],[.68,.04,-.075,138,1.1],
-          [.83,.01,.02,48,.97],[.94,.008,-.012,9,1.02],[1,0,0,0,1]];
-        return die.animate(points.map(([offset,x,y,angle,size])=>({
-          offset, transform:`translate(${sign*x*w}px,${y*h}px) rotate(${(sign||1)*angle}deg) scale(${size})`
-        })),{duration:900+i*130,easing:'ease-out'}).finished;
-      });
-      await Promise.all(animations);
+      let model=document.querySelector('.modelBoard');
+      // The TV has no camera controls. Follow its saved board preferences.
+      if(document.body.classList.contains('tv')){
+        try{
+          model=localStorage.getItem('hexlands-board-view')!=='2D';
+          if(model && localStorage.getItem('hexlands-detail')==='0') return;
+        }catch{}
+      }
+      if(model && document.querySelector('.modelQuality select')?.value==='0') return;
+      let thrown=false;
+      if(model){
+        try{
+          const {toss}=await import('./board3d/dice.js');
+          if(!stage.contains(result)) return;
+          await toss(stage,event?[...values,event]:values,dots);
+          thrown=true;
+        }catch(error){ console.warn('Using 2D dice',error); }
+      }
+      if(!thrown){
+        const w = stage.clientWidth, h = stage.clientHeight;
+        const animations = [...stage.querySelectorAll('.die')].map((die,i) => {
+          const sign = event ? i-1 : i ? 1 : -1;
+          // The dice take different paths, rebound and settle on their final faces.
+          const points = [[0,.48,.36,840,.75],[.28,.18,-.22,520,1.25],
+            [.51,.065,.09,285,.92],[.68,.04,-.075,138,1.1],
+            [.83,.01,.02,48,.97],[.94,.008,-.012,9,1.02],[1,0,0,0,1]];
+          return die.animate(points.map(([offset,x,y,angle,size])=>({
+            offset, transform:`translate(${sign*x*w}px,${y*h}px) rotate(${(sign||1)*angle}deg) scale(${size})`
+          })),{duration:900+i*130,easing:'ease-out'}).finished;
+        });
+        await Promise.all(animations);
+      }
       if (!stage.contains(result)) return;
       await result.animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1',offset:.1},{opacity:1}],{duration:botName?950:gate?2600:1850}).finished;
       if(battle && stage.contains(result)) {

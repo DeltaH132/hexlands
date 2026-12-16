@@ -2305,6 +2305,15 @@
       $('tvTurn').textContent=turn+(V.dice?'   ·   '+V.dice.join(' + ')+' = '+(V.dice[0]+V.dice[1])+(V.ck?.event?' · '+V.ck.event:''):'');
       if(m.speech || prev?.seq!==V.seq) $('tvCaption').textContent=m.speech?m.players[m.speech.seat].name+' · '+m.speech.msg:V.log.at(-1)||'';
       drawBoard();
+      // Spectators receive the last dice across turns, but no rolled flag.
+      // Look for a fresh roll line, including consecutive identical throws.
+      const name=V.players[V.current].name;
+      const line=V.dice && name+' rolled '+(V.dice[0]+V.dice[1])+'.';
+      const rolled=view=>view.log.lastIndexOf(line)>view.log.lastIndexOf('— '+name+"'s turn —");
+      if(prev?.phase==='main' && prev.turnNo===V.turnNo && line && rolled(V) && !rolled(prev)){
+        TableDice.roll($('throw'),V.dice,V.ck?.event,null,null,V.players[V.current].name)
+          .catch(error=>reportError('dice',error));
+      }
     }
     if(focusSelector) document.querySelector(focusSelector)?.focus({preventScroll:true});
     else if(oldId && !focused.isConnected) $(oldId)?.focus({preventScroll:true});
