@@ -57,7 +57,7 @@
   let me = 0;               // my seat (online) / current actor (local)
   let localState = null;
   let lastLocalActor = null;
-  let connection = 0, ws = null, roomCode = null, roomPlayers = [], chat = [], reconnectTimer = null;
+  let connection = 0, ws = null, roomCode = null, roomPlayers = [], roomTv = false, chat = [], reconnectTimer = null;
   let seaShip=false,origin=null,lastRoute=null;
   let robberPick=null;      // null shows both, or 'bandit' | 'pirate' while choosing which one moves
   let build = null;         // 'road' | 'settlement' | 'city'
@@ -951,7 +951,7 @@
         history.replaceState(null, '', `?room=${m.code}`);
         lobbyMsg('');
       } else if (m.t === 'room') {
-        roomPlayers = m.players; chat = m.chat || []; me = m.you;
+        roomPlayers = m.players; roomTv = !!m.tv; chat = m.chat || []; me = m.you;
         if(tv) return screenRoom(m);
         if(phone) document.body.classList.toggle('hostReplay',!m.guestRematch);
         if (!m.view) {
@@ -1137,9 +1137,25 @@
     return `<g data-piece="pirate${i}" filter="url(#sh)"><title>Pirate${V.ck&&!V.ck.raids?' · moves after the first raid':' · no ships can be built or moved on this tile\'s edges'}</title>
       ${window.ShipArt.pirate(.82)}</g>`;
   }
+  // A bot seat, or a person's seat a stand-in bot is playing while they are away.
   function isBot(i) {
-    return mode==='online' && roomPlayers[i]?.bot;
+    return mode==='online' && !!(roomPlayers[i]?.bot || roomPlayers[i]?.standIn);
   }
+  // The host of an ordinary online game (seat 0) may let a bot play a disconnected seat.
+  // A TV room does this from the TV screen instead.
+  function standInControl(i) {
+    const p=mode==='online' && !tv && !roomTv && me===0 && i!==me ? roomPlayers[i] : null;
+    if (!p || p.bot || p.open) return '';
+    if (p.standIn) return `<button class="tiny standInBtn" data-stand-in="${i}" data-on="">Return seat</button>`;
+    if (p.online || V.phase==='over') return '';
+    return `<button class="tiny standInBtn" data-stand-in="${i}" data-on="1">Replace with bot</button>`;
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-stand-in]');
+    if(!b || mode!=='online' || ws?.readyState!==1) return;
+    ws.send(JSON.stringify({t:'standIn',seat:+b.dataset.standIn,on:!!b.dataset.on}));
+    b.disabled=true;
+  });
 
   function thinkingSeat() {
     if (V.phase==='over') return;
@@ -1559,16 +1575,17 @@
   function renderPlayers() {
     const thinking=tv?V.actor:thinkingSeat();
     $('players').innerHTML = V.players.map((p, i) => {
-      const bot=isBot(i);
-      const photo=bot?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
+      const bot=isBot(i), standIn=bot && !roomPlayers[i].bot;
+      const photo=bot && !standIn?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
       const online = bot || mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
+      const control=standInControl(i);
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
       const crown=p.vp>Math.max(...V.players.filter(q=>q!==p).map(q=>q.vp))?'<span class="leaderMark" title="Public points leader">♛</span> ':'';
-      const tags=(i === me && mode === 'online' ? '<small>(you)</small> ' : '')+(online ? '' : '<span class="offline">offline</span>');
-      return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}">
+      const tags=(i === me && mode === 'online' ? '<small>(you)</small> ' : '')+(standIn ? '<span class="standInTag" title="A bot is playing this seat until its player returns">Bot</span>' : online ? '' : '<span class="offline">offline</span>');
+      return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
         ${photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div class="pinfo" style="flex:1;min-width:0">
-          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>
+          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${standIn?'<span class="standInMark" aria-hidden="true">🤖</span>':''}${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>${control?`<div class="seatHost">${control}</div>`:''}
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}">✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
@@ -2687,9 +2704,11 @@
     const panel=$('tvPanel');
     const seats=m.players.map((p,i)=> {
       const pl=V?.players[i];
-      return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>
+      const stand=!V || p.bot || p.open ? '' : p.standIn ? `<button data-stand-in="${i}" data-on="">Return seat</button>` :
+        !p.online && V.phase!=='over' ? `<button data-stand-in="${i}" data-on="1">Replace with bot</button>` : '';
+      return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>${stand}
         <img alt="" data-portrait="${i}" ${extras.remote[i]?'src="'+extras.remote[i]+'"':'hidden'}>
-        <b>${esc(p.name)}</b> ${p.open?'Open':p.bot?'Bot':p.online?'':'Offline'}
+        <b>${esc(p.name)}</b> ${p.open?'Open':p.bot?'Bot':p.standIn?'🤖 Bot · until they return':p.online?'':'Offline'}
         ${pl?`<br>${pl.vp} VP · ${pl.resCount} resources · ${pl.devCount} cards`:''}</div>`;
     }).join('');
     const controls=`<label><input type="checkbox" id="allowReplay" ${m.guestRematch?'checked':''}> Phones may start a rematch</label>`;

@@ -74,3 +74,14 @@
   #game #players .pcard:has(.tk) .pvp em{font-size:10px;margin-top:2px}
   #game #players .pcard:has(.tk) .pvp .vpw{display:none}
 }
+
+/* A stand-in bot plays an away player's seat (server 'standIn'): a robot by the name and a
+   "Bot" tag, and for the host of an online game a small button under the name to replace an
+   offline player with a bot or give the seat back. */
+#players .standInMark{margin-right:3px}
+#players .standInTag{color:#0b4a50;font-weight:700;background:#d9efe9;border-radius:6px;padding:0 4px}
+#players .pcard.standIn :is(.avatar,.pdot){outline:2px dashed #0b4a50;outline-offset:1px}
+#players .seatHost{margin-top:2px;line-height:1}
+#players .seatHost .standInBtn{font-size:11px;padding:2px 7px;min-height:0;white-space:nowrap}
+#scores .seatHost{display:none}
+@media(max-width:820px),(max-height:520px){#players .seatHost .standInBtn{font-size:10px;padding:1px 6px}}
