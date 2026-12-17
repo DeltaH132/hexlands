@@ -192,8 +192,6 @@
 #phase,#status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:370px){#status{font-size:15px}}
 @media(max-height:520px){#status{font-size:12px}}
-/* The dock keeps Roll as a fallback; while the centred prompt shows it is a small secondary button. */
-#game #actions button.rollAlt{font-size:13px;min-height:34px;padding:5px 11px;opacity:.85;box-shadow:0 2px #093d4e}
 /* Shown only when part of the table throws while drawing; the controls are drawn regardless. */
 #oops{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));translate:-50% 0;z-index:30;width:min(520px,calc(100vw - 16px));
   display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#fff4e0;color:#5a2617;border:2px solid #e2a35d;box-shadow:0 8px 24px #04273166;font-size:13px}

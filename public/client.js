@@ -1813,6 +1813,17 @@
     $('result').innerHTML = V.dice ?
       V.dice.map(TableDice.face).join('')+(V.ck?TableDice.eventFace(V.ck.event):'')+`<b>${V.dice[0]+V.dice[1]}</b>` : '';
   }
+  const dockPaths={
+    cards:'M5 17H3V3h12v2 M8 7h12v14H8z M14 11l2 3-2 3-2-3z',
+    build:'M3 11l9-8 9 8 M5 10v11h5v-7h4v7h5V10',
+    lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
+    market:'M3 8h17l-5-5 M21 16H4l5 5',
+    roll:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3z M8 8h.1 M16 8h.1 M12 12h.1 M8 16h.1 M16 16h.1',
+    endTurn:'M3 12h14l-6-6 M17 12l-6 6 M21 5v14'
+  };
+  function dockIcon(name){
+    return `<svg class="dockIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${dockPaths[name]}"/></svg>`;
+  }
   function renderActions() {
     // Decoration first but fenced off: the moves below must draw even if a helper script
     // (dice.js, gates.js) failed to load in this browser.
@@ -1835,7 +1846,7 @@
     else if (build) h=action('cancelBuild','Cancel placement','');
     else if (V.phase==='main' && myTurn() && !V.trade) {
       const pd=V.pending;
-      if (!pd) h=V.rolled?action('endTurn','End turn'):action('roll','⚄  Roll dice');
+      if (!pd) h=V.rolled?action('endTurn',dockIcon('endTurn')+'End turn'):action('roll',dockIcon('roll')+'Roll dice');
       else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
       else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">${pd.pirate?'':bandit}Steal from ${esc(V.players[c].name)}</button>`).join('');
       else if (pd.type==='robber' && V.sea && !pd.only) h=['bandit','pirate'].map(k=>
@@ -1854,7 +1865,7 @@
       pick.innerHTML=pick.hidden?'':`<span>Coast edges:</span><button data-a="pickRoute" data-ship="" aria-pressed="${!seaShip}">Road</button><button data-a="pickRoute" data-ship="1" aria-pressed="${seaShip}">⛵ Ship</button>`;
     }
     $('devBtn').hidden = !!build || !!V.trade || V.phase!=='main' || !!V.pending;
-    $('devBtn').textContent='Cards '+myPl().devCount;
+    $('devBtn').innerHTML=dockIcon('cards')+'<span class="dockLabel">Cards</span><span class="dockCount">'+myPl().devCount+'</span>';
     guard('new cards',()=>{
       const newCards=V.ck?window.GateCards?.sync(me,myPl().dev).length||0:0;
       $('devBtn').classList.toggle('fresh',!!newCards);
@@ -1875,10 +1886,9 @@
   const ROLL_WATCHDOG_MS=window.RollPrompt?.ROLL_WATCHDOG_MS||9000;
   function renderRollPrompt() {
     const show=!phone && !!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,dismissed:rollDismissed,passOpen:!$('pass').classList.contains('hidden')});
-    // The dock keeps its Roll as a fallback; it steps back to a small secondary button while the prompt shows.
+    // The dock keeps its Roll as a fallback; it becomes secondary while the prompt shows.
     const dockRoll=$('actions').querySelector('[data-a=roll]');
-    if (dockRoll) { dockRoll.classList.toggle('primary',!show); dockRoll.classList.toggle('rollAlt',show); }
-    $('game').classList.toggle('preRoll',!!dockRoll && !show);
+    if (dockRoll) dockRoll.classList.toggle('primary',!show);
     if (show===!rollPrompt.hidden) return;
     rollPrompt.hidden=!show;
     if (!show) return;
@@ -2094,8 +2104,12 @@
   function renderBuild() {
     const pl=myPl();
     const available=V.phase==='main' && myTurn() && !V.trade && !V.pending && !build;
-    $('buildBtn').hidden=!available;
-    $('buildBtn').textContent=building?'Done building':'Build';
+    const trigger=$('buildBtn');
+    trigger.hidden=!available;
+    trigger.disabled=!V.rolled;
+    trigger.setAttribute('aria-disabled',String(trigger.disabled));
+    trigger.title=trigger.disabled?'Roll first to build':'';
+    trigger.innerHTML=dockIcon(trigger.disabled?'lock':'build')+(building?'Done building':'Build');
     positionPanel();
     if (building)return;
     if (!available) { $('workshop').close(); $('buildBox').replaceChildren(); return; }
@@ -2344,7 +2358,7 @@
       submitting = false;
     }
     $('tradeBox').innerHTML = V.trade || (canBuildNow() && !build)
-      ? `<button class="exchange" data-a="market">${V.trade ? 'View offer' : 'Trade'}</button>` : '';
+      ? `<button class="exchange" data-a="market">${dockIcon('market')}${V.trade ? 'View offer' : 'Trade'}</button>` : '';
     if(V.trade && V.trade.from!==me&&!V.trade.pending.includes(me))market.close();
     else if (V.trade && changed) { build=null; openMarket(); }
     else if (market.open) {

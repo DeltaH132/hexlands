@@ -286,3 +286,46 @@ body:has(#market[open]) #game #hud{visibility:hidden}
 @media(max-width:759px) and (min-height:601px){
   body:not(.phone) #game:not(:has(.modelBoard)) #tools #boardCamera{bottom:calc(var(--foot) - 10px)}
 }
+
+/* Turn controls share one baseline. Keep the floating build panel and city tracks independent. */
+#game #dock{gap:6px}
+#game #dock #actions:not(:empty){display:flex;gap:inherit}
+#game #dock :is(#devBtn,#buildBtn,#tradeBox button,#actions button):not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  box-sizing:border-box;min-height:46px;min-width:44px;padding:6px 8px;
+  font-size:15px;font-weight:700;line-height:1.15;border-radius:7px;
+  background:var(--cream);color:var(--plum);border:1px solid transparent;
+  box-shadow:none;opacity:1
+}
+#game #dock #actions button:is(.primary,[aria-pressed=true]):not([hidden]){
+  background:var(--berry);color:var(--cream);border-color:var(--peach)
+}
+#game #dock #buildBtn:disabled:not([hidden]){
+  background:#472637;color:#ebd5cf;border:1px dashed #cbacae;cursor:not-allowed
+}
+#game #dock svg.dockIcon{
+  flex:none;width:18px;height:18px;background:none;border:0;box-shadow:none;pointer-events:none
+}
+#dock .dockCount{
+  background:var(--peach);color:var(--berry);border-radius:12px;
+  min-width:20px;line-height:20px;font-size:13px;text-align:center
+}
+@media(max-width:1420px){
+  #game #dock :is(#devBtn,#buildBtn,#tradeBox button,#actions button):not([hidden]){
+    min-height:44px;padding-inline:8px;font-size:14px;gap:4px
+  }
+}
+@media(max-width:1100px) and (min-width:821px),(max-width:540px),(max-height:520px){
+  #game #dock{gap:4px}
+  #game #dock svg.dockIcon:not(#buildBtn:disabled svg){display:none}
+  #game #dock :is(#devBtn,#buildBtn,#tradeBox button,#actions button):not([hidden]){
+    padding-inline:6px;font-size:13px
+  }
+}
+@media(max-width:365px){
+  #game #dock #devBtn .dockLabel{display:none}
+  #game #dock #devBtn svg.dockIcon{display:block;width:15px}
+  #game #dock :is(#devBtn,#buildBtn,#tradeBox button,#actions button):not([hidden]){
+    padding-inline:3px;font-size:12px
+  }
+}
