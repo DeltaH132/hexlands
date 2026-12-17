@@ -131,17 +131,18 @@
   }
 
   // ---------- rendering ----------
-  // Keep the hood, lamp and wagon wheels legible even at log-line size.
-  const bandit = `<svg class="banditIcon" aria-hidden="true" viewBox="0 0 32 28" width="26" height="23">
-    <g fill="#252033" stroke="#fff1cb" stroke-width="1.5" stroke-linejoin="round">
-      <path d="M2 18V11a9 9 0 0 1 18 0v7Z"/>
-      <path d="M17 16l2-8q4-10 9 0l2 8Z"/>
-      <path fill="#854628" d="M2 14h28l-2 6H4Z"/>
-      <circle cx="9" cy="21" r="5"/><circle cx="23" cy="21" r="5"/>
+  // Original horse and wagon for UI icons and match cards.
+  const bandit = `<svg xmlns="http://www.w3.org/2000/svg" class="banditIcon" aria-hidden="true" viewBox="-52 -29 104 58" width="52" height="29">
+    <g stroke="#fff1cb" stroke-width="3" stroke-linejoin="round" fill="#242131">
+      <path d="M-47 12V-6C-47-34-8-34-8-6V12Z"/>
+      <path d="M-36 1Q-36-23-26-23M-20 1Q-20-18-24-22" stroke="#82738a" fill="none"/>
+      <path d="M-10 5L-6-12Q1-29 9-12L12 6Z"/><path d="M-3-10H6" stroke="#ffad48"/>
+      <path d="M-47 1H15V12H-47Z" fill="#72432e"/>
+      <circle cx="-34" cy="15" r="10"/><circle cx="-7" cy="15" r="9"/>
+      <g class="caravanHorse"><path d="M11 1L28-2L34-18L38-23L41-16L49-8L46-3L39-5L36 9L42 21H35L29 11H23L17 23H10L15 10Z" fill="#432f34"/>
+      <path d="M13 5L35 1" stroke="#c78c47"/></g>
+      <circle class="caravanLamp" cx="7" cy="2" r="4" fill="#ffac27" stroke="none"/>
     </g>
-    <path fill="#847596" d="M6 13Q6 5 12 4Q9 7 9 13Z"/>
-    <path fill="#ffb337" d="M21 8h6l-1 2h-4ZM8 20h2v2H8zm14 0h2v2h-2z"/>
-    <rect x="26" y="12" width="5" height="6" rx="1" fill="#ffdf62" stroke="#642e19"/>
   </svg>`;
   let icons = { icon: () => '', emblem: () => '', mode: () => ({}) };
   // The client supplies its icon artwork: icon(resource) and emblem(dev key) return SVG markup.

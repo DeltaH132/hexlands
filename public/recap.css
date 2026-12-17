@@ -5,7 +5,7 @@
 #recap small{font-size:11px;text-transform:uppercase;letter-spacing:.09em;font-weight:800;color:#94631d}
 .reportGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
 .reportGrid section{min-width:0}
-#recap canvas,#recap svg{width:100%;display:block;border-radius:13px;font:13px system-ui;fill:#476064}
+#recap canvas,#recap .reportGrid svg{width:100%;display:block;border-radius:13px;font:13px system-ui;fill:#476064}
 #recap .scrub{margin-top:6px;font-size:13px}
 #recap input{min-width:30px;width:0;flex:1;accent-color:#12746d;padding:0}
 #recap button{padding:8px 12px}

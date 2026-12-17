@@ -4,6 +4,8 @@ window.MatchRecap=(()=>{
   dialog.id='recap';
   document.body.append(dialog);
   let timer;
+  const caravan=new Image();
+  caravan.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(window.CardFace.bandit);
   dialog.onclose=()=>clearInterval(timer);
   const terrain={wheat:'#eac269',sheep:'#a8c86c',wood:'#408266',brick:'#d4835a',ore:'#8293a3',gold:'#ffb83b',desert:'#ddc593'};
   function draw(canvas,v,frame,highlight){
@@ -28,9 +30,12 @@ window.MatchRecap=(()=>{
         disc(x,y,.24,'#fff6db');c.fillStyle='#173d45';c.fillText(frame.numbers[i],x,y);
       }
     });
-    for(const id of [frame.robber,frame.pirate]){
-      const t=hexes[id];if(t)disc(t.x+.35,t.y+.18,.14,'#231e30');
+    const robber=hexes[frame.robber],pirate=hexes[frame.pirate];
+    if(robber && caravan.naturalWidth){
+      const y=robber.y+(frame.numbers[frame.robber] ? .43 : 0);
+      c.drawImage(caravan,robber.x-.52,y-.29,1.04,.58);
     }
+    if(pirate)disc(pirate.x+.35,pirate.y+.18,.14,'#231e30');
     c.lineCap='round';
     for(const [id,p,ship] of frame.routes){
       const [a,b]=edges[id].v.map(i=>vertices[i]);
@@ -124,6 +129,7 @@ window.MatchRecap=(()=>{
       });
       const link=document.createElement('a');link.download='Hexlands-match.png';link.href=card.toDataURL();link.click();
     };
+    if(!caravan.complete)caravan.onload=show;
     stop();show();dialog.showModal();dialog.scrollTop=0;
   }
   return {open,close:()=>dialog.close()};
