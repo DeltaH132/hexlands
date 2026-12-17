@@ -1682,12 +1682,14 @@
       const control=standInControl(i);
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
       const crown=p.vp>Math.max(...V.players.filter(q=>q!==p).map(q=>q.vp))?'<span class="leaderMark" title="Public points leader">♛</span> ':'';
+      const awards=(V.longestRoad===i?'<span role="img" aria-label="Longest Route" title="Longest Route">◆</span>':'')+
+        (V.largestArmy===i?'<span role="img" aria-label="Strongest Guard" title="Strongest Guard">♞</span>':'');
       const tags=(i === me && !tv ? '<small>(you)</small> ' : '')+(standIn ? '<span class="standInTag" title="A bot is playing this seat until its player returns">Bot</span>' : online ? '' : '<span class="offline">offline</span>');
       return `<div role="listitem" class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
         ${V.current===i && V.phase!=='over'?'<span class="turnMark" role="img" aria-label="Current turn">▶</span>':''}
         ${photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div class="pinfo" style="flex:1;min-width:0">
-          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${standIn?'<span class="standInMark" aria-hidden="true">🤖</span>':''}${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>${control?`<div class="seatHost">${control}</div>`:''}
+          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}">${awards}<span class="pn">${standIn?'<span class="standInMark" aria-hidden="true">🤖</span>':''}${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>${control?`<div class="seatHost">${control}</div>`:''}
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}">✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest route">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest Route</span>' : ''}${V.largestArmy === i ? '<span class="badge">Strongest Guard</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}

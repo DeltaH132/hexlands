@@ -209,6 +209,7 @@ body :is(#lobby,#tableMenu,#tracks) nav.segments:not([hidden]) button:is([aria-s
 #game #hud #status{white-space:normal}
 body:has(#market[open]) #game #hud{visibility:hidden}
 @media(min-width:760px){
+  #game #hud #minimap:not([hidden]){display:block}
   #game #tools #boardCamera{bottom:calc(100% + 18px);translate:none}
   #game #tools #boardCamera,#game #boardCamera div:not([hidden]){flex-direction:row}
   #game #toast{top:auto;bottom:calc(var(--edge) + 138px);left:var(--edge);translate:none;max-width:22vw}
@@ -223,7 +224,7 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   body:not(.phone) #game .board-wrap{padding-top:calc(var(--edge) + var(--hud-height,180px))}
 }
 @media(max-width:759px),(max-height:600px){
-  #hud{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start}
+  #hud{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
   #standings{display:contents}
   #seats{display:flex;gap:4px;min-width:0;align-items:start}
   #game #seatToggle{display:block;flex:none;padding:0;width:38px;min-height:44px;background:var(--jam);color:var(--cream);pointer-events:auto}
@@ -232,8 +233,9 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #game #hud #players .pcard .avatar{width:32px;height:32px}
   #hud #players .pcard .pvp{padding:4px;font-size:15px}
   #seatToggle[aria-expanded=false]+#players:has(.cur) .pcard:not(.cur){display:none}
-  #hud #navigation{position:static;width:auto;grid-area:1/2}
-  #game #hud .turn{grid-column:1/-1;position:relative;width:100%;padding:4px}
+  #hud #navigation{position:static;width:110px;grid-area:1/2}
+  #hud #navigation:has([aria-expanded=true]){width:min(44vw,180px)}
+  #game #hud .turn{grid-column:1/-1;position:relative;min-width:0;width:100%;padding:4px}
   #game #hud #awards,#game #hud button#watch:not([hidden]){grid-column:1/-1;order:1}
   #game #hud #awards .award{display:flex;align-items:center;justify-content:center;gap:3px}
   #hud #awards .award span{margin:0;font-size:10px}
@@ -243,7 +245,8 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   body:not(.phone) #game .board-wrap,#game #rollPrompt{padding-top:calc(var(--edge) + var(--hud-height) + 8px)}
   .phone #game #hud #awards,.phone #game #hud button#watch:not([hidden]){display:none}
   .phone #game #hud #navigation{display:none}
-  .phone #game:is(.party,:not(.party)) #pocket,.phone #game.showMap .board-wrap{top:calc(var(--edge) + var(--hud-height) + 8px)}
+  .phone #game #pocket,.phone #game.showMap .board-wrap{top:calc(var(--edge) + var(--hud-height) + 8px)}
+  .phone #game:has(#toast:not(.hidden)) #pocket{top:calc(var(--edge) + var(--hud-height) + 64px)}
 }
 
 @media(min-width:1100px) and (min-height:601px){
@@ -275,4 +278,11 @@ body:has(#market[open]) #game #hud{visibility:hidden}
 }
 @media(min-width:760px) and (max-width:820px){
   #game #hud .turn:has(#turnPic:not([hidden])){max-width:calc(100% - 2 * var(--rail) - 24px)}
+}
+/* Wide layouts show the roll to the right of the centred banner. */
+@media(min-width:1341px){
+  #game #hud .turn:has(#result:not(:empty)){max-width:calc(100% - 2 * var(--rail) - 300px)}
+}
+@media(max-width:759px) and (min-height:601px){
+  body:not(.phone) #game:not(:has(.modelBoard)) #tools #boardCamera{bottom:calc(var(--foot) - 10px)}
 }
