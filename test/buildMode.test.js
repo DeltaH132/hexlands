@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {buildSpots}=require('../public/route');
+const {buildSpots,pickSpots}=require('../public/route');
 
 test('affordable pieces keep the engine edge and vertex ids, including shared coasts',()=>{
   const E={legalRoads:()=>[4,6],legalShips:()=>[6],legalSettlements:()=>[4],legalCities:()=>[9]};
@@ -25,4 +25,27 @@ test('knight and wall previews use turn choices and exclude card actions',()=>{
   assert.deepEqual([...spots.keys()],['v3','v5','v7']);
   assert.deepEqual([...spots.values()].flat().map(r=>r.action),
     [0,1,2,3].map(id=>({type:'cities',id,seq:12})));
+});
+
+test('opening previews follow the reverse round and the public TV view',()=>{
+  const V={players:[{},{}],setup:{step:0},ck:{}};
+  const T={kind:'setupSettlement',v:[0,12],e:[]};
+  const keys=()=>[...pickSpots(V,T)].map(([id,[r]])=>[id,r.key]);
+  assert.deepEqual(keys(),[['v0','settlement'],['v12','settlement']]);
+  V.setup.step=2;
+  assert.deepEqual(keys(),[['v0','city'],['v12','city']]);
+  delete V.setup.step;
+  V.buildings={3:{},6:{}};
+  assert.deepEqual(keys(),[['v0','city'],['v12','city']]);
+  delete V.ck;
+  assert.deepEqual(keys(),[['v0','settlement'],['v12','settlement']]);
+});
+
+test('setup and Road Building previews preserve the selected coastal route',()=>{
+  for(const kind of ['setupRoad','buildRoad']){
+    const T={kind,v:[],e:[2,3,4]};
+    const picks=pickSpots({},T,[3,4]);
+    assert.deepEqual([...picks.values()].map(([r])=>r.key),['road','ship','ship']);
+    assert.equal(pickSpots({},T,[4]).get('e3')[0].key,'road');
+  }
 });

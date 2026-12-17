@@ -83,12 +83,6 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 
 /* svg */
 .hex{stroke:#e8d9b0;stroke-width:.06}
-.v-target{fill:#fff;stroke:var(--ink);stroke-width:.03;cursor:pointer;animation:pulse 1.2s ease-in-out infinite}
-.v-target:hover{fill:#ffe28a}
-.e-target{stroke:#fff;stroke-width:.17;stroke-linecap:round;opacity:.55;cursor:pointer;animation:pulseOp 1.2s ease-in-out infinite}
-.e-target:hover{opacity:1;stroke:#ffe28a}
-@keyframes pulse{0%,100%{opacity:.95}50%{opacity:.45}}
-@keyframes pulseOp{0%,100%{opacity:.7}50%{opacity:.3}}
 .hex-target{fill:transparent;stroke:#ffe477;stroke-width:.045;stroke-linejoin:round;pointer-events:fill;cursor:pointer}
 .hex-target:hover,.hex-target:active{stroke:#fffbe1;stroke-width:.085}
 text{user-select:none;pointer-events:none}
@@ -148,8 +142,6 @@ nav button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 
 .board-wrap:before{content:'';position:absolute;inset:-80px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='76'%3E%3Cpath fill='none' stroke='%23b5fcff' stroke-width='2' d='M5 20q6 5 12 0t12 0M62 56q5 4 10 0t10 0t10 0'/%3E%3C/svg%3E");opacity:.17;animation:drift 9s infinite alternate ease-in-out}
 #board{position:relative;filter:drop-shadow(0 12px 11px #07334566)}
 .hex{stroke:#fae4b2;stroke-width:.045}
-.v-target{stroke-width:.045;stroke:#164d53}
-.v-target:hover,.e-target:hover{animation:none;opacity:1}
 .resource{width:28px;height:28px;vertical-align:middle}
 .cost .resource{width:19px;height:19px;margin-top:3px}
 #log{flex:1;color:#47605e;overflow-wrap:anywhere}

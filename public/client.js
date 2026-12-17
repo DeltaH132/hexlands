@@ -1421,20 +1421,6 @@
       if(roads.some(e=>V.roads[e]!==owner))return;
       h+=`<circle data-seat="${owner}" data-corner="${i}" cx="${x}" cy="${y}" r=".136" fill="${V.players[owner].color}" stroke="#241b19" stroke-width=".039" pointer-events="none"/>`;
     });
-    // edge targets
-    T.e.forEach((k) => {
-      const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
-      const sx = a.x + (b.x - a.x) * .18, sy = a.y + (b.y - a.y) * .18, ex = b.x - (b.x - a.x) * .18, ey = b.y - (b.y - a.y) * .18;
-      if (T.route && T.route.isShip(k,seaShip)) {
-        // A ship target: a small hull in the player's colour on a white disc, upright.
-        const col=myPl().color, mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
-        h += `<g class="e-target e-ship" data-e="${k}" data-ship="1" transform="translate(${mx} ${my})">
-          <line class="e-hit" x1="${(a.x-b.x)/2*.64}" y1="${(a.y-b.y)/2*.64}" x2="${(b.x-a.x)/2*.64}" y2="${(b.y-a.y)/2*.64}"/><circle class="e-halo" r=".2"/>
-          <g class="cutterTarget" transform="translate(0 .04) scale(.0047)">${window.ShipArt.cutter(col)}</g>
-          <g class="modelShipTarget"><path d="M-.15 .03H.15Q.12 .11 .07 .12H-.07Q-.12 .11-.15 .03Z" fill="#9a6232" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/>
-          <path d="M0 .03V-.17" stroke="#1d150d" stroke-width=".022"/><path d="M-.09 -.13Q0 -.145 .09 -.13Q.11 -.06 .09 0Q0 .01 -.09 0Q-.11 -.06 -.09 -.13Z" fill="${col}" stroke="#1d150d" stroke-width=".02" stroke-linejoin="round"/></g></g>`;
-      } else h += `<line class="e-target${T.route?' e-road':''}" data-e="${k}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}"/>`;
-    });
     // buildings
     for (const k in V.buildings) {
       const b = V.buildings[k], vx = B.vertices[k], col = V.players[b.owner].color;
@@ -1469,12 +1455,7 @@
           <path d="M-.12 0V-.42H.18L.09-.29 .18-.16H-.12" fill="${pl.color}" stroke="#132c36" stroke-width=".04"/></g></g>`;
       });
     });
-    // vertex targets
-    T.v.forEach((v) => {
-      const vx = B.vertices[v];
-      h += `<circle class="v-target ${selection?'ordered':''}${selection?.metro?' metroPick '+selection.metro:''}" data-v="${v}" cx="${vx.x}" cy="${vx.y}" r="${T.kind === 'buildCity' || selection ? .27 : .14}" ${T.kind === 'buildCity' ? 'fill-opacity=".35"' : ''}/>`;
-    });
-    h+=ghosts(svg,B);
+    h+=ghosts(svg,B,T);
     if (svg.lastMarkup !== h) {
       const oldWalls=V.ck && prev?.ck && V.seq>=prev.seq && !matchMedia('(prefers-reduced-motion: reduce)').matches
         ? wallNodes(svg) : null;
@@ -1528,7 +1509,8 @@
       const pick=$('board').pickPreview;
       return chooseSpot(pick?pick(ev):ev.target.closest('[data-spot]')?.dataset.spot,ev);
     }
-    const el = ev.target.closest('[data-v],[data-e],[data-h]');
+    const hit=$('board').modelPick?.(ev);
+    const el = hit ? $('board').querySelector(`[data-${hit[0]}="${hit.slice(1)}"]`) : ev.target.closest('[data-v],[data-e],[data-h]');
     const knight = ev.target.closest('[data-knight]');
     if (knight && !el && !kind && V?.ck) { openKnight(+knight.dataset.knight, knight); return; }
     if (!kind) return;
@@ -1920,26 +1902,41 @@
     const k=b.dataset.filter;
     if(k){filter=filter===k?null:k;render();}
   };
-  function ghosts(svg,B){
+  function shipTargets(T){
+    return T.e.filter(e=>T.route?T.route.isShip(e,seaShip):T.kind==='moveShip'||build==='ship'||seaShip);
+  }
+  function ghosts(svg,B,T){
     svg.previews=[];
     let h='';
-    for(const [id,options] of spots){
+    const owner=tv?T.seat:me;
+    const picks=building?spots:window.RoutePick.pickSpots(V,T,tv?T.ships:shipTargets(T));
+    for(const [id,options] of picks){
       // On a shared coast, show the ship and put its action first for Enter.
       if(options[1]?.key==='ship')options.reverse();
-      const {key,order}=options[0],i=+id.slice(1),color=myPl().color;
-      svg.previews.push({id,i,key,order,owner:me,color});
+      const {key,order}=options[0],i=+id.slice(1),color=V.players[owner].color;
+      // Non-building orders mark an existing piece or a destination.
+      if(key==='target'){
+        const {x,y}=B.vertices[i];
+        h+=`<path class="v-target ordered${selection?.metro?' metroPick '+selection.metro:''}" data-v="${i}" transform="translate(${x} ${y})" d="M0-.32 .32 0 0 .32-.32 0Z"/>`;
+        continue;
+      }
+      svg.previews.push({id,i,key,order,owner,color});
       let shape;
       if(id[0]==='e'){
         const [a,b]=B.edges[i].v.map(v=>B.vertices[v]);
-        shape=key==='ship'?window.ShipArt.ship(color,a,b,'preview'+i,me):
-          `<rect x="-.41" y="-.09" width=".82" height=".18" rx=".04" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})"/>`;
+        const transform=`translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})`;
+        shape=key==='ship'?window.ShipArt.ship(color,a,b,null,owner):
+          `<rect x="-.41" y="-.09" width=".82" height=".18" rx=".04" transform="${transform}"/>`;
+        shape+=`<rect x="-.41" y="-.16" width=".82" height=".32" transform="${transform}" fill="transparent" stroke="none"/>`;
       }else{
         const {x,y}=B.vertices[i],unit=V.ck?.units[i];
         shape=order==='Build wall'?cityWall(i,x,y,color,true):
           order?`<g transform="translate(${x} ${y})">${knightMark(color,(unit?.rank||1)+(order==='Promote'?1:0),order==='Activate'||unit?.active)}</g>`:
           `<path d="${buildingPath(x,y,key==='city')}"/>`;
       }
-      h+=`<g class="buildGhost" data-spot="${id}" fill="${color}"><title>${options.map(r=>r.label).join(' / ')}</title>${shape}</g>`;
+      const attr=building?`data-spot="${id}"`:`data-${id[0]}="${i}"`;
+      const label=options.map(r=>r.label||r.key).join(' / ');
+      h+=`<g class="buildGhost ${id[0]}-target" ${attr} fill="${color}"><title>${label}</title>${shape}</g>`;
     }
     return h;
   }
@@ -2798,7 +2795,7 @@
   }
   function phoneTable(T) {
     const required=!!T.kind;
-    const msg=JSON.stringify({t:'tvPick',seq:V.seq,...T,route:undefined});
+    const msg=JSON.stringify({t:'tvPick',seq:V.seq,...T,ships:shipTargets(T),route:undefined});
     if(msg!==lastPick || V!==previousPhoneView){
       if(required || lastPick) emitTV(JSON.parse(msg));
       lastPick=required?msg:'';

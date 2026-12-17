@@ -42,3 +42,9 @@ test('the page loads the ship art before the client',()=>{
   assert.match(html,/<link rel="stylesheet" href="ships\.css\?v=[^"]+">/);
   assert.ok(html.indexOf('ships.js?v=')<html.indexOf('client.js?v='));
 });
+
+test('ship previews stay out of movement tracking',()=>{
+  const m=S.ship('#2f6fd6',{x:0,y:0},{x:0,y:1},null,1);
+  assert.doesNotMatch(m,/data-piece=|data-owner=/);
+  assert.match(m,/fill="#2f6fd6"/);
+});

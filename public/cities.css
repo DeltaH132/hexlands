@@ -50,7 +50,8 @@
 .ck-actions button{flex:1 1 125px;background:#e1f2e9;font-size:14px;animation:rise .22s ease-out}
 #cards .ck-actions button{flex-basis:108px}
 #cards .progress{border-top:4px solid #d7aa47}
-.ordered.v-target{fill:#ffdf84;fill-opacity:.33;stroke:#fff;stroke-width:.065}
+.ordered.v-target{cursor:pointer;fill:#ffe895;fill-opacity:.42;stroke:#fff1ab;stroke-width:.055;stroke-linejoin:round}
+.ordered.v-target:is(:hover,:active){fill-opacity:.7;stroke:white}
 .expanded #result{left:calc(100% + 2px)}
 @media(min-width:821px) and (max-width:1450px){
   .expanded #result{position:static;width:max-content;margin:6px auto 0}
@@ -445,12 +446,12 @@
 #buildConfirm{width:max-content;max-width:95vw}
 #buildConfirm::backdrop{background:transparent;backdrop-filter:none}
 .buildGhost *{pointer-events:visiblePainted}
-.buildGhost{stroke:white;stroke-width:.035;cursor:pointer;pointer-events:all;filter:drop-shadow(0 0 .07px #ffda73);opacity:.74}
-.buildGhost:hover{opacity:1;animation:none;filter:drop-shadow(0 0 .11px white)}
+.buildGhost{stroke:#fff0a1;stroke-width:.045;stroke-linejoin:round;cursor:pointer;pointer-events:all;filter:drop-shadow(0 .015px .025px #422c13) drop-shadow(0 0 .065px #ffe28a);opacity:.82}
+.buildGhost:is(:hover,:active){opacity:1;stroke:#fffbe0;animation:none;filter:drop-shadow(0 0 .11px white)}
 @media(prefers-reduced-motion:no-preference){
   .buildGhost{animation:ghostPulse 1.3s ease-in-out infinite alternate}
 }
-@keyframes ghostPulse{from{opacity:.5}to{opacity:.88}}
+@keyframes ghostPulse{from{opacity:.68}to{opacity:.9}}
 #game.expanded #dock #buildPanel button{min-height:25px;padding-block:2px}
 #game:has(#revealEye.revealing) .buildGhost{visibility:hidden}
-.modelBoard .buildGhost *{pointer-events:none}
+.modelBoard .buildGhost[data-spot] *{pointer-events:none}

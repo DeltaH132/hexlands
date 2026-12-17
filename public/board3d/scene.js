@@ -294,7 +294,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(!motion.matches&&lastTime!=null)worldTime+=Math.min(500,now-lastTime);
       for(const m of previews){
         m.visible=!target&&!tour;
-        m.material.opacity=m===hovered ? .94 : motion.matches ? .57 : .54+.17*Math.sin(now*.003);
+        m.material.opacity=m===hovered ? .98 : motion.matches ? .72 : .7+.11*Math.sin(now*.003);
         m.material.emissiveIntensity=m===hovered ? 1.5 : m.material.opacity;
       }
       // Drop once after sustained misses, never on a single popup or GC.
@@ -625,9 +625,13 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   }
   let previews=[],hovered;
   function previewModels(v){
-    for(const m of previews){dispose(m);m.material.dispose();}
+    for(const m of previews){dispose(m);m.dispose?.();m.material.dispose();}
     previews=[];
-    for(const {id,i,key,order,owner,color} of svg.previews||[]){
+    hovered=null;
+    const spots=svg.previews||[];
+    // All opening houses share the same style, rotation and zero road links.
+    const batch=svg.dataset.kind==='setupSettlement'&&spots.length>1;
+    for(const {id,i,key,order,owner,color} of spots){
       const buildings={},roads={},units={},ships={};
       if(id[0]==='e'){
         roads[i]=owner;
@@ -637,7 +641,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         units[i]={owner,rank:(u?.rank||1)+(order==='Promote'?1:0),active:order==='Activate'||u?.active};
       }else buildings[i]={owner,type:key||'city',wall:!!order};
       const state={...v,buildings,roads,ck:{units},sea:{...v.sea,ships}};
-      const m=pieces(state,style.trim,level,true).values().next().value;
+      let m=pieces(state,style.trim,level,true).values().next().value;
       m.userData.spot=id;
       m.position.y+=.05;
       m.material=m.material.clone();
@@ -645,19 +649,46 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       m.material.side=G.FrontSide;
       m.material.depthWrite=false;
       m.material.depthTest=false;
-      m.material.emissive.set(color);
+      m.material.emissive.set(color).lerp(new G.Color(0xffda72),.32);
+      if(batch){
+        const instances=new G.InstancedMesh(m.geometry,m.material,spots.length);
+        m.scale.multiplyScalar(.74);
+        spots.forEach(({i},index)=>{
+          const {x,y}=v.board.vertices[i];
+          m.position.set(x,m.position.y,y);
+          m.updateMatrix();
+          instances.setMatrixAt(index,m.matrix);
+          instances.setColorAt(index,idleColor);
+        });
+        instances.userData.spots=spots;
+        m=instances;
+      }
       m.renderOrder=10;
       m.castShadow=false;
       previews.push(m);
       scene.add(m);
+      if(batch)break;
     }
   }
+  const idleColor=new G.Color(1,1,1),hotColor=new G.Color(2.4,2.1,1.4);
   function pickPreview(x,y){
     if(tour||!previews.length)return;
     const rect=canvas.getBoundingClientRect();
     ray.setFromCamera({x:2*(x-rect.left)/rect.width-1,y:1-2*(y-rect.top)/rect.height},camera);
-    hovered=ray.intersectObjects(previews,false)[0]?.object;
-    draw();
+    const hit=ray.intersectObjects(previews,false)[0];
+    const batch=previews[0];
+    if(batch.isInstancedMesh){
+      const prev=batch.userData.hot,next=hit?.instanceId;
+      if(prev!==next){
+        if(prev!=null)batch.setColorAt(prev,idleColor);
+        if(next!=null)batch.setColorAt(next,hotColor);
+        batch.userData.hot=next;
+        batch.instanceColor.needsUpdate=true;
+        draw();
+      }
+      return batch.userData.spots[next]?.id;
+    }
+    if(hovered!==hit?.object){hovered=hit?.object;draw()}
     return hovered?.userData.spot;
   }
   function pick(x,y){
