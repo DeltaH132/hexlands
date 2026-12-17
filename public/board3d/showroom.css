@@ -6,7 +6,7 @@
 #hxCollection .hxStage{position:relative;background:radial-gradient(ellipse at 48% 37%,#498783,#113e48 64%,#082837);border-radius:14px;margin:10px 0;color:#fff}
 #hxCollection canvas{display:block;width:100%;height:clamp(190px,34dvh,300px);touch-action:none;cursor:grab;filter:drop-shadow(0 12px 10px #011a23aa)}
 #hxCollection .hxSpin,#hxCollection .hxStage span{position:absolute;font-size:11px;bottom:7px;color:#e4ffef}
-#hxCollection .hxSpin{right:7px;background:#0c3645aa;padding:4px 8px;border:1px solid #acf8df88;box-shadow:none}
+#hxCollection .hxSpin{min-height:44px;min-width:44px;right:7px;background:#0c3645aa;padding:4px 8px;border:1px solid #acf8df88;box-shadow:none}
 #hxCollection .hxStage span{left:12px;bottom:10px;pointer-events:none}
 #hxCollection .hxTiers button{flex:1;font-size:13px;padding:6px 2px}
 #hxCollection [aria-pressed=true]{background:#12685e;color:white}

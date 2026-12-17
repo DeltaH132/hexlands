@@ -35,7 +35,7 @@ function scheduler(rooms, broadcast, clock=globalThis) {
     // TV offers and bot-originated offers to humans expire. Rejoins and messages
     // must not renew the deadline or cancel a replacement counteroffer.
     const t=room.state?.trade;
-    const timed=t && (room.tv || brain(room.players[t.from])) && t.pending.some(i=>!brain(room.players[i]));
+    const timed=room.timedOffers!==false && t && (room.tv || brain(room.players[t.from])) && t.pending.some(i=>!brain(room.players[i]));
     if (room.expiry && (!timed || room.expiry.trade!==t)) {
       clock.clearTimeout(room.expiry.timer);
       room.expiry=null;

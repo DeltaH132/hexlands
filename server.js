@@ -98,7 +98,7 @@ function roomOptions(m) {
   const duel=mode==='classic' && m.map==='duel';
   return {
     // Duel Isle has no bandit, so Friendly robber is always off there.
-    mode, friendlyRobber:!duel && m.friendlyRobber===true,
+    mode, timedOffers:m.timedOffers!==false, friendlyRobber:!duel && m.friendlyRobber===true,
     capacity:!duel && [3,4].includes(m.capacity)?m.capacity:2,
     map:duel?'duel':Object.hasOwn(E.maps,m.map)?m.map:'horizon',
     diceMode:m.diceMode==='stack'?'stack':'random',
@@ -142,7 +142,7 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
   const colors=room.state?room.state.players.map(p=>p.color):seatColors(room);
   const players = room.players.map((p, j) => ({ name: p.name, color:colors[j], ...(p.look && {look:p.look}), online: !!room.sockets[j], bot: p.bot, ...(p.open && { open: true }), ...(p.standIn && { standIn: true }) }));
   const roomFor = (i) => ({
-    t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, code: room.code, you: i,
+    t: 'room', timedOffers:room.timedOffers, capacity:room.capacity, mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, code: room.code, you: i,
     ...(room.tv && { tv: true, guestRematch: !!room.guestRematch }),
     players,
     // The host screen is no player: it gets the view that holds nobody's cards.
@@ -456,8 +456,8 @@ const ROOMS_FILE = path.resolve(process.env.HEXLANDS_ROOMS_FILE || path.join(__d
 let dirty = false;
 
 function roomRecord(r) {
-  const { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched, active } = r;
-  return { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched, active, memory:r.memory,
+  const { code, capacity, mode, map, friendlyRobber, timedOffers, diceMode, players, state, chat, games, touched, active } = r;
+  return { code, capacity, mode, map, friendlyRobber, timedOffers, diceMode, players, state, chat, games, touched, active, memory:r.memory,
     ...(r.tv && { tv: true, hostToken: r.hostToken, guestRematch: !!r.guestRematch }) };
 }
 function saveRooms() {
@@ -481,6 +481,7 @@ function restoreRoom(r, savedAt) {
   return {
     code: r.code, capacity,
     mode: ['cities', 'sea'].includes(r.mode) ? r.mode : 'classic',
+    timedOffers: r.timedOffers!==false,
     friendlyRobber: !duel && r.friendlyRobber===true,
     map: duel ? 'duel' : Object.hasOwn(E.maps, r.map) ? r.map : 'horizon',
     diceMode: r.diceMode === 'stack' ? 'stack' : 'random',

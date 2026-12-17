@@ -201,3 +201,12 @@
 #oops .row{display:flex;gap:6px;margin:0}
 #oops.hidden{display:none}
 #kicked .modal-card{text-align:center}
+
+#game.placing #status{white-space:normal;overflow:visible}
+.pcard.cur{position:relative}
+.turnMark{position:absolute;top:0;left:0;background:#49300e;color:#ffda87;border-radius:50%;font:12px/18px system-ui;width:18px;text-align:center}
+@media(max-height:520px) and (max-width:500px){
+  #game.placing #turnPic{display:none}
+  #game.placing .turnText{text-align:center}
+  #game.placing{--head:60px}
+}

@@ -28,7 +28,9 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 .join-row input{flex:1;min-width:0}
 #codeInput{text-transform:uppercase;letter-spacing:3px;font-weight:700}
 .rules{margin-top:16px;font-size:14px}
-.rules summary{cursor:pointer;font-weight:600}
+main{height:100%}
+.visuallyHidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+.rules summary{min-height:44px;padding-block:11px;cursor:pointer;font-weight:600}
 .rules ul{padding-left:18px;margin:8px 0 0}
 .rules li{margin:4px 0}
 .rules .resource{width:1.35em;height:1.35em;vertical-align:-.3em}
@@ -257,7 +259,7 @@ footer button:last-child{flex:1}
   #lobby nav button,#lobby input,#lobby .edition select{padding:7px}
   #lobby .edition{grid-template-columns:auto 96px auto 1fr;gap:4px 7px;margin-bottom:5px}
   #lobby .edition select{min-width:0;font-size:13px;padding-inline:4px}
-  #lobby #friendlyRobber,#lobby #chart{grid-column:2/-1}
+  #lobby #timedOffers,#lobby #friendlyRobber,#lobby #chart{grid-column:2/-1}
   #lobby .edition .rulebook{grid-column:1/-1}
   #lobby .wide{padding:9px;margin-top:7px}
   #lobby .divider,#lobby .join-row{margin:7px 0}
