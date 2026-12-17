@@ -15,6 +15,7 @@
     wood: ['#65a77b', '#458c67'], brick: ['#f39f70', '#c55b42'], sheep: ['#bddd77', '#85b653'],
     wheat: ['#ffe088', '#e9ae37'], ore: ['#b9cbd9', '#8093aa'], desert: ['#ffe5a5', '#e8bc73'],
   };
+  const biome={wood:'Forest',brick:'Hills',sheep:'Pasture',wheat:'Fields',ore:'Mountains',desert:'Desert',gold:'Gold field',sea:'Sea'};
   // Resource icon artwork. Design rule: every resource icon is flat, built only from
   // filled shapes. No stroke, stroke-width, outline or text glyphs; separate parts with
   // fills and shading instead. test/icons.test.js fails if a stroke creeps back in.
@@ -796,7 +797,7 @@
       if(state==='aria-selected') $(button.getAttribute('aria-controls')).hidden=!selected;
     });
   }
-  for(const row of document.querySelectorAll('.segments')){
+  function initSegments(row){
     const buttons=[...row.children];
     row.style.setProperty('--count',buttons.length);
     row.addEventListener('keydown',e=>{
@@ -815,6 +816,8 @@
     const initial=row.querySelector('[aria-checked=true]');
     if(initial) selectSegment(initial);
   }
+  document.querySelectorAll('.segments').forEach(initSegments);
+  window.BerrySegments={init:initSegments,select:selectSegment};
 
   function chooseMode(tab) {
     const local=tab==='localTab', screen=tab==='tvTab';
@@ -1280,6 +1283,7 @@
     };
   }
   let mapped,mapSeq;
+  const biomeColour=res=>TILE[res]?.[1]||(res==='gold'?'#ffc639':'#207891');
   function robberPawn(x,y,size){
     return `<g transform="translate(${x} ${y}) scale(${size})" pointer-events="none">
       <path d="M-9-12A19 19 0 1 1 9-12C23-5 19 18 30 31Q36 42 0 42Q-36 42-30 31C-19 18-23-5-9-12Z"
@@ -1298,7 +1302,7 @@
     const dot=(p,r,c)=>`<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${c}"/>`;
     let art='';
     for(const h of B.hexes){
-      const fill=TILE[h.res]?.[1]||(h.res==='gold'?'#ffc639':'#207891');
+      const fill=biomeColour(h.res);
       art+=`<polygon points="${hexPoints(h.x,h.y,.98)}" fill="${fill}" stroke="none"/>`;
     }
     for(const p of B.ports)art+=dot(mid(...ends(p.edge)),.14,cream);
@@ -1387,6 +1391,7 @@
   function drawBoard(prev) {
     guard('minimap',drawMap);
     const svg = $('board');
+    svg.biomeColour=biomeColour;
     const B = V.board, T = tv ? (tvTargets||{v:[],e:[],h:[]}) : targets();
     if(phone) guard('phone',()=>phoneTable(T));
     const botMove=!!(prev && V.seq>prev.seq && isBot(tv?prev.actor:E.actor(prev)));
@@ -1431,6 +1436,8 @@
     // tiles
     const terrainVariants=window.BoardLand.variants(B.hexes);
     B.hexes.forEach((hx, i) => {
+      const label=biome[hx.res]+(hx.num?' '+hx.num:'');
+      h+=`<polygon class="biomeTint" role="img" aria-label="${label}" points="${hexPoints(hx.x,hx.y,.98)}" fill="${hx.res==='sea'?'none':biomeColour(hx.res)}" opacity="0" pointer-events="none"/>`;
       if(hx.res==='sea')return;
       if(hx.res==='gold') h+=`<polygon points="${hexPoints(hx.x,hx.y,.98)}" fill="#efb53d"/>`;
       else h += `<polygon class="hex"  points="${hexPoints(hx.x, hx.y, .985)}" fill="url(#g-${hx.res})"/>`;
@@ -1850,6 +1857,8 @@
       renderDice();
     });
     const action=(a,label,cls='primary')=>`<button class="${cls}" data-a="${a}">${label}</button>`;
+    const robberModes=$('robberModes');
+    robberModes.hidden=true;
     let h='';
     if (V.phase==='over') h=(V.chronicle?action('recap','Match report'):'')+action('backMenu','Back to menu','')+(mode==='online'?action('rematch','Rematch'):action('newLocal','New game'));
     else if (build) h=action('cancelBuild','Cancel placement','');
@@ -1858,8 +1867,10 @@
       if (!pd) h=V.rolled?action('endTurn',dockIcon('endTurn')+'End turn'):action('roll',dockIcon('roll')+'Roll dice');
       else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
       else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">${pd.pirate?'':bandit}Steal from ${esc(V.players[c].name)}</button>`).join('');
-      else if (pd.type==='robber' && V.sea && !pd.only) h=['bandit','pirate'].map(k=>
-        `<button class="${robberPick===k?'primary':''}" data-a="robberPick" data-k="${k}" aria-pressed="${robberPick===k}">${k==='bandit'?bandit+'Move bandit · land':'Move pirate · sea'}</button>`).join('');
+      else if (pd.type==='robber' && V.sea && !pd.only){
+        robberModes.hidden=false;
+        selectSegment(robberModes.querySelector(`[data-k="${robberPick||''}"]`));
+      }
     }
     if (V.pending?.type!=='robber') robberPick=null;
     if(V.ck && V.phase==='main' && myTurn() && V.rolled && !V.pending && !V.trade && !build && myPl().devCount>4)
@@ -1871,7 +1882,7 @@
     const pick=$('routePick');
     if(pick){
       pick.hidden=!window.RoutePick||!choice;
-      pick.innerHTML=pick.hidden?'':`<span>Coast edges:</span><button data-a="pickRoute" data-ship="" aria-pressed="${!seaShip}">Road</button><button data-a="pickRoute" data-ship="1" aria-pressed="${seaShip}">⛵ Ship</button>`;
+      if(!pick.hidden) selectSegment(pick.querySelectorAll('button')[seaShip?1:0]);
     }
     $('devBtn').hidden = !!build || !!V.trade || V.phase!=='main' || !!V.pending;
     $('devBtn').innerHTML=dockIcon('cards')+'<span class="dockLabel">Cards</span><span class="dockCount">'+myPl().devCount+'</span>';
@@ -2426,9 +2437,9 @@
       ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select>`;
     const status=t ? esc(offerStatus(t))+(t.declined.length?' · Declined by '+esc(seatNames(t.declined)):'') :
       countering?'Counter to '+esc(other.name):'';
-    const modes=t||countering?'':`<button data-key="player" data-a="player" aria-pressed="${!bank}">Players</button>
-      <button data-key="bank" data-a="bank" aria-pressed="${bank}">Bank &amp; harbours</button>`;
-    $('tradeBar').innerHTML=`<h2>Trade</h2>${modes}<button data-key="closeMarket" aria-label="Close trade" data-a="closeMarket">✕</button>`;
+    const modes=$('tradeModes');
+    modes.hidden=!!(t||countering);
+    if(!modes.hidden) selectSegment(modes.children[bank?1:0]);
     $('dealStatus').innerHTML=status?status+' <small id="offerClock"></small>':'';
     $('tradeActions').innerHTML=t
       ? mine?btn('cancelTrade','Withdraw offer'):spectator?'':btn('decline','Decline')+btn('counter','Counter')+btn('accept','Accept',!!missing,'primary')
@@ -2773,7 +2784,7 @@
       case 'endTurn': exitBuild(); build = null; send({ type: 'endTurn' }); break;
       case 'endRoadBuilding': send({ type: 'endRoadBuilding' }); break;
       case 'steal': send({ type: 'steal', target: +b.dataset.t }); break;
-      case 'robberPick': robberPick=robberPick===b.dataset.k?null:b.dataset.k; render(); break;
+      case 'robberPick': robberPick=b.dataset.k||null; render(); break;
       case 'cancelBuild':
         // Backing out of an Invention preview keeps the first pick; cancelling it falls back to the event dialog.
         if(selection?.swap?.second!=null) { selection.swap.second=null; render(); break; }
