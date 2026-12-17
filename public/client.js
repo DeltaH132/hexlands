@@ -1634,7 +1634,8 @@
   }
   function currentOptions(T){
     if(building) return spotOptions();
-    return LM.options(V,me,T||targets(),{detail:detailed(),seaShip,ships:shipTargets(T||targets())});
+    // The TV belongs to no seat, so nothing there reads as "yours".
+    return LM.options(V,tv?-1:me,T||targets(),{detail:detailed(),seaShip,ships:tv?T?.ships||[]:shipTargets(T||targets())});
   }
   function boardLabel(count){
     const verb=boardOptions.find(o=>o.type!=='p')?.verb;
