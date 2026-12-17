@@ -627,7 +627,22 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     wash.children.length=0;
     renderer.autoClear=true;
   }
-  let previews=[],hovered,dots;
+  let previews=[],hovered,dots,homeMaterial,lateHomeMaterial;
+  const routeOrder=4,homeOrder=7,vertexOrder=8;
+  function orderHomes(){
+    // Routes ignore terrain depth. Queue homes just after them, before any
+    // simultaneous city upgrades. Keep normal opaque depth tests and writes.
+    const routes=previews.some(m=>m.userData.spot[0]==='e');
+    for(const [id,obj] of objects){
+      if(!id.startsWith('home'))continue;
+      homeMaterial??=obj.material;
+      if(routes)lateHomeMaterial??=Object.assign(homeMaterial.clone(),{
+        transparent:true,blending:G.NoBlending,forceSinglePass:true
+      });
+      obj.material=routes?lateHomeMaterial:homeMaterial;
+      obj.renderOrder=routes?homeOrder:0;
+    }
+  }
   // Draw solid silhouettes behind the translucent model. Expand local geometry
   // about its centre to keep the original board position.
   function previewRim(mesh,width,color,order){
@@ -699,9 +714,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         };
         svg.showOpening(Number(svg.querySelector('.openingSpot.chosen')?.dataset.v));
       }
-      previewRim(m,.105,0x34200d,8);
-      previewRim(m,.048,0xffda72,9);
-      m.renderOrder=10;
+      const layer=id[0]==='e'?routeOrder:vertexOrder;
+      previewRim(m,.105,0x34200d,layer);
+      previewRim(m,.048,0xffda72,layer+1);
+      m.renderOrder=layer+2;
       m.castShadow=false;
       previews.push(m);
       scene.add(m);
@@ -869,6 +885,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       survey(v);
       lastPieces=stamp;restyling=false;
     }
+    orderHomes();
     if(!motion.matches)world.sync(v,worldTime,works.ready,fresh||resetView);
     rebuilding=false;
     layout();
