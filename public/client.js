@@ -1718,12 +1718,21 @@
     $('scoreTotal').textContent=(i===me&&!tv?player.totalVP:player.vp)+' of '+V.vpTarget+' VP';
   }
 
-  const menuTabs=[...$('menuTabs').children];
+  const menu=$('tableMenu'),menuTabs=[...$('menuTabs').children];
+  let menuResize;
+  menu.addEventListener('close',()=>menuResize?.cancel());
   selectSegment(menuTabs.find(tab=>tab.id===store.get('hx-menu-tab'))||menuTabs[0]);
   menuTabs.forEach(tab=>{
     tab.onclick=()=>{
+      // Start at the visible height even if another tab is still animating.
+      const from=menu.getBoundingClientRect().height;
+      menuResize?.cancel();
       selectSegment(tab);
       store.set('hx-menu-tab',tab.id);
+      const to=menu.getBoundingClientRect().height;
+      if(from!==to && menu.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        menuResize=menu.animate({height:[from+'px',to+'px']},{duration:250,easing:'ease-out'});
+      }
     };
   });
 
