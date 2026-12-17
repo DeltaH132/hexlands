@@ -145,7 +145,7 @@
       (input.closest('.profileRow')||input.parentElement).hidden=i>settings().capacity;
     }
     const points=duel?8:sea?m.target:cityMode()?13:10;
-    document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
+    document.querySelector('#lobby .eyebrow').textContent=settings().capacity+' players · First to '+points;
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:
       duel?classicHelp.replace(/<li id="sevenRule">[\s\S]*?<\/li>/,duelSeven).replace('<b>10</b>','<b>8</b>'):classicHelp;
     for(const el of [$('friendlyRobber'),document.querySelector('label[for="friendlyRobber"]')]) if(el) el.hidden=duel;
@@ -789,15 +789,17 @@
   function chooseMode(tab) {
     const local=tab==='localTab', screen=tab==='tvTab';
     $('lobby').classList.toggle('tvSetup',screen);
+    $('lobby').classList.toggle('joining',tab==='joinTab');
     $('tvHint').hidden=!screen;
     for(const el of document.querySelectorAll('#timedOffers,label[for="timedOffers"]')) el.hidden=local;
     $('onlinePane').classList.toggle('hidden',local);
     $('localPane').classList.toggle('hidden',!local);
     $('createBtn').textContent=screen?'Start TV room →':'Create room  →';
-    for(const id of ['onlineTab','localTab','tvTab']) $(id).setAttribute('aria-pressed',id===tab);
+    for(const id of ['onlineTab','joinTab','localTab','tvTab']) $(id).setAttribute('aria-pressed',id===tab);
     lobbyMsg('');
   }
-  for(const id of ['onlineTab','localTab','tvTab']) $(id).onclick=()=>chooseMode(id);
+  for(const id of ['onlineTab','joinTab','localTab','tvTab']) $(id).onclick=()=>chooseMode(id);
+  if(params.get('room')&&!tv&&!phone) chooseMode('joinTab');
   function myName() {
     const n = $('nameInput').value.trim() || 'Player';
     store.set('hx-name', n);
@@ -965,7 +967,7 @@
           }
           return;
         }
-        if(V){renderPlayers();$('scores').innerHTML=$('players').innerHTML;window.TurnPic?.update($('turnPic'),V,extras.remote,true);}
+        if(V){renderPlayers();window.TurnPic?.update($('turnPic'),V,extras.remote,true);}
       }else if(m.t==='emote'){
         if(V?.players[m.seat])extras.react(m.seat,m.key,V.players[m.seat].name);
       }else if (m.t === 'joined') {
@@ -1687,6 +1689,7 @@
         render();
         return;
       }
+      if(building && trigger.id==='devBtn'){exitBuild();render();}
       const dialog=$(trigger.dataset.popup);
       if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
@@ -1762,7 +1765,7 @@
       pick.hidden=!window.RoutePick||!choice;
       pick.innerHTML=pick.hidden?'':`<span>Coast edges:</span><button data-a="pickRoute" data-ship="" aria-pressed="${!seaShip}">Road</button><button data-a="pickRoute" data-ship="1" aria-pressed="${seaShip}">⛵ Ship</button>`;
     }
-    $('devBtn').hidden = (!myPl().devCount && (V.ck||!myPl().knights)) || !!build || !!V.trade || V.phase!=='main' || !!V.pending;
+    $('devBtn').hidden = !!build || !!V.trade || V.phase!=='main' || !!V.pending;
     $('devBtn').innerHTML=V.ck?'Progress · '+myPl().devCount:
       crest('knight')+`<span class="cardLabel">Cards</span> ${myPl().devCount}<span class="troops">♞ ${myPl().knights}</span>`;
     guard('new cards',()=>{
@@ -2378,7 +2381,7 @@
     RES.forEach((r) => { ui.discard[r] = Math.min(ui.discard[r], pl.res[r]); });
     const chosen = E.sumRes(ui.discard);
     const discardRow=rs=>`<div class="stepgrid" style="grid-template-columns:repeat(${rs.length},1fr)">${rs.map(r=>`<span class="h">${chip(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
-      ${rs.map(r=>`<div class="step"><button data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>`;
+      ${rs.map(r=>`<div class="step"><button aria-label="Discard one more ${r}" data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button aria-label="Discard one fewer ${r}" data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>`;
     openModal(`<h3>${bandit}Discard ${amt} cards</h3><p>You rolled into a seven with too many cards. Choose ${amt} to give back.</p>
       ${discardRow(E.RES)}${V.ck?discardRow(E.GOODS):''}
       <div class="row" style="margin-top:12px"><span class="grow">${chosen} / ${amt} selected</span><button class="primary" data-a="discard" ${chosen === amt ? '' : 'disabled'}>Discard</button></div>`);
@@ -2561,7 +2564,7 @@
       $('status').classList.toggle('mine', !!mine);
     });
     guard('turn picture',()=>window.TurnPic?.update($('turnPic'),V,mode==='online'?extras.remote:extras.local,matchMedia('(prefers-reduced-motion: reduce)').matches));
-    guard('players',()=>{ renderPlayers(); $('scores').innerHTML=$('players').innerHTML; });
+    guard('players',renderPlayers);
     guard('awards',renderAwards);
     guard('progress plays',showPlays);
     // The controls first: if anything below fails, the player can still act.
@@ -2596,7 +2599,7 @@
       openModal(`<div class="victory"><small>TURN ${finish.turn} · ${V.vpTarget} VP TARGET</small><h2>🏆 ${esc(V.players[V.winner].name)} wins!</h2>
         <div class="winningMove"><b>Winning move</b>${finish.actions.map(msg=>'<p>'+esc(msg)+'</p>').join('')}
         ${finish.reveal?`<p>Revealed ${finish.reveal} victory point ${finish.reveal===1?'card':'cards'} · +${finish.reveal} VP</p>`:''}</div>
-        <ul>${rows}</ul>${V.chronicle?'<button class="wide primary" data-a="recap">Match report & replay</button>':''}</div><div class="row victoryActions"><button data-a="backMenu">Back to menu</button><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
+        <ul>${rows}</ul>${V.chronicle?'<button class="wide" data-a="recap">Match report & replay</button>':''}</div><div class="row victoryActions"><button data-a="backMenu">Back to menu</button><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
     }
   }
 
@@ -2787,7 +2790,7 @@
       window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
       renderDice();
       renderPlayers();
-      $('scores').innerHTML=$('players').innerHTML;
+
       renderAwards();
       renderLog();
       $('tvTracks').hidden=!V.ck;
@@ -2859,7 +2862,7 @@
       $('historyBtn').textContent='Chronicle';
       $('chatForm').classList.add('hidden');
     } else {
-      document.querySelector('#lobby .eyebrow').textContent='◆  TV controller  ◆';
+      document.querySelector('#lobby .eyebrow').textContent='TV controller';
       $('joinBtn').textContent='Join game';
       $('game').insertAdjacentHTML('beforeend','<aside id="pocket"></aside>');
       $('tools').insertAdjacentHTML('beforeend','<button id="phoneMap">Costs</button><button id="magnify">2×</button>');

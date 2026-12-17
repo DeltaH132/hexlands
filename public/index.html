@@ -108,6 +108,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <link rel="stylesheet" href="handFans.css?v=build1">
 <link rel="stylesheet" href="trade.css?v=build1">
 <link rel="stylesheet" href="companion.css?v=build1">
+<link rel="stylesheet" href="berry.css?v=build1">
 </head>
 <body>
 
@@ -116,14 +117,14 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <main>
 <div id="tableUpdates" class="visuallyHidden" role="status" aria-atomic="true"></div>
 <section id="lobby" class="screen">
-  <header><div class="eyebrow">◆ &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; ◆</div>
+  <header><div class="eyebrow"> &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; </div>
     <h1 class="logo" tabindex="-1"><span class="visuallyHidden" id="entryTitle"></span><span>Traders</span> <span class="amp">&amp;</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
   </header>
   <div class="lobby-card">
-    <button type="button" id="collection" style="float:right;padding:6px 12px">◆ Collection</button>
+    <button type="button" id="collection" style="float:right;padding:6px 12px"> Collection</button>
     <div id="account" class="account" hidden aria-live="polite"></div>
     <h2>Start a game</h2>
-    <nav><button id="onlineTab" aria-pressed="true">Online</button><button id="localTab" aria-pressed="false">Pass &amp; play</button><button id="tvTab" aria-pressed="false">TV</button></nav>
+    <nav><button id="onlineTab" aria-pressed="true">Create</button><button id="joinTab" aria-pressed="false">Join</button><button id="localTab" aria-pressed="false">Pass &amp; play</button><button id="tvTab" aria-pressed="false">TV</button></nav>
     <p id="tvHint" hidden>Show the board on this screen. Players join on their phones with a code.</p>
     <div class="edition">
       <label id="edition" for="chart">Map</label><select id="chart" aria-describedby="editionHint"></select>
@@ -138,7 +139,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <label>Your name<input id="nameInput" maxlength="20" placeholder="Player 1"></label>
     <div id="onlinePane">
       <button id="createBtn" class="primary wide">Create room &nbsp; →</button>
-      <div class="divider">or join a friend</div>
+
       <label class="colorChoice">Preferred colour
         <select id="seatColor"><option value="">Any available</option><option value="#d9473b">Red</option><option value="#2f6fd6">Blue</option><option value="#e8a317">Gold</option><option value="#3c9a4b">Green</option></select>
       </label>
@@ -264,6 +265,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <dialog id="cards" aria-label="Development cards">
   <div class="row"><h2 class="grow" id="deckName">Development</h2><button data-close aria-label="Close cards">✕</button></div>
   <div id="devBox"></div>
+  <button class="wide" data-popup="cardGuide">What the cards do</button>
 </dialog>
 <dialog id="journal" aria-label="Activity and chat">
   <div class="row"><h2 class="grow">Table activity</h2><button data-close aria-label="Close activity">✕</button></div>
@@ -279,9 +281,10 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <dialog id="tableMenu" aria-label="Game menu">
   <div class="row"><h2 class="grow">Traders &amp; Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
   <nav id="menuTabs" role="tablist" aria-label="Game settings">
-    <button role="tab" id="gameTab" aria-controls="gamePanel">Game</button>
-    <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Graphics</button>
+    <button role="tab" id="gameTab" aria-controls="gamePanel">Table</button>
+    <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Display</button>
     <button role="tab" id="audioTab" aria-controls="audioPanel">Audio</button>
+    <button role="tab" id="socialTab" aria-controls="socialPanel">Social</button>
   </nav>
   <div id="graphicsPanel" role="tabpanel" aria-labelledby="graphicsTab" tabindex="0" hidden>
     <p class="controllerNote">The controller uses the 2D board. Change 3D settings on the TV.</p>
@@ -293,11 +296,13 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   </div>
   <div id="gamePanel" role="tabpanel" aria-labelledby="gameTab" tabindex="0" hidden>
     <p id="codeTag"></p><p id="goal">First to 10 points wins.</p>
-    <div id="privateScore"></div><div id="scores"></div>
-    <label class="sound"><input id="speechEnabled" type="checkbox" checked> Show chat bubbles</label>
-    <label class="sound"><input id="banterEnabled" type="checkbox" checked> Bot banter</label>
+    <div id="privateScore"></div>
     <div id="scenario"></div><button id="cardGuideBtn" class="wide" data-popup="cardGuide">What the cards do</button><button id="menuBtn" class="wide">Leave game</button>
     <p class="legal"><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+  </div>
+  <div id="socialPanel" role="tabpanel" aria-labelledby="socialTab" tabindex="0" hidden>
+    <label class="sound"><input id="speechEnabled" type="checkbox" checked> Show chat bubbles</label>
+    <label class="sound"><input id="banterEnabled" type="checkbox" checked> Bot banter</label>
   </div>
 </dialog>
 <dialog id="cardGuide" aria-labelledby="cardGuideTitle">

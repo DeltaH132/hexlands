@@ -1,0 +1,79 @@
+/* Orchard / Berry. Keep palette overrides local to UI, outside the map. */
+body {
+  --berry:#82243f;
+  --jam:linear-gradient(110deg,#94354f,#5b203b);
+  --cream:#fff6e2;
+  --peach:#ffdbbd;
+  --sheet:linear-gradient(#ffefd9,#ffdabd);
+  --plum:#542e3d;
+  --seam:1px solid #75344647;
+  --lift:0 8px 22px #43132630;
+}
+:is(#lobby,#waiting,dialog,.modal,#oops,#players,#dock,#tools,#pocket){
+  --ink:var(--plum);--paper:var(--cream);--paper2:var(--peach);
+  --accent:var(--berry);--muted:#70404c;--line:#bd887b;
+  color:var(--ink);accent-color:var(--berry)
+}
+#lobby header,#lobby header .amp,#lobby .eyebrow{color:var(--plum)}
+#lobby header h1{color:var(--berry);text-shadow:0 2px var(--cream)}
+#lobby nav button{padding-inline:3px}
+#lobby #localTab{flex:1.55}
+body:not(.phone) #lobby:not(.joining) :is(.colorChoice,.join-row),
+#lobby.joining :is(.edition,#createBtn){display:none}
+#lobby .colorChoice{margin-top:12px}
+body :is(.lobby-card,dialog:not(#tracks),.modal-card,#oops,#castleFrame,#pocket,#buildPanel,#players .pcard,#awards .award){
+  background:var(--sheet);border:var(--seam);border-radius:9px;color:var(--plum);box-shadow:var(--lift)
+}
+body :is(.lobby-card,dialog,.modal-card,#pocket) :is(h2,h3),body #roomCode{
+  font-family:Georgia,serif;color:var(--berry);text-shadow:none
+}
+body :is(.lobby-card,dialog,.modal-card) :is(a,summary,.msg,.note,.legal a),
+#recap :is(p,small),#awards .award span,#game #pocket :is(b,h2 span){color:#71243d}
+body :is(#lobby,#waiting,dialog,.modal-card) :is(input:not([type=range]),select){
+  color:var(--plum);background:var(--cream);border:var(--seam);border-radius:7px
+}
+body :is(#lobby,#waiting,dialog,.modal-card) nav{background:#fffbef80;border-radius:8px}
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:not(.tradeHit,.google,.avatar,#myTracks,.cardFace,.tradeBadge){
+  border-radius:7px;box-shadow:none;text-shadow:none
+}
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.google,.avatar,#myTracks,.cardFace,.tradeBadge,.primary,[aria-selected=true],[aria-pressed=true]){
+  background:var(--peach);color:var(--plum);border:var(--seam)
+}
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:is(.primary,[aria-selected=true],[aria-pressed=true]),
+#game #dock #buildPanel button[aria-pressed=true],body #game #dock .exchange{
+  background:var(--berry);color:var(--cream);border:1px solid #ffdabd66;box-shadow:none
+}
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:enabled:hover{filter:brightness(.94)}
+body :is(#game,#lobby,#waiting,dialog,.modal,#oops) :focus-visible{
+  outline:3px solid #351127!important;outline-offset:2px;box-shadow:0 0 0 6px #fff6df!important
+}
+body :is(#game .turn,#result:not(:empty),#players .pvp,#tvFeed>div,#tvTracks,#game button#watch,#toast,.raidinfo,#throw .battle,#game #safety:not(:empty)){
+  background:var(--jam);border:var(--seam);border-radius:8px;color:var(--cream);box-shadow:var(--lift)
+}
+#game :is(#phase,.pvp small,#strength),#throw .battle p{color:var(--peach)}
+#game #status{color:var(--cream);text-shadow:none}
+#game .turn{padding:5px 9px}
+#game #players .pcard.cur{border-color:var(--berry);background:var(--cream)}
+#game #awards .award.held{border-left:5px solid var(--owner)}
+#game #players .pname,.victory li b{color:var(--plum)!important}
+#game #dock::before,#game #hand:has(.card)::before,#game #tools::before{
+  content:"";position:absolute;inset:-6px;z-index:-1;pointer-events:none;
+  background:var(--jam);border-radius:9px;box-shadow:var(--lift)
+}
+#game #dock,#game #tools{isolation:isolate}
+#game #hand:has(.card)::before{inset:0 -16px -10px}
+.tv #game #dock::before{display:none}
+body #game #dock #buildPanel button{color:var(--plum);background:var(--cream);border-radius:6px}
+body #game #dock #buildPanel button:hover:enabled{background:var(--berry);color:white}
+body :is(dialog,.modal-card) :is(.honors article,.winningMove,.track,.progress,.roster,.stepgrid,#privateScore,.logbox,#diceStats,.tvSeat){
+  background:var(--cream);color:var(--plum);border-radius:7px;box-shadow:none
+}
+body #pass{background:var(--jam)}
+@media(max-width:650px){
+  #game .turn{padding:2px 4px}
+  #game #dock::before,#game #tools::before{inset:-3px}
+  #game #dock button{padding-inline:5px}
+}
+.victory .winningMove p{color:var(--plum)}
+#game #dock #devBtn :is(svg,.troops){display:none}
+#game #dock #devBtn .cardLabel{display:inline}
