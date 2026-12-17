@@ -468,6 +468,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         lastTime=now;
         lanterns.visible=false;
         renderer.setRenderTarget(null);
+        orderRoutes(eye);
         renderer.render(scene,eye);
         orientMap(eye);
         draw();return;
@@ -482,6 +483,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         board.setSize(canvas.width,canvas.height);
         renderer.setRenderTarget(board);
         renderer.setClearAlpha(0);
+        orderRoutes(eye);
         renderer.render(scene,eye);
         if(tileGlow)paintTile(eye);
         orientMap(eye);
@@ -628,11 +630,31 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     renderer.autoClear=true;
   }
   let previews=[],hovered,dots,homeMaterial,lateHomeMaterial;
-  const routeOrder=4,homeOrder=7,vertexOrder=8;
-  function orderHomes(){
-    // Routes ignore terrain depth. Queue homes just after them, before any
-    // simultaneous city upgrades. Keep normal opaque depth tests and writes.
-    const routes=previews.some(m=>m.userData.spot[0]==='e');
+  const routeOrder=4,vertexOrder=8;
+  const layers=[],direction=new G.Vector3();
+  function orderRoutes(eye){
+    if(!layers.length)return;
+    // Compare board anchors along the view axis, ignoring animated heights.
+    eye.getWorldDirection(direction);
+    for(const item of layers)item.depth=item.x*direction.x+item.z*direction.z;
+    layers.sort((a,b)=>b.depth-a.depth);
+    // Fit each pair of rims and its model below simultaneous vertex previews.
+    const step=(vertexOrder-routeOrder)/(3*layers.length);
+    let order=0;
+    for(const {mesh} of layers){
+      for(const rim of mesh.children)rim.renderOrder=routeOrder+step*order++;
+      mesh.renderOrder=routeOrder+step*order++;
+    }
+  }
+  function orderHomes({vertices,edges}){
+    layers.length=0;
+    for(const mesh of previews){
+      if(mesh.userData.spot[0]!=='e')continue;
+      // A ship's mooring can be offset from the actual edge.
+      const [a,b]=edges[mesh.userData.border].v.map(i=>vertices[i]);
+      layers.push({mesh,x:(a.x+b.x)/2,z:(a.y+b.y)/2});
+    }
+    const routes=layers.length>0;
     for(const [id,obj] of objects){
       if(!id.startsWith('home'))continue;
       homeMaterial??=obj.material;
@@ -640,7 +662,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         transparent:true,blending:G.NoBlending,forceSinglePass:true
       });
       obj.material=routes?lateHomeMaterial:homeMaterial;
-      obj.renderOrder=routes?homeOrder:0;
+      if(routes){
+        const {x,y}=vertices[obj.userData.corner];
+        layers.push({mesh:obj,x,z:y});
+      }else obj.renderOrder=0;
     }
   }
   // Draw solid silhouettes behind the translucent model. Expand local geometry
@@ -885,7 +910,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       survey(v);
       lastPieces=stamp;restyling=false;
     }
-    orderHomes();
+    orderHomes(v.board);
     if(!motion.matches)world.sync(v,worldTime,works.ready,fresh||resetView);
     rebuilding=false;
     layout();
