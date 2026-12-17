@@ -122,13 +122,13 @@ test('rooms are saved on SIGTERM and restored with tokens, board, hands, turn an
   await b.stop();
 });
 
-test('startup drops rooms idle for more than a day and skips broken entries', async () => {
+test('startup drops rooms that went idle and skips broken entries', async () => {
   const file = tmpFile();
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const state = E.createGame(['A', 'B']);
   delete state.friendlyRobber;
   const room = (code, touched) => ({ code, capacity: 2, mode: 'classic', diceMode: 'random', players: [{ name: 'A', token: 't' + code }, { name: 'B', token: 'u' + code }], state, chat: [], games: 1, touched });
-  fs.writeFileSync(file, JSON.stringify({ version: 1, rooms: [room('NEWR', Date.now() - 3600e3), room('OLDR', Date.now() - 25 * 3600e3), { code: 'BAD1' }] }));
+  fs.writeFileSync(file, JSON.stringify({ version: 1, rooms: [room('NEWR', Date.now() - 1800e3), room('OLDR', Date.now() - 25 * 3600e3), { code: 'BAD1' }] }));
   const s = startServer(file);
   await s.ready;
   assert.match(s.log(), /restored 1 room/);
@@ -337,13 +337,13 @@ test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject 
 });
 
 test('TV room closes while connected when idle',async t=>{
-  const a=startServer(tmpFile(),{HEXLANDS_TV_IDLE_MS:'150'});
+  const a=startServer(tmpFile(),{HEXLANDS_IDLE_MS:'150'});
   await a.ready;
   const host=client(a.port);
   t.after(async()=>{host.close();await a.stop();});
   await host.open;
   host.send({t:'create',tv:true});
-  await host.wait(m=>m.fatal&&/idle/.test(m.msg));
+  await host.wait(m=>m.fatal&&/inactivity/.test(m.msg));
 });
 
 test('spectator projection omits private data in every map and after victory',()=>{
