@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accessibility statement · Traders &amp; Traitors</title>
+<meta name="description" content="How accessible Traders & Traitors is today, what we are still working on, and how to tell us about a problem.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
+<!-- Self-contained on purpose, like /privacy: no other file is needed, so it can be open without sign-in. -->
+<style>
+  :root{--sea:#138692;--sea2:#0a4559;--ink:#123d43;--paper:#fffaf0;--paper2:#eee8da;--line:#d9d6c6;--accent:#09675e;--muted:#596c69;--rust:#a8452b}
+  *{box-sizing:border-box}
+  html{background:radial-gradient(circle at 50% 0,#1a96a1,var(--sea2) 75%) fixed;min-height:100%}
+  body{margin:0;padding:28px 14px 48px;font:16px/1.55 "Trebuchet MS",Arial,sans-serif;color:var(--ink)}
+  header{text-align:center;color:#e9fbf6;margin:0 auto 20px}
+  .logo{font:900 clamp(34px,8vw,54px)/.95 Georgia,serif;letter-spacing:-.05em;margin:0;color:#fffaf0;text-shadow:0 3px #0a3d46}
+  .logo .amp{font:italic 700 .6em Georgia,serif;letter-spacing:0;color:#ffc58a}
+  .eyebrow{font:bold 11px Arial,sans-serif;letter-spacing:1.65px;text-transform:uppercase;margin:10px 0 0}
+  main{max-width:720px;margin:0 auto;background:var(--paper);border:1px solid #fffdea;border-radius:24px;
+    box-shadow:0 6px 0 #dbcfad,0 26px 60px #062f3f52;padding:clamp(20px,5vw,40px)}
+  h1{font:700 clamp(28px,6vw,36px)/1.1 Georgia,serif;letter-spacing:-1px;margin:0 0 6px}
+  h2{font:700 22px/1.2 Georgia,serif;letter-spacing:-.4px;margin:30px 0 8px;padding-top:18px;border-top:1px solid var(--line)}
+  h3{font-size:16px;margin:18px 0 4px}
+  p,li{margin:6px 0}
+  ul{padding-left:20px}
+  a{color:var(--accent);font-weight:700}
+  a:focus-visible{outline:3px solid #db8134;outline-offset:2px}
+  .meta{color:var(--muted);margin:0 0 16px}
+  .promise{background:#e4f0e8;border:1px solid #adcfc1;border-radius:14px;padding:12px 16px 12px 34px}
+  .promise li{margin:3px 0}
+  .table{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{background:var(--paper2);font-weight:700}
+  code{font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--paper2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+  .limits li{margin:8px 0}
+  footer{max-width:720px;margin:18px auto 0;text-align:center;color:#d7f1ec;font-size:14px}
+  footer a{color:#fffaf0}
+</style>
+</head>
+<body>
+<header>
+  <p class="logo">Traders <span class="amp">&amp;</span> Traitors</p>
+  <p class="eyebrow">◆ &nbsp; Accessibility &nbsp; ◆</p>
+</header>
+<main>
+<h1>Accessibility statement</h1>
+<p class="meta">Last updated 17 December 2026</p>
+
+<h2>Our commitment</h2>
+<p>We want everyone to be able to play Traders &amp; Traitors, at
+<a href="https://traders.mrhatt.com/">traders.mrhatt.com</a>. We aim to meet the
+<a href="https://www.w3.org/TR/WCAG22/">Web Content Accessibility Guidelines (WCAG) 2.2</a> at Level AA.</p>
+
+<h2>Current status</h2>
+<p>As of 17 December 2026, Traders &amp; Traitors is <b>partially conformant</b> with WCAG 2.2 Level AA.
+This means some parts of the game do not yet fully meet the standard. The known gaps are listed below.</p>
+
+<h2>What works today</h2>
+<ul>
+  <li><b>Structure:</b> each screen has page landmarks and headings, so screen readers can move around the menus.</li>
+  <li><b>Screen-reader announcements:</b> dice rolls, players joining and leaving, and trade offers are read out as they happen.</li>
+  <li><b>Keyboard focus:</b> buttons, links and menu items show a clear outline when you move to them with the keyboard.</li>
+  <li><b>Touch targets:</b> key controls on phones and tablets are at least 44 pixels tall.</li>
+  <li><b>Reduced motion:</b> if your device asks for reduced motion, the game skips the dice tumble and confetti,
+    stops the camera from gliding and holds the weather and water still.</li>
+  <li><b>No time pressure on trades:</b> when you create a room you can choose <b>No time limit</b> for trade offers.</li>
+  <li><b>2D board:</b> you can switch from the 3D board to a flat 2D board at any time. Phone controllers always use the 2D board.</li>
+  <li><b>Adjustable graphics:</b> the Display settings let you lower the graphics detail.</li>
+</ul>
+
+<h2>Known limitations</h2>
+<p>These parts of the game are not yet accessible to everyone. We're working on them.</p>
+<!-- Keep one item per line: remove an item here when its fix ships, and update "Last updated" above. -->
+<ul class="limits">
+  <li><b>Keyboard-only play:</b> placing pieces on the board and choosing targets (such as where to move the bandit) still needs a mouse or touch.</li>
+  <li><b>Board description:</b> there is no text description of the board yet, so screen-reader users cannot follow the board itself.</li>
+  <li><b>Colour:</b> which player owns a road, settlement or city is shown mainly by colour.</li>
+  <li><b>Replay and points graph:</b> the end-of-match replay and points graph have no text equivalent yet.</li>
+  <li><b>Hover and press-and-hold:</b> some details only appear when you hover over or press and hold an item.</li>
+  <li><b>Colour contrast:</b> a few labels and small pieces of text do not yet have enough contrast.</li>
+  <li><b>Idle rooms:</b> a room closes after an hour with no activity, without a warning first.</li>
+</ul>
+
+<h2>Compatibility</h2>
+<p>The game is designed to work in current versions of Chrome, Edge, Safari and Firefox, on computers, iPad and
+phones. Screen readers work for the menus and announcements, but are not yet fully supported for playing on the board.</p>
+
+<h2 id="contact">Feedback and contact</h2>
+<p>If something stops you from playing, or you find a problem not listed here, please tell us: email
+<a href="mailto:privacy@mrhatt.com">privacy@mrhatt.com</a>. We aim to reply within 5 business days, and we're happy
+to help you find another way to play in the meantime.</p>
+
+<h2>How we assessed the game</h2>
+<p>We assess Traders &amp; Traitors ourselves. We combine automated checks with
+<a href="https://github.com/dequelabs/axe-core">axe</a> and manual checks with a keyboard, a screen reader,
+reduced-motion settings and phones. This statement was last reviewed on 17 December 2026.</p>
+</main>
+<footer><a href="/">Back to the game</a> · <a href="/privacy">Privacy</a></footer>
+</body>
+</html>
