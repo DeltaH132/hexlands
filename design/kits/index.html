@@ -2,17 +2,28 @@
 <title>Traders &amp; Traitors · Table studies</title>
 <style>
 *{box-sizing:border-box}body{background:#f6f3eb;color:#1a2730;margin:5% auto;width:min(1180px,92%);font:16px/1.5 Arial,sans-serif}h1{font:clamp(40px,6vw,84px)/1 Georgia,serif;letter-spacing:-.06em;margin:18px 0}small{letter-spacing:.19em;font-weight:bold}a{color:#185964;text-underline-offset:4px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:38px 24px;margin:40px 0}img{width:100%;border-radius:10px;display:block}h2{margin:13px 0 0;font-size:26px}p{margin:8px 0 16px}article a,nav a{display:inline-block;margin-right:13px;font-size:14px;font-weight:bold}article>a:first-child{display:block;margin:0}article>a:hover{opacity:.8}
-#velvet{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}</style>
-<small>WALNUT &nbsp; / &nbsp; TABLE STUDIES</small>
+#velvet,#orchard,#paper{grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr))}</style>
+<small>ORCHARD + PAPER &nbsp; / &nbsp; TABLE STUDIES</small>
 <h1>Traders &amp; Traitors</h1>
-<p>Three red velvet tables. Tap a hand card to give it, request cards to receive, or tap an offered card to take it back.</p>
+<p>Six lighter tables. Tap a hand card to give it, request cards to receive, or tap an offered card to take it back.</p>
 <nav><a href="INVENTORY.md">Current interface</a><a href="STRUCTURE.md">Proposed structure</a><a href="phone.png">Phone study</a><a href="current/player.jpg">Before redesign</a></nav>
-<main id="velvet"></main>
+<h2>Orchard</h2><main id="orchard"></main>
+<h2>Paper</h2><main id="paper"></main>
+<h2>Walnut velvet</h2><main id="velvet"></main>
 <h2>Atlas studies</h2>
 <main id="atlas"></main>
 <h2>Earlier studies</h2>
 <main id="earlier"></main>
 <script>
+for(const [family,studies] of Object.entries({
+orchard:[['Apricot','Cream centres and peach edges with berry serif headings.'],['Berry','Deep berry header and hand with a pale peach trade surface.'],['Sorbet','Soft coral panels, clean sans lettering and cream card pockets.']],
+paper:[['Cotton','Uncoated ivory stock with charcoal type and muted indigo controls.'],['Contour','Faint contour lines on sand-coloured paper with evergreen accents.'],['Field Notes','Warm ruled stationery with navy labels and terracotta actions.']]
+})){
+ document.getElementById(family).innerHTML=studies.map(([name,desc],i)=>{
+ const k=family+'-v'+(i+1)
+ return `<article><a href="${k}.html"><img alt="${name} trade screen" src="${k}.png"></a><h2>0${i+1} / ${name}</h2><p>${desc}</p><a href="${k}.html">Open table →</a><a href="${k}.png">View PNG</a></article>`
+ }).join('')
+}
 document.querySelector('#velvet').innerHTML=['Crimson','Oxblood','Scarlet'].map((name,i)=>{
 const k='walnut-v'+(i+1)
 return '<article><a href="'+k+'.html"><img alt="'+name+' trade screen" src="'+k+'.png"></a><h2>0'+(i+1)+' / '+name+'</h2><p>'+['Crimson velvet framed with walnut and brass.','Deep oxblood with fine gold stitching and rounded pockets.','Bright card-table red with polished rails and ivory buttons.'][i]+'</p><a href="'+k+'.html">Open table →</a><a href="'+k+'.png">View PNG</a></article>'

@@ -1,0 +1,60 @@
+/* Keep the card faces and exchange geometry across all six material studies. */
+body.light{
+ --paper:#fff6e2;--ink:#542e3d;--felt:#f8c6a5;--dark:#963455;--trim:#f6ddbf;
+ --key:var(--dark);--soft:var(--trim);--r:9px;--display:Georgia,serif;
+ --edge-color:color-mix(in srgb,var(--ink) 22%,transparent);
+ --surface:linear-gradient(155deg,var(--paper) 25%,var(--felt));
+ --well:#fff8e9b3;--border:1px solid var(--edge-color);
+ --shadow:0 6px 16px #30191b38;
+}
+.light.study-b .panel,.light.study-b .right h3{
+ background:var(--surface);color:var(--ink);border:var(--border);box-shadow:var(--shadow);
+ text-shadow:none;border-radius:var(--r)
+}
+.light.study-b h2:before{content:none}
+.light.study-b :is(h2,h3,header em,.rate,.zones>b){color:var(--dark)}
+.light.study-b button:not(.card),.light.study-b select,.light.study-b nav button:not(.card){
+ background:var(--soft);color:var(--ink);border:var(--border);box-shadow:none;
+ border-radius:var(--r);text-shadow:none
+}
+.light.study-b select option{background:var(--paper)}
+.light.study-b button.primary:not(.card),.light.study-b nav button.primary{
+ background:var(--dark);color:#fffaf0;border-color:transparent
+}
+.light .zone,.light .picker{background:var(--well);box-shadow:none;border:0;border-radius:var(--r)}
+.light.study-b button.request:not(.card){background:transparent;border:1px dashed currentColor;color:var(--dark)}
+.light .row{border-color:var(--edge-color)}
+.light .map{filter:brightness(1.02) saturate(.95)}
+.light .screen:after{display:none}
+.light.study-b .card{border-radius:9px}
+.light.study-b .right article .spread{font:600 13px Arial,sans-serif}
+.light .market .receipt{font-size:17px}
+.light.orchard-v1{--display:'URW Bookman',Georgia,serif;--surface:radial-gradient(ellipse at 48% 12%,#fff9e8 18%,#ffead3 60%,#f9bc9e)}
+.orchard-v1 h2,.orchard-v1 header strong{font-style:italic}
+.light.orchard-v2{--dark:#82243f;--felt:#f5b394;--trim:#ffdbbd;--surface:linear-gradient(#ffefd9,#ffdabd);--r:7px}
+.light.orchard-v2 :is(header.panel,footer.panel,.tools.panel,.right h3){
+ background:linear-gradient(130deg,#943851,#642039);color:var(--paper)
+}
+.light.orchard-v2 :is(header em,footer h3,.rate){color:#ffdabd}
+.orchard-v2 .receipt{font-style:italic}
+.light.orchard-v3{--r:8px;--ink:#502838;--dark:#9d214a;--felt:#ffb897;--trim:#ffdfcc;--surface:#ffcab0;--well:#fff5e6;--display:Arial,sans-serif;font-family:Arial,sans-serif;--border:0}
+.light.orchard-v3 :is(header.panel,footer.panel,.right h3,.tools.panel){background:var(--paper)}
+.orchard-v3 .labels,.orchard-v3 h3{letter-spacing:.05em}
+body.light[data-family=Paper]{--r:6px;--surface:var(--grain),var(--paper);--well:#6553320d;--felt:#e2dbcc;--trim:#ebe5d9;--paper:#fffbf1;--dark:#414c76;--ink:#302f30}
+.light[data-family=Paper] .map{filter:saturate(.87)}
+.paper-v1 h2,.paper-v1 header strong{font-weight:400;letter-spacing:-.02em}
+.paper-v1 h3{font-family:Georgia,serif;letter-spacing:.11em}
+body.light.paper-v2{
+ --paper:#faf0d8;--ink:#283f39;--dark:#226452;--felt:#cfdbbd;--trim:#e1e6ca;--well:#fffaf1cc;
+ --surface:var(--grain),url("contours.svg") center/500px auto,var(--paper)
+}
+.paper-v2 header strong,.paper-v2 h2{font-style:italic}
+body.light.paper-v3{
+ --paper:#fdf4de;--ink:#233a54;--dark:#a23f27;--trim:#ede2c8;--felt:#cbd4d8;
+ --surface:var(--grain),repeating-linear-gradient(transparent 0 24px,#3a617416 24px 25px),var(--paper);
+ --well:#f7ecd6;--display:Georgia,serif
+}
+.light.paper-v3 h3,.light.paper-v3 .rate{font-family:monospace;color:var(--ink)}
+.paper-v3 .receipt{font-family:monospace}
+.light.study-b header strong{color:inherit}
+.light.study-b.orchard-v2 header em{color:#ffdabd}

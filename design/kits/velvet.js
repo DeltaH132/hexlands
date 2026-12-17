@@ -6,8 +6,9 @@
     ore: '<path fill="#465572" d="M2 34L10 15 27 6 41 17 46 33 26 42Z"/><path fill="#b6c6d3" d="M2 34L10 15 27 6 41 17 23 20Z"/><path fill="#7488a0" d="M2 34L23 20 26 42Z"/><path fill="#eef5f4" d="M10 15L27 6 23 20Z"/>',
     sheep: '<path fill="#34434a" d="M10 26h6v17h-6zm17 0h6v17h-6z"/><path fill="#ccd9d2" d="M3 21Q0 10 12 10Q19 0 28 9Q39 6 40 19Q42 34 31 34Q25 41 17 35Q6 38 3 29Q0 25 3 21"/><path fill="#fffdf1" d="M3 21Q0 10 12 10Q19 0 28 9Q39 6 40 19L30 27Q23 35 16 29Q7 34 3 28Q0 25 3 21"/><path fill="#263c42" d="M23 15Q29 15 32 18Q36 16 40 18Q43 15 48 15Q47 22 43 23Q43 35 36 35Q29 35 29 23Q25 22 23 15"/><circle cx="34" cy="24" r="1.8" fill="#fffdf1"/>',
 }
-const version=kit.slice(-1), label=['','Crimson','Oxblood','Scarlet'][version]
-document.title='Walnut / '+label
+const version=kit.slice(-1), family=document.body.dataset.family||'Walnut'
+const label={Walnut:['Crimson','Oxblood','Scarlet'],Orchard:['Apricot','Berry','Sorbet'],Paper:['Cotton','Contour','Field Notes']}[family][version-1]
+document.title=family+' / '+label
 held[4]=2
 let picking=false
 function card(i,n,action='',desc=''){
@@ -34,6 +35,6 @@ function incoming(){
  return '<aside class="right"><h3>Incoming · '+offers.length+'</h3>'+offers.map(([p,i,j],k)=>'<article class="panel">'+badge(p)+people[p]+'<div class="spread"><div>Give'+card(i,1)+'</div>→<div>Get'+card(j,1)+'</div></div><div class="flex">'+['Accept','Decline','Counter'].map((s,a)=>'<button class="'+(a?'':'primary')+'" '+(!a&&!held[i]?'disabled':'')+' onclick="open=true;picking=false;reply('+k+','+[1,0,2][a]+')">'+s+'</button>').join('')+'</div></article>').join('')+'</aside>'
 }
 paint=function(){
- document.body.innerHTML='<main class="screen s3"><div class="map"></div><header class="panel"><strong>'+brand+'</strong><div class="turn"><span>⚄ ⚂</span> Your turn · Build or trade</div><div>'+btn('Settings')+btn('☰')+'</div></header><aside class="left"><article class="panel"><h3>Players · 10 VP goal</h3>'+roster()+'</article><article class="panel"><h3>Activity</h3><p>Mira built a road.</p><p>Jonas traded with the bank.</p><p>You rolled 8.</p>'+btn('Chat & reactions')+'</article>'+btn('Minimap')+'</aside>'+incoming()+(open?editor():'')+fan()+'<div class="tools panel">'+btn('Build')+btn('Cards · 2')+btn('Trade','open=true;paint()','primary')+btn('End turn')+'</div></main><nav><a href="index.html">‹ All studies</a><strong>Walnut '+version+' / '+label+'</strong><div>'+['felt','dark','trim','paper','ink'].map(v=>'<i style="background:var(--'+v+')"></i>').join('')+'</div><strong>Aa 123</strong> Body text '+btn('Primary','','primary')+btn('Secondary')+card(0,6)+'</nav>'
+ document.body.innerHTML='<main class="screen s3"><div class="map"></div><header class="panel"><strong>'+brand+'</strong><div class="turn"><span>⚄ ⚂</span> Your turn · Build or trade</div><div>'+btn('Settings')+btn('☰')+'</div></header><aside class="left"><article class="panel"><h3>Players · 10 VP goal</h3>'+roster()+'</article><article class="panel"><h3>Activity</h3><p>Mira built a road.</p><p>Jonas traded with the bank.</p><p>You rolled 8.</p>'+btn('Chat & reactions')+'</article>'+btn('Minimap')+'</aside>'+incoming()+(open?editor():'')+fan()+'<div class="tools panel">'+btn('Build')+btn('Cards · 2')+btn('Trade','open=true;paint()','primary')+btn('End turn')+'</div></main><nav><a href="index.html">‹ All studies</a><strong>'+family+' '+version+' / '+label+'</strong><div>'+['felt','dark','trim','paper','ink'].map(v=>'<i style="background:var(--'+v+')"></i>').join('')+'</div><strong>Aa 123</strong> Body text '+btn('Primary','','primary')+btn('Secondary')+card(0,6)+'</nav>'
 }
 paint()
