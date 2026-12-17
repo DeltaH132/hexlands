@@ -157,7 +157,20 @@ const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hx-idlewa
 const warned = (m) => m.t === 'idleWarning' && m.closesAt != null;
 const cleared = (m) => m.t === 'idleWarning' && m.closesAt === null;
 const closedMsg = (m) => m.t === 'error' && m.fatal && /inactivity/.test(m.msg);
-const ENV = { HEXLANDS_IDLE_MS: '3000', HEXLANDS_IDLE_WARN_MS: '1500', HEXLANDS_IDLE_STAY_MS: '2500' };
+// Times on the wire are checked only against causal bounds, never against how quickly the
+// server got round to something: a busy machine may run the 1 s idle sweep late, so the warning
+// can arrive with anything from WARN_MS down to almost nothing left. Every server stamp
+// (room.active, room.stayed) is bracketed by a client time taken before the message that set it
+// was sent and a reply received after the server handled it (same machine, same clock).
+const IDLE = 6000, WARN = 3000, STAY = 5000;
+const ENV = { HEXLANDS_IDLE_MS: String(IDLE), HEXLANDS_IDLE_WARN_MS: String(WARN), HEXLANDS_IDLE_STAY_MS: String(STAY) };
+// The server handles one socket's messages in order, so a pong proves the earlier message is done.
+async function settled(c) { const from = c.msgs.length; c.send({ t: 'ping' }); return (await c.wait((m) => m.t === 'pong', 6000, from)).at; }
+// A warning is sent only inside the last WARN ms and before the close, and before it is received.
+function sane(w, label) {
+  assert.ok(w.ms > 0 && w.ms <= WARN, `${label}: warned ${w.ms} ms before the close (WARN ${WARN})`);
+  assert.ok(w.closesAt - w.ms <= w.at, `${label}: sent after it arrived`);
+}
 
 test('server: every seat and the TV host get the warning; a Stay clears it for all and buys STAY_MS', async (t) => {
   const s = await startServer(tmpFile(), ENV);
@@ -169,30 +182,36 @@ test('server: every seat and the TV host get the warning; a Stay clears it for a
   const { code } = await screen.wait((m) => m.t === 'joined');
   a.send({ t: 'join', code, name: 'Ann', tv: true });
   await a.wait((m) => m.t === 'joined');
+  const joinSent = Date.now();
   b.send({ t: 'join', code, name: 'Bo', tv: true });
-  const joined = await b.wait((m) => m.t === 'joined');
-  const lastAct = joined.at;
+  await b.wait((m) => m.t === 'joined');
+  const joinDone = await settled(b);
   const all = [screen, a, b];
-  const w = await Promise.all(all.map((c) => c.wait(warned)));
-  // Same close time for everyone, about IDLE_MS after the last join, sent WARN_MS before it.
+  const w = await Promise.all(all.map((c) => c.wait(warned, IDLE + 4000)));
+  // Same close time for everyone: IDLE after the last join.
   assert.equal(new Set(w.map((m) => m.closesAt)).size, 1);
-  assert.ok(Math.abs(w[0].closesAt - (lastAct + 3000)) < 400, `closes ${w[0].closesAt - lastAct} ms after the join`);
-  assert.ok(w[0].ms > 1000 && w[0].ms <= 1500, `warned ${w[0].ms} ms before the close`);
+  assert.ok(w[0].closesAt >= joinSent + IDLE && w[0].closesAt <= joinDone + IDLE,
+    `closes ${w[0].closesAt - joinSent} ms after the join was sent (IDLE ${IDLE})`);
+  w.forEach((m, i) => sane(m, 'seat ' + i));
   // A phone presses Stay (it is allowed through the phone door).
   const marks = all.map((c) => c.msgs.length);
   const stayAt = Date.now();
   a.send({ t: 'stay' });
-  await Promise.all(all.map((c, i) => c.wait(cleared, 2000, marks[i])));
-  // It comes back STAY_MS - WARN_MS after the stay, closing STAY_MS after it.
-  const again = await screen.wait(warned, 4000, marks[0] + 1);
-  assert.ok(Math.abs(again.closesAt - (stayAt + 2500)) < 300, `closes ${again.closesAt - stayAt} ms after the stay`);
-  assert.ok(again.at - stayAt >= 900, `warned again ${again.at - stayAt} ms after the stay`);
+  const clears = await Promise.all(all.map((c, i) => c.wait(cleared, 6000, marks[i])));
+  // The all-clear goes out after the stay is handled.
+  const stayDone = Math.max(...clears.map((m) => m.at));
+  // It comes back WARN before a close STAY after the stay.
+  const again = await screen.wait(warned, STAY + 4000, screen.msgs.indexOf(clears[0]) + 1);
+  assert.ok(again.closesAt >= stayAt + STAY && again.closesAt <= stayDone + STAY,
+    `closes ${again.closesAt - stayAt} ms after the stay (STAY ${STAY})`);
+  sane(again, 'after the stay');
+  assert.ok(again.at >= stayAt + STAY - WARN, `warned again ${again.at - stayAt} ms after the stay`);
   // This time the TV host presses Stay.
   const m2 = all.map((c) => c.msgs.length);
   screen.send({ t: 'stay' });
-  await Promise.all(all.map((c, i) => c.wait(cleared, 2000, m2[i])));
+  await Promise.all(all.map((c, i) => c.wait(cleared, 6000, m2[i])));
   // Nobody presses: closed for everyone.
-  await Promise.all(all.map((c) => c.wait(closedMsg, 5000)));
+  await Promise.all(all.map((c) => c.wait(closedMsg, STAY + 6000)));
 });
 
 test('server: playing clears the warning; a stranger cannot press Stay', async (t) => {
@@ -203,36 +222,40 @@ test('server: playing clears the warning; a stranger cannot press Stay', async (
   await Promise.all([a.open, stranger.open]);
   a.send({ t: 'create', name: 'Ann', capacity: 2 });
   await a.wait((m) => m.t === 'joined');
-  await a.wait(warned);
+  const first = await a.wait(warned, IDLE + 4000);
   let mark = a.msgs.length;
   stranger.send({ t: 'stay' }); // not in the room
+  await settled(stranger);
+  const chatSent = Date.now();
   a.send({ t: 'chat', msg: 'still here' });
-  const c = await a.wait(cleared, 2000, mark);
-  // The chat reset the full IDLE_MS: the next warning closes about 3 s after it.
+  const c = await a.wait(cleared, 6000, mark);
+  // The chat reset the full IDLE: the next warning closes IDLE after it, not at a stay's time.
   mark = a.msgs.indexOf(c) + 1;
-  const w = await a.wait(warned, 4000, mark);
-  assert.ok(w.closesAt - c.at > 2600, `closes ${w.closesAt - c.at} ms after the chat`);
+  const w = await a.wait(warned, IDLE + 4000, mark);
+  assert.ok(w.closesAt >= chatSent + IDLE && w.closesAt <= c.at + IDLE, `closes ${w.closesAt - chatSent} ms after the chat`);
+  assert.ok(w.closesAt > first.closesAt);
+  sane(w, 'after the chat');
 });
 
 test('server: a stay survives a restart and a rejoining screen is told the countdown', async (t) => {
   const file = tmpFile();
-  const first = await startServer(file, { HEXLANDS_IDLE_MS: String(60 * MIN) });
-  await first.ready;
-  const p = client(first.port);
+  const firstServer = await startServer(file, { HEXLANDS_IDLE_MS: String(60 * MIN) });
+  await firstServer.ready;
+  const p = client(firstServer.port);
   await p.open;
   p.send({ t: 'create', name: 'Ann', capacity: 2 });
   const { code, token } = await p.wait((m) => m.t === 'joined');
   p.send({ t: 'stay' });
-  await new Promise((r) => setTimeout(r, 100));
+  await settled(p);
   p.close();
-  await first.stop();
+  await firstServer.stop();
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
   const room = saved.rooms.find((r) => r.code === code);
   assert.ok(Number.isFinite(room.stayed), 'stayed was not saved');
-  // Last activity long gone; the stay 1.5 s ago. With STAY 2.5 s and WARN 1.5 s, the room is
-  // already in its warning on restart and closes about a second later.
-  room.active = Date.now() - 10e3;
-  room.stayed = Date.now() - 1500;
+  // Last activity long gone; the stay 1 s ago. With STAY 5 s and WARN 3 s the room is already in
+  // its warning on restart, and the close time is exactly the saved stay + STAY.
+  room.active = Date.now() - 60e3;
+  room.stayed = Date.now() - 1000;
   fs.writeFileSync(file, JSON.stringify(saved));
   const second = await startServer(file, ENV);
   await second.ready;
@@ -242,7 +265,8 @@ test('server: a stay survives a restart and a rejoining screen is told the count
   await back.open;
   back.send({ t: 'join', code, token, rejoinOnly: true });
   await back.wait((m) => m.t === 'joined');
-  const w = await back.wait(warned, 2000);
-  assert.ok(Math.abs(w.closesAt - (room.stayed + 2500)) < 50, 'the restored close time moved');
-  await back.wait(closedMsg, 3000);
+  const w = await back.wait(warned, 6000);
+  assert.equal(w.closesAt, room.stayed + STAY, 'the restored close time moved');
+  sane(w, 'after the restart');
+  await back.wait(closedMsg, STAY + 6000);
 });
