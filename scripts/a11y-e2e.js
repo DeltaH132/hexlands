@@ -111,7 +111,8 @@ async function mine(page){
 async function turn(page,shot,opts={}){
   await page.waitForFunction(()=>/roll the dice/.test(document.getElementById('status').textContent)&&!document.getElementById('game').inert,null,{timeout:90000});
   await page.keyboard.press('r');
-  await page.waitForFunction(()=>!document.getElementById('game').inert&&document.getElementById('throw').hidden,null,{timeout:20000});
+  await page.waitForFunction(()=>!/roll the dice|olling/.test(document.getElementById('status').textContent)&&
+    !document.getElementById('game').inert&&document.getElementById('throw').hidden,null,{timeout:20000});
   await page.waitForTimeout(600);
   // A seven moves the bandit first.
   if((await info(page)).kind==='moveRobber'){
@@ -188,9 +189,34 @@ async function axe(page,label){
   assert.deepEqual(r.map(v=>v.id+': '+v.nodes.join(' | ')),[],'axe violations on '+label);
 }
 
+let port,rooms;
+// Finish the opening on the server, set both hands and make the next roll a seven.
+async function skipAhead(page,srv,hand){
+  const code=await page.evaluate(()=>localStorage.getItem('hx-active'));
+  await stop(srv);
+  const data=JSON.parse(fs.readFileSync(rooms,'utf8'));
+  const room=data.rooms.find(r=>r.code===code);
+  const st=E.upgrade(room.state);
+  const M=require('../public/moves'),RP=require('../public/route');
+  while(st.phase==='setup'){
+    const p=st.current,v=E.view(st,p),T=M.targets(v,p,{},E,RP);
+    assert.ok(E.act(st,p,T.kind==='setupSettlement'?{type:'setupSettlement',v:T.v[0]}:{type:'setupRoad',e:T.e[0],ship:false}).ok);
+  }
+  Object.assign(st,{current:0,rolled:false,pending:null});
+  st.players[0].res={...st.players[0].res,...hand};
+  st.players[1].res={...st.players[1].res,wood:1,brick:1,sheep:0,wheat:0,ore:0};
+  st.stack=[...Array(20)].map(()=>[2,3]).concat([[3,4]]);
+  room.state=st;
+  fs.writeFileSync(rooms,JSON.stringify(data));
+  const next=await server(port,rooms);
+  await page.reload();
+  await page.waitForSelector('#game:not(.hidden)');
+  return next;
+}
+
 (async()=>{
-  const port=3400+Math.floor(Math.random()*200);
-  const rooms=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'hx-a11y-')),'rooms.json');
+  port=3400+Math.floor(Math.random()*200);
+  rooms=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'hx-a11y-')),'rooms.json');
   let srv=await server(port,rooms);
   const base='http://localhost:'+port+'/';
   const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
@@ -214,6 +240,26 @@ async function axe(page,label){
       await page.context().close();
     });
   }
+  await check('2D robber move by keyboard straight after rolling a seven',async()=>{
+    const page=await pageFor();
+    await lobby(page,base,'2D');
+    await waitKind(page,'setupSettlement');
+    srv=await skipAhead(page,srv,{wood:1,brick:1,sheep:1,wheat:0,ore:0});
+    await page.waitForFunction(()=>/roll the dice/.test(document.getElementById('status').textContent),null,{timeout:20000});
+    await page.keyboard.press('r');
+    await waitKind(page,'moveRobber',20000);
+    await page.waitForTimeout(600);
+    const from=await page.getAttribute('[data-slide=bandit]','data-at');
+    await page.keyboard.press('g');
+    await page.keyboard.press('ArrowRight');
+    assert.match((await info(page)).active,/^Move here: Tile /);
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#buildConfirm[open]');
+    assert.match((await info(page)).active,/Move (bandit|pirate)/);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(f=>document.querySelector('[data-slide=bandit]').dataset.at!==f,from,{timeout:10000});
+    await page.context().close();
+  });
   await check('rebind a key, reload, and the new key rolls; discard and robber by keyboard',async()=>{
     const page=await pageFor();
     await lobby(page,base,'2D');
@@ -251,25 +297,7 @@ async function axe(page,label){
     await page.screenshot({path:path.join(out,'cheat-sheet.png')});
     await page.keyboard.press('Escape');
     // Skip ahead: finish the opening on the server, give this seat 9 cards and stack a seven.
-    const code=await page.evaluate(()=>localStorage.getItem('hx-active'));
-    await stop(srv);
-    const data=JSON.parse(fs.readFileSync(rooms,'utf8'));
-    const room=data.rooms.find(r=>r.code===code);
-    const st=E.upgrade(room.state);
-    const M=require('../public/moves'),RP=require('../public/route');
-    while(st.phase==='setup'){
-      const p=st.current,v=E.view(st,p),T=M.targets(v,p,{},E,RP);
-      assert.ok(E.act(st,p,T.kind==='setupSettlement'?{type:'setupSettlement',v:T.v[0]}:{type:'setupRoad',e:T.e[0],ship:false}).ok);
-    }
-    Object.assign(st,{current:0,rolled:false,pending:null});
-    st.players[0].res={...st.players[0].res,wood:3,brick:2,sheep:2,wheat:1,ore:1};
-    st.players[1].res={...st.players[1].res,wood:1,brick:1,sheep:0,wheat:0,ore:0};
-    st.stack=[...Array(20)].map(()=>[2,3]).concat([[3,4]]);
-    room.state=st;
-    fs.writeFileSync(rooms,JSON.stringify(data));
-    srv=await server(port,rooms);
-    await page.reload();
-    await page.waitForSelector('#game:not(.hidden)');
+    srv=await skipAhead(page,srv,{wood:3,brick:2,sheep:2,wheat:1,ore:1});
     await page.waitForFunction(()=>/roll the dice/.test(document.getElementById('status').textContent),null,{timeout:20000});
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('hx-keys')).map.roll[0]),'Q');
     await page.keyboard.press('q');
