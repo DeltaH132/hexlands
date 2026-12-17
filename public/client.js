@@ -2542,6 +2542,7 @@
       card.querySelectorAll('.tradeHit,.rate').forEach(el=>el.remove());
     });
     if (V) renderHand();
+    window.HexAccessUI?.update();
     if (document.activeElement===document.body) $('tradeBox').querySelector('button')?.focus();
   };
 
@@ -2670,6 +2671,7 @@
       (firstChoice||current||fallback)?.focus({preventScroll:true});
     }
     $('offers').scrollTop = scroll;
+    window.HexAccessUI?.update();
     if(choosingRequest && focus==='request') $('copies').scrollIntoView({block:'nearest'});
   }
   let lastLogLen = 0;

@@ -80,7 +80,7 @@ async function placeOpening(page,{shot,useList}={}){
     // Screen-reader path: the Describe board list, then confirm.
     await page.keyboard.press('Shift+D');
     await page.waitForSelector('#describeBoard[open]');
-    if(shot)await page.screenshot({path:path.join(out,shot+'-describe.png')});
+    if(shot)await page.screenshot({path:path.join(out,shot+'.png')});
     await tabTo(page,()=>/^Place settlement(?=.*\bWood \d+(?![\d:]))(?=.*\bBrick \d+(?![\d:]))/.test(document.activeElement.textContent||''),400);
     await page.keyboard.press('Enter');
   }else{
@@ -164,6 +164,8 @@ async function trade(page){
   await page.keyboard.press('Shift+'+get);
   const receipt=await page.textContent('#receipt');
   assert.match(receipt,/^Give 1 \w+ → Get 1 \w+$/);
+  await page.screenshot({path:path.join(out,'trade-keys.png')});
+  await axe(page,'trade');
   await tabTo(page,()=>document.activeElement.dataset.a==='offer');
   await page.keyboard.press('Enter');
   // The bot answers; either way the offer resolves and the market closes.
@@ -236,10 +238,21 @@ async function skipAhead(page,srv,hand){
       await placeOpening(page,{useList:true,shot:view==='2D'?'describe-board':null});
       const m=await mine(page);
       assert.equal(m.roads,2);
-      await turn(page,'build-road-'+view.toLowerCase(),{trade:view==='2D'});
+      await turn(page,'build-road-'+view.toLowerCase());
       await page.context().close();
     });
   }
+  await check('iPad portrait: five settings tabs fit and the Controls list scrolls',async()=>{
+    const ctx=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true});
+    const page=await ctx.newPage();current=page;
+    await lobby(page,base,'2D');
+    await waitKind(page,'setupSettlement');
+    await openControls(page);
+    const fit=await page.evaluate(()=>[...document.querySelectorAll('#menuTabs button')].every(b=>b.scrollWidth<=b.clientWidth+1));
+    assert.ok(fit,'tab labels fit');
+    await page.screenshot({path:path.join(out,'controls-tab-ipad.png')});
+    await ctx.close();
+  });
   await check('2D robber move by keyboard straight after rolling a seven',async()=>{
     const page=await pageFor();
     await lobby(page,base,'2D');
@@ -326,6 +339,7 @@ async function skipAhead(page,srv,hand){
       await page.keyboard.press('Enter');
     }
     await page.waitForSelector('#actions [data-a=endTurn]',{timeout:10000});
+    await trade(page);
     // Detailed descriptions: the accessibility tree a screen reader gets.
     await page.evaluate(()=>{localStorage.setItem('hx-detail-desc','on');});
     await openControls(page);

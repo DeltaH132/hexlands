@@ -114,6 +114,11 @@
     if(!list.length)return;
     const current=list.find(el=>el.tabIndex===0)||list[0];
     const counts=hooks?.hand()||{};
+    // While trading, each card holds its own Give button instead.
+    if($('market').contains($('hand'))){
+      for(const el of list){el.removeAttribute('tabindex');el.removeAttribute('role');el.removeAttribute('aria-label');}
+      return;
+    }
     for(const el of list){
       const r=[...el.classList].find(c=>c in counts);
       el.setAttribute('role','img');
