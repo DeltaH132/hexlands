@@ -252,7 +252,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   surface.rotation.copy(water.rotation);
   surface.position.copy(water.position);
   surface.renderOrder=-1;
-  const board=new G.WebGLRenderTarget(1,1,{samples:level>=2?4:0,colorSpace:G.SRGBColorSpace});
+  const board=new G.WebGLRenderTarget(1,1,{stencilBuffer:true,samples:level>=2?4:0,colorSpace:G.SRGBColorSpace});
   const uniforms=water.material.uniforms;
   const offshore=offshoreModels(uniforms);
   function optics(){
@@ -627,7 +627,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     wash.children.length=0;
     renderer.autoClear=true;
   }
-  let previews=[],hovered,dots;
+  let previews=[],hovered,dots,homeMaterial;
   // Draw solid silhouettes behind the translucent model. Expand local geometry
   // about its centre to keep the original board position.
   function previewRim(mesh,width,color,order){
@@ -701,6 +701,13 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
       previewRim(m,.105,0x34200d,8);
       previewRim(m,.048,0xffda72,9);
+      // Edge overlays ignore terrain depth, but leave visible homes untouched.
+      if(id[0]==='e'){
+        for(const part of [m,...m.children]){
+          part.material.stencilWrite=true;
+          part.material.stencilFunc=G.EqualStencilFunc; // reference 0, keep on pass
+        }
+      }
       m.renderOrder=10;
       m.castShadow=false;
       previews.push(m);
@@ -846,6 +853,15 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       const next=pieces(v,style.trim,level);
       moves=[];
       for(const [id,obj] of next){
+        // Draw homes last among opaque meshes. Only depth-passing fragments
+        // mark the stencil, so terrain can still obscure a building.
+        if(id.startsWith('home')){
+          homeMaterial??=Object.assign(obj.material.clone(),{
+            stencilWrite:true,stencilRef:1,stencilZPass:G.ReplaceStencilOp
+          });
+          obj.material=homeMaterial;
+          obj.renderOrder=1;
+        }
         scene.add(obj);
         if(fresh||resetView||motion.matches||restyling||id.startsWith('junctions'))continue;
         // Existing ships may settle into a new berth after a nearby build.
