@@ -578,6 +578,20 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   shade.frustumCulled=false;
   shade.renderOrder=-1;
   lift.add(shade);
+  // Draw on the cleared lift layer above the tile rim. Only lifted pieces
+  // occlude the translucent caps, even on boards with tall scenery.
+  let caps;
+  function biomeCaps(hexes){
+    const land=hexes.filter(h=>h.res!=='sea');
+    const geometry=new G.CircleGeometry(.98,6,Math.PI/2).rotateX(-Math.PI/2);
+    const material=new G.MeshBasicMaterial({transparent:true,depthWrite:false});
+    const mesh=new G.InstancedMesh(geometry,material,land.length);
+    land.forEach(({x,y,res},i)=>{
+      mesh.setMatrixAt(i,new G.Matrix4().makeTranslation(x,.045,y));
+      mesh.setColorAt(i,new G.Color(svg.biomeColour(res)));
+    });
+    return mesh;
+  }
   const lampsForLift=scene.children.filter(o=>o.isLight);
   let selected=null,amount=0,target=0,changedAt=0;
   function highlight(group){
@@ -755,6 +769,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(amount!==target)draw();
     if(!amount){if(!target)svg.classList.remove('showNumbers');return}
     shade.material.uniforms.amount.value=.68*amount;
+    if(selected.tokens){
+      caps.material.opacity=.32*amount;
+      lift.children.push(caps);
+    }
     lift.children.push(...lampsForLift);
     for(const obj of objects.values())if(selected.owners.has(obj.userData.owner))lift.children.push(obj);
     renderer.autoClear=false;
@@ -795,6 +813,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(fresh){
       sun.position.set(-6,level===3?5.65:8,-4);
       if(island){
+        caps.dispose();
+        caps.geometry.dispose();
+        caps.material.dispose();
         works.dispose();
         if(island.material.userData.wind)island.material.dispose();
         for(const o of island.children){o.geometry.dispose();o.material.dispose();o.dispose?.()}
@@ -811,6 +832,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       uniforms.skerries.value.set(level?world.shore.left:-100,world.shore.right);
       if(level===3)uniforms.convoy.value=world.convoy;
       island=terrain(b,level,tabletop);
+      caps=biomeCaps(b.hexes);
       if(level>=2){
         // Move only elevated green foliage. Keep the tile rims and hit plane still.
         const wind={value:0};

@@ -221,7 +221,13 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
       <div class="turnRow"><div id="turnPic" hidden aria-hidden="true"><span class="tpFace"></span></div>
       <div class="turnText"><div id="phase" class="eyebrow"></div>
       <div role="status" id="status"></div></div></div>
-      <div id="routePick" hidden role="group" aria-label="Road or ship"></div>
+      <div id="routePick" hidden>
+        <span id="routeLabel">Coast edges:</span>
+        <nav class="segments" role="radiogroup" aria-labelledby="routeLabel">
+          <button role="radio" aria-checked="true" data-a="pickRoute" data-ship="">Road</button>
+          <button role="radio" aria-checked="false" data-a="pickRoute" data-ship="1">Ship</button>
+        </nav>
+      </div>
       <div id="result" class="dice"></div>
     </div>
     <div id="navigation">
@@ -250,6 +256,11 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <button data-popup="workshop" id="buildBtn" hidden>Build</button>
     <div id="tradeBox"></div>
     <div id="actions"></div>
+    <nav id="robberModes" class="segments" role="radiogroup" aria-label="Show move targets" hidden>
+      <button role="radio" aria-checked="true" data-a="robberPick" data-k="">Both</button>
+      <button role="radio" aria-checked="false" data-a="robberPick" data-k="bandit">Bandit</button>
+      <button role="radio" aria-checked="false" data-a="robberPick" data-k="pirate">Pirate</button>
+    </nav>
   </div>
   <div id="toast" role="status" class="toast hidden"></div>
 </section>
@@ -326,7 +337,14 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div id="cardGuideBody"></div>
 </dialog>
 <dialog id="market" aria-label="Trade">
-  <div id="tradeBar"></div>
+  <div id="tradeBar">
+    <h2>Trade</h2>
+    <nav id="tradeModes" class="segments" role="radiogroup" aria-label="Trade with">
+      <button role="radio" aria-checked="true" data-key="player" data-a="player">Players</button>
+      <button role="radio" aria-checked="false" data-key="bank" data-a="bank">Bank &amp; harbours</button>
+    </nav>
+    <button data-key="closeMarket" aria-label="Close trade" data-a="closeMarket">✕</button>
+  </div>
   <div id="offers">
     <section>
       <div id="dealStatus"></div>

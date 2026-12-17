@@ -103,7 +103,11 @@ export function openCollection(){
     <div class="hxHeading"><h2 id="hxTitle">Collection</h2><button aria-label="Close">×</button></div>
     <div class="hxStage"><canvas tabindex="0" aria-label="3D preview. Drag or use arrow keys to rotate."></canvas>
       <button class="hxSpin">Pause</button><span>Drag to rotate</span></div>
-    <div class="hxTiers"><button value="settlement">Settlement</button><button value="city" aria-pressed="true">City</button><button value="metro">Metropolis</button></div>
+    <nav class="hxTiers segments" role="radiogroup" aria-label="Building preview">
+      <button role="radio" value="settlement" aria-checked="false">Settlement</button>
+      <button role="radio" value="city" aria-checked="true">City</button>
+      <button role="radio" value="metro" aria-checked="false">Metropolis</button>
+    </nav>
     <div class="hxChoices"><label>Full set<select name="pack"><option value="" disabled>Custom mix</option>${options}</select></label>
     ${Object.keys(current).map(key=>`<label>${key[0].toUpperCase()+key.slice(1)}<select name="${key}">${options}</select></label>`).join('')}</div>
     <small>${note} · 3D only<br>Online players see your set. Pass & play shares one set.</small>
@@ -127,10 +131,11 @@ export function openCollection(){
     else draft[el.name]=el.value;
     update();
   };
+  window.BerrySegments.init(dialog.querySelector('.hxTiers'));
   const tiers=dialog.querySelectorAll('.hxTiers button');
   for(const b of tiers)b.onclick=()=>{
     tier=b.value;
-    for(const other of tiers)other.setAttribute('aria-pressed',String(b===other));
+    window.BerrySegments.select(b);
     update();
   };
   dialog.querySelector('.hxHeading button').onclick=()=>dialog.close();

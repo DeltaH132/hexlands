@@ -93,8 +93,6 @@ body:has(#market[open]) #toast{display:none}
 #routePick{display:flex;justify-content:center;align-items:center;gap:6px;margin:6px auto 0;width:max-content;pointer-events:auto;
   font:600 13px system-ui,sans-serif;color:#fff;background:#0b4a50e6;padding:3px 4px 3px 12px;border-radius:999px;box-shadow:0 3px 10px #04222b55;white-space:nowrap}
 #routePick[hidden]{display:none}
-#game #routePick button{min-height:30px;padding:2px 14px;font:700 13px system-ui,sans-serif;border-radius:999px;background:#fff6dc;color:#3d2b10;border:2px solid #e8d3a0;box-shadow:none}
-#game #routePick button[aria-pressed="true"]{background:#ffd35c;color:#3d2b10;border-color:#fff2c4}
 @media(max-width:820px){
   #routePick{position:absolute;left:50%;translate:-50% 0;top:calc(100% + 40px);margin:0}
   body.expansion #routePick{top:calc(100% + 64px)}

@@ -177,6 +177,15 @@ function vectorFocus(group){
   overlay.setAttribute('class','pieceLift');
   overlay.innerHTML='<rect x="-50" y="-50" width="100" height="100" fill="black" opacity=".68"/>';
   for(const piece of svg.children){
+    if(piece.classList.contains('biomeTint')){
+      if(group.tokens){
+        const tint=piece.cloneNode();
+        tint.setAttribute('opacity','.32');
+        tint.setAttribute('aria-hidden','true');
+        overlay.append(tint);
+      }
+      continue;
+    }
     if(piece.hasAttribute('data-token')){
       if(!group.tokens)continue;
     }else if(piece.hasAttribute('data-seat')){

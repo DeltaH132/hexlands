@@ -1,6 +1,6 @@
 #hxCollection{width:min(480px,94vw);max-height:94dvh;overflow:auto;background:#fff9eb;color:#183e43;padding:16px;border:2px solid #ccab70;border-radius:19px}
 #hxCollection::backdrop{background:#001d28bb;backdrop-filter:blur(6px)}
-#hxCollection :is(.hxHeading,.hxActions,.hxTiers){display:flex;align-items:center;justify-content:space-between;gap:6px}
+#hxCollection :is(.hxHeading,.hxActions){display:flex;align-items:center;justify-content:space-between;gap:6px}
 #hxCollection h2{margin:0;color:#133942;font: bold 25px Georgia,serif}
 #hxCollection button{margin:0;font-size:14px;padding:8px 12px}
 #hxCollection .hxStage{position:relative;background:radial-gradient(ellipse at 48% 37%,#498783,#113e48 64%,#082837);border-radius:14px;margin:10px 0;color:#fff}
@@ -9,7 +9,6 @@
 #hxCollection .hxSpin{min-height:44px;min-width:44px;right:7px;background:#0c3645aa;padding:4px 8px;border:1px solid #acf8df88;box-shadow:none}
 #hxCollection .hxStage span{left:12px;bottom:10px;pointer-events:none}
 #hxCollection .hxTiers button{flex:1;font-size:13px;padding:6px 2px}
-#hxCollection [aria-pressed=true]{background:#12685e;color:white}
 #hxCollection .hxChoices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
 #hxCollection label{display:grid;min-width:0;font-weight:bold;gap:4px;font-size:13px;margin:0}
 #hxCollection select{width:100%;min-width:0;padding:6px;font-size:14px}

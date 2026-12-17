@@ -81,7 +81,7 @@ body #journal #diceStats,body #cards .muster{
 #journal #diceStats :is(h3,b,.legend,p,dt,dd,small,.stackInfo),#cards .muster small{color:var(--cream)}
 #journal .histogram span{background:#53122f}
 #journal .histogram i{background:var(--peach)}
-#game #dock:not(:has(button:not([hidden]):not(#mapToggle)))::before{display:none}
+#game #dock:not(:has(button:not([hidden]):not(#mapToggle,#robberModes[hidden] button)))::before{display:none}
 #game #dock button:disabled,body dialog button:disabled:not(.tradeHit),.modal-card button:disabled{
   background:#eed7c6;color:#644452;opacity:1;border-color:#bd998a
 }
@@ -127,8 +127,6 @@ body .cfRevealTitle,body .cfRevealOk,body .playLayer .playReveal button:not(.pri
 #game #dock #myTracks .mtHead em{background:var(--peach);color:var(--plum);border-radius:5px}
 #game.expanded #dock #devBtn{font-size:13px}
 #game.expanded #devBtn::before{content:none}
-#game #routePick button{color:var(--plum);background:var(--peach);border:var(--seam);border-radius:7px;box-shadow:none}
-#game #routePick button[aria-pressed=true]{color:var(--cream);background:var(--berry)}
 
 /* Floating table controls */
 #game #tools #boardCamera,#game #navigation #minimap{
@@ -153,11 +151,18 @@ body #game #navigation #mapToggle:focus-visible{outline-color:var(--cream)!impor
 }
 
 /* A single thumb follows the selected button in each equal-width group. */
-body :is(#lobby,#tableMenu,#tracks) nav.segments:not([hidden]){
+nav.segments[hidden]{display:none}
+body :is(#lobby,#tableMenu,#tracks,#routePick,#tradeBar,#dock,#hxCollection) nav.segments:not([hidden]){
   position:relative;display:grid;grid-template-columns:repeat(var(--count,4),minmax(0,1fr));
   padding:4px;gap:0;background:var(--cream);border:var(--seam);border-radius:9px
 }
 body #tracks.castle nav#tracksTabs{margin:0}
+#routePick{background:var(--plum);color:var(--cream);border-radius:12px}
+#routePick nav.segments,#tradeBar nav.segments,#robberModes,#hxCollection nav.segments{margin:0}
+#robberModes{width:min(235px,65vw)}
+#routePick nav.segments{width:140px}
+#routePick nav.segments button{min-height:34px;font-size:13px}
+#tradeBar nav.segments{width:300px;min-width:0}
 nav.segments::before{
   content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/var(--count,4));
   background:var(--jam);border-radius:6px;transform:translateX(calc(var(--index,0)*100%));
@@ -165,11 +170,11 @@ nav.segments::before{
 @media(prefers-reduced-motion:no-preference){
   nav.segments::before{transition:transform .22s ease-in-out}
 }
-body :is(#lobby,#tableMenu,#tracks) nav.segments:not([hidden]) button{
+body :is(#lobby,#tableMenu,#tracks,#routePick,#tradeBar,#dock,#hxCollection) nav.segments:not([hidden]) button{
   position:relative;background:transparent;border:0;box-shadow:none;color:var(--plum);
   padding-inline:2px;transform:none;white-space:normal;overflow-wrap:anywhere;transition:none
 }
-body :is(#lobby,#tableMenu,#tracks) nav.segments:not([hidden]) button:is([aria-selected=true],[aria-checked=true]){
+body :is(#lobby,#tableMenu,#tracks,#routePick,#tradeBar,#dock,#hxCollection) nav.segments:not([hidden]) button:is([aria-selected=true],[aria-checked=true]){
   color:var(--cream)
 }
 @media(max-width:480px){
