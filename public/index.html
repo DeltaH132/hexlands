@@ -206,22 +206,36 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div class="board-wrap">
     <svg id="board" viewBox="-5.3 -5.0 10.6 10.0" preserveAspectRatio="xMidYMid meet"></svg>
   </div>
-  <div id="players"></div><div id="awards" aria-live="polite"></div>
-  <div class="turn">
-    <div class="turnRow"><div id="turnPic" hidden aria-hidden="true"><span class="tpFace"></span></div>
-    <div class="turnText"><div id="phase" class="eyebrow"></div>
-    <div role="status" id="status"></div></div></div>
-    <div id="routePick" hidden role="group" aria-label="Road or ship"></div>
-    <div id="result" class="dice"></div>
+  <div id="hud">
+    <div id="standings">
+      <div id="seats">
+        <button id="seatToggle" aria-expanded="false" aria-controls="players" aria-label="Show all players">+</button>
+        <div id="players" role="list" aria-label="Players in turn order"></div>
+      </div>
+      <div id="awards" aria-live="polite"></div>
+      <button id="watch" data-popup="tracks" data-tracks-tab="status" hidden aria-label="Barbarians and knights: open the castle panel">
+        <span id="approach"></span><span class="wake"><i><svg viewBox="0 0 40 40"><path fill="#fff4cd" d="M19 3h2.2v21H19ZM22.4 4Q34 12 32.4 23H22.4ZM17.6 7.5 7.5 23h10.1Z"/><path fill="#ffbb58" d="M2 25H38Q35.5 33 29 35H11Q4.5 33 2 25Z"/></svg></i></span>
+        <span id="strength"></span></button>
+    </div>
+    <div class="turn">
+      <div class="turnRow"><div id="turnPic" hidden aria-hidden="true"><span class="tpFace"></span></div>
+      <div class="turnText"><div id="phase" class="eyebrow"></div>
+      <div role="status" id="status"></div></div></div>
+      <div id="routePick" hidden role="group" aria-label="Road or ship"></div>
+      <div id="result" class="dice"></div>
+    </div>
+    <div id="navigation">
+      <div id="minimap" hidden>
+        <button id="mapToggle" aria-controls="mapArt">Minimap</button>
+        <svg id="mapArt" role="img" aria-label="Island and player pieces"></svg>
+      </div>
+      <div id="fleet"></div>
+    </div>
   </div>
-  <button id="watch" data-popup="tracks" data-tracks-tab="status" hidden aria-label="Barbarians and knights: open the castle panel">
-    <span id="approach"></span><span class="wake"><i><svg viewBox="0 0 40 40"><path fill="#fff4cd" d="M19 3h2.2v21H19ZM22.4 4Q34 12 32.4 23H22.4ZM17.6 7.5 7.5 23h10.1Z"/><path fill="#ffbb58" d="M2 25H38Q35.5 33 29 35H11Q4.5 33 2 25Z"/></svg></i></span>
-    <span id="strength"></span></button>
   <div id="tools">
     <button data-popup="journal" id="historyBtn" aria-description="Opens the activity panel" title="Open activity panel">Chat &amp; dice</button>
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>
-  <div id="fleet"></div>
   <div id="hand" aria-label="Your hand"><div id="stealNotice" role="status"></div><div id="safety" role="status"></div>
     <button id="revealEye" type="button" aria-label="Show all pieces and numbers" hidden>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -231,10 +245,6 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   </div>
   <div id="dock">
     <div id="buildPanel" hidden></div>
-    <div id="minimap" hidden>
-      <button id="mapToggle" aria-controls="mapArt">Minimap</button>
-      <svg id="mapArt" role="img" aria-label="Island and player pieces"></svg>
-    </div>
     <button id="myTracks" data-popup="tracks" hidden aria-label="City improvements: your levels. Open to improve."></button>
     <button data-popup="cards" id="devBtn" hidden>Cards</button>
     <button data-popup="workshop" id="buildBtn" hidden>Build</button>

@@ -1,7 +1,7 @@
 :is(.tv,.phone) #lobby nav,:is(.tv,.phone) #localPane,:is(.tv,.phone) .divider,
 .tv .colorChoice,#lobby.tvSetup .colorChoice,.phone .edition,.phone #createBtn,.tv .join-row,.tv #lobby .lobby-card>label,
 .tv #waiting p:has(#waitingMode),.tv #copyLink,.phone #copyLink,
-.tv #hand,.tv #dock>:not(#minimap),.phone #volumes,.phone label:has(#sound),
+.tv #hand,.tv #dock>*,.phone #volumes,.phone label:has(#sound),
 .phone #game:not(.showMap) .board-wrap,.phone .showMap #pocket,
 .phone #game:not(.showMap) #magnify {display:none!important}
 .tv #waiting .lobby-card{max-width:920px;width:95vw;padding:24px 30px;display:grid;grid-template-columns:1fr 1fr;gap:10px 32px;align-items:center}
@@ -100,13 +100,7 @@
 .phone:has(#market[open]) #pocket{visibility:hidden}
 @media(max-width:820px) and (orientation:portrait){
   #game #tools #boardCamera{bottom:calc(var(--foot) + 27px)}
-  #game.party:not(.expanded):has(#result:not(:empty)) #awards{top:calc(var(--edge) + 174px)}
   #game.party:not(.expanded):has(#result:not(:empty)){--head:210px}
-  #game.party #toast{top:calc(var(--edge) + 138px)}
-  .phone #game #pocket,.phone #game.showMap .board-wrap{top:calc(var(--edge) + 110px)}
-  .phone #game.party #pocket,.phone #game.party.showMap .board-wrap{top:calc(var(--edge) + 145px)}
-  .phone #game:has(#toast:not(.hidden)) #pocket{top:calc(var(--edge) + 160px)}
-  .phone #game.party:has(#toast:not(.hidden)) #pocket{top:calc(var(--edge) + 194px)}
   .phone:has(#game.showMap) .cfPeek{display:none}
   .phone #game #dock #actions button[data-a=roll]{min-width:160px}
   #market{margin-bottom:max(12px,env(safe-area-inset-bottom));max-height:80dvh}
