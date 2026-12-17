@@ -186,3 +186,28 @@ test('Duel Isle hides Friendly robber and explains the bandit-free seven',{skip}
   assert.equal(create.map,'duel');
   assert.equal(create.friendlyRobber,false);
 });
+
+test('guest Join keeps the name and colour separate from host options', {skip}, t=>{
+  const out=lobby(t,{auth:null,steps:`
+    const shown=id=>$(id).getClientRects().length>0;
+    $('nameInput').value='Mira';
+    $('timedOffers').value='off';
+    $('joinTab').click();
+    out.join=['chart','timedOffers','createBtn','nameInput','seatColor','codeInput','joinBtn'].map(shown);
+    $('seatColor').value='#2f6fd6';
+    $('onlineTab').click();
+    out.host=['chart','timedOffers','createBtn','seatColor','codeInput','joinBtn'].map(shown);
+    out.timer=$('timedOffers').value;
+    $('joinTab').click();
+    $('codeInput').value='ABCD';
+    $('joinBtn').click();
+    await wait();
+  `});
+  assert.deepEqual(out.join,[false,false,false,true,true,true,true]);
+  assert.deepEqual(out.host,[true,true,true,false,false,false]);
+  assert.equal(out.timer,'off');
+  assert.equal(out.sent[0].t,'join');
+  assert.equal(out.sent[0].name,'Mira');
+  assert.equal(out.sent[0].color,'#2f6fd6');
+  assert.equal(out.sent[0].timedOffers,undefined);
+});

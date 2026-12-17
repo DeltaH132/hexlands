@@ -145,7 +145,7 @@
       (input.closest('.profileRow')||input.parentElement).hidden=i>settings().capacity;
     }
     const points=duel?8:sea?m.target:cityMode()?13:10;
-    document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
+    document.querySelector('#lobby .eyebrow').textContent=settings().capacity+' players · First to '+points;
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:
       duel?classicHelp.replace(/<li id="sevenRule">[\s\S]*?<\/li>/,duelSeven).replace('<b>10</b>','<b>8</b>'):classicHelp;
     for(const el of [$('friendlyRobber'),document.querySelector('label[for="friendlyRobber"]')]) if(el) el.hidden=duel;
@@ -654,19 +654,18 @@
     });
     document.getElementById("devBtn").dataset.count=pl.devCount;
     if(pl.devCount) guard('progress cards',()=>progressView(pl));
+    else $('devBox').textContent='No progress cards in hand.';
     if(V.pending?.type==='choice'&&V.pending.player===me&&!selection) {
       $('actions').innerHTML='<button data-popup="eventBox" class="primary">Resolve</button>';
       const {head,note}=window.CardPick?.heading(V.pending.title)||{head:V.pending.title,note:''};
       const shown=window.createCities?.titleOf?window.createCities.titleOf(head):head;
       $('eventTitle').textContent=shown;
       $('eventNote').textContent=note; $('eventNote').hidden=!note;
-      // A steal you may decline: the corner × is "Don't steal", the big buttons are the cards to take.
-      const skip=STEAL_PICKS.includes(V.pending.title)&&c.choices.find(o=>o.label==='Pass');
-      $('eventChoices').innerHTML=choiceButtons(skip?c.choices.filter(o=>o!==skip):c.choices);
-      const corner=$('eventBox').querySelector('[data-close]');
-      corner.classList.toggle('decline',!!skip);
-      if(skip){ corner.dataset.order=skip.id; corner.setAttribute('aria-label',"Don't steal"); corner.title="Don't steal"; }
-      else { delete corner.dataset.order; corner.setAttribute('aria-label','Close event'); corner.removeAttribute('title'); }
+      // Closing an optional choice leaves it available through Resolve.
+      const choices=STEAL_PICKS.includes(V.pending.title)
+        ? c.choices.map(o=>o.label==='Pass'?{...o,label:"Don't steal"}:o)
+        : c.choices;
+      $('eventChoices').innerHTML=choiceButtons(choices);
       // Resource and commodity picks dock above the hand, so your cards and the table stay in view.
       const dock=!!window.CardPick?.isCardPick(c.choices);
       if(dock!==$('eventBox').classList.contains('dock')) $('eventBox').close();
@@ -789,15 +788,17 @@
   function chooseMode(tab) {
     const local=tab==='localTab', screen=tab==='tvTab';
     $('lobby').classList.toggle('tvSetup',screen);
+    $('lobby').classList.toggle('joining',tab==='joinTab');
     $('tvHint').hidden=!screen;
     for(const el of document.querySelectorAll('#timedOffers,label[for="timedOffers"]')) el.hidden=local;
     $('onlinePane').classList.toggle('hidden',local);
     $('localPane').classList.toggle('hidden',!local);
     $('createBtn').textContent=screen?'Start TV room →':'Create room  →';
-    for(const id of ['onlineTab','localTab','tvTab']) $(id).setAttribute('aria-pressed',id===tab);
+    for(const id of ['onlineTab','joinTab','localTab','tvTab']) $(id).setAttribute('aria-pressed',id===tab);
     lobbyMsg('');
   }
-  for(const id of ['onlineTab','localTab','tvTab']) $(id).onclick=()=>chooseMode(id);
+  for(const id of ['onlineTab','joinTab','localTab','tvTab']) $(id).onclick=()=>chooseMode(id);
+  if(params.get('room')&&!tv&&!phone) chooseMode('joinTab');
   function myName() {
     const n = $('nameInput').value.trim() || 'Player';
     store.set('hx-name', n);
@@ -965,7 +966,7 @@
           }
           return;
         }
-        if(V){renderPlayers();$('scores').innerHTML=$('players').innerHTML;window.TurnPic?.update($('turnPic'),V,extras.remote,true);}
+        if(V){renderPlayers();window.TurnPic?.update($('turnPic'),V,extras.remote,true);}
       }else if(m.t==='emote'){
         if(V?.players[m.seat])extras.react(m.seat,m.key,V.players[m.seat].name);
       }else if (m.t === 'joined') {
@@ -985,7 +986,7 @@
           lastSoundView=null;
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
-          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
+          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.friendlyRobber?' · Friendly robber':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = !m.tv && me===0, full = m.players.length===m.capacity;
           const bots = m.players.some(p=>p.bot);
@@ -1617,11 +1618,30 @@
           ${V.longestRoad === i ? '<span class="badge">Longest Route</span>' : ''}${V.largestArmy === i ? '<span class="badge">Strongest Guard</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
         </div>
-        ${V.ck?trackMini(i):''}<div class="pvp">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</div>
+        ${V.ck?trackMini(i):''}<button class="pvp" data-popup="scoreDetail" data-seat-index="${i}" aria-label="${esc(p.name)}, ${p.totalVP??p.vp} of ${V.vpTarget} points. Show score breakdown">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</button>
       </div>`;
     }).join('');
     // Card fans keep their elements between renders so cards can slide in and out.
     guard('card fans',()=>window.HandFans?.mount($('players'),V,{progressLimit:CR?.progressLimit,viewer:me}));
+  }
+
+  function showScore(i){
+    const player=V.players[i];
+    const pieces=Object.values(V.buildings).filter(b=>b.owner===i);
+    const cities=pieces.filter(b=>b.type==='city').length;
+    const rows=[
+      ['Settlements',pieces.length-cities],['Cities',2*cities],
+      ['Longest Route',V.longestRoad===i?2:0],['Strongest Guard',V.largestArmy===i?2:0],
+      ['Revealed cards',player.revealedVP||0],
+      ['Island landings',V.sea?player.landings.length*E.maps[V.sea.map].bonus:0]
+    ];
+    const bonus=player.vp-rows.reduce((sum,[,n])=>sum+n,0);
+    if(bonus) rows.push(['Scenario bonuses',bonus]);
+    if(!tv && i===me && player.totalVP>player.vp) rows.push(['Private cards',player.totalVP-player.vp]);
+    $('scoreTitle').textContent=player.name;
+    $('scoreItems').innerHTML=rows.filter(([,points],index)=>points||index<2)
+      .map(([name,n])=>`<li>${name}<b>${n} VP</b></li>`).join('');
+    $('scoreTotal').textContent=(i===me&&!tv?player.totalVP:player.vp)+' of '+V.vpTarget+' VP';
   }
 
   const menuTabs=[...$('menuTabs').children];
@@ -1649,7 +1669,7 @@
     };
   });
 
-  const popups = ['journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
+  const popups = ['scoreDetail','journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
   // A pick clears the tilted fan and its hand-limit badge. A castle off to
   // the side shouldn't push the pick up into the middle of the board.
@@ -1687,7 +1707,9 @@
         render();
         return;
       }
+      if(building && trigger.id==='devBtn'){exitBuild();render();}
       const dialog=$(trigger.dataset.popup);
+      if(dialog===$('scoreDetail')) showScore(+trigger.dataset.seatIndex);
       if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
       if (dialog===$('tracks')) {
@@ -1762,9 +1784,8 @@
       pick.hidden=!window.RoutePick||!choice;
       pick.innerHTML=pick.hidden?'':`<span>Coast edges:</span><button data-a="pickRoute" data-ship="" aria-pressed="${!seaShip}">Road</button><button data-a="pickRoute" data-ship="1" aria-pressed="${seaShip}">⛵ Ship</button>`;
     }
-    $('devBtn').hidden = (!myPl().devCount && (V.ck||!myPl().knights)) || !!build || !!V.trade || V.phase!=='main' || !!V.pending;
-    $('devBtn').innerHTML=V.ck?'Progress · '+myPl().devCount:
-      crest('knight')+`<span class="cardLabel">Cards</span> ${myPl().devCount}<span class="troops">♞ ${myPl().knights}</span>`;
+    $('devBtn').hidden = !!build || !!V.trade || V.phase!=='main' || !!V.pending;
+    $('devBtn').textContent='Cards '+myPl().devCount;
     guard('new cards',()=>{
       const newCards=V.ck?window.GateCards?.sync(me,myPl().dev).length||0:0;
       $('devBtn').classList.toggle('fresh',!!newCards);
@@ -2185,7 +2206,7 @@
   new ResizeObserver(()=>{
     if (market.open) $('game').style.setProperty('--trade-space',market.offsetHeight+20+'px');
   }).observe(market);
-  let countering = false;
+  let countering = false, choosingRequest = false;
   let tab = 'player', previousDeal = '', submitting = false;
   function resetDraft() {
     ui.offer = {give:E.emptyRes(), get:E.emptyRes()};
@@ -2193,8 +2214,9 @@
   }
   function openMarket() {
     if (!$('pass').classList.contains('hidden')) return;
+    if(building) exitBuild();
     if (!market.open) {
-      countering = false;
+      choosingRequest = countering = false;
       if (!V.trade) {
         recipient=null;
         tab = 'player';
@@ -2222,8 +2244,7 @@
     handAnchor.replaceWith($('hand'));
     cards().forEach((card,i)=>{
       if (CF) card.dataset.card=RES[i];
-      card.querySelectorAll('.tradeHit,.tradeBadge').forEach(el=>el.remove());
-      delete card.dataset.change;
+      card.querySelectorAll('.tradeHit,.rate').forEach(el=>el.remove());
     });
     if (V) renderHand();
     if (document.activeElement===document.body) $('tradeBox').querySelector('button')?.focus();
@@ -2234,7 +2255,7 @@
     const changed = deal !== previousDeal;
     const resolved = changed && previousDeal && previousDeal !== 'null' && !V.trade;
     previousDeal = deal;
-    if (changed) countering = false;
+    if (changed) choosingRequest = countering = false;
     if (resolved || submitting && V.seq !== submitting.seq) {
       market.close();
       resetDraft();
@@ -2258,7 +2279,7 @@
   }
   function drawMarket() {
     const focus = document.activeElement?.dataset.key;
-    const scroll = market.scrollTop;
+    const scroll = $('offers').scrollTop;
     const pl = myPl(), t = countering ? null : V.trade, mine = t?.from === me;
     const bank = !t && tab === 'bank';
     const seats=V.players.map((_,i)=>i).filter(i=>i!==me);
@@ -2282,51 +2303,65 @@
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
       <option value="">Everyone</option>
       ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select>`;
-    let controls='';
-    if (t) {
-      if (mine) controls=btn('cancelTrade','Withdraw offer');
-      else if (!spectator) controls=btn('decline','Decline')+btn('counter','Counter')+btn('accept','Accept',!!missing,'primary');
-    } else {
-      if (countering) controls=btn('backOffer','Back');
-      else controls=(bank?btn('player','Players'):picker)+
-        `<button data-key="bank" data-a="${bank?'player':'bank'}" aria-pressed="${bank}">Bank &amp; ports</button>`;
-      controls+=btn('clearOffer','Reset')+btn(bank?'bankTrade':'offer',
-        bank?'Trade with bank':countering?'Send counter':'Send offer',!ready||submitting,'primary');
-    }
     const status=t ? esc(offerStatus(t))+(t.declined.length?' · Declined by '+esc(seatNames(t.declined)):'') :
       countering?'Counter to '+esc(other.name):'';
-    $('tradeBar').innerHTML=(status?`<div class="dealStatus">${status} <small id="offerClock"></small></div>`:'')+
-      `<div class="tradeActions">${controls}<button data-key="closeMarket" aria-label="Close trade" data-a="closeMarket">✕</button></div>`+
-      (t&&!phone?extras.buttons():'');
+    const modes=t||countering?'':`<button data-key="player" data-a="player" aria-pressed="${!bank}">Players</button>
+      <button data-key="bank" data-a="bank" aria-pressed="${bank}">Bank &amp; harbours</button>`;
+    $('tradeBar').innerHTML=`<h2>Trade</h2>${modes}<button data-key="closeMarket" aria-label="Close trade" data-a="closeMarket">✕</button>`;
+    $('dealStatus').innerHTML=status?status+' <small id="offerClock"></small>':'';
+    $('tradeActions').innerHTML=t
+      ? mine?btn('cancelTrade','Withdraw offer'):spectator?'':btn('decline','Decline')+btn('counter','Counter')+btn('accept','Accept',!!missing,'primary')
+      : (countering?btn('backOffer','Back'):'')+btn('clearOffer','Reset')+(bank||countering?'':picker)+
+        btn(bank?'bankTrade':'offer',bank?'Trade with bank':countering?'Send counter':'Send offer',!ready||submitting,'primary');
     $('tradeError').textContent=spectator?'':missing?'You need '+missing+' more.':excessive?'Recipient holds at most '+other.resCount+' cards.':'';
     const fmt=obj=>RES.filter(k=>obj[k]).map(k=>obj[k]+' '+k).join(', ')||'—';
     $('receipt').textContent=(spectator?V.players[t.from].name+' gives ':'Give ')+fmt(give)+' → Get '+fmt(get);
-    market.style.setProperty('--resources',RES.length);
+    $('giveLabel').textContent=spectator?'They give':'You give';
+    $('getLabel').textContent=spectator?'They get':'You get';
+    $('copies').hidden=!!t||!choosingRequest;
     $('copies').replaceChildren();
+    $('giveCards').replaceChildren();
+    $('getCards').replaceChildren();
     cards().forEach((card,i)=>{
       const k=RES[i], paid=give[k]||0, received=get[k]||0, rate=pl.ratios[k];
-      card.querySelectorAll('.tradeHit,.tradeBadge').forEach(el=>el.remove());
-      card.querySelector('.n').textContent=Math.max(0,pl.res[k]-(spectator?0:paid));
-      const copy=card.cloneNode(true);
-      copy.classList.remove('stack','zero');
-      copy.removeAttribute('data-card');
-      copy.removeAttribute('title');
-      copy.querySelector('.n').textContent=bank?(g?pl.ratios[g]:rate)+':1':'';
-      $('copies').append(copy);
-      function decorate(el,side,n,locked) {
-        const pay=side==='give', key=side+k, step=bank&&pay?rate:1;
-        const label=(pay?'Give ':'Receive ')+step+' '+k+(pay?', held '+pl.res[k]:bank?', bank stock '+V.bank[k]:'');
-        const attrs=`data-a="${bank?'selectBank':'step'}" data-side="${side}" data-r="${k}"`;
-        if(n) el.dataset.change=(pay?'-':'+')+n;
-        else delete el.dataset.change;
-        if(!t) el.insertAdjacentHTML('beforeend',`<button class="tradeHit" ${attrs} data-key="${key}" data-d="1" aria-label="${label}" ${locked?'disabled':''}></button>`);
-        if(n) el.insertAdjacentHTML('beforeend',t?`<span class="tradeBadge">${el.dataset.change}</span>`:
-          `<button class="tradeBadge" ${attrs} data-key="minus${key}" data-d="-1" aria-label="Remove ${step} ${k} from ${side}">${el.dataset.change} ⊖</button>`);
+      card.querySelectorAll('.tradeHit,.rate').forEach(el=>el.remove());
+      card.querySelector('.n').textContent=pl.res[k];
+      const face=n=>{
+        const copy=card.cloneNode(true);
+        copy.classList.remove('stack','zero');
+        copy.removeAttribute('data-card');
+        copy.removeAttribute('title');
+        copy.querySelector('.n').textContent=n;
+        return copy;
+      };
+      function edit(el,side,delta,key,label,disabled=false){
+        el.insertAdjacentHTML('beforeend',`<button class="${delta<0?'tradeBadge':'tradeHit'}" data-a="${bank?'selectBank':'step'}"
+          data-side="${side}" data-r="${k}" data-key="${key}" data-d="${delta}" aria-label="${label}" ${disabled?'disabled':''}>${delta<0?'−':''}</button>`);
       }
-      decorate(card,'give',paid,bank?pl.res[k]<rate||!!paid:paid>=pl.res[k]||received);
-      if (received && !spectator) card.dataset.change='+'+received;
-      decorate(copy,'get',received,bank?!V.bank[k]||!!received||!!paid:received>=19||paid);
+      for(const [side,n] of [['give',paid],['get',received]]){
+        if(!n) continue;
+        const selected=face(n);
+        if(!t){
+          if(!bank) edit(selected,side,1,'plus'+side+k,'Add one '+k+' to '+side,side==='give'?paid>=pl.res[k]:received>=19);
+          edit(selected,side,-1,'minus'+side+k,'Remove '+(bank&&side==='give'?rate:1)+' '+k+' from '+side);
+        }
+        $(side+'Cards').append(selected);
+      }
+      if(!t){
+        const choice=face(bank?V.bank[k]:'');
+        edit(choice,'get',1,'get'+k,'Request '+k+(bank?', bank stock '+V.bank[k]:''),!!paid||(bank?!V.bank[k]||!!received:received>=19));
+        $('copies').append(choice);
+        edit(card,'give',1,'give'+k,'Give '+(bank?rate:1)+' '+k+', held '+pl.res[k]+', rate '+rate+' to 1',
+          !!received||(bank?pl.res[k]<rate||!!paid:paid>=pl.res[k]));
+      }
+      const harbour=Object.entries(V.buildings).some(([v,b])=>{
+        const port=V.board.vertices[v].port;
+        return b.owner===me && port && (rate===2?port.type===k:rate===3&&port.type==='any');
+      });
+      card.insertAdjacentHTML('beforeend',`<span class="rate">${harbour?'⚓ ':''}${rate}:1</span>`);
     });
+    if(!$('giveCards').childElementCount) $('giveCards').textContent='Tap your hand';
+    if(!t) $('getCards').insertAdjacentHTML('beforeend',`<button data-a="request" data-key="request" aria-controls="copies" aria-expanded="${choosingRequest}">${choosingRequest?'Done':'+ Request'}</button>`);
     clearInterval(offerClock);
     if (offerUntil && $('offerClock')) {
       offerClock=setInterval(updateOfferClock,500);
@@ -2334,9 +2369,13 @@
     }
     if (focus) {
       const find=key=>market.querySelector('[data-key="'+key+'"]:not(:disabled)');
-      (find(focus)||find(focus.replace(/^minus/,''))||find('minus'+focus)||find('backOffer')||find('closeMarket'))?.focus({preventScroll:true});
+      const firstChoice=choosingRequest && focus==='request' && $('copies').querySelector('button:enabled');
+      const current=!choosingRequest && focus.startsWith('get')?find('request'):find(focus);
+      const fallback=find(focus.replace(/^minus/,''))||find('minus'+focus)||find('request')||find('backOffer')||find('closeMarket');
+      (firstChoice||current||fallback)?.focus({preventScroll:true});
     }
-    market.scrollTop = scroll;
+    $('offers').scrollTop = scroll;
+    if(choosingRequest && focus==='request') $('copies').scrollIntoView({block:'nearest'});
   }
   let lastLogLen = 0;
   function renderLog() {
@@ -2378,7 +2417,7 @@
     RES.forEach((r) => { ui.discard[r] = Math.min(ui.discard[r], pl.res[r]); });
     const chosen = E.sumRes(ui.discard);
     const discardRow=rs=>`<div class="stepgrid" style="grid-template-columns:repeat(${rs.length},1fr)">${rs.map(r=>`<span class="h">${chip(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
-      ${rs.map(r=>`<div class="step"><button data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>`;
+      ${rs.map(r=>`<div class="step"><button aria-label="Discard one more ${r}" data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button aria-label="Discard one fewer ${r}" data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>`;
     openModal(`<h3>${bandit}Discard ${amt} cards</h3><p>You rolled into a seven with too many cards. Choose ${amt} to give back.</p>
       ${discardRow(E.RES)}${V.ck?discardRow(E.GOODS):''}
       <div class="row" style="margin-top:12px"><span class="grow">${chosen} / ${amt} selected</span><button class="primary" data-a="discard" ${chosen === amt ? '' : 'disabled'}>Discard</button></div>`);
@@ -2561,7 +2600,7 @@
       $('status').classList.toggle('mine', !!mine);
     });
     guard('turn picture',()=>window.TurnPic?.update($('turnPic'),V,mode==='online'?extras.remote:extras.local,matchMedia('(prefers-reduced-motion: reduce)').matches));
-    guard('players',()=>{ renderPlayers(); $('scores').innerHTML=$('players').innerHTML; });
+    guard('players',renderPlayers);
     guard('awards',renderAwards);
     guard('progress plays',showPlays);
     // The controls first: if anything below fails, the player can still act.
@@ -2596,7 +2635,7 @@
       openModal(`<div class="victory"><small>TURN ${finish.turn} · ${V.vpTarget} VP TARGET</small><h2>🏆 ${esc(V.players[V.winner].name)} wins!</h2>
         <div class="winningMove"><b>Winning move</b>${finish.actions.map(msg=>'<p>'+esc(msg)+'</p>').join('')}
         ${finish.reveal?`<p>Revealed ${finish.reveal} victory point ${finish.reveal===1?'card':'cards'} · +${finish.reveal} VP</p>`:''}</div>
-        <ul>${rows}</ul>${V.chronicle?'<button class="wide primary" data-a="recap">Match report & replay</button>':''}</div><div class="row victoryActions"><button data-a="backMenu">Back to menu</button><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
+        <ul>${rows}</ul>${V.chronicle?'<button class="wide" data-a="recap">Match report & replay</button>':''}</div><div class="row victoryActions"><button data-a="backMenu">Back to menu</button><button data-a="closeModal">View board</button>${mode === 'online' ? '<button class="primary" data-a="rematch">Rematch</button>' : '<button class="primary" data-a="newLocal">New game</button>'}</div>`);
     }
   }
 
@@ -2643,8 +2682,10 @@
       }
       case 'market': exitBuild();build=null; render(); openMarket(); break;
       case 'closeMarket': market.close(); break;
-      case 'bank': case 'player': tab=a; drawMarket(); break;
+      case 'request': choosingRequest=!choosingRequest; drawMarket(); break;
+      case 'bank': case 'player': choosingRequest=false; tab=a; drawMarket(); break;
       case 'selectBank':
+        choosingRequest=false;
         if (b.dataset.d==='-1') ui[b.dataset.side==='give'?'bankGive':'bankGet']=null;
         else if (b.dataset.side === 'give') {
           ui.bankGive=b.dataset.r;
@@ -2654,6 +2695,7 @@
       case 'bankTrade': submitting={seq:V.seq}; b.disabled=true; send({ type: 'bankTrade', give: ui.bankGive, get: ui.bankGet }); break;
       case 'step': {
         const s = b.dataset.side, r = b.dataset.r, d = +b.dataset.d;
+        choosingRequest=false;
         const max = s === 'give' ? myPl().res[r] : 19;
         ui.offer[s][r] = Math.max(0, Math.min(max, ui.offer[s][r] + d));
         const other = s === 'give' ? 'get' : 'give';
@@ -2661,11 +2703,10 @@
         drawMarket();
         break;
       }
-      case 'clearOffer': resetDraft(); drawMarket(); break;
+      case 'clearOffer': choosingRequest=false; resetDraft(); drawMarket(); break;
       case 'counter':
         countering=true; tab='player';
         ui.offer={give:{...V.trade.get},get:{...V.trade.give}};
-        for (const r of RES) ui.offer.give[r]=Math.min(ui.offer.give[r],myPl().res[r]);
         drawMarket(); break;
       case 'backOffer': countering=false; drawMarket(); break;
       case 'offer':
@@ -2787,7 +2828,7 @@
       window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
       renderDice();
       renderPlayers();
-      $('scores').innerHTML=$('players').innerHTML;
+
       renderAwards();
       renderLog();
       $('tvTracks').hidden=!V.ck;
@@ -2859,7 +2900,7 @@
       $('historyBtn').textContent='Chronicle';
       $('chatForm').classList.add('hidden');
     } else {
-      document.querySelector('#lobby .eyebrow').textContent='◆  TV controller  ◆';
+      document.querySelector('#lobby .eyebrow').textContent='TV controller';
       $('joinBtn').textContent='Join game';
       $('game').insertAdjacentHTML('beforeend','<aside id="pocket"></aside>');
       $('tools').insertAdjacentHTML('beforeend','<button id="phoneMap">Costs</button><button id="magnify">2×</button>');
