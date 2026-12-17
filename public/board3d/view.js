@@ -290,7 +290,7 @@ mode(false);
 svg.pickPreview=e=>active?scene.pickPreview(e.clientX,e.clientY):e.target.closest('[data-spot]')?.dataset.spot;
 svg.modelPick=e=>active&&svg.previews?.length?svg.pickPreview(e):null;
 function hoverPreview(e){
-  if(active)svg.style.cursor=svg.modelPick(e)?'pointer':'';
+  if(active)svg.style.cursor=svg.dataset.kind!=='setupSettlement'&&svg.modelPick(e)?'pointer':'';
 }
 wrap.addEventListener('pointermove',hoverPreview);
 wrap.addEventListener('pointerdown',hoverPreview);

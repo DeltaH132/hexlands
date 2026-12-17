@@ -1423,6 +1423,7 @@
     const picking=T.kind==='moveRobber'||swapPick;
     const previewMove=!tv&&T.kind==='moveRobber'&&(phone||compactBoard.matches);
     if(confirmBuild.open&&confirmBuild.querySelector('[data-move]')&&(!previewMove||prev?.seq!==V.seq))confirmBuild.close();
+    if(confirmBuild.open&&confirmBuild.querySelector('[data-opening]')&&(T.kind!=='setupSettlement'||prev?.seq!==V.seq))confirmBuild.close();
     $('game').classList.toggle('banditPick',picking);
     $('game').classList.toggle('swapPick',swapPick);
     if(picking) B.hexes.forEach((hx,i)=>{
@@ -1529,6 +1530,34 @@
     svg.slideAt=now;
   }
 
+  const openingBoard=$('board');
+  function previewOpening(spot){
+    openingBoard.querySelector('.openingSpot.chosen')?.classList.remove('chosen');
+    spot?.classList.add('chosen');
+    openingBoard.showOpening?.(Number(spot?.dataset.v));
+  }
+  for(const type of ['pointerover','pointerout','focusin','focusout']){
+    openingBoard.addEventListener(type,e=>{
+      if(e.pointerType==='touch'||confirmBuild.open)return;
+      const spot=e.target.closest('.openingSpot');
+      if(spot)previewOpening(type.endsWith('out')?null:spot);
+    });
+  }
+  function confirmOpening(el){
+    previewOpening(el);
+    const rect=el.getBoundingClientRect(),v=+el.dataset.v;
+    confirmBuild.innerHTML='<button class="primary" data-opening>Confirm</button> <button>Cancel</button>';
+    confirmBuild.addEventListener('close',()=>previewOpening(null),{once:true});
+    confirmBuild.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      confirmBuild.close();
+      if(b.hasAttribute('data-opening'))send({type:'setupSettlement',v});
+    };
+    showConfirm(rect,rect.left+rect.width/2);
+    if(rect.bottom+confirmBuild.offsetHeight+18<innerHeight)confirmBuild.style.top=(rect.bottom+10)+"px";
+  }
+
   $('board').addEventListener('click', (ev) => {
     if(tv) return;
     const kind = $('board').dataset.kind;
@@ -1543,6 +1572,7 @@
     if (!kind) return;
     if (!el) return;
     if(kind==='moveRobber'&&el.matches('.moveOption'))return confirmMove(el);
+    if(kind==='setupSettlement'&&el.matches('.openingSpot')&&(phone||ev.pointerType==='touch'||ev.sourceCapabilities?.firesTouchEvents))return confirmOpening(el);
     if(phone && !confirm('Confirm this location?')) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if(kind==='moveShip'){
@@ -1573,7 +1603,7 @@
     if(V.pending?.type==='gold')return [V.pending.player===me?'Gold · choose a resource':'Waiting for gold choice',V.pending.player===me];
     if(build==='move')return [origin==null?'Pick an open ship':'Choose a new sea route',true];
     if(V.sea&&V.phase==='setup'&&V.setup.need==='road')return [mine?(routeChoice()?'Place a road or a ship':'Place a road next to it'):cur+' is placing a route',mine];
-    if (V.phase === 'setup') return mine ? [V.setup.need === 'settlement' ? 'Place a settlement on a glowing corner' : 'Place a road next to it', true] : [`${cur} is placing a ${V.setup.need}…`, false];
+    if (V.phase === 'setup') return mine ? [V.setup.need === 'settlement' ? 'Place a settlement on a white spot' : 'Place a road next to it', true] : [`${cur} is placing a ${V.setup.need}…`, false];
     const pd = V.pending;
     if (pd) {
       if (pd.type === 'discard') return pd.need[me] ? [`Discard ${pd.need[me]} cards`, true] : ['Waiting for discards…', false];
@@ -1970,6 +2000,14 @@
         continue;
       }
       svg.previews.push({id,i,key,order,owner,color});
+      if(T.kind==='setupSettlement'){
+        const {x,y}=B.vertices[i];
+        h+=`<g class="buildGhost v-target openingSpot" data-v="${i}" fill="${color}"><title>${key}</title>
+          <circle cx="${x}" cy="${y}" r=".35" fill="transparent" stroke="none"/>
+          <circle cx="${x}" cy="${y}" r=".13" fill="white" stroke="none"/>
+          <path d="${buildingPath(x,y,key==='city')}"/></g>`;
+        continue;
+      }
       let shape;
       if(id[0]==='e'){
         const [a,b]=B.edges[i].v.map(v=>B.vertices[v]);
