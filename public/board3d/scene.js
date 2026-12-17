@@ -468,7 +468,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         lastTime=now;
         lanterns.visible=false;
         renderer.setRenderTarget(null);
-        orderRoutes(eye);
         renderer.render(scene,eye);
         orientMap(eye);
         draw();return;
@@ -483,7 +482,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         board.setSize(canvas.width,canvas.height);
         renderer.setRenderTarget(board);
         renderer.setClearAlpha(0);
-        orderRoutes(eye);
         renderer.render(scene,eye);
         if(tileGlow)paintTile(eye);
         orientMap(eye);
@@ -491,6 +489,14 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         dirty=moves.length>0;
       }
       renderer.render(water,eye);
+      // Water has sampled the board depth. Isolate placement depth on the
+      // canvas, leaving the cached board and its depth texture intact.
+      if(placement.children.length&&!tour&&!target){
+        renderer.autoClear=false;
+        renderer.clearDepth();
+        renderer.render(placement,eye);
+        renderer.autoClear=true;
+      }
       if(running&&!uniforms.tabletop.value)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
       if(!tour&&(target||amount))paintLift(now);
       if(plus)soundscape(eye,latest,uniforms.weather.value);
@@ -629,44 +635,19 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     wash.children.length=0;
     renderer.autoClear=true;
   }
-  let previews=[],hovered,dots,homeMaterial,lateHomeMaterial;
+  let previews=[],hovered,dots;
+  const placement=new G.Scene();
   const routeOrder=4,vertexOrder=8;
-  const layers=[],direction=new G.Vector3();
-  function orderRoutes(eye){
-    if(!layers.length)return;
-    // Compare board anchors along the view axis, ignoring animated heights.
-    eye.getWorldDirection(direction);
-    for(const item of layers)item.depth=item.x*direction.x+item.z*direction.z;
-    layers.sort((a,b)=>b.depth-a.depth);
-    // Fit each pair of rims and its model below simultaneous vertex previews.
-    const step=(vertexOrder-routeOrder)/(3*layers.length);
-    let order=0;
-    for(const {mesh} of layers){
-      for(const rim of mesh.children)rim.renderOrder=routeOrder+step*order++;
-      mesh.renderOrder=routeOrder+step*order++;
+  function preparePlacement(){
+    placement.children.length=0;
+    if(!previews.some(m=>m.userData.spot[0]==='e')){
+      for(const mesh of previews)scene.add(mesh);
+      return;
     }
-  }
-  function orderHomes({vertices,edges}){
-    layers.length=0;
-    for(const mesh of previews){
-      if(mesh.userData.spot[0]!=='e')continue;
-      // A ship's mooring can be offset from the actual edge.
-      const [a,b]=edges[mesh.userData.border].v.map(i=>vertices[i]);
-      layers.push({mesh,x:(a.x+b.x)/2,z:(a.y+b.y)/2});
-    }
-    const routes=layers.length>0;
-    for(const [id,obj] of objects){
-      if(!id.startsWith('home'))continue;
-      homeMaterial??=obj.material;
-      if(routes)lateHomeMaterial??=Object.assign(homeMaterial.clone(),{
-        transparent:true,blending:G.NoBlending,forceSinglePass:true
-      });
-      obj.material=routes?lateHomeMaterial:homeMaterial;
-      if(routes){
-        const {x,y}=vertices[obj.userData.corner];
-        layers.push({mesh:obj,x,z:y});
-      }else obj.renderOrder=0;
-    }
+    // Keep homes in the board pass for shadows and reflections. Share them
+    // with this pass like paintLift does, without changing their parents.
+    placement.children.push(...lampsForLift,...previews);
+    for(const [id,obj] of objects)if(id.startsWith('home'))placement.children.push(obj);
   }
   // Draw solid silhouettes behind the translucent model. Expand local geometry
   // about its centre to keep the original board position.
@@ -678,7 +659,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     geometry.translate(-centre.x,-centre.y,-centre.z);
     geometry.scale(...size.toArray().map(n=>1+width/Math.max(.1,n)));
     geometry.translate(centre.x,centre.y,centre.z);
-    const material=new G.MeshBasicMaterial({color,transparent:true,depthWrite:false,depthTest:false,fog:false});
+    // Test each silhouette against homes, but leave depth untouched so
+    // the larger shell cannot hide the inner trim or translucent model.
+    const material=new G.MeshBasicMaterial({color,transparent:true,depthWrite:false,
+      depthTest:mesh.material.depthTest,fog:false});
     const rim=new G.Mesh(geometry,material);
     rim.renderOrder=order;
     mesh.add(rim);
@@ -710,8 +694,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       m.material=m.material.clone();
       m.material.transparent=true;
       m.material.side=G.FrontSide;
-      m.material.depthWrite=false;
-      m.material.depthTest=false;
+      m.material.depthWrite=m.material.depthTest=id[0]==='e';
       m.material.emissive.set(color).lerp(new G.Color(0xffda72),.32);
       if(opening){
         m.scale.multiplyScalar(.82);
@@ -745,7 +728,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       m.renderOrder=layer+2;
       m.castShadow=false;
       previews.push(m);
-      scene.add(m);
       if(opening)break;
     }
   }
@@ -910,7 +892,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       survey(v);
       lastPieces=stamp;restyling=false;
     }
-    orderHomes(v.board);
+    preparePlacement();
     if(!motion.matches)world.sync(v,worldTime,works.ready,fresh||resetView);
     rebuilding=false;
     layout();
