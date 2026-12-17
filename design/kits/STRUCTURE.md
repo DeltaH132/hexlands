@@ -1,0 +1,22 @@
+# One menu structure for all four kits
+
+**Recommendation** — Start with Tide for a readability test. Ask a new player to send two wood for one ore, then make the same exchange using the harbour. Watch for payment direction, rate interpretation and unintended sends before choosing the finish.
+
+## Navigation
+
+- **Home** prioritizes Create and Join. Join opens a code, name and seat colour sheet without host settings. Pass & play and TV are secondary paths. Keep How to play and Profile accessible here. Profile owns sign-in, collection and unlocks. Guest play stays available.
+- **Room** combines setup and waiting. Before creation, hosts choose edition, map and seats. Dice and friendly robber live in Rules. After creation, freeze these values in the same shell and show code, invitations, roster and bot difficulty. Guests see a read-only summary. Auto-start when full, with explicit Start for bots. Local replaces invites with seat names. TV replaces the invite link with QR and code.
+- **Table** puts phase, roll and next action at the top. Select a player for awards and score breakdown. Keep the local private score private. Fold chat, log, dice history and reactions into Activity. Minimap and reveal stay map controls. Keep hand, Build, Cards, Trade and End turn in the bottom dock. Only one dock sheet opens at a time. Build owns costs, placement and confirmation. Cards owns development/progress and contextual help. Castle opens improvements and raid status.
+- **Table menu** houses room details, rules, settings and Leave. Remove the duplicate standings here. One Rules reader links scenario, card and improvement chapters from the relevant controls. **Settings** uses Display (graphics and equipped appearance), Audio and Social (bubbles and banter). No match actions inside preferences.
+- **Required choices** take precedence over dock sheets. Reuse labelled resource selectors for discard, gold and progress effects. Show required counts. Keep steal targets named and separate optional Skip from Close. Preserve the private handoff curtain and dedicated recovery prompts.
+- **Results** owns final standings and the deciding play. Report, timeline, replay and export form a secondary view in the same shell. Rematch or New game is primary. View board and Home are secondary.
+
+## Exchange contract
+
+1. Open Trade in the existing bottom centre above the dock. Players and Bank & harbours stay in place. The example starts with a draft. Real entry starts empty. Held always means current holdings. Rate is the best available payment rate per resource, with an anchor for a harbour. Recompute for ownership and applicable card effects.
+2. Use the labelled minus and plus in You give and You get. Disable opposing selections on the same resource. Read the receipt from the local seat. Reset clears amounts. Include a scrollable commodity section for expanded games.
+3. Players can mix resources, choose Everyone or one seat, then Send offer. Check holdings and recipient capacity. Show pending recipients, time and Withdraw after submission. Incoming cards stay ordered by arrival. Accept settles, Decline removes only that card, Counter prefills local amounts and fixes the recipient. Keep the original until a successful response. Disable acceptance with a named shortage.
+4. Bank mode selects a full payment bundle and one different return. Show stock shortages and disable impossible choices. One tap on Trade with bank executes a valid pair without a confirmation. Revalidate stock and rates before settlement. Prevent double sends and preserve the draft on errors.
+5. On narrow screens keep the exchange above the dock, replace duplicate hand chips with Held and stack offers below. Scroll vertically. TV shows only public actions. Companion phones own private trades and target selection. Local play hides the prior seat before displaying an offer.
+
+**Scope** — The static samples simulate arithmetic, switching modes, sending and replying with local data. Navigation links present representative states, including a condensed room. They omit persistence, timers, server checks, stock changes, edition variants and full non-trade interactions. The live engine exposes one active trade. Ship a one-card inbox with it. Concurrent actionable offers require server IDs, expiry, turn rules and atomic revalidation of overlapping hands. The two-card example illustrates that future state.

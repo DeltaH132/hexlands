@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Traders &amp; Traitors · Table studies</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f3eb;color:#1a2730;margin:5% auto;width:min(1180px,92%);font:16px/1.5 Arial,sans-serif}h1{font:clamp(40px,6vw,84px)/1 Georgia,serif;letter-spacing:-.06em;margin:18px 0}small{letter-spacing:.19em;font-weight:bold}a{color:#185964;text-underline-offset:4px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:38px 24px;margin:40px 0}img{width:100%;border-radius:10px;display:block}h2{margin:13px 0 0;font-size:26px}p{margin:8px 0 16px}article a,nav a{display:inline-block;margin-right:13px;font-size:14px;font-weight:bold}article>a:first-child{display:block;margin:0}article>a:hover{opacity:.8}
+</style>
+<small>INTERFACE STUDIES &nbsp; / &nbsp; 01–04</small>
+<h1>Traders &amp; Traitors</h1>
+<p>Four tables, one trade flow. Open a study to try a trade or use the bottom navigation to compare screens.</p>
+<nav><a href="INVENTORY.md">Current interface</a><a href="STRUCTURE.md">Proposed structure</a><a href="phone.png">Phone study</a><a href="current/player.jpg">Before redesign</a></nav>
+<main></main>
+<script>
+document.querySelector('main').innerHTML=['Atlas','Tide','Eclipse','Punch'].map((name,i)=>{
+let k=name.toLowerCase()
+return '<article><a href="'+k+'.html#3"><img alt="'+name+' trade screen" src="'+k+'.png"></a><h2>0'+(i+1)+' / '+name+'</h2><p>'+['Cream paper, engraved rules and a rust seal.','Bright white surfaces and precise blue controls.','Smoked glass, mint highlights and italic headings.','Ink outlines, offset shadows and candy colours.'][i]+'</p>'+['Title','Lobby','Settings','Trade','Summary','Components'].map((s,j)=>'<a href="'+k+'.html#'+j+'">'+s+'</a>').join('')+'</article>'
+}).join('')
+</script>
+<p>Static concepts with local trade interactions. Other controls illustrate appearance only. Reload to restore the sample hand.</p>
+</html>
