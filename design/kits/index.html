@@ -13,7 +13,7 @@
 <script>
 document.querySelector('#atlas').innerHTML=['Linen','Walnut','Surveyor','Orchard'].map((name,i)=>{
 let letter='abcd'[i],k='atlas-'+letter
-return '<article><a href="'+k+'.html"><img alt="'+name+' trade screen" src="'+k+'.png"></a><h2>'+letter.toUpperCase()+' / '+name+'</h2><p>'+['Airy ivory paper, fine rules and quiet green controls.','Dark wood, brass edges and an inset parchment ledger.','An inked chart with a compass, wax seals and hand-circled quantities.','Soft painted edges, peach washes and berry-coloured buttons.'][i]+'</p><a href="'+k+'.html">Open table →</a><a href="'+k+'.png">View PNG</a></article>'
+return '<article><a href="'+k+'.html"><img alt="'+name+' trade screen" src="'+k+'.png"></a><h2>'+letter.toUpperCase()+' / '+name+'</h2><p>'+['Airy ivory paper, fine rules and quiet green controls.','Dark wood, brass edges and an inset parchment ledger.','Inked parchment, wax seals and hand-circled quantities.','Soft painted edges, peach washes and berry-coloured buttons.'][i]+'</p><a href="'+k+'.html">Open table →</a><a href="'+k+'.png">View PNG</a></article>'
 }).join('')
 document.querySelector('#earlier').innerHTML=['Atlas','Tide','Eclipse','Punch'].map((name,i)=>{
 let k=name.toLowerCase()
