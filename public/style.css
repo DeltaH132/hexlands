@@ -140,6 +140,8 @@ nav button[aria-pressed=true]{background:white;color:var(--accent);box-shadow:0 
 .join-row button{background:#e4f0e8;color:var(--accent);border-color:#adcfc1}
 .rules{margin:22px 0 0;border-top:1px solid var(--line);padding-top:18px;line-height:1.48}
 .rules summary{text-align:center;color:var(--accent)}
+.legal{margin:12px 0 0;text-align:center;font-size:13px}
+.legal a{color:var(--muted)}
 .msg:empty{display:none}
 #lobbyMsg,#tradeError{color:#a54127}
 .board-wrap:before{content:'';position:absolute;inset:-80px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='76'%3E%3Cpath fill='none' stroke='%23b5fcff' stroke-width='2' d='M5 20q6 5 12 0t12 0M62 56q5 4 10 0t10 0t10 0'/%3E%3C/svg%3E");opacity:.17;animation:drift 9s infinite alternate ease-in-out}

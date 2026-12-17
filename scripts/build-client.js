@@ -20,6 +20,7 @@ async function build(){
   const html=fs.readFileSync(path.join(src,'index.html'),'utf8');
   fs.writeFileSync(path.join(out,'index.html'),html.replace(/<script>([\s\S]*?)<\/script>/g,
     (_,body)=>'<script>'+esbuild.transformSync(body,options).code+'</script>'));
+  fs.cpSync(path.join(src,'privacy.html'),path.join(out,'privacy.html'));
   const files={'engine.js':path.join(root,'shared/engine.js')};
   for(const dir of ['','board3d']){
     for(const file of fs.readdirSync(path.join(src,dir))){
