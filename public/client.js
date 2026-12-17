@@ -836,6 +836,12 @@
     return n;
   }
   const announce=tableAnnouncements($('tableUpdates'));
+  // The idle-room countdown (public/idleWarning.js); Stay goes to the server for everyone.
+  const idleWarning=window.IdleWarning?.create({
+    send:()=>{ if(ws && ws.readyState===1) ws.send(JSON.stringify({t:'stay'})); },
+    say:msg=>announce.say(msg),
+    unsay:test=>announce.unsay(test),
+  });
   const titles={
     lobby:tv?'Host on TV':phone?'Join the TV game':'Lobby',
     waiting:tv?'TV waiting room':phone?'Controller waiting room':'Waiting room',
@@ -908,6 +914,7 @@
   function lobbyMsg(m) { $('lobbyMsg').textContent = m; }
   function leave() {
     window.MatchRecap?.close();
+    idleWarning?.hide();
     document.querySelectorAll('.confetti').forEach(bit=>bit.remove());
     clearInterval(offerClock);
     offerUntil=0;
@@ -1064,6 +1071,8 @@
           if (first) { show('game'); $('codeTag').textContent = 'Room ' + m.code; $('chatForm').classList.remove('hidden'); }
           render();
         }
+      } else if (m.t === 'idleWarning') {
+        idleWarning?.update(m);
       } else if (m.t === 'error') {
         // A locked expansion: the server says so; the lobby offers sign-in.
         if (m.locked) window.account?.refused(m);

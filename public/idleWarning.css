@@ -1,0 +1,36 @@
+/* Idle warning banner (public/idleWarning.js). Berry palette, non-blocking, above the HUD. */
+.idleWarn{
+  position:fixed;z-index:2147483000;left:50%;top:max(12px,env(safe-area-inset-top));
+  transform:translateX(-50%);width:min(560px,calc(100vw - 24px));box-sizing:border-box;
+  display:flex;align-items:center;gap:14px;padding:12px 14px 12px 18px;
+  background:var(--jam,linear-gradient(110deg,#94354f,#5b203b));color:var(--cream,#fff6e2);
+  border:1px solid #ffdabd66;border-radius:14px;box-shadow:var(--lift,0 8px 22px #43132630),0 0 0 3px #fff6e255;
+  font:15px/1.35 system-ui,sans-serif;text-align:left
+}
+.idleWarn[hidden]{display:none}
+.idleWarn .idleWarnText{flex:1;min-width:0}
+/* Ids keep dialog and Berry heading rules (body :is(dialog,#pocket) h2) off it inside a modal. */
+#idleWarn #idleWarnTitle{margin:0 0 2px;font:bold 18px Georgia,serif;color:var(--cream,#fff6e2);text-shadow:none}
+#idleWarn p{margin:0;color:var(--cream,#fff6e2)}
+#idleWarn .idleWarnHint{margin-top:4px;font-size:13px;color:var(--peach,#ffdbbd)}
+#idleWarn .idleWarnTime{font:bold 1.15em ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;
+  background:#0003;border-radius:6px;padding:0 6px;white-space:nowrap}
+#idleWarn .idleWarnStay{
+  flex:none;min-width:96px;min-height:52px;padding:0 22px;border-radius:12px;cursor:pointer;
+  background:var(--cream,#fff6e2);color:var(--berry,#82243f);border:2px solid var(--peach,#ffdbbd);
+  font:bold 20px Georgia,serif;box-shadow:0 3px 0 #3a1224;transform:none
+}
+#idleWarn .idleWarnStay:hover{background:#fff}
+#idleWarn .idleWarnStay:active{transform:translateY(2px);box-shadow:0 1px 0 #3a1224}
+#idleWarn .idleWarnStay:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px var(--berry,#82243f)}
+/* Inside an open modal dialog it stays pinned to the viewport. */
+dialog .idleWarn{position:fixed}
+@media (max-width:520px){
+  .idleWarn{flex-wrap:wrap;gap:10px;padding:12px}
+  #idleWarn .idleWarnStay{width:100%}
+}
+/* The TV is read from across the room. */
+body.tv .idleWarn{width:min(820px,calc(100vw - 48px));top:24px;padding:20px 22px 20px 28px;font-size:24px;gap:22px}
+body.tv #idleWarn #idleWarnTitle{font-size:30px}
+body.tv #idleWarn .idleWarnStay{min-height:72px;min-width:150px;font-size:30px}
+@media (prefers-reduced-motion:reduce){#idleWarn .idleWarnStay:active{transform:none}}

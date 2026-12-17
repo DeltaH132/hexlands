@@ -10,7 +10,7 @@ function tableAnnouncements(channel) {
     }
   }
   doc?.addEventListener('close',flush,true);
-  return (view,players)=>{
+  const announce=(view,players)=>{
     if(!view){
       sequence=undefined;
       pending.length=0;
@@ -35,5 +35,10 @@ function tableAnnouncements(channel) {
     }
     sequence=view.seq;
   };
+  // A one-off message that is not in the game log, such as the idle warning. Like log messages
+  // it waits while a modal dialog is open; unsay drops it if it is stale before it is spoken.
+  announce.say=msg=>{ if(msg){ pending.push(msg); flush(); } };
+  announce.unsay=test=>{ for(let i=pending.length;i--;) if(test(pending[i])) pending.splice(i,1); };
+  return announce;
 }
 if(typeof module!=='undefined') module.exports=tableAnnouncements;

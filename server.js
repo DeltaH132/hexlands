@@ -90,7 +90,7 @@ const idleRooms = require('./shared/idle');
 // controls. Phones join by code and get a per-seat token. room.tv marks the room, room.host is
 // the screen's socket, room.hostToken lets the screen come back after a reload.
 // What a connection through the phone door (/play/ws) may send. Everything else is refused.
-const GUEST_TYPES = new Set(['join', 'act', 'chat', 'ping', 'rematch', 'tvPick', 'portrait', 'emote']);
+const GUEST_TYPES = new Set(['join', 'act', 'chat', 'ping', 'rematch', 'tvPick', 'portrait', 'emote', 'stay']);
 const PICK_KINDS = new Set(['setupSettlement','setupRoad','moveRobber','buildRoad','buildSettlement','buildCity','moveShip','cities']);
 const isHost = (room, ws) => room.tv ? room.host === ws : room.sockets[0] === ws;
 const seated = (room, ws) => ws.seat >= 0 && room.sockets[ws.seat] === ws;
@@ -402,6 +402,13 @@ function handle(ws, m) {
       return broadcast(room,null,{message:{seat:ws.seat,msg}});
     }
     case 'ping': return sendTo(ws, { t: 'pong' });
+    // The idle warning's Stay button: any person in the room, a seat or the TV host.
+    case 'stay': {
+      if (!room || !(seated(room, ws) || (room.tv && isHost(room, ws)))) return;
+      idleRooms.stay(room, Date.now());
+      dirty = true;
+      return;
+    }
   }
 }
 
@@ -418,10 +425,24 @@ wss.on('connection', (ws, req) => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
-    try { handle(ws, m); } catch (e) { console.error(e); sendTo(ws, { t: 'error', msg: 'Server error' }); }
     // A person did something in their room: it stays open (see shared/idle.js).
+    const touch = (room) => { if (room && idleRooms.humanActivity(m)) { room.active = Date.now(); dirty = true; } };
+    // Lift a showing idle warning before the move is handled, so the all-clear reaches every
+    // screen ahead of the (slower to draw) new table.
+    const before = ws.room && rooms.get(ws.room);
+    touch(before);
+    const lifted = before && idleRooms.check(before);
+    if (lifted) tellRoom(before, lifted);
+    try { handle(ws, m); } catch (e) { console.error(e); sendTo(ws, { t: 'error', msg: 'Server error' }); }
+    // A join only has its room now.
     const r = ws.room && rooms.get(ws.room);
-    if (r && idleRooms.humanActivity(m)) { r.active = Date.now(); dirty = true; }
+    if (r !== before) touch(r);
+    if (r) {
+      const changed = idleRooms.check(r);
+      if (changed) tellRoom(r, changed);
+      // A screen coming back (reload, rejoin) learns whether the countdown is showing.
+      else if (m.t === 'join') sendTo(ws, idleRooms.warning(r));
+    }
   });
   ws.on('close', () => {
     const r = ws.room && rooms.get(ws.room);
@@ -441,12 +462,18 @@ setInterval(() => {
 // Close any room, TV or not, started or still in the lobby, where no person has done anything
 // for HEXLANDS_IDLE_MS (an hour), even with bots playing and screens still connected. Its code
 // is free again and the save is written at once, so a restart cannot bring it back.
+// HEXLANDS_IDLE_WARN_MS (10 minutes) before that, every screen gets the countdown with its Stay
+// button; a stay moves the close to HEXLANDS_IDLE_STAY_MS (30 minutes) later. Checked every
+// second so the warning and the close land on time.
+function tellRoom(room, msg) { for (const socket of [...room.sockets, room.host]) sendTo(socket, msg); }
 setInterval(() => {
-  const closed = idleRooms.sweep(rooms, (r) => closeRoom(r, idleRooms.idleMessage()));
+  const now = Date.now();
+  const closed = idleRooms.sweep(rooms, (r) => closeRoom(r, idleRooms.idleMessage()), now);
+  for (const r of rooms.values()) { const msg = idleRooms.check(r, now); if (msg) tellRoom(r, msg); }
   if (!closed.length) return;
   console.log(`closed idle room(s) ${closed.join(', ')}`);
   try { saveRooms(); } catch (e) { console.error(`could not save rooms: ${e.message}`); }
-}, Math.min(60 * 1000, idleRooms.IDLE_MS / 2)).unref();
+}, Math.min(1000, idleRooms.IDLE_MS / 2)).unref();
 
 // ---------- persistence ----------
 // Rooms are written to disk (without sockets) every 15 s while anything changed and on
@@ -457,8 +484,8 @@ const ROOMS_FILE = path.resolve(process.env.HEXLANDS_ROOMS_FILE || path.join(__d
 let dirty = false;
 
 function roomRecord(r) {
-  const { code, capacity, mode, map, friendlyRobber, timedOffers, diceMode, players, state, chat, games, touched, active } = r;
-  return { code, capacity, mode, map, friendlyRobber, timedOffers, diceMode, players, state, chat, games, touched, active, memory:r.memory,
+  const { code, capacity, mode, map, friendlyRobber, timedOffers, diceMode, players, state, chat, games, touched, active, stayed } = r;
+  return { code, capacity, mode, map, friendlyRobber, timedOffers, diceMode, players, state, chat, games, touched, active, stayed, memory:r.memory,
     ...(r.tv && { tv: true, hostToken: r.hostToken, guestRematch: !!r.guestRematch }) };
 }
 function saveRooms() {
@@ -494,6 +521,8 @@ function restoreRoom(r, savedAt) {
     games: Number.isInteger(r.games) ? r.games : (r.state ? 1 : 0),
     touched: Number(r.touched) || Date.now(),
     active: idleRooms.savedActive(r, savedAt),
+    // The close time a Stay set survives the restart too (see shared/idle.js).
+    stayed: idleRooms.savedStay(r),
     ...(tv && { tv: true, hostToken: r.hostToken, host: null, guestRematch: r.guestRematch === true }),
   };
 }
