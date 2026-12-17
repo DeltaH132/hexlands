@@ -161,3 +161,28 @@ test('the phone page never asks about accounts',()=>{
   assert.match(src,/const phone=\['\/play','\/play\/'\]\.includes\(location\.pathname\)/);
   assert.match(src,/account\.ready=phone\?Promise\.resolve\(state\)/);
 });
+
+test('Duel Isle hides Friendly robber and explains the bandit-free seven',{skip},t=>{
+  const out=lobby(t,{auth:null,steps:`
+    const shown=()=>[$('friendlyRobber'),document.querySelector('label[for="friendlyRobber"]')].map(el=>el.getClientRects().length>0);
+    pick('classic');
+    $('friendlyRobber').value='on';
+    out.classic=shown();
+    pick('duel');
+    out.duel=shown();
+    out.seven=$('sevenRule').textContent;
+    out.knight=$('lobbyCards').textContent.includes('Take 1 random card from your opponent');
+    $('createBtn').click();
+    await wait();
+    pick('classic');
+    out.back=shown();
+  `});
+  assert.deepEqual(out.classic,[true,true]);
+  assert.deepEqual(out.duel,[false,false]);
+  assert.deepEqual(out.back,[true,true]);
+  assert.match(out.seven,/more than 9 cards discards half, then the roller takes a random card from the opponent/);
+  assert.equal(out.knight,true);
+  const create=out.sent.find(m=>m.t==='create');
+  assert.equal(create.map,'duel');
+  assert.equal(create.friendlyRobber,false);
+});

@@ -203,7 +203,7 @@ for(const key of ['classic','duel','cities','chase']) test(key+' bots have no re
   host.send({t:'addBot',personality:'builder',difficulty:'hard'});
   const lobby = await host.wait(m=>m.players?.[1]?.bot);
   assert.equal(lobby.capacity,2);
-  assert.equal(lobby.friendlyRobber,key==='duel'||key==='cities');
+  assert.equal(lobby.friendlyRobber,key==='cities');
   assert.equal(lobby.players[1].online,false);
   assert.equal(lobby.view,null);
   host.send({t:'removeBot',seat:1});

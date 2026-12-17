@@ -73,13 +73,14 @@
       return;
     }
     const matrix = ui.board.getScreenCTM(), spot = source(v, steal);
-    if (!matrix || !spot) return;
-    const from = new DOMPoint(spot.x, spot.y).matrixTransform(matrix);
+    // A player card's hand fan (handFans.js) when it is drawn, else the whole card.
+    const seat = (p) => root.HandFans?.anchor(p) || ui.players.children[p];
+    // No bandit on the board (Duel Isle): the card leaves the victim's player card instead.
+    const from = spot ? matrix && new DOMPoint(spot.x, spot.y).matrixTransform(matrix) : center(seat(steal.from));
+    if (!from) return;
     const item = face(steal, v.me);
     const mine = v.me === steal.to;
     const handCard = (r) => (r && ui.hand.querySelector('.card.' + r)) || null;
-    // A player card's hand fan (handFans.js) when it is drawn, else the whole card.
-    const seat = (p) => root.HandFans?.anchor(p) || ui.players.children[p];
     const dest = (mine && (center(handCard(item)) || center(ui.hand))) || center(seat(steal.to)) ||
       { x: innerWidth * (steal.to + 0.5) / v.players.length, y: 40 };
     const leave = center(seat(steal.from));

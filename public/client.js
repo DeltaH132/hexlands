@@ -32,10 +32,12 @@
   };
   const icon = k => `<svg class="resource" role="img" aria-label="${k}" viewBox="0 0 48 48">${art[k]}</svg>`;
   const bandit=window.CardFace?.bandit||'';
+  // Duel Isle has no bandit, so its sevens, discards and knights carry no wagon icon.
   const banditText=(msg,event)=>(
-    /\b(?:bandit|robber)\b|^Seven!| rolled 7\.| discarded \d+ cards\.| played Knight\./i.test(msg) ||
+    !V?.duel && /\b(?:bandit|robber)\b|^Seven!| rolled 7\.| discarded \d+ cards\.| played Knight\./i.test(msg) ||
     event?.steal?.at?.kind==='v' ? bandit : '')+esc(msg);
   function banditPrompt(pd){
+    if(V?.duel) return false;
     return pd?.type==='discard'||pd?.type==='steal'&&!pd.pirate||
       pd?.type==='robber'&&(pd.only||robberPick)!=='pirate';
   }
@@ -106,6 +108,7 @@
     <li>${bandit}The bandit starts on the desert. On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
     <li>Longest Route still scores 2. Progress cards replace development cards and there is no Strongest Guard. Play or return progress cards until you have at most four at turn end.</li>`;
   const classicHelp=document.querySelector('.rules ul').innerHTML;
+  const duelSeven='<li id="sevenRule"><b>Rolling 7:</b> anyone with more than 9 cards discards half, then the roller takes a random card from the opponent. Duel Isle has no bandit, and a Knight also takes a random card.</li>';
   const groups=new Map();
   for (const [id,entry] of Object.entries(E.lobbyMaps)) {
     if (!groups.has(entry.section)) {
@@ -118,7 +121,8 @@
   }
   const settings=()=>{
     const {mode,map}=selectedMap();
-    return {friendlyRobber:$('friendlyRobber').value==='on',capacity:+$('capacity').value,mode,map,diceMode:$('diceMode').value};
+    // Duel Isle has no bandit, so Friendly robber never applies there.
+    return {friendlyRobber:map!=='duel'&&$('friendlyRobber').value==='on',capacity:+$('capacity').value,mode,map,diceMode:$('diceMode').value};
   };
   const seaHelp=m=>m.cities?`
     <li><b>Island Chase · Castles &amp; Raiders + Tides &amp; Sails</b> · First to ${m.target} VP on your turn. Start with a settlement, then a city on the mainland. Place a road or coastal ship with each.</li>
@@ -143,13 +147,14 @@
     const points=duel?8:sea?m.target:cityMode()?13:10;
     document.querySelector('#lobby .eyebrow').textContent='◆  '+settings().capacity+' players · First to '+points+'  ◆';
     document.querySelector('.rules ul').innerHTML=sea?seaHelp(m):cityMode()?cityHelp:
-      duel?classicHelp.replace('more than 7','more than 9').replace('<b>10</b>','<b>8</b>'):classicHelp;
+      duel?classicHelp.replace(/<li id="sevenRule">[\s\S]*?<\/li>/,duelSeven).replace('<b>10</b>','<b>8</b>'):classicHelp;
+    for(const el of [$('friendlyRobber'),document.querySelector('label[for="friendlyRobber"]')]) if(el) el.hidden=duel;
     if ($('rulebookBtn')) $('rulebookBtn').hidden=!cityMode();
     guard('card guide',lobbyCards);
     $('editionHint').textContent=selectedMap().hint+(duel?'':' · '+points+' VP');
   };
   $('chart').onchange=()=>{
-    $('friendlyRobber').value=selectedMap().map==='duel'?'on':'off';
+    $('friendlyRobber').value='off';
     $('capacity').onchange();
   };
   guard('lobby', $('chart').onchange);
@@ -1993,7 +1998,7 @@
   const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Shared card faces: the client lends its icons; art arrives with the manifest.
   const CF=window.CardFace;
-  const cardMode=()=>V?{ck:!!V.ck,sea:!!V.sea}:{ck:cityMode(),sea:settings().mode==='sea'};
+  const cardMode=()=>V?{ck:!!V.ck,sea:!!V.sea,duel:!!V.duel}:{ck:cityMode(),sea:settings().mode==='sea',duel:selectedMap().map==='duel'};
   guard('card faces',()=>{
     if(!CF) return;
     CF.configure({icon,emblem:crest,gate:window.GateCards?.icon||'',mode:cardMode});
@@ -2007,7 +2012,7 @@
   // The card guide in How to play follows the chosen mode.
   function lobbyCards() {
     const box=$('lobbyCards');
-    if(box&&window.CardFace) box.innerHTML=window.CardFace.gallery({ck:cityMode(),sea:settings().mode==='sea'});
+    if(box&&window.CardFace) box.innerHTML=window.CardFace.gallery({ck:cityMode(),sea:settings().mode==='sea',duel:selectedMap().map==='duel'});
   }
   // A small face for dialogs (trade, discard): the art or icon, with the description on hold/hover.
   const chip=k=>{
@@ -2125,7 +2130,7 @@
     pl.newDev.forEach((c) => { counts[c] = counts[c] || { ready: 0, fresh: 0 }; counts[c].fresh++; });
     const keys = Object.keys(counts);
     const canPlay = V.phase === 'main' && myTurn() && !V.pending && !V.devPlayed && !V.trade;
-    const desc = { knight: 'Move the bandit & steal', vp: '+1 point (kept secret)', roadBuilding: 'Build 2 free roads', yearOfPlenty: 'Take any 2 resources', monopoly: 'Take all of one resource' };
+    const desc = { knight: V.duel ? 'Take a card from your opponent' : 'Move the bandit & steal', vp: '+1 point (kept secret)', roadBuilding: 'Build 2 free roads', yearOfPlenty: 'Take any 2 resources', monopoly: 'Take all of one resource' };
     const privatePoints=pl.totalVP-pl.vp;
     let h = (privatePoints?`<p class="privatePoints">Only you · +${privatePoints} VP in hand · ${pl.totalVP} total</p>`:'')+army(pl)+'<div class="section"><h4>Development cards</h4>';
     if (!keys.length) { $('devBox').innerHTML=army(pl)+'<p>No development cards in hand. Draw one from Build.</p>'; return; }

@@ -97,7 +97,8 @@ function roomOptions(m) {
   const mode=['cities','sea'].includes(m.mode)?m.mode:'classic';
   const duel=mode==='classic' && m.map==='duel';
   return {
-    mode, friendlyRobber:typeof m.friendlyRobber==='boolean'?m.friendlyRobber:duel,
+    // Duel Isle has no bandit, so Friendly robber is always off there.
+    mode, friendlyRobber:!duel && m.friendlyRobber===true,
     capacity:!duel && [3,4].includes(m.capacity)?m.capacity:2,
     map:duel?'duel':Object.hasOwn(E.maps,m.map)?m.map:'horizon',
     diceMode:m.diceMode==='stack'?'stack':'random',
@@ -476,7 +477,7 @@ function restoreRoom(r, savedAt) {
   return {
     code: r.code, capacity,
     mode: ['cities', 'sea'].includes(r.mode) ? r.mode : 'classic',
-    friendlyRobber: r.friendlyRobber===true,
+    friendlyRobber: !duel && r.friendlyRobber===true,
     map: duel ? 'duel' : Object.hasOwn(E.maps, r.map) ? r.map : 'horizon',
     diceMode: r.diceMode === 'stack' ? 'stack' : 'random',
     players: r.players.map((p, i) => ({ ...p, name: clean(p.name) || 'Player ' + (i + 1) })),

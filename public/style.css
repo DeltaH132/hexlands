@@ -23,6 +23,7 @@ input,select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-ra
 .lobby-card h1{margin:0;font-size:40px;letter-spacing:.5px;color:var(--accent);font-family:Georgia,serif}
 .lobby-card h2{margin-top:0;font-family:Georgia,serif}
 .lobby-card label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:14px}
+.lobby-card [hidden]{display:none}
 .join-row{display:flex;gap:8px;margin-top:8px}
 .join-row input{flex:1;min-width:0}
 #codeInput{text-transform:uppercase;letter-spacing:3px;font-weight:700}

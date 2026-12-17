@@ -46,7 +46,7 @@
     { id: 'coin', key: 'coin', name: 'Coin', kind: 'commodity', tone: 'coin', text: () => 'Pays for Politics improvements. Trades like any card.' },
 
     { id: 'dev-knight', key: 'knight', name: 'Knight', kind: 'development', tone: 'development', emblem: 'knight',
-      text: m => 'Move the ' + (m.sea ? 'bandit or pirate' : 'bandit') + ' and steal 1 card. Counts toward Strongest Guard.' },
+      text: m => (m.duel ? 'Take 1 random card from your opponent' : 'Move the ' + (m.sea ? 'bandit or pirate' : 'bandit') + ' and steal 1 card') + '. Counts toward Strongest Guard.' },
     { id: 'dev-victory-point', key: 'vp', name: 'Victory Point', kind: 'development', tone: 'points', emblem: 'vp',
       text: () => 'Worth 1 point. Stays secret until the game ends.' },
     { id: 'dev-road-crew', key: 'roadBuilding', name: 'Road Crew', kind: 'development', tone: 'development', emblem: 'roadBuilding',

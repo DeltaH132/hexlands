@@ -291,7 +291,8 @@
     const s = {
       board,
       // Every board has a desert, so the bandit always starts there (-1, off the board, if one never does).
-      robber: board.hexes.findIndex((h) => h.res === 'desert'),
+      // Duel Isle has no bandit at all: -1 keeps it off the board for good.
+      robber: duel ? -1 : board.hexes.findIndex((h) => h.res === 'desert'),
       buildings: {}, roads: {},
       players: names.map((name, i) => ({
         name: String(name || `Player ${i + 1}`).slice(0, 20), color: COLORS[i],
@@ -306,7 +307,8 @@
       stats:{rolls:0,totals:Array(11).fill(0),draws:0,resets:0,lastReset:null,sevens:0,sinceSeven:0},
       largestArmy: null, longestRoad: null, winner: null,
       ...(duel && {duel:true}),
-      friendlyRobber: opts.friendlyRobber ?? duel,
+      // Friendly robber has nothing to protect on Duel Isle, which has no bandit.
+      friendlyRobber: !duel && (opts.friendlyRobber ?? false),
       vpTarget: duel ? 8 : opts.vpTarget || 10, turnNo: 0, seq: 0, log: [],
     };
     if(opts.diceMode==='stack') s.stack=stack(rng);
@@ -462,6 +464,19 @@
     if (quiet || others.length) s.log.at(-1).steal = card;
     log(s, `${s.players[p].name} stole 1 ${r} from ${s.players[t].name}.`, [p, t]);
     s.log.at(-1).steal = { ...card, item: r };
+  }
+  // Duel Isle has no bandit: a 7 (after any discards) or a Knight takes one random card from
+  // the other player instead. The public line carries the faceless steal; the private copy names it.
+  // kind: 'roll', 'knight', or 'resume' (a bandit move left pending in an older save).
+  function duelSteal(s, p, kind = 'roll') {
+    const t = 1 - p, pl = s.players[p], vic = s.players[t];
+    const lead = { roll: `${pl.name} rolled 7 and`, knight: `${pl.name}'s Knight`, resume: pl.name }[kind];
+    if (!sumRes(vic.res)) {
+      log(s, `${kind === 'roll' ? pl.name + ' rolled 7' : lead} · ${vic.name} has no cards to take.`);
+      return;
+    }
+    log(s, `${lead} took a card from ${vic.name}.`);
+    steal(s, p, t, true);
   }
   function pay(s, p, cost) { addRes(s.players[p].res, cost, -1); addRes(s.bank, cost); }
 
@@ -635,7 +650,8 @@
           if (Object.keys(disc).length) {
             s.pending = { type: 'discard', need: disc };
             log(s, `Seven! Anyone holding more than ${s.duel?9:7} cards discards half.`);
-          } else s.pending = { type: 'robber' };
+          } else if (s.duel) { s.pending = null; duelSteal(s, p); }
+          else s.pending = { type: 'robber' };
         } else produce(s, t);
         break;
       }
@@ -649,7 +665,10 @@
         addRes(pl.res, r, -1); addRes(s.bank, r);
         delete s.pending.need[p];
         log(s, `${pl.name} discarded ${amt} cards.`);
-        if (!Object.keys(s.pending.need).length) s.pending = s.ck && !s.ck.raids ? null : { type: 'robber' };
+        if (!Object.keys(s.pending.need).length) {
+          s.pending = s.ck && !s.ck.raids || s.duel ? null : { type: 'robber' };
+          if (s.duel) duelSteal(s, s.current);
+        }
         break;
       }
       case 'moveRobber': {
@@ -790,7 +809,8 @@
             s.largestArmy = p;
             log(s, `${pl.name} takes Strongest Guard (${pl.knights} knights).`);
           }
-          s.pending = { type: 'robber' };
+          if (s.duel) duelSteal(s, p, 'knight');
+          else s.pending = { type: 'robber' };
         } else if (c === 'roadBuilding') {
           s.pending = { type: 'roadBuilding', left: 2 };
         } else if (c === 'yearOfPlenty') {
@@ -995,6 +1015,19 @@
   // that newer code expects. Safe to call on current state; returns s.
   function upgrade(s) {
     s.friendlyRobber ??= false;
+    // Duel Isle rooms saved before it dropped the bandit: take the piece off the board, and settle
+    // a half-finished bandit move or steal the new way so the turn can carry on.
+    if (s.duel) {
+      s.robber = -1;
+      s.friendlyRobber = false;
+      if (s.phase === 'main' && (s.pending?.type === 'robber' || s.pending?.type === 'steal' && !s.pending.pirate)) {
+        const after = s.pending.after || null;
+        s.pending = null;
+        duelSteal(s, s.current, 'resume');
+        s.pending = after;
+        s.seq++;
+      }
+    }
     diceStats(s);
     // Saves from before the pirate started at sea (Island Chase kept it off the board until the
     // first raid): place it only while the game is still in setup; later it stays off until moved.
