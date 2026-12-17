@@ -31,7 +31,9 @@
   // A player's ship sitting on the edge a→b. id becomes data-piece so the board can animate it.
   function ship(color, a, b, id, owner) {
     const x = f((a.x + b.x) / 2), y = f((a.y + b.y) / 2), deg = heading(a, b);
-    return `<g data-seat="${owner}" transform="translate(${x} ${y})" pointer-events="none"><g class="shipPiece" data-piece="${id}" data-owner="${owner}" data-x="${x}" data-y="${y}" data-deg="${deg}"
+    // A preview is not a vessel entering or leaving the board.
+    const identity=id==null?'':`data-piece="${id}" data-owner="${owner}"`;
+    return `<g data-seat="${owner}" transform="translate(${x} ${y})" pointer-events="none"><g class="shipPiece" ${identity} data-x="${x}" data-y="${y}" data-deg="${deg}"
       style="--dx:${f(Math.cos(deg * Math.PI / 180) * .55)}px;--dy:${f(Math.sin(deg * Math.PI / 180) * .55)}px" filter="url(#sh)">
       <path class="shipWake" transform="rotate(${deg})" d="M-.39 0H.39" stroke="#c5fff7" stroke-width=".07"/>
       <g transform="translate(0 .085) scale(.0105)">${cutter(color)}</g></g></g>`;

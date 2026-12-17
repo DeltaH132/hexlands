@@ -12,9 +12,6 @@
 /* Harbour signs grow a little on small boards so the trade ratio stays legible. */
 #board .harbour{transform-box:fill-box;transform-origin:center}
 @media(max-width:600px),(max-height:500px){#board .harbour{scale:1.25}}
-/* Keep the model overlay's original placement marker. */
-#board .modelShipTarget,.modelBoard #board .cutterTarget{display:none}
-.modelBoard #board .modelShipTarget{display:inline}
 @media(max-width:600px),(max-height:500px){
   .board-wrap:not(.modelBoard) #board .harbour{filter:none}
   .board-wrap:not(.modelBoard) #board .harbour text{font-size:.238px}

@@ -46,12 +46,8 @@
   transform-box:view-box;transform-origin:0 0;transform:var(--label-face);scale:none
 }
 .modelBoard #board [data-token] text{font-size:.354px}
-.modelBoard #board .v-target:not(.ordered){fill:#fff9df;stroke:#185964;stroke-width:.036px}
-.modelBoard #board .v-target:hover{fill:#ffbd24;stroke:white}
-.modelBoard #board .e-target{cursor:pointer}
+.modelBoard #board .buildGhost{opacity:0!important;animation:none;filter:none}
 .modelBoard #board .hex-target{pointer-events:all}
-
-.modelBoard #board[data-kind="buildCity"] .v-target{fill-opacity:.35;stroke:white}
 .modelBoard #board .harbour text{font-size:.224px}
 #game.banditPick .modelBoard canvas{filter:brightness(.77)}
 #tableMenu .modelQuality:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:1em;margin:.65em 0;font-weight:700}

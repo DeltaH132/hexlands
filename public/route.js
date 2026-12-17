@@ -36,7 +36,16 @@
     }
     return spots;
   }
-  const api={options,buildSpots};
+  // Use the same preview keys as the build menu, including on the TV's public view.
+  function pickSpots(V,T,ships=[]){
+    const picks=new Map();
+    const city=T.kind==='buildCity'||(T.kind==='setupSettlement'&&V.ck&&
+      (V.setup.step??Object.keys(V.buildings).length)>=V.players.length);
+    for(const v of T.v)picks.set('v'+v,[{key:T.kind==='cities'?'target':city?'city':'settlement'}]);
+    for(const e of T.e)picks.set('e'+e,[{key:ships.includes(e)?'ship':'road'}]);
+    return picks;
+  }
+  const api={options,buildSpots,pickSpots};
   if(typeof module!=='undefined'&&module.exports) module.exports=api;
   else root.RoutePick=api;
 })(typeof window!=='undefined'?window:this);

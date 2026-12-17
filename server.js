@@ -325,6 +325,10 @@ function handle(ws, m) {
         const list = Array.isArray(m[key]) ? m[key].slice(0, 200) : [];
         out[key] = [...new Set(list.filter((n) => Number.isInteger(n) && n >= 0 && n < limit))];
       }
+      if(Array.isArray(m.ships)){
+        const ships=new Set(m.ships.slice(0,200));
+        out.ships=out.e.filter(e=>ships.has(e));
+      }
       return sendTo(room.host, out);
     }
     case 'addBot':
