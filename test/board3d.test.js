@@ -625,3 +625,39 @@ test('scenery waits for construction, survives upgrades and resets on catch-up',
   works.tick(4220);
   assert.equal(props.geometry.drawRange.count,0);
 });
+
+test('touch orbits at any zoom and two fingers translate the pinch center',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../public/board3d/gesture.js'),'utf8');
+  const {cameraGesture}=await import('data:text/javascript,'+encodeURIComponent(source));
+  const moves=[],pinches=[];
+  const g=cameraGesture({setPointerCapture(){}},{
+    drag:(...args)=>moves.push(args),pinch:(...args)=>pinches.push(args)
+  });
+  const point=(clientX,pointerId=1,pointerType='touch')=>({
+    clientX,clientY:80,pointerId,pointerType,isPrimary:pointerId===1,buttons:1,shiftKey:false
+  });
+  g.down(point(10));
+  g.move(point(20));
+  g.down(point(100,2));
+  g.move(point(140,2));
+  g.end(point(140,2));
+  g.end(point(20));
+  g.down(point(0,1,'mouse'));
+  g.move(point(12,1,'mouse'));
+  assert.deepEqual(moves,[[10,0,true],[12,0,false]]);
+  assert.deepEqual(pinches,[[1.5,60,80,20,0]]);
+});
+
+test('touch selects nearby legal corners and road interiors on a rotated board',()=>{
+  const {touchSpot}=require('../public/route');
+  const board={vertices:[{x:0,y:0},{x:1,y:0}],edges:[{v:[0,1]}]};
+  const spots=[{id:'e0',i:0,key:'road'},{id:'v0',i:0,key:'settlement'}];
+  const matrix={a:0,b:50,c:-50,d:0,e:100,f:80};
+  const tap=(x,y)=>touchSpot(board,spots,matrix,x,y);
+  assert.equal(tap(111,81).id,'v0');
+  assert.deepEqual(tap(120,115),{id:'e0',x:100,y:105});
+  assert.equal(tap(125,105),undefined);
+  assert.equal(touchSpot(board,[],matrix,100,80),undefined);
+  matrix.b=30;
+  assert.equal(tap(100,71.6).id,'v0');
+});
