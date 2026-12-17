@@ -1,8 +1,6 @@
 #game .pvp{display:block;color:#fffbe8;background:#0b4a50;padding:7px 9px;border-radius:10px;font-size:23px;white-space:nowrap}
 .pvp em{font:bold 12px system-ui;color:#ffd980}
 #game .pvp small{color:#ffeabc;max-width:none}
-#game.preRoll #actions button{background:linear-gradient(#ffe6a4,#ffc354);color:#422e12;border:2px solid #fff0bc;font-size:clamp(16px,1.65vw,24px);padding:13px 24px;box-shadow:0 4px #b47a2d,0 0 24px #ffdc7966}
-#game.preRoll #buildBtn{opacity:.8}
 #fleet{position:absolute;top:calc(var(--edge) + 82px);right:var(--edge)}
 #fleet:empty,#safety:empty{display:none}
 /* Hand-limit badge: a child of #hand, so it stays attached to the card fan. Wide screens
@@ -39,7 +37,7 @@ body:has(#market[open]) #watch,body:has(#market[open]) #game :is(#dock,#tools,#s
 .haul{position:fixed;translate:-50% -50%;display:flex;align-items:center;gap:6px;font-weight:900;font-size:21px;z-index:30;padding:5px 10px;pointer-events:none;background:#fffae9;border:3px solid;border-radius:13px;box-shadow:0 7px 16px #082f4955}
 .haul svg{width:34px;height:34px}
 @media(prefers-reduced-motion:no-preference){
-  #game.preRoll #actions button,#safety:not(:empty,.safe){animation:signal .48s ease-out}
+  #safety:not(:empty,.safe){animation:signal .48s ease-out}
   #safety.risk:not(:empty){animation:signal .48s ease-out,risk 1.8s .48s ease-out infinite}
   .muster .ready,#cards .dev{animation:assemble .48s calc(var(--i,0)*70ms) both}
   .board-wrap{transition:right .28s}
@@ -50,7 +48,6 @@ body:has(#market[open]) #watch,body:has(#market[open]) #game :is(#dock,#tools,#s
 @media(max-width:960px){
   #game .pvp{font-size:18px;padding:6px}
   .pvp em{font-size:10px}
-  #game.preRoll #actions button{padding:9px 12px}
 }
 @media(max-width:820px) and (min-height:521px){
   #game .pvp{font-size:16px;padding:6px 5px}
@@ -62,8 +59,6 @@ body:has(#market[open]) #watch,body:has(#market[open]) #game :is(#dock,#tools,#s
   #fleet{left:4px;right:auto}
   #game #fleet button{min-height:32px}
   body:has(#market[open]) #players{display:none}
-  #game.preRoll #actions button{font-size:15px;padding:8px}
-  #game.preRoll #devBtn:not([hidden]){font-size:11px}
 }
 @media(max-height:520px){
  #game .pvp{padding:3px;font-size:14px}
