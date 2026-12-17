@@ -268,9 +268,9 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <dialog id="tableMenu" aria-label="Game menu">
   <div class="row"><h2 class="grow">Traders VS Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
   <nav id="menuTabs" role="tablist" aria-label="Game settings">
+    <button role="tab" id="gameTab" aria-controls="gamePanel">Game</button>
     <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Graphics</button>
     <button role="tab" id="audioTab" aria-controls="audioPanel">Audio</button>
-    <button role="tab" id="gameTab" aria-controls="gamePanel">Game</button>
   </nav>
   <div id="graphicsPanel" role="tabpanel" aria-labelledby="graphicsTab" tabindex="0" hidden>
     <p class="controllerNote">The controller uses the 2D board. Change 3D settings on the TV.</p>
