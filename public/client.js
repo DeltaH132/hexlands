@@ -2023,7 +2023,7 @@
       }
       const attr=building?`data-spot="${id}"`:`data-${id[0]}="${i}"`;
       const label=options.map(r=>r.label||r.key).join(' / ');
-      h+=`<g class="buildGhost ${id[0]}-target" ${attr} fill="${color}"><title>${label}</title>${shape}</g>`;
+      h+=`<g class="buildGhost ${id[0]}-target${T.kind==='setupRoad'&&key==='road'?' openingRoad':''}" ${attr} fill="${color}"><title>${label}</title>${shape}</g>`;
     }
     return h;
   }

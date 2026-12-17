@@ -42,7 +42,8 @@ export function insights(svg,clearToken){
       let count=0;
       for(const i of vertices[v].hexes){
         const h=hexes[i];if(!h.num||i===state.robber)continue;
-        count+=odds(h.num);circle(h,.57,'none','#ffe377');
+        count+=odds(h.num);
+        if(svg.dataset.kind==='buildSettlement')circle(h,.57,'none','#ffe377');
       }
       hint.textContent='Expected yield  ·  '+(count*10/36).toFixed(1)+' cards per 10 rolls';
       hint.hidden=false;
