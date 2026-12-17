@@ -137,7 +137,7 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
   room.touched = Date.now();
   dirty = true;
   const colors=room.state?room.state.players.map(p=>p.color):seatColors(room);
-  const players = room.players.map((p, j) => ({ name: p.name, color:colors[j], ...(p.look && {look:p.look}), online: !!room.sockets[j], bot: p.bot, ...(p.open && { open: true }) }));
+  const players = room.players.map((p, j) => ({ name: p.name, color:colors[j], ...(p.look && {look:p.look}), online: !!room.sockets[j], bot: p.bot, ...(p.open && { open: true }), ...(p.standIn && { standIn: true }) }));
   const roomFor = (i) => ({
     t: 'room', capacity:room.capacity, mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, code: room.code, you: i,
     ...(room.tv && { tv: true, guestRematch: !!room.guestRematch }),
@@ -225,6 +225,8 @@ function handle(ws, m) {
       }
       const existing = r.players.findIndex((p) => m.token && p.token === m.token);
       if (existing >= 0) {
+        // Back in the seat: a stand-in bot hands over at once, mid-turn included.
+        delete r.players[existing].standIn;
         seat(ws, r, existing, m.look);
         sendTo(ws, { t: 'joined', code, token: m.token, you: existing, ...tag });
         return broadcast(r);
@@ -289,6 +291,24 @@ function handle(ws, m) {
         } else room.players[m.seat] = { name: old.name, token: crypto.randomBytes(12).toString('hex'), open: true };
         for (const socket of [...room.sockets, room.host]) sendTo(socket, { t: 'portrait', seat: m.seat, data: '' });
       }
+      return broadcast(room);
+    }
+    // The host lets a bot play for a disconnected player (m.on) or gives the seat back to wait
+    // for them (!m.on). The seat keeps its token, so the player takes over when they rejoin.
+    case 'standIn': {
+      if (!room?.state || !isHost(room, ws) || !Number.isInteger(m.seat)) return;
+      const p = room.players[m.seat];
+      if (!p || p.bot || p.open) return;
+      if (m.on === true) {
+        if (room.sockets[m.seat] || p.standIn || room.state.phase === 'over') return;
+        p.standIn = { personality: 'builder', difficulty: 'normal' };
+        room.chat.push({ seq: room.state.seq, from: '', msg: `A bot is playing for ${p.name} until they return.` });
+      } else if (m.on === false) {
+        if (!p.standIn) return;
+        delete p.standIn;
+        room.chat.push({ seq: room.state.seq, from: '', msg: `The host returned ${p.name}'s seat. The game waits for them.` });
+      } else return;
+      if (room.chat.length > 100) room.chat.shift();
       return broadcast(room);
     }
     // A phone tells the TV which spots it is choosing between, so the big board can light them.
@@ -443,6 +463,9 @@ function restoreRoom(r) {
   const tv = r?.tv === true && typeof r.hostToken === 'string' && !!r.hostToken;
   if (!r || typeof r.code !== 'string' || !Array.isArray(r.players) || (!r.players.length && !tv)) return null;
   if (!r.players.every((p) => p && (p.bot ? ['classic','sea','cities'].includes(r.mode) && validBot(p.bot) && !p.token : typeof p.token === 'string'))) return null;
+  // A stand-in bot keeps playing after a restart; one this version cannot read is dropped and
+  // the seat waits for its player as usual.
+  for (const p of r.players) if (p.standIn !== undefined && (p.bot || !r.state || !validBot(p.standIn))) delete p.standIn;
   const duel=r.mode==='classic' && r.map==='duel';
   const capacity = duel ? 2 : [2, 3, 4].includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
   return {
