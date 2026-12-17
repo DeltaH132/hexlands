@@ -167,7 +167,11 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     }
     return Math.min(devicePixelRatio||1,cap);
   }
-  const renderer=new G.WebGLRenderer({canvas,antialias:false,alpha:false});
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  // WebKit can discard the single frame painted after rotation when animation
+  // is off. Keep that frame without forcing a continuous redraw.
+  const renderer=new G.WebGLRenderer({canvas,antialias:false,alpha:false,
+    preserveDrawingBuffer:motion.matches||level===0});
   renderer.shadowMap.enabled=level>0;
   renderer.shadowMap.type=G.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;
@@ -264,7 +268,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   let rain=0,season=0,weatherTime;
   let dirty=true,lastTime,elapsed=0;
   scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let rebuilding=false,shadowDirty=true, island, finish, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
   // The rendered camera's right vector also works for tour and replay cameras.
   const mapArt=document.getElementById('mapArt');
