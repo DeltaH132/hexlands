@@ -310,9 +310,21 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div id="cardGuideBody"></div>
 </dialog>
 <dialog id="market" aria-label="Trade">
-  <div id="tradeBar"></div><div id="tradeError" role="alert"></div>
-  <div id="copies" aria-label="Receive"></div>
-  <div id="receipt" role="status"></div>
+  <div id="tradeBar"></div>
+  <div id="offers">
+    <section>
+      <div id="dealStatus"></div>
+      <div class="exchangeRows">
+        <div><strong id="giveLabel"></strong><div id="giveCards"></div></div>
+        <span aria-hidden="true">→</span>
+        <div><strong id="getLabel"></strong><div id="getCards"></div></div>
+      </div>
+      <div id="copies" role="group" aria-label="Choose a resource to request" hidden></div>
+      <div id="tradeError" role="alert"></div>
+      <div id="receipt" role="status"></div>
+      <div id="tradeActions" class="tradeActions"></div>
+    </section>
+  </div>
 </dialog>
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
 <div id="kicked" class="modal hidden" role="alertdialog" aria-labelledby="kickedTitle"><div class="modal-card"><h2 id="kickedTitle">Playing somewhere else</h2><p>This seat was opened in another tab or on another device, so this tab stopped getting updates.</p><div class="row"><button id="kickedLeave">Leave</button><div class="grow"></div><button id="kickedBack" class="primary">Reconnect</button></div></div></div>

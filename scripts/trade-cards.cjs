@@ -27,7 +27,10 @@ async function run(browser,width,height,mode){
   });
   await p.goto(process.env.BASE_URL||'http://localhost:3000');
   await p.evaluate(()=>document.querySelector('#localBtn').click());
-  const click=key=>p.locator('[data-key="'+key+'"]').click();
+  const click=async key=>{
+    if(key.startsWith('get')) await p.click('[data-a=request]');
+    await p.locator('[data-key="'+key+'"]').click();
+  };
   const action=a=>p.locator('[data-a="'+a+'"]').first().click();
   const receipt=()=>p.locator('#receipt').innerText();
   const shot=async name=>{
@@ -38,11 +41,15 @@ async function run(browser,width,height,mode){
   await p.waitForSelector('.modelCanvas',{state:mode==='3D'?'visible':'attached',timeout:20000});
   assert.equal(await p.locator('.modelCanvas').isVisible(),mode==='3D');
   await action('market');
+  assert(await p.locator('#copies').isHidden());
+  assert.equal(await p.innerText('#hand .wood .rate'),'4:1');
   await click('givewood');await p.keyboard.press('Enter');
   await click('getore');
   assert.equal(await receipt(),'Give 2 wood → Get 1 ore');
-  assert.equal(await p.locator('#hand .wood .n').innerText(),'4');
-  assert.equal(await p.getAttribute('#hand .ore','data-change'),'+1');
+  assert.equal(await p.locator('#hand .wood .n').innerText(),'6');
+  assert.equal(await p.innerText('#getCards .ore .n'),'1');
+  assert.equal(await p.innerText('#giveCards .wood .n'),'2');
+  assert(await p.locator('[data-key=giveore]').isDisabled());
   await shot('player');
   await click('minusgivewood');
   await click('clearOffer');
@@ -58,6 +65,7 @@ async function run(browser,width,height,mode){
     }
     await click('givewood');await click('getore');
     assert.equal(await receipt(),'Give '+n+' wood → Get 1 ore');
+    assert((await p.innerText('#hand .wood .rate')).endsWith(n+':1'));
     await shot(name);
     await click('bankTrade');
     await p.waitForSelector('#market',{state:'hidden'});
@@ -71,6 +79,9 @@ async function run(browser,width,height,mode){
   assert.equal(await receipt(),'Give 1 ore → Get 2 brick');
   await p.evaluate(()=>window.previewDeadline());
   assert.match(await p.innerText('#offerClock'),/expires in/);
+  assert.equal(await p.innerText('#giveCards .ore .n'),'1');
+  assert.equal(await p.innerText('#getCards .brick .n'),'2');
+  assert.equal(await p.locator('#offers section').count(),1);
   await shot('incoming');
   await click('counter');await click('giveore');
   assert.match(await p.innerText('#offerClock'),/expires in/);
@@ -85,7 +96,7 @@ async function run(browser,width,height,mode){
   await p.close();
 }
 (async()=>{
-  const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
   try {
     for(const mode of ['2D','3D']) for(const [w,h] of [[390,844],[1440,900]]) await run(browser,w,h,mode);
   } finally { await browser.close(); }
