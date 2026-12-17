@@ -1163,36 +1163,9 @@
   const myPl = () => V.players[me];
   const costStr = (c) => RES.filter((k) => c[k]).map((k) => icon(k).repeat(c[k])).join('');
 
+  // The shared legal-move model (moves.js) serves every renderer and the keyboard.
   function targets() {
-    const t = { v: [], e: [], h: [], kind: null };
-    if(selection) {
-      t.kind='cities';
-      t[selection.kind]=[...new Set(selection.options.map(o=>[].concat(o.target)[0]))];
-      return t;
-    }
-    if (!V || V.phase === 'over' || !myTurn()) return t;
-    if (V.phase === 'setup') {
-      if (V.setup.need === 'settlement') { t.v = E.legalSettlements(V, me, true); t.kind = 'setupSettlement'; }
-      else if (V.sea && window.RoutePick) { t.route = window.RoutePick.options(V,me,E); t.e = t.route.edges; t.kind = 'setupRoad'; }
-      else { t.e = seaShip?E.legalShips(V,me):E.legalRoads(V, me); t.kind = 'setupRoad'; }
-      return t;
-    }
-    const pd = V.pending;
-    if (pd && pd.type === 'robber') {
-      const pick=pd.only||robberPick;
-      t.h = E.robberHexes(V).filter(i=>!pick||(V.board.hexes[i].res==='sea')===(pick==='pirate'));
-      t.kind = 'moveRobber'; return t;
-    }
-    if (pd && pd.type === 'roadBuilding' && V.sea && window.RoutePick && !pd.piece) { t.route = window.RoutePick.options(V,me,E); t.e = t.route.edges; t.kind = 'buildRoad'; return t; }
-    if (pd && pd.type === 'roadBuilding') { t.e = seaShip?E.legalShips(V,me):E.legalRoads(V,me); t.kind = 'buildRoad'; return t; }
-    if (pd || V.trade || !V.rolled) return t;
-    const pl = myPl();
-    if(build==='ship'){t.e=E.legalShips(V,me);t.kind='buildRoad';}
-    if(build==='move'){t.e=origin==null?E.movable(V,me):E.legalShips(V,me,origin);t.kind='moveShip';}
-    if (build === 'road' && pl.pieces.road > 0) { t.e = E.legalRoads(V, me); t.kind = 'buildRoad'; }
-    if (build === 'settlement' && pl.pieces.settlement > 0) { t.v = E.legalSettlements(V, me, false); t.kind = 'buildSettlement'; }
-    if (build === 'city') { t.v = E.legalCities(V, me); t.kind = 'buildCity'; }
-    return t;
+    return window.LegalMoves.targets(V,me,{selection,build,seaShip,origin,robberPick},E,window.RoutePick);
   }
 
   // ---------- board rendering ----------
@@ -1439,8 +1412,8 @@
       const label=biome[hx.res]+(hx.num?' '+hx.num:'');
       h+=`<polygon class="biomeTint" role="img" aria-label="${label}" points="${hexPoints(hx.x,hx.y,.98)}" fill="${hx.res==='sea'?'none':biomeColour(hx.res)}" opacity="0" pointer-events="none"/>`;
       if(hx.res==='sea')return;
-      if(hx.res==='gold') h+=`<polygon points="${hexPoints(hx.x,hx.y,.98)}" fill="#efb53d"/>`;
-      else h += `<polygon class="hex"  points="${hexPoints(hx.x, hx.y, .985)}" fill="url(#g-${hx.res})"/>`;
+      if(hx.res==='gold') h+=`<polygon data-tile="${i}" points="${hexPoints(hx.x,hx.y,.98)}" fill="#efb53d"/>`;
+      else h += `<polygon class="hex" data-tile="${i}" points="${hexPoints(hx.x, hx.y, .985)}" fill="url(#g-${hx.res})"/>`;
       // Optional tile art (art/cards/tile-<terrain>), cropped to the hexagon, replaces the landscape.
       const tileArt=window.CardFace?.art('tile-'+hx.res);
       if(tileArt) h+=`<clipPath id="tclip${i}"><polygon points="${hexPoints(hx.x,hx.y,.985)}"/></clipPath><image href="${tileArt}" x="${hx.x-.86}" y="${hx.y-.985}" width="1.72" height="1.97" preserveAspectRatio="xMidYMid slice" clip-path="url(#tclip${i})"/>`;
@@ -1467,7 +1440,7 @@
     const swapPick=!!(selection?.swap||window.SwapAnim?.isFirstPick(selection));
     const picking=T.kind==='moveRobber'||swapPick;
     const previewMove=!tv&&T.kind==='moveRobber'&&(phone||compactBoard.matches);
-    if(confirmBuild.open&&confirmBuild.querySelector('[data-move]')&&(!previewMove||prev?.seq!==V.seq))confirmBuild.close();
+    if(confirmBuild.open&&confirmBuild.querySelector('[data-move]')&&(!previewMove&&!confirmBuild.dataset.keyboard||prev?.seq!==V.seq))confirmBuild.close();
     if(confirmBuild.open&&confirmBuild.querySelector('[data-opening]')&&(T.kind!=='setupSettlement'||prev?.seq!==V.seq))confirmBuild.close();
     $('game').classList.toggle('banditPick',picking);
     $('game').classList.toggle('swapPick',swapPick);
@@ -1544,6 +1517,7 @@
     }
     svg.dataset.kind = building?'preview':T.kind || '';
     lastRoute = T.route || null;
+    guard('board focus',()=>syncBoardFocus(T));
     // The optional model layer shares this exact view and the SVG's legal targets.
     if(phone) return;
     svg.modelLayer ??= import('./board3d/view.js?v=build1').catch(error => console.warn('Using 2D', error));
@@ -1610,7 +1584,8 @@
       const pick=$('board').pickPreview;
       return chooseSpot(pick?pick(ev):ev.target.closest('[data-spot]')?.dataset.spot,ev);
     }
-    const hit=$('board').modelPick?.(ev);
+    // A keyboard choice names its target; a 3D ray through its centre could hit a neighbour.
+    const hit=keyActivation?null:$('board').modelPick?.(ev);
     const el = hit ? $('board').querySelector(`[data-${hit[0]}="${hit.slice(1)}"]`) : ev.target.closest('[data-v],[data-e],[data-h]');
     const knight = ev.target.closest('[data-knight]');
     if (knight && !el && !kind && V?.ck) { openKnight(+knight.dataset.knight, knight); return; }
@@ -1618,7 +1593,7 @@
     if (!el) return;
     if(kind==='moveRobber'&&el.matches('.moveOption'))return confirmMove(el);
     if(kind==='setupSettlement'&&el.matches('.openingSpot')&&(phone||ev.pointerType==='touch'||ev.sourceCapabilities?.firesTouchEvents))return confirmOpening(el);
-    if(phone && !confirm('Confirm this location?')) return;
+    if(phone && !keyActivation && !confirm('Confirm this location?')) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if(kind==='moveShip'){
       if(origin==null){origin=+el.dataset.e;render();return;}
@@ -1631,6 +1606,193 @@
     else if (el.dataset.h !== undefined) send({ type: kind, h: +el.dataset.h });
 
   });
+
+  // ---------- keyboard and screen-reader board ----------
+  // Legal targets stay the SVG elements every renderer already hits. In 3D the
+  // SVG is projected onto the camera, so screen rectangles match the models.
+  const LM=window.LegalMoves, NAV=window.BoardNav;
+  const boardSvg=$('board'), targetSel='[data-v],[data-e],[data-h],[data-spot]';
+  boardSvg.setAttribute('role','group');
+  boardSvg.setAttribute('aria-roledescription','board');
+  const ring=document.createElement('div');
+  ring.id='boardRing'; ring.hidden=true; ring.setAttribute('aria-hidden','true');
+  document.body.append(ring);
+  let boardOptions=[], boardFocusId=null, keyActivation=false, tileCursor=null, boardFocused=false, ringFrame=0;
+  const detailed=()=>store.get('hx-detail-desc')==='on';
+  const targetId=el=>el.dataset.spot||(el.dataset.v!=null?'v'+el.dataset.v:el.dataset.e!=null?'e'+el.dataset.e:'h'+el.dataset.h);
+  const boardTargets=()=>[...boardSvg.querySelectorAll(targetSel)].filter(el=>!el.closest('.pieceLift'));
+  const centre=el=>{const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
+  function spotOptions(){
+    // Build mode lists every affordable action at a spot.
+    const detail=detailed();
+    return [...spots].map(([id,list])=>{
+      const i=+id.slice(1), label=id[0]==='v'?LM.vertexLabel(V,i,{detail,me}):LM.edgeLabel(V,i,{detail,me});
+      const verb=list.map(r=>r.label).join(' or ');
+      const cost=detail?list.map(r=>r.label+' costs '+(Object.entries(r.cost||{}).map(([k,n])=>n+' '+k).join(', ')||'nothing')).join('. '):'';
+      return {id,type:id[0],index:i,verb,label,detail:cost,text:verb+': '+label+(cost?'. '+cost:'')};
+    });
+  }
+  function currentOptions(T){
+    if(building) return spotOptions();
+    return LM.options(V,me,T||targets(),{detail:detailed(),seaShip,ships:shipTargets(T||targets())});
+  }
+  function boardLabel(count){
+    const verb=boardOptions.find(o=>o.type!=='p')?.verb;
+    return 'Board. '+(count?count+' choices to '+(verb||'choose').toLowerCase()+'. Arrow keys move between them, Enter chooses.':
+      'Arrow keys read the tiles. '+(window.HexAccessUI?'Press '+window.HexAccessUI.keyText('describe')+' to describe the board.':''));
+  }
+  function syncBoardFocus(T){
+    boardOptions=currentOptions(T);
+    const byId=new Map(boardOptions.map(o=>[o.id,o]));
+    const els=boardTargets();
+    const lost=document.activeElement===document.body||!document.activeElement;
+    const had=boardFocused&&(boardSvg.contains(document.activeElement)||lost);
+    let current=null;
+    for(const el of els){
+      const id=targetId(el), o=byId.get(id);
+      el.setAttribute('role','button');
+      el.setAttribute('aria-label',o?o.verb+': '+o.label:'Choose this spot');
+      if(o?.detail) el.setAttribute('aria-description',o.detail); else el.removeAttribute('aria-description');
+      el.querySelector('title')?.remove();
+      el.tabIndex=-1;
+      if(id===boardFocusId) current=el;
+    }
+    // Numbers, harbours and art are read through tiles and the board description.
+    for(const child of boardSvg.children){
+      if(child.matches(targetSel)||child.querySelector(targetSel)) child.removeAttribute('aria-hidden');
+      else child.setAttribute('aria-hidden','true');
+    }
+    if(!current&&els.length&&had){
+      const items=els.map(el=>({el,...centre(el)}));
+      current=NAV.first(items).el;
+    }
+    if(!current&&els.length) current=els[0];
+    if(current){ current.tabIndex=0; boardSvg.tabIndex=-1; }
+    else boardSvg.tabIndex=0;
+    if(els.length) tileCursor=null;
+    boardSvg.setAttribute('aria-label',boardLabel(els.length));
+    if(had&&current&&document.activeElement!==current&&!document.querySelector('dialog:modal')) focusTarget(current);
+    else if(had&&!current&&lost) boardSvg.focus({preventScroll:true});
+    placeRing();
+  }
+  function focusTarget(el){
+    for(const other of boardTargets()) other.tabIndex=other===el?0:-1;
+    boardSvg.tabIndex=-1;
+    boardFocusId=targetId(el);
+    el.focus({preventScroll:true});
+    boardSvg.focusPreview?.(boardFocusId);
+    placeRing();
+  }
+  function placeRing(){
+    cancelAnimationFrame(ringFrame);
+    const active=document.activeElement;
+    let el=null;
+    if(boardSvg.contains(active)&&active!==boardSvg&&active.matches(targetSel)) el=active;
+    else if(active===boardSvg&&tileCursor!=null) el=boardSvg.querySelector(`[data-tile="${tileCursor}"]`);
+    if(!el||$('game').classList.contains('hidden')){ ring.hidden=true; return; }
+    const r=el.getBoundingClientRect(), size=Math.max(26,r.width,r.height)+10;
+    const tile=el.hasAttribute('data-tile')||el.dataset.h!=null;
+    const w=tile?r.width+8:size, h=tile?r.height+8:size;
+    Object.assign(ring.style,{left:r.left+r.width/2-w/2+'px',top:r.top+r.height/2-h/2+'px',width:w+'px',height:h+'px'});
+    ring.classList.toggle('tile',tile);
+    ring.hidden=false;
+    // Follow camera moves in 3D.
+    ringFrame=requestAnimationFrame(placeRing);
+  }
+  function moveTile(key){
+    const tiles=[...boardSvg.querySelectorAll('[data-tile]')].map(el=>({id:+el.dataset.tile,el,...centre(el)}));
+    if(!tiles.length) return;
+    const cur=tiles.find(t=>t.id===tileCursor);
+    const next=cur?NAV.nearest(cur,tiles,key):NAV.first(tiles);
+    if(!next) return;
+    tileCursor=next.id;
+    placeRing();
+    announce.say(LM.hexLabel(V,next.id,{detail:true,me})+'. '+neighbourText(next.id));
+  }
+  function neighbourText(h){
+    const hx=V.board.hexes[h];
+    const near=V.board.hexes.map((o,i)=>({o,i})).filter(({o,i})=>i!==h&&o.res!=='sea'&&Math.hypot(o.x-hx.x,o.y-hx.y)<1.9);
+    return near.length?'Neighbours: '+near.map(({o})=>LM.name(o.res)+(o.num?' '+o.num:'')).join(', ')+'.':'';
+  }
+  boardSvg.addEventListener('focusin',e=>{
+    boardFocused=true;
+    if(e.target.matches?.(targetSel)){ boardFocusId=targetId(e.target); boardSvg.focusPreview?.(boardFocusId); }
+    placeRing();
+  });
+  document.addEventListener('focusin',e=>{ if(!boardSvg.contains(e.target)&&!e.target.closest?.('dialog')) boardFocused=false; });
+  boardSvg.addEventListener('focusout',()=>requestAnimationFrame(()=>{
+    if(!boardSvg.contains(document.activeElement)){ boardSvg.focusPreview?.(null); placeRing(); }
+  }));
+  boardSvg.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||tv) return;
+    const els=boardTargets();
+    if(NAV.DIRS[e.key]){
+      e.preventDefault();
+      if(!els.length) return moveTile(e.key);
+      const items=els.map(el=>({id:targetId(el),el,...centre(el)}));
+      const cur=items.find(i=>i.el===document.activeElement);
+      const next=cur?NAV.nearest(cur,items,e.key):NAV.first(items);
+      if(next) focusTarget(next.el);
+      return;
+    }
+    if(e.key==='Home'||e.key==='End'){
+      if(!els.length) return;
+      e.preventDefault();
+      focusTarget(e.key==='Home'?els[0]:els.at(-1));
+      return;
+    }
+    const el=e.target.closest?.(targetSel);
+    if((e.key==='Enter'||e.key===' ')&&el&&!e.repeat){ e.preventDefault(); activateTarget(el); }
+  });
+  function keyClick(el){
+    const id=targetId(el);
+    const live=el.isConnected?el:boardTargets().find(x=>targetId(x)===id);
+    if(!live) return;
+    keyActivation=true;
+    try{ live.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true})); }
+    finally{ keyActivation=false; }
+  }
+  // Enter previews (focus already shows the hover preview) and opens the same
+  // confirmation a touch player sees; Enter again confirms, Escape cancels.
+  function activateTarget(el){
+    const kind=boardSvg.dataset.kind, id=targetId(el);
+    focusTarget(el);
+    const focusPrimary=()=>confirmBuild.open&&confirmBuild.querySelector('.primary')?.focus();
+    // A keyboard confirmation stays open across unrelated redraws of the same move.
+    confirmBuild.dataset.keyboard='1';
+    confirmBuild.addEventListener('close',()=>delete confirmBuild.dataset.keyboard,{once:true});
+    if(kind==='preview'){ const c=centre(el); chooseSpot(id,{clientX:c.x,clientY:c.y}); return focusPrimary(); }
+    if(kind==='setupSettlement'&&el.matches('.openingSpot')){ confirmOpening(el); return focusPrimary(); }
+    if(kind==='moveRobber'){ confirmMove(el); return focusPrimary(); }
+    if(kind==='moveShip'&&origin==null) return keyClick(el);
+    const o=boardOptions.find(o=>o.id===id), seq=V.seq;
+    confirmBuild.innerHTML=`<div><strong>${esc(o?o.label:'This spot')}</strong>${o?.detail?'<br><small>'+esc(o.detail)+'</small>':''}</div>
+      <button class="primary" data-key-go>${esc(o?.verb||'Confirm')}</button> <button>Cancel</button>`;
+    confirmBuild.onclick=ev=>{
+      const b=ev.target.closest('button');
+      if(!b) return;
+      confirmBuild.close();
+      if(b.hasAttribute('data-key-go')&&V?.seq===seq) keyClick(el);
+    };
+    const r=el.getBoundingClientRect();
+    showConfirm(r,r.left+r.width/2);
+    focusPrimary();
+  }
+  // Focus a target by id (from the Describe board list) and open its confirmation.
+  function chooseTarget(id){
+    if(id[0]==='p') return $('actions').querySelector(`[data-a=steal][data-t="${id.slice(1)}"]`)?.click();
+    const el=boardTargets().find(x=>targetId(x)===id);
+    if(!el) return toast('That spot is no longer available');
+    boardFocused=true;
+    activateTarget(el);
+  }
+  function focusBoard(){
+    if($('game').classList.contains('hidden')) return;
+    boardFocused=true;
+    const els=boardTargets();
+    const el=els.find(x=>targetId(x)===boardFocusId)||(els.length?NAV.first(els.map(el=>({el,...centre(el)}))).el:null);
+    if(el) focusTarget(el); else { boardSvg.tabIndex=0; boardSvg.focus({preventScroll:true}); }
+  }
 
   // ---------- table rendering ----------
   // True when the free route in hand may be a road or a ship.
@@ -2726,10 +2888,18 @@
       } else run();
     }
     let st='';
+    if(!prev||V.seq<prev.seq) spoken.status=spoken.turn=null;
     guard('status',()=>{
       const [text, mine] = statusText(); st=text;
       $('status').innerHTML = banditPrompt(V.pending)?bandit+esc(st):banditText(st);
       $('status').classList.toggle('mine', !!mine);
+      // One polite channel: the turn and what this seat must do next.
+      const turn=V.phase+':'+V.turnNo+':'+V.current+':'+(V.setup?.step??'');
+      if(st!==spoken.status||turn!==spoken.turn){
+        const lead=turn!==spoken.turn&&V.phase!=='over'?$('phase').textContent+'. ':'';
+        if(spoken.status!=null||mine) announce.say(lead+st);
+        spoken.status=st; spoken.turn=turn;
+      }
     });
     guard('turn picture',()=>window.TurnPic?.update($('turnPic'),V,mode==='online'?extras.remote:extras.local,matchMedia('(prefers-reduced-motion: reduce)').matches));
     guard('players',renderPlayers);
@@ -2737,6 +2907,7 @@
     guard('progress plays',showPlays);
     // The controls first: if anything below fails, the player can still act.
     guard('actions',renderActions); guard('hand',renderHand); guard('build',renderBuild); placeDocks();
+    guard('hand keys',()=>window.HexAccessUI?.update());
     guard('cards',renderDev); guard('trade',renderTrade); guard('log',renderLog);
     if(V.ck) guard('cities',renderCouncil);
     {
@@ -2771,6 +2942,7 @@
     }
   }
 
+  const spoken={status:null,turn:null};
   // ---------- clicks ----------
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-a]');
@@ -3041,6 +3213,32 @@
       $('historyBtn').textContent='Chat & log';
     }
   }
+
+  // Detailed descriptions and the keyboard layer.
+  if($('detailDesc')){
+    $('detailDesc').checked=detailed();
+    $('detailDesc').onchange=()=>{
+      store.set('hx-detail-desc',$('detailDesc').checked?'on':'off');
+      if(V&&!tv) render();
+    };
+  }
+  if(!tv) guard('keyboard',()=>{
+    window.HexAccessUI=window.HexAccess?.init({
+      store,
+      say:msg=>announce.say(msg),
+      resources:()=>RES,
+      hand:()=>V?myPl().res||{}:{},
+      status:()=>V?[$('phase').textContent,$('status').textContent,V.dice&&V.phase!=='setup'?'Last roll '+(V.dice[0]+V.dice[1]):'',
+        $('safety').textContent].filter(Boolean).join('. ')+'.':'',
+      focusBoard,
+      choose:chooseTarget,
+      describe:()=>{
+        if(!V) return null;
+        const options=boardOptions.length?boardOptions:currentOptions();
+        return {summary:LM.describe(V,me,{options}),options};
+      }
+    });
+  });
 
   // Only let a restored room deliver views once every control and handler exists.
   if (boot) boot.phase='ready';

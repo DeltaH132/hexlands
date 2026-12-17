@@ -3,10 +3,17 @@ function tableAnnouncements(channel) {
   let sequence, roster;
   const pending=[];
   const doc=channel.ownerDocument;
+  let recent='';
   function flush(){
     // A modal trade dialog makes the rest of the document inert until it closes.
     if(pending.length && !doc?.querySelector('dialog:modal')){
-      channel.textContent=pending.splice(0).join(' ');
+      // Keep messages from the same moment together so none is cut off.
+      let text=(recent?recent+' ':'')+pending.splice(0).join(' ');
+      // Repeat requests (such as reading the status twice) still change the region.
+      if(text===channel.textContent) text+='\u00a0';
+      channel.textContent=text;
+      if(!recent) Promise.resolve().then(()=>{recent='';});
+      recent=text;
     }
   }
   doc?.addEventListener('close',flush,true);

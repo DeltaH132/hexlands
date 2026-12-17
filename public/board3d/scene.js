@@ -691,6 +691,12 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     const spots=svg.previews||[];
     if(dots){dispose(dots);dots.dispose();dots.material.dispose();dots=null}
     svg.showOpening=null;
+    // Keyboard focus shows the same highlight as pointer hover.
+    svg.focusPreview=id=>{
+      if(dots)return;
+      const next=previews.find(m=>m.userData.spot===id)||null;
+      if(hovered!==next){hovered=next;draw()}
+    };
     const opening=svg.dataset.kind==='setupSettlement';
     for(const {id,i,key,order,owner,color} of spots){
       const buildings={},roads={},units={},ships={};

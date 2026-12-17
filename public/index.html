@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','music.js','announcements.js','idleWarning.js','turnPic.js','client.js'];
+  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -110,6 +110,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <link rel="stylesheet" href="companion.css?v=build1">
 <link rel="stylesheet" href="berry.css?v=build1">
 <link rel="stylesheet" href="idleWarning.css?v=build1">
+<link rel="stylesheet" href="a11y.css?v=build1">
 </head>
 <body>
 
@@ -221,7 +222,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <div class="turn">
       <div class="turnRow"><div id="turnPic" hidden aria-hidden="true"><span class="tpFace"></span></div>
       <div class="turnText"><div id="phase" class="eyebrow"></div>
-      <div role="status" id="status"></div></div></div>
+      <div role="status" aria-live="off" id="status"></div></div></div>
       <div id="routePick" hidden>
         <span id="routeLabel">Coast edges:</span>
         <nav class="segments" role="radiogroup" aria-labelledby="routeLabel">
@@ -281,7 +282,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <p class="note" id="eventNote" hidden></p>
   <div class="ck-actions" id="eventChoices"></div>
 </dialog>
-<dialog id="buildConfirm"></dialog>
+<dialog id="buildConfirm" aria-label="Confirm your choice"></dialog>
 <dialog id="workshop" aria-labelledby="buildTitle">
   <div class="row"><h2 id="buildTitle" class="grow">Build</h2><button data-close aria-label="Close build menu">✕</button></div>
   <p id="builder"></p><div id="buildBox"></div>
@@ -313,9 +314,12 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Display</button>
     <button role="tab" id="audioTab" aria-controls="audioPanel">Audio</button>
     <button role="tab" id="socialTab" aria-controls="socialPanel">Social</button>
+    <button role="tab" id="controlsTab" aria-controls="controlsPanel">Controls</button>
   </nav>
   <div id="graphicsPanel" role="tabpanel" aria-labelledby="graphicsTab" tabindex="0" hidden>
     <p class="controllerNote">The controller uses the 2D board. Change 3D settings on the TV.</p>
+    <label class="sound"><input id="detailDesc" type="checkbox" aria-describedby="detailNote"> Detailed descriptions</label>
+    <p class="note" id="detailNote">Board spots and tiles describe roll odds, neighbours, harbours, pieces, cost and gain for screen readers.</p>
   </div>
   <div id="audioPanel" role="tabpanel" aria-labelledby="audioTab" tabindex="0" hidden>
     <p class="controllerNote">The controller is silent. Adjust music and effects on the TV.</p>
@@ -332,6 +336,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <label class="sound"><input id="speechEnabled" type="checkbox" checked> Show chat bubbles</label>
     <label class="sound"><input id="banterEnabled" type="checkbox" checked> Bot banter</label>
   </div>
+  <div id="controlsPanel" role="tabpanel" aria-labelledby="controlsTab" tabindex="0" hidden></div>
 </dialog>
 <dialog id="cardGuide" aria-labelledby="cardGuideTitle">
   <div class="row"><h2 id="cardGuideTitle" class="grow">What the cards do</h2><button data-close aria-label="Close card guide">✕</button></div>
@@ -387,6 +392,10 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="music.js?v=build1"></script>
 <script src="announcements.js?v=build1"></script>
 <script src="idleWarning.js?v=build1"></script>
+<script src="moves.js?v=build1"></script>
+<script src="keybinds.js?v=build1"></script>
+<script src="boardNav.js?v=build1"></script>
+<script src="access.js?v=build1"></script>
 <script src="turnPic.js?v=build1"></script>
 <script src="client.js?v=build1"></script>
 </body>

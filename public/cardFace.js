@@ -187,7 +187,7 @@
   // opts.tone colours the back by deck (a progress track, 'development'); the art stays shared.
   function back(opts = {}) {
     const url = art('back'), tone = opts.tone && TONE[opts.tone] ? { tone: opts.tone } : BACK;
-    return `<div class="cf cf-${opts.size || 'small'} cf-back${opts.tone && TONE[opts.tone] ? ' cf-tone' : ''}" aria-label="Face-down card" style="${style(tone)}">${url ? `<img class="cfBackArt" src="${esc(url)}" alt="" draggable="false">` : '<span class="cfBackMark"></span>'}</div>`;
+    return `<div class="cf cf-${opts.size || 'small'} cf-back${opts.tone && TONE[opts.tone] ? ' cf-tone' : ''}" role="img" aria-label="Face-down card" style="${style(tone)}">${url ? `<img class="cfBackArt" src="${esc(url)}" alt="" draggable="false">` : '<span class="cfBackMark"></span>'}</div>`;
   }
   // A gallery of every card for a mode, grouped, for the rulebook.
   function gallery(m) {
