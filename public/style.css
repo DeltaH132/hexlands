@@ -278,12 +278,6 @@ footer button:last-child{flex:1}
 #volumes button { padding:5px; font-size:13px; min-height:36px }
 #volumes output { text-align:right; font-variant-numeric:tabular-nums }
 
-@media (prefers-reduced-motion:no-preference){
-  #board .caravanHorse{animation:caravanNod 1.3s ease-in-out infinite alternate}
-  #board .caravanLamp{animation:caravanGlow .51s ease-in-out infinite alternate}
-}
-@keyframes caravanNod{to{transform:translateY(-2px)}}
-@keyframes caravanGlow{to{opacity:.55}}
 svg.banditIcon{display:inline-block;width:clamp(20px,1.65em,32px);height:auto;vertical-align:middle;margin-right:.25em;flex:none;pointer-events:none}
 #wagonHint .banditIcon{width:32px;height:28px;margin:0}
 .board-wrap:not(.modelBoard) .moveOption{stroke:#ffe477;stroke-width:.085;pointer-events:all}
