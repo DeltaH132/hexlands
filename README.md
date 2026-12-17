@@ -11,6 +11,13 @@ The optional dice stack starts with all 36 ordered pairs and reshuffles after 18
 
 Run `node --test` to check the shared engine.
 
+## Keyboard and screen readers
+The whole game plays without a pointer. Tab reaches the board first; arrow keys move between the legal spots for the current move by their position on screen (2D and every 3D camera angle), Enter previews then confirms, Escape cancels. With nothing to place, arrow keys read the tiles. Arrow keys also move within the dock, toolbars, dialogs and the hand.
+
+Default shortcuts: R roll, E end turn, B build, T trade, D cards, I read the turn status, G go to the board, Shift+D describe the board, M minimap, V 2D/3D, + and − zoom, 0 reset camera, C chat, ? shortcut sheet, 1–8 hand cards in trade and discard (Shift for the other side). Rebind, clear or switch off single-key shortcuts in Settings › Controls; choices persist in this browser. Settings › Display › Detailed descriptions adds roll odds, neighbours, cost and gain to every spot.
+
+`public/moves.js` is the one legal-move model shared by the SVG board, the 3D views and the phone controller. Browser checks live in `scripts/a11y-e2e.js` (needs Playwright and axe-core).
+
 ## Run locally
     npm install
     npm start        # http://localhost:3000

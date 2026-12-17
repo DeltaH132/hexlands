@@ -1,0 +1,43 @@
+/* Keyboard focus on the board: one ring shared by the 2D SVG and the 3D canvas.
+   Dark contour plus a light band keeps 3:1 against grain, sand and sea. */
+#board :is([data-v],[data-e],[data-h],[data-spot]):focus{outline:none}
+#board:focus-visible{outline:3px solid #db8134;outline-offset:-3px}
+#boardRing{position:fixed;z-index:40;pointer-events:none;border-radius:50%;
+  box-shadow:0 0 0 2px #1b1208,0 0 0 5px #ffd36b,0 0 0 7px #1b1208;transition:none}
+#boardRing.tile{border-radius:22%}
+#boardRing[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){
+  #boardRing:not([hidden]){animation:ringIn .16s ease-out}
+  @keyframes ringIn{from{scale:1.25;opacity:0}}
+}
+/* Focus shows the same preview as hover. */
+.buildGhost:focus{opacity:1;stroke:#fffbe0;animation:none;filter:url(#buildEdge) drop-shadow(0 0 .11px white)}
+.hex-target:focus{stroke:#fffbe1;stroke-width:.085}
+.ordered.v-target:focus{fill-opacity:.7;stroke:white}
+#hand .card:focus-visible{outline:3px solid #db8134;outline-offset:3px}
+
+/* Settings: Controls tab. Five segments share the existing sliding switch. */
+#menuTabs button{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:420px){#menuTabs button{font-size:12px;padding:10px 2px}}
+#controlsPanel h3{margin:14px 0 6px;font-size:15px}
+#controlsPanel .bindings{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#controlsPanel .bindings li{display:flex;align-items:center;gap:8px}
+#controlsPanel .bindings li>span{flex:1}
+#controlsPanel .bindKey{min-width:6.5em;font:600 14px ui-monospace,monospace}
+#controlsPanel .bindKey.capturing{outline:3px dashed #db8134;outline-offset:2px}
+#controlsPanel .bindClear{min-width:44px}
+.keyActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#controlsPanel .note,#graphicsPanel .note{margin:2px 0 8px;font-size:13px;opacity:.85}
+
+/* Shortcut sheet and board description. */
+#helpKeys,#describeBoard{width:min(560px,94vw);max-height:88dvh;overflow:auto}
+#helpKeys table{width:100%;border-collapse:collapse;margin-bottom:6px}
+#helpKeys th{text-align:left;font-weight:500;padding:4px 8px 4px 0}
+#helpKeys td{text-align:right;white-space:nowrap}
+#helpKeys h3,#describeBoard h3{margin:14px 0 4px;font-size:15px}
+kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #8a6a3e;border-bottom-width:3px;border-radius:5px;
+  background:#fff8e6;color:#2a1d0c;font:600 13px ui-monospace,monospace;text-align:center}
+#describeBoard h4{margin:10px 0 4px;font-size:14px}
+#describeBoard ul{margin:0;padding-left:1.2em}
+#describeBoard .spots{list-style:none;padding:4px 0 6px;display:grid;gap:4px}
+#describeBoard .spots button{text-align:left;width:100%;font-size:13px;min-height:44px}
