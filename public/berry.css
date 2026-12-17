@@ -329,3 +329,16 @@ body:has(#market[open]) #game #hud{visibility:hidden}
     padding-inline:3px;font-size:12px
   }
 }
+
+#game #rollPrompt{align-content:center;row-gap:14px}
+#rollPrompt .rollOptions:empty{display:none}
+#rollPrompt .rollOptions{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:min(94vw,420px)
+}
+#game #rollPrompt .rollOptions button{
+  font:700 14px/1.2 system-ui;min-height:44px;padding:8px 12px;
+  color:var(--plum);background:var(--cream);border:var(--seam);border-radius:7px;
+  box-shadow:var(--lift);animation:none
+}
+#rollPrompt .dockIcon{width:18px;height:18px}
+#game #rollPrompt .rollOptions button:hover{background:var(--peach)}

@@ -1876,19 +1876,31 @@
     renderRollPrompt();
   }
 
-  // A centred shortcut complements the dock when rolling is the only move.
+  // A centred shortcut complements the dock before rolling.
   const rollPrompt=document.createElement('div');
   rollPrompt.id='rollPrompt'; rollPrompt.hidden=true;
-  rollPrompt.innerHTML='<button class="primary" data-a="roll"><span class="pips" aria-hidden="true"><i></i><i></i></span>Roll dice</button>';
+  rollPrompt.innerHTML='<button class="primary" data-a="roll"><span class="pips" aria-hidden="true"><i></i><i></i></span>Roll dice</button><div class="rollOptions"></div>';
   $('game').append(rollPrompt);
   let rollAsked=null, rollDismissed=null;
   // From rollPrompt.js, with the same value inline so a missing helper script can't strand a roll.
   const ROLL_WATCHDOG_MS=window.RollPrompt?.ROLL_WATCHDOG_MS||9000;
+  let promptOptions;
   function renderRollPrompt() {
     const show=!phone && !!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,dismissed:rollDismissed,passOpen:!$('pass').classList.contains('hidden')});
     // The dock keeps its Roll as a fallback; it becomes secondary while the prompt shows.
     const dockRoll=$('actions').querySelector('[data-a=roll]');
     if (dockRoll) dockRoll.classList.toggle('primary',!show);
+    if (show) {
+      const options=rollPrompt.lastElementChild;
+      const html=(V.preRollCards||[]).map(c=>{
+        const attr=V.ck?'data-popup="cards"':`data-a="playDev" data-c="${esc(c)}"`;
+        return `<button ${attr}>${dockIcon('cards')}Play ${esc(V.ck?cardName(c):E.DEV_NAMES[c])}</button>`;
+      }).join('');
+      if (promptOptions!==html) {
+        options.innerHTML=html;
+        promptOptions=html;
+      }
+    }
     if (show===!rollPrompt.hidden) return;
     rollPrompt.hidden=!show;
     if (!show) return;
@@ -1911,6 +1923,11 @@
   }
   rollPrompt.addEventListener('click',e=>{
     if (!e.target.closest('button')) { dismissRollPrompt(); return; }
+    if (e.target.closest('.rollOptions')) {
+      dismissRollPrompt();
+      if (V.ck) requestAnimationFrame(()=>$('devBox').querySelector('.alchemy [data-step]')?.focus());
+      return;
+    }
     // Hide straight away; bring it back if the roll is refused.
     const seq=rollAsked=V.seq;
     rollPrompt.hidden=true;

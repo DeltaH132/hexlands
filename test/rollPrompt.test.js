@@ -61,3 +61,28 @@ test('party table: only the seat whose turn it is sees the prompt',()=>{
   const seen=s.players.map((_,i)=>E.view(s,i).rollOnly);
   assert.deepEqual(seen,s.players.map((_,i)=>i===s.current));
 });
+
+const RP=require('../public/rollPrompt');
+for(const mode of ['classic','sea','cities'])test(mode+': prompt lists only distinct legal cards for the active seat',()=>{
+  const s=table(mode),p=s.current,pl=s.players[p];
+  const cards=()=>E.view(s,p).preRollCards;
+  assert.deepEqual(cards(),[]);
+  if(mode==='cities'){
+    pl.dev=['Crane','Alchemy','Alchemy'];
+    assert.deepEqual(cards(),['Alchemy']);
+  }else{
+    pl.dev=['vp','knight','knight','roadBuilding','yearOfPlenty','monopoly'];
+    assert.deepEqual(cards(),['knight','roadBuilding','yearOfPlenty','monopoly']);
+    for(const r of E.RES)s.bank[r]=0;
+    assert.ok(!cards().includes('yearOfPlenty'));
+    pl.dev=['knight'];pl.newDev=['monopoly'];
+    assert.deepEqual(cards(),['knight']);
+    s.devPlayed=true;
+    assert.deepEqual(cards(),[]);
+    s.devPlayed=false;
+  }
+  assert.equal(RP.shouldShow({view:E.view(s,p),me:p}),true);
+  assert.deepEqual(E.view(s,1-p).preRollCards,[]);
+  s.rolled=true;
+  assert.deepEqual(cards(),[]);
+});

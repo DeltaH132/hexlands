@@ -989,13 +989,20 @@
     return s.current;
   }
 
-  // True when rolling is the only thing player p can do: their turn, before the
-  // roll, with no playable card or other choice first.
-  function rollOnly(s, p) {
-    if (s.phase !== 'main' || s.current !== p || s.rolled || s.pending || s.trade) return false;
-    if (s.ck) return !cities.options(s, p).length;
-    const pl = s.players[p];
-    return s.devPlayed || !pl.dev.some((c) => c === 'roadBuilding' ? canRoute(s, p) : ['knight', 'yearOfPlenty', 'monopoly'].includes(c));
+  // Only the acting seat gets these shortcuts. New purchases live in newDev.
+  function preRollCards(s,p,choices) {
+    if (s.phase !== 'main' || s.current !== p || s.rolled || s.pending || s.trade) return [];
+    if (s.ck) return [...new Set((choices || cities.options(s,p)).map(c=>c.card).filter(Boolean))];
+    if (s.devPlayed) return [];
+    return [...new Set(s.players[p].dev)].filter(c=>{
+      if (c==='roadBuilding') return canRoute(s,p);
+      if (c==='yearOfPlenty') return RES.reduce((n,r)=>n+s.bank[r],0)>=2;
+      return c==='knight' || c==='monopoly';
+    });
+  }
+
+  function rollOnly(s,p,cards=preRollCards(s,p)) {
+    return s.phase==='main' && s.current===p && !s.rolled && !s.pending && !s.trade && !cards.length;
   }
 
   // 2d6 combinations per total 2..12, out of 36.
@@ -1088,7 +1095,8 @@
     v.log=v.events.map(e=>e.msg);
     v.stats = statsView(s);
     v.me = p;
-    v.rollOnly = rollOnly(s, p);
+    v.preRollCards = preRollCards(s,p,v.ck?.choices);
+    v.rollOnly = rollOnly(s,p,v.preRollCards);
     v.handWarning = handWarning(s, p);
     v.handStatus = handStatus(s, p);
     return v;
