@@ -396,7 +396,7 @@
     const live=!!V?.ck?.status && !$('game').classList.contains('hidden');
     if(!live) tracksTab='book';
     $('tracksTabs').hidden=!live;
-    document.querySelectorAll('[data-tracks]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tracks===tracksTab)));
+    selectSegment($('tracksTabs').querySelector(`[data-tracks="${tracksTab}"]`));
     const body=$('tracksBody'),castle=tracksTab==='status'&&live;
     $('tracks').classList.toggle('castle',castle);
     const old=new Map([...body.querySelectorAll('.ward')].map(d=>[d.dataset.ward,d]));
@@ -785,6 +785,37 @@
     return out;
   }
 
+  function selectSegment(active){
+    const row=active.parentElement;
+    const state=active.getAttribute('role')==='tab'?'aria-selected':'aria-checked';
+    [...row.children].forEach((button,i)=>{
+      const selected=button===active;
+      button.setAttribute(state,String(selected));
+      button.tabIndex=selected?0:-1;
+      if(selected) row.style.setProperty('--index',i);
+      if(state==='aria-selected') $(button.getAttribute('aria-controls')).hidden=!selected;
+    });
+  }
+  for(const row of document.querySelectorAll('.segments')){
+    const buttons=[...row.children];
+    row.style.setProperty('--count',buttons.length);
+    row.addEventListener('keydown',e=>{
+      const i=buttons.indexOf(e.target),n=buttons.length;
+      const keys={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1};
+      if(row.getAttribute('role')==='radiogroup'){
+        keys.ArrowUp=keys.ArrowLeft;
+        keys.ArrowDown=keys.ArrowRight;
+      }
+      const next=buttons[keys[e.key]];
+      if(!next)return;
+      e.preventDefault();
+      next.click();
+      next.focus();
+    });
+    const initial=row.querySelector('[aria-checked=true]');
+    if(initial) selectSegment(initial);
+  }
+
   function chooseMode(tab) {
     const local=tab==='localTab', screen=tab==='tvTab';
     $('lobby').classList.toggle('tvSetup',screen);
@@ -794,7 +825,7 @@
     $('onlinePane').classList.toggle('hidden',local);
     $('localPane').classList.toggle('hidden',!local);
     $('createBtn').textContent=screen?'Start TV room →':'Create room  →';
-    for(const id of ['onlineTab','joinTab','localTab','tvTab']) $(id).setAttribute('aria-pressed',id===tab);
+    selectSegment($(tab));
     lobbyMsg('');
   }
   for(const id of ['onlineTab','joinTab','localTab','tvTab']) $(id).onclick=()=>chooseMode(id);
@@ -1226,8 +1257,11 @@
   // Keep geometry in board coordinates. Camera movement only rotates the finished layer.
   const mini=$('minimap'),mapToggle=$('mapToggle'),mapArt=$('mapArt');
   if(!phone){
-    let folded=false;
-    try{folded=localStorage.getItem('hx-map-folded')==='1'}catch{}
+    let folded=matchMedia('(max-width:759px)').matches;
+    try{
+      const saved=localStorage.getItem('hx-map-folded');
+      if(saved!==null) folded=saved==='1';
+    }catch{}
     const sync=()=>mapToggle.setAttribute('aria-expanded',String(!folded));
     sync();
     mapToggle.onclick=()=>{
@@ -1675,27 +1709,11 @@
   }
 
   const menuTabs=[...$('menuTabs').children];
-  function selectTab(active){
-    for(const tab of menuTabs){
-      const selected=tab===active;
-      tab.setAttribute('aria-selected',String(selected));
-      tab.tabIndex=selected?0:-1;
-      $(tab.getAttribute('aria-controls')).hidden=!selected;
-    }
-  }
-  selectTab(menuTabs.find(tab=>tab.id===store.get('hx-menu-tab'))||menuTabs[0]);
-  menuTabs.forEach((tab,i)=>{
+  selectSegment(menuTabs.find(tab=>tab.id===store.get('hx-menu-tab'))||menuTabs[0]);
+  menuTabs.forEach(tab=>{
     tab.onclick=()=>{
-      selectTab(tab);
+      selectSegment(tab);
       store.set('hx-menu-tab',tab.id);
-    };
-    tab.onkeydown=e=>{
-      const n=menuTabs.length;
-      const next={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
-      if(next==null)return;
-      e.preventDefault();
-      menuTabs[next].click();
-      menuTabs[next].focus();
     };
   });
 

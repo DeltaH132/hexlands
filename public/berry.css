@@ -17,7 +17,6 @@ body {
 #lobby header,#lobby header .amp,#lobby .eyebrow{color:var(--plum)}
 #lobby header h1{color:var(--berry);text-shadow:0 2px var(--cream)}
 #lobby nav button{padding-inline:3px}
-#lobby #localTab{flex:1.55}
 body:not(.phone) #lobby:not(.joining) :is(.colorChoice,.join-row),
 #lobby.joining :is(.edition,#createBtn){display:none}
 #lobby .colorChoice{margin-top:12px}
@@ -36,10 +35,10 @@ body :is(#lobby,#waiting,dialog,.modal-card) nav{background:#fffbef80;border-rad
 body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge){
   border-radius:7px;box-shadow:none;text-shadow:none
 }
-body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge,.primary,[aria-selected=true],[aria-pressed=true]){
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge,.segments button,.primary,[aria-selected=true],[aria-pressed=true]){
   background:var(--peach);color:var(--plum);border:var(--seam)
 }
-body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:is(.primary,[aria-selected=true],[aria-pressed=true]),
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:is(.primary,[aria-pressed=true]),
 #game #dock #buildPanel button[aria-pressed=true],body #game #dock .exchange{
   background:var(--berry);color:var(--cream);border:1px solid #ffdabd66;box-shadow:none
 }
@@ -97,7 +96,7 @@ body #journal #diceStats,body #cards .muster{
 #scoreItems li{display:flex;justify-content:space-between;gap:24px;border-bottom:var(--seam);padding:10px 0}
 #scoreTitle{overflow-wrap:anywhere}
 #game #players .turnMark{background:var(--berry);color:white;border-radius:4px}
-body #tracks.castle .castleHeader :is(.row,#tracksTabs),#tracks .ward h3{background:var(--jam);color:var(--cream)}
+body #tracks.castle .castleHeader .row,#tracks .ward h3{background:var(--jam);color:var(--cream)}
 body #tracks.castle #tracksTitle,#tracks .ward h3 span{color:var(--cream)}
 #tracks .wardBody{background:var(--cream)}
 #tracks .wardBody strong,#tracks .wardBody small{color:var(--plum)}
@@ -116,7 +115,6 @@ body .cfRevealTitle,body .cfRevealOk,body .playLayer .playReveal button:not(.pri
 #hand #stealNotice,#game #dock #myTracks:not([hidden]),body .hxCinema :is(section,footer){
   background:var(--jam);color:var(--cream);border:var(--seam);border-radius:7px;box-shadow:var(--lift)
 }
-#game #tools #boardCamera button{background:var(--peach);border:var(--seam);color:var(--plum);border-radius:7px}
 #game #rollPrompt button{background:var(--jam);color:var(--cream);border:var(--seam);border-radius:8px;box-shadow:var(--lift)}
 #recap header{margin:0;color:var(--plum)}
 #recap input{accent-color:var(--berry)}
@@ -125,11 +123,55 @@ body .cfRevealTitle,body .cfRevealOk,body .playLayer .playReveal button:not(.pri
   margin-top:6px;padding-top:7px;border-top:var(--seam)
 }
 .roomRules strong{grid-column:1/-1;font:bold 16px Georgia,serif;color:var(--berry)}
-#tracks.castle #tracksTabs button[aria-pressed=false]{color:var(--plum);background:var(--peach)}
-#tracks.castle #tracksTabs button[aria-pressed=true]{background:var(--berry);color:white;border:1px solid var(--peach)}
 #game #dock #myTracks :is(.mtHead,.mt b,.mt small){color:var(--cream)}
 #game #dock #myTracks .mtHead em{background:var(--peach);color:var(--plum);border-radius:5px}
 #game.expanded #dock #devBtn{font-size:13px}
 #game.expanded #devBtn::before{content:none}
 #game #routePick button{color:var(--plum);background:var(--peach);border:var(--seam);border-radius:7px;box-shadow:none}
 #game #routePick button[aria-pressed=true]{color:var(--cream);background:var(--berry)}
+
+/* Floating table controls */
+#game #tools #boardCamera,#game #dock #minimap{
+  background:var(--sheet);border:var(--seam);border-radius:9px;box-shadow:var(--lift)
+}
+#game #tools #boardCamera{padding:4px;gap:4px}
+#game #tools #boardCamera button{
+  background:var(--cream);border:var(--seam);color:var(--berry);border-radius:7px;transform:none
+}
+#game #tools #boardCamera :is(.switchView,button:hover),body #game #dock #mapToggle{
+  background:var(--jam);color:var(--cream)
+}
+body #game #dock #mapToggle{border-radius:0;min-height:34px;transform:none}
+@media(any-pointer:coarse){body #game #dock #mapToggle{min-height:44px}}
+body #game #dock #mapToggle:focus-visible{outline-color:var(--cream)!important;outline-offset:-4px}
+@media(max-width:759px) and (min-height:601px){
+  body:not(.phone,.tv) #game #dock #minimap:not([hidden]){
+    display:block;bottom:calc(var(--foot) - var(--edge) + 18px);width:110px
+  }
+  #game #dock #minimap:has([aria-expanded=true]){min-width:min(44vw,180px)}
+  #game #mapArt{height:min(40vw,160px)}
+}
+
+/* A single thumb follows the selected button in each equal-width group. */
+body :is(#lobby,#tableMenu,#tracks) nav.segments:not([hidden]){
+  position:relative;display:grid;grid-template-columns:repeat(var(--count,4),minmax(0,1fr));
+  padding:4px;gap:0;background:var(--cream);border:var(--seam);border-radius:9px
+}
+body #tracks.castle nav#tracksTabs{margin:0}
+nav.segments::before{
+  content:"";position:absolute;inset:4px auto 4px 4px;width:calc((100% - 8px)/var(--count,4));
+  background:var(--jam);border-radius:6px;transform:translateX(calc(var(--index,0)*100%));
+}
+@media(prefers-reduced-motion:no-preference){
+  nav.segments::before{transition:transform .22s ease-in-out}
+}
+body :is(#lobby,#tableMenu,#tracks) nav.segments:not([hidden]) button{
+  position:relative;background:transparent;border:0;box-shadow:none;color:var(--plum);
+  padding-inline:2px;transform:none;white-space:normal;overflow-wrap:anywhere;transition:none
+}
+body :is(#lobby,#tableMenu,#tracks) nav.segments:not([hidden]) button:is([aria-selected=true],[aria-checked=true]){
+  color:var(--cream)
+}
+@media(max-width:480px){
+  #lobby nav.segments button{font-size:12px}
+}

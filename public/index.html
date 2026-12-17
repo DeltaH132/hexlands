@@ -124,7 +124,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <button type="button" id="collection" style="float:right;padding:6px 12px">Collection</button>
     <div id="account" class="account" hidden aria-live="polite"></div>
     <h2>Start a game</h2>
-    <nav><button id="onlineTab" aria-pressed="true">Create</button><button id="joinTab" aria-pressed="false">Join</button><button id="localTab" aria-pressed="false">Pass &amp; play</button><button id="tvTab" aria-pressed="false">TV</button></nav>
+    <nav id="modeTabs" class="segments" role="radiogroup" aria-label="Game mode"><button id="onlineTab" role="radio" aria-checked="true">Create</button><button id="joinTab" role="radio" aria-checked="false">Join</button><button id="localTab" role="radio" aria-checked="false">Pass &amp; play</button><button id="tvTab" role="radio" aria-checked="false">TV</button></nav>
     <p id="tvHint" hidden>Show the board on this screen. Players join on their phones with a code.</p>
     <div class="edition">
       <label id="edition" for="chart">Map</label><select id="chart" aria-describedby="editionHint"></select>
@@ -249,7 +249,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div id="castleFrame">
   <div class="castleHeader">
   <div class="row"><h2 id="tracksTitle" class="grow">City improvements</h2><button data-close aria-label="Close city improvements">✕</button></div>
-  <nav id="tracksTabs"><button type="button" data-tracks="status" aria-pressed="true">Castle</button><button type="button" data-tracks="book" aria-pressed="false">Rulebook</button></nav>
+  <nav id="tracksTabs" class="segments" role="radiogroup" aria-label="Castle view"><button type="button" data-tracks="status" role="radio" aria-checked="true">Castle</button><button type="button" data-tracks="book" role="radio" aria-checked="false">Rulebook</button></nav>
   </div>
   <div id="tracksBody"></div>
   </div>
@@ -286,7 +286,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 </dialog>
 <dialog id="tableMenu" aria-label="Game menu">
   <div class="row"><h2 class="grow">Traders &amp; Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
-  <nav id="menuTabs" role="tablist" aria-label="Game settings">
+  <nav id="menuTabs" class="segments" role="tablist" aria-label="Game settings">
     <button role="tab" id="gameTab" aria-controls="gamePanel">Table</button>
     <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Display</button>
     <button role="tab" id="audioTab" aria-controls="audioPanel">Audio</button>
