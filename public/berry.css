@@ -56,12 +56,11 @@ body :is(#game .turn,#result:not(:empty),#players .pvp,#tvFeed>div,#tvTracks,#ga
 #game #players .pcard.cur{border-color:var(--berry);background:var(--cream)}
 #game #awards .award.held{border-left:5px solid var(--owner)}
 #game #players .pname,.victory li b{color:var(--plum)!important}
-#game #dock::before,#game #hand:has(.card)::before,#game #tools::before{
+#game #dock::before,#game #tools::before{
   content:"";position:absolute;inset:-6px;z-index:-1;pointer-events:none;
   background:var(--jam);border-radius:9px;box-shadow:var(--lift)
 }
 #game #dock,#game #tools{isolation:isolate}
-#game #hand:has(.card)::before{inset:0 -16px -10px}
 .tv #game #dock::before{display:none}
 body #game #dock #buildPanel button{color:var(--plum);background:var(--cream);border-radius:6px}
 body #game #dock #buildPanel button:hover:enabled{background:var(--berry);color:white}
