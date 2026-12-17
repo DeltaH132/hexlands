@@ -278,9 +278,7 @@
 #tracks.castle #castleFrame{padding:0 14px 12px}
 #tracks.castle .row{background:#073549;color:#fff1cb;padding:12px 16px;margin:0 -14px}
 #tracks.castle .row button{padding:7px 12px;background:#164c60;color:white;border-color:#ffffff55}
-#tracks.castle #tracksTabs{margin:0 -14px;padding:0 14px 6px;background:#073549;border-radius:0;justify-content:center;gap:4px}
-#tracks.castle #tracksTabs button{flex:0 1 150px;color:#c1e9e3;padding:7px}
-#tracks.castle #tracksTabs [aria-pressed=true]{background:#ffe1a0;color:#073549}
+#tracks.castle #tracksTabs button{padding:7px}
 #tracks.flying #castleFrame{pointer-events:none}
 #tracks.flying .ward .district,body:has(#tracks.flying) #myTracks .district{visibility:hidden}
 #tracks .inFlight{position:fixed;z-index:2;pointer-events:none}
@@ -332,7 +330,7 @@
   .trackTable td .levels{display:none}
 }
 @media(max-height:520px){
-  #tracks.castle #tracksTabs{position:absolute;top:7px;left:38%;width:42%;margin:0;padding:0}
+  #tracks.castle #tracksTabs{position:absolute;top:7px;left:38%;width:42%;margin:0}
   .ward .sky{height:32dvh}
   .wardBody{gap:3px;padding:5px 9px}
   .buildWard button{padding:5px;min-height:34px}
@@ -409,13 +407,11 @@
 
 #minimap{
   position:absolute;right:0;bottom:calc(100% + 12px + var(--tracks,0px));
-  width:clamp(196px,20vw,300px);border:1px solid #9ed8cc77;border-radius:14px;
-  background:#073549;box-shadow:0 5px 14px #00253440;opacity:.84;overflow:hidden
+  width:clamp(196px,20vw,300px);overflow:hidden
 }
-#minimap:hover,#minimap:focus-within{opacity:1}
 #game #dock #mapToggle{
   display:flex;align-items:center;justify-content:space-between;width:100%;min-height:0;
-  padding:5px 12px;background:#10495c;color:#fff6d9;font-size:12px;border:0;box-shadow:none
+  padding:5px 12px;font-size:12px;border:0;box-shadow:none
 }
 #mapToggle:after{content:'−';font:bold 16px/1 sans-serif}
 #mapToggle[aria-expanded=false]:after{content:'+'}

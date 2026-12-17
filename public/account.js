@@ -22,7 +22,7 @@
 
   // The choices to restore after sign-in: the selected map, the lobby tab, an open collection.
   function intent(extra){
-    const tab=['onlineTab','joinTab','localTab','tvTab'].find(id=>$(id)?.getAttribute('aria-pressed')==='true');
+    const tab=['onlineTab','joinTab','localTab','tvTab'].find(id=>$(id)?.getAttribute('aria-checked')==='true');
     return {chart:$('chart')?.value,tab,...extra};
   }
   const account=window.account={
