@@ -654,19 +654,18 @@
     });
     document.getElementById("devBtn").dataset.count=pl.devCount;
     if(pl.devCount) guard('progress cards',()=>progressView(pl));
+    else $('devBox').textContent='No progress cards in hand.';
     if(V.pending?.type==='choice'&&V.pending.player===me&&!selection) {
       $('actions').innerHTML='<button data-popup="eventBox" class="primary">Resolve</button>';
       const {head,note}=window.CardPick?.heading(V.pending.title)||{head:V.pending.title,note:''};
       const shown=window.createCities?.titleOf?window.createCities.titleOf(head):head;
       $('eventTitle').textContent=shown;
       $('eventNote').textContent=note; $('eventNote').hidden=!note;
-      // A steal you may decline: the corner × is "Don't steal", the big buttons are the cards to take.
-      const skip=STEAL_PICKS.includes(V.pending.title)&&c.choices.find(o=>o.label==='Pass');
-      $('eventChoices').innerHTML=choiceButtons(skip?c.choices.filter(o=>o!==skip):c.choices);
-      const corner=$('eventBox').querySelector('[data-close]');
-      corner.classList.toggle('decline',!!skip);
-      if(skip){ corner.dataset.order=skip.id; corner.setAttribute('aria-label',"Don't steal"); corner.title="Don't steal"; }
-      else { delete corner.dataset.order; corner.setAttribute('aria-label','Close event'); corner.removeAttribute('title'); }
+      // Closing an optional choice leaves it available through Resolve.
+      const choices=STEAL_PICKS.includes(V.pending.title)
+        ? c.choices.map(o=>o.label==='Pass'?{...o,label:"Don't steal"}:o)
+        : c.choices;
+      $('eventChoices').innerHTML=choiceButtons(choices);
       // Resource and commodity picks dock above the hand, so your cards and the table stay in view.
       const dock=!!window.CardPick?.isCardPick(c.choices);
       if(dock!==$('eventBox').classList.contains('dock')) $('eventBox').close();
@@ -1619,11 +1618,29 @@
           ${V.longestRoad === i ? '<span class="badge">Longest Route</span>' : ''}${V.largestArmy === i ? '<span class="badge">Strongest Guard</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
         </div>
-        ${V.ck?trackMini(i):''}<div class="pvp">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</div>
+        ${V.ck?trackMini(i):''}<button class="pvp" data-popup="scoreDetail" data-seat-index="${i}" aria-label="${esc(p.name)}, ${p.totalVP??p.vp} of ${V.vpTarget} points. Show score breakdown">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</button>
       </div>`;
     }).join('');
     // Card fans keep their elements between renders so cards can slide in and out.
     guard('card fans',()=>window.HandFans?.mount($('players'),V,{progressLimit:CR?.progressLimit,viewer:me}));
+  }
+
+  function showScore(i){
+    const player=V.players[i];
+    const pieces=Object.values(V.buildings).filter(b=>b.owner===i);
+    const cities=pieces.filter(b=>b.type==='city').length;
+    const rows=[
+      ['Settlements',pieces.length-cities],['Cities',2*cities],
+      ['Longest Route',V.longestRoad===i?2:0],['Strongest Guard',V.largestArmy===i?2:0],
+      ['Revealed cards',player.revealedVP||0]
+    ];
+    const bonus=player.vp-rows.reduce((sum,[,n])=>sum+n,0);
+    if(bonus) rows.push(['Scenario bonuses',bonus]);
+    if(!tv && i===me && player.totalVP>player.vp) rows.push(['Private cards',player.totalVP-player.vp]);
+    $('scoreTitle').textContent=player.name;
+    $('scoreItems').innerHTML=rows.filter(([,points],index)=>points||index<2)
+      .map(([name,n])=>`<li>${name}<b>${n} VP</b></li>`).join('');
+    $('scoreTotal').textContent=(i===me&&!tv?player.totalVP:player.vp)+' of '+V.vpTarget+' VP';
   }
 
   const menuTabs=[...$('menuTabs').children];
@@ -1651,7 +1668,7 @@
     };
   });
 
-  const popups = ['journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
+  const popups = ['scoreDetail','journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
   function closePopups() { popups.forEach(dialog=>dialog.close()); }
   // A pick clears the tilted fan and its hand-limit badge. A castle off to
   // the side shouldn't push the pick up into the middle of the board.
@@ -1691,6 +1708,7 @@
       }
       if(building && trigger.id==='devBtn'){exitBuild();render();}
       const dialog=$(trigger.dataset.popup);
+      if(dialog===$('scoreDetail')) showScore(+trigger.dataset.seatIndex);
       if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
       if (dialog===$('tracks')) {
@@ -2196,6 +2214,7 @@
   }
   function openMarket() {
     if (!$('pass').classList.contains('hidden')) return;
+    if(building) exitBuild();
     if (!market.open) {
       choosingRequest = countering = false;
       if (!V.trade) {

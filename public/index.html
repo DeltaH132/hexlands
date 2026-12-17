@@ -267,6 +267,10 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div id="devBox"></div>
   <button class="wide" data-popup="cardGuide">What the cards do</button>
 </dialog>
+<dialog id="scoreDetail" aria-labelledby="scoreTitle">
+  <div class="row"><h2 class="grow" id="scoreTitle"></h2><button data-close aria-label="Close score breakdown">✕</button></div>
+  <ul id="scoreItems"></ul><strong id="scoreTotal"></strong>
+</dialog>
 <dialog id="journal" aria-label="Activity and chat">
   <div class="row"><h2 class="grow">Table activity</h2><button data-close aria-label="Close activity">✕</button></div>
   <div class="journalGrid"><div class="logbox">

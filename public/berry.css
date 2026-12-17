@@ -33,10 +33,10 @@ body :is(#lobby,#waiting,dialog,.modal-card) :is(input:not([type=range]),select)
   color:var(--plum);background:var(--cream);border:var(--seam);border-radius:7px
 }
 body :is(#lobby,#waiting,dialog,.modal-card) nav{background:#fffbef80;border-radius:8px}
-body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:not(.tradeHit,.google,.avatar,#myTracks,.cardFace,.tradeBadge){
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge){
   border-radius:7px;box-shadow:none;text-shadow:none
 }
-body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.google,.avatar,#myTracks,.cardFace,.tradeBadge,.primary,[aria-selected=true],[aria-pressed=true]){
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge,.primary,[aria-selected=true],[aria-pressed=true]){
   background:var(--peach);color:var(--plum);border:var(--seam)
 }
 body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:is(.primary,[aria-selected=true],[aria-pressed=true]),
@@ -77,3 +77,33 @@ body #pass{background:var(--jam)}
 .victory .winningMove p{color:var(--plum)}
 #game #dock #devBtn :is(svg,.troops){display:none}
 #game #dock #devBtn .cardLabel{display:inline}
+
+/* The histogram uses light ticks and labels against a dark chart. */
+body #journal #diceStats,body #cards .muster{
+  background:var(--jam);color:var(--cream);border-radius:7px
+}
+#journal #diceStats :is(h3,b,.legend,p,dt,dd,small,.stackInfo),#cards .muster small{color:var(--cream)}
+#journal .histogram span{background:#53122f}
+#journal .histogram i{background:var(--peach)}
+#game #dock:not(:has(button:not([hidden]):not(#mapToggle)))::before{display:none}
+#game #dock button:disabled,body dialog button:disabled:not(.tradeHit),.modal-card button:disabled{
+  background:#eed7c6;color:#644452;opacity:1;border-color:#bd998a
+}
+@media(max-width:820px) and (min-height:521px){
+  #game .turn{padding:0 3px}
+  #game .turn #phase{background:none;color:var(--peach);font-size:10px;line-height:1.2;margin:0;padding:0;display:block}
+  #game .turn #status{font-size:15px;line-height:1.15}
+  #game #turnPic{--size:32px}
+}
+#game #players button.pvp{min-height:0;background:var(--jam);color:var(--cream);border:0;box-shadow:none;border-radius:7px}
+#scoreItems{list-style:none;padding:0}
+#scoreItems li{display:flex;justify-content:space-between;gap:24px;border-bottom:var(--seam);padding:10px 0}
+#scoreTitle{overflow-wrap:anywhere}
+#game #players .turnMark{background:var(--berry);color:white;border-radius:4px}
+body #tracks.castle .castleHeader :is(.row,#tracksTabs),#tracks .ward h3{background:var(--jam);color:var(--cream)}
+body #tracks.castle #tracksTitle,#tracks .ward h3 span{color:var(--cream)}
+#tracks .wardBody{background:var(--cream)}
+#tracks .wardBody strong,#tracks .wardBody small{color:var(--plum)}
+body #gateNote{background:var(--sheet);color:var(--plum);box-shadow:var(--lift);border:var(--seam);border-radius:8px}
+#gateNote::after{background:var(--peach);box-shadow:none}
+#gateNote .gateHead b,#gateNote .gateHow{color:var(--berry)}
