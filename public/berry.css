@@ -21,7 +21,7 @@ body {
 body:not(.phone) #lobby:not(.joining) :is(.colorChoice,.join-row),
 #lobby.joining :is(.edition,#createBtn){display:none}
 #lobby .colorChoice{margin-top:12px}
-body :is(.lobby-card,dialog:not(#tracks),.modal-card,#oops,#castleFrame,#pocket,#buildPanel,#players .pcard,#awards .award){
+body :is(.lobby-card,dialog:not(#tracks,.hxCinema),.modal-card,#oops,#castleFrame,#pocket,#buildPanel,#players .pcard,#awards .award){
   background:var(--sheet);border:var(--seam);border-radius:9px;color:var(--plum);box-shadow:var(--lift)
 }
 body :is(.lobby-card,dialog,.modal-card,#pocket) :is(h2,h3),body #roomCode{
@@ -44,7 +44,7 @@ body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) butt
   background:var(--berry);color:var(--cream);border:1px solid #ffdabd66;box-shadow:none
 }
 body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:enabled:hover{filter:brightness(.94)}
-body :is(#game,#lobby,#waiting,dialog,.modal,#oops) :focus-visible{
+body :is(#game> :not(.board-wrap),#lobby,#waiting,dialog,.modal,#oops) :focus-visible{
   outline:3px solid #351127!important;outline-offset:2px;box-shadow:0 0 0 6px #fff6df!important
 }
 body :is(#game .turn,#result:not(:empty),#players .pvp,#tvFeed>div,#tvTracks,#game button#watch,#toast,.raidinfo,#throw .battle,#game #safety:not(:empty)){
@@ -75,8 +75,6 @@ body #pass{background:var(--jam)}
   #game #dock button{padding-inline:5px}
 }
 .victory .winningMove p{color:var(--plum)}
-#game #dock #devBtn :is(svg,.troops){display:none}
-#game #dock #devBtn .cardLabel{display:inline}
 
 /* The histogram uses light ticks and labels against a dark chart. */
 body #journal #diceStats,body #cards .muster{
@@ -107,3 +105,32 @@ body #tracks.castle #tracksTitle,#tracks .ward h3 span{color:var(--cream)}
 body #gateNote{background:var(--sheet);color:var(--plum);box-shadow:var(--lift);border:var(--seam);border-radius:8px}
 #gateNote::after{background:var(--peach);box-shadow:none}
 #gateNote .gateHead b,#gateNote .gateHow{color:var(--berry)}
+
+/* Supplementary surfaces mounted by the account, card and chat modules. */
+#account .chip,.speechBubble,.playLayer .playReveal{
+  background:var(--sheet);color:var(--plum);border:var(--seam);border-radius:8px;box-shadow:var(--lift)
+}
+#account .chip{box-shadow:none}
+#account .chip .initial{background:var(--berry);border-radius:6px}
+#account .why,.speechBubble strong,.playLayer .playReveal strong,.playReveal .playResult{color:var(--plum)}
+body .cfRevealTitle,body .cfRevealOk,body .playLayer .playReveal button:not(.primary),
+#hand #stealNotice,#game #dock #myTracks:not([hidden]),body .hxCinema :is(section,footer){
+  background:var(--jam);color:var(--cream);border:var(--seam);border-radius:7px;box-shadow:var(--lift)
+}
+#game #tools #boardCamera button{background:var(--peach);border:var(--seam);color:var(--plum);border-radius:7px}
+#game #rollPrompt button{background:var(--jam);color:var(--cream);border:var(--seam);border-radius:8px;box-shadow:var(--lift)}
+#recap header{margin:0;color:var(--plum)}
+#recap input{accent-color:var(--berry)}
+#lobby .roomRules{
+  display:grid;grid-column:1/-1;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 12px;
+  margin-top:6px;padding-top:7px;border-top:var(--seam)
+}
+.roomRules strong{grid-column:1/-1;font:bold 16px Georgia,serif;color:var(--berry)}
+#tracks.castle #tracksTabs button[aria-pressed=false]{color:var(--plum);background:var(--peach)}
+#tracks.castle #tracksTabs button[aria-pressed=true]{background:var(--berry);color:white;border:1px solid var(--peach)}
+#game #dock #myTracks :is(.mtHead,.mt b,.mt small){color:var(--cream)}
+#game #dock #myTracks .mtHead em{background:var(--peach);color:var(--plum);border-radius:5px}
+#game.expanded #dock #devBtn{font-size:13px}
+#game.expanded #devBtn::before{content:none}
+#game #routePick button{color:var(--plum);background:var(--peach);border:var(--seam);border-radius:7px;box-shadow:none}
+#game #routePick button[aria-pressed=true]{color:var(--cream);background:var(--berry)}

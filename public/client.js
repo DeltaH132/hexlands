@@ -986,7 +986,7 @@
           lastSoundView=null;
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
-          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
+          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.friendlyRobber?' · Friendly robber':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = !m.tv && me===0, full = m.players.length===m.capacity;
           const bots = m.players.some(p=>p.bot);
@@ -1632,7 +1632,8 @@
     const rows=[
       ['Settlements',pieces.length-cities],['Cities',2*cities],
       ['Longest Route',V.longestRoad===i?2:0],['Strongest Guard',V.largestArmy===i?2:0],
-      ['Revealed cards',player.revealedVP||0]
+      ['Revealed cards',player.revealedVP||0],
+      ['Island landings',V.sea?player.landings.length*E.maps[V.sea.map].bonus:0]
     ];
     const bonus=player.vp-rows.reduce((sum,[,n])=>sum+n,0);
     if(bonus) rows.push(['Scenario bonuses',bonus]);
@@ -1784,8 +1785,7 @@
       pick.innerHTML=pick.hidden?'':`<span>Coast edges:</span><button data-a="pickRoute" data-ship="" aria-pressed="${!seaShip}">Road</button><button data-a="pickRoute" data-ship="1" aria-pressed="${seaShip}">⛵ Ship</button>`;
     }
     $('devBtn').hidden = !!build || !!V.trade || V.phase!=='main' || !!V.pending;
-    $('devBtn').innerHTML=V.ck?'Progress · '+myPl().devCount:
-      crest('knight')+`<span class="cardLabel">Cards</span> ${myPl().devCount}<span class="troops">♞ ${myPl().knights}</span>`;
+    $('devBtn').textContent='Cards '+myPl().devCount;
     guard('new cards',()=>{
       const newCards=V.ck?window.GateCards?.sync(me,myPl().dev).length||0:0;
       $('devBtn').classList.toggle('fresh',!!newCards);
