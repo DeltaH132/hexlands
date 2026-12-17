@@ -81,11 +81,11 @@ function sendTo(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify
 
 const schedule = scheduler(rooms,broadcast);
 const {banter}=require('./shared/ai/banter');
+const idleRooms = require('./shared/idle');
 // ---------- TV rooms ----------
 // A TV room has a host screen that is not a seat: it gets the spectator view and the host
 // controls. Phones join by code and get a per-seat token. room.tv marks the room, room.host is
 // the screen's socket, room.hostToken lets the screen come back after a reload.
-const TV_IDLE = Number(process.env.HEXLANDS_TV_IDLE_MS) || 2 * 3600 * 1000;
 // What a connection through the phone door (/play/ws) may send. Everything else is refused.
 const GUEST_TYPES = new Set(['join', 'act', 'chat', 'ping', 'rematch', 'tvPick', 'portrait', 'emote']);
 const PICK_KINDS = new Set(['setupSettlement','setupRoad','moveRobber','buildRoad','buildSettlement','buildCity','moveShip','cities']);
@@ -203,7 +203,7 @@ function handle(ws, m) {
       const r = {
         code, ...roomOptions(m),
         players:tv?[]:[{name:clean(m.name)||'Player 1',token}],
-        sockets:[],state:null,chat:[],games:0,touched:Date.now(),
+        sockets:[],state:null,chat:[],games:0,touched:Date.now(),active:Date.now(),
         ...(tv && { tv: true, hostToken: token, host: null, guestRematch: false }),
       };
       rooms.set(code, r);
@@ -411,6 +411,9 @@ wss.on('connection', (ws, req) => {
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== 'object') return;
     try { handle(ws, m); } catch (e) { console.error(e); sendTo(ws, { t: 'error', msg: 'Server error' }); }
+    // A person did something in their room: it stays open (see shared/idle.js).
+    const r = ws.room && rooms.get(ws.room);
+    if (r && idleRooms.humanActivity(m)) { r.active = Date.now(); dirty = true; }
   });
   ws.on('close', () => {
     const r = ws.room && rooms.get(ws.room);
@@ -427,27 +430,27 @@ setInterval(() => {
   });
 }, 25000);
 
-// forget rooms idle for 12 hours; a TV room closes once nothing has happened in it for TV_IDLE,
-// even with its screen and phones still connected
+// Close any room, TV or not, started or still in the lobby, where no person has done anything
+// for HEXLANDS_IDLE_MS (an hour), even with bots playing and screens still connected. Its code
+// is free again and the save is written at once, so a restart cannot bring it back.
 setInterval(() => {
-  const cutoff = Date.now() - 12 * 3600 * 1000;
-  for (const [code, r] of rooms) {
-    if (r.tv && r.touched < Date.now() - TV_IDLE) closeRoom(r, 'This TV game closed after sitting idle.');
-    else if (r.touched < cutoff && r.sockets.every((s) => !s) && !r.host) rooms.delete(code);
-  }
-}, Math.min(60 * 1000, TV_IDLE / 2)).unref();
+  const closed = idleRooms.sweep(rooms, (r) => closeRoom(r, idleRooms.idleMessage()));
+  if (!closed.length) return;
+  console.log(`closed idle room(s) ${closed.join(', ')}`);
+  try { saveRooms(); } catch (e) { console.error(`could not save rooms: ${e.message}`); }
+}, Math.min(60 * 1000, idleRooms.IDLE_MS / 2)).unref();
 
 // ---------- persistence ----------
 // Rooms are written to disk (without sockets) every 15 s while anything changed and on
 // SIGTERM/SIGINT, and read back at startup, so a restart keeps games in progress: clients
-// rejoin on their own with the token they keep in localStorage.
+// rejoin on their own with the token they keep in localStorage. Each room keeps its last
+// person-made activity (room.active), so the idle clock carries on across a restart.
 const ROOMS_FILE = path.resolve(process.env.HEXLANDS_ROOMS_FILE || path.join(__dirname, 'data', 'rooms.json'));
-const RESTORE_MAX_IDLE = 24 * 3600 * 1000;
 let dirty = false;
 
 function roomRecord(r) {
-  const { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched } = r;
-  return { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched, memory:r.memory,
+  const { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched, active } = r;
+  return { code, capacity, mode, map, friendlyRobber, diceMode, players, state, chat, games, touched, active, memory:r.memory,
     ...(r.tv && { tv: true, hostToken: r.hostToken, guestRematch: !!r.guestRematch }) };
 }
 function saveRooms() {
@@ -459,7 +462,7 @@ function saveRooms() {
   dirty = false;
 }
 // A room saved by any earlier version: fill in what newer code expects.
-function restoreRoom(r) {
+function restoreRoom(r, savedAt) {
   const tv = r?.tv === true && typeof r.hostToken === 'string' && !!r.hostToken;
   if (!r || typeof r.code !== 'string' || !Array.isArray(r.players) || (!r.players.length && !tv)) return null;
   if (!r.players.every((p) => p && (p.bot ? ['classic','sea','cities'].includes(r.mode) && validBot(p.bot) && !p.token : typeof p.token === 'string'))) return null;
@@ -481,6 +484,7 @@ function restoreRoom(r) {
     chat: Array.isArray(r.chat) ? r.chat : [],
     games: Number.isInteger(r.games) ? r.games : (r.state ? 1 : 0),
     touched: Number(r.touched) || Date.now(),
+    active: idleRooms.savedActive(r, savedAt),
     ...(tv && { tv: true, hostToken: r.hostToken, host: null, guestRematch: r.guestRematch === true }),
   };
 }
@@ -490,11 +494,12 @@ function loadRooms() {
     if (e.code !== 'ENOENT') console.error(`could not read ${ROOMS_FILE}: ${e.message}`);
     return;
   }
-  const cutoff = Date.now() - RESTORE_MAX_IDLE;
+  const now = Date.now();
   for (const saved of Array.isArray(data?.rooms) ? data.rooms : []) {
     try {
-      const r = restoreRoom(saved);
-      if (r && r.touched >= (r.tv ? Date.now() - TV_IDLE : cutoff) && !rooms.has(r.code)) rooms.set(r.code, r);
+      const r = restoreRoom(saved, data.saved);
+      // A room that went idle while the server was down is not brought back.
+      if (r && !idleRooms.idle(r, now) && !rooms.has(r.code)) rooms.set(r.code, r);
     } catch (e) { console.error(`skipped saved room ${saved?.code}: ${e.message}`); }
   }
   console.log(`restored ${rooms.size} room(s) from ${ROOMS_FILE}`);
