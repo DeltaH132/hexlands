@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','music.js','turnPic.js','client.js'];
+  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','music.js','announcements.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -113,9 +113,11 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 
 <div id="coast" aria-hidden="true"></div>
 <script src="island.js?v=build1"></script>
+<main>
+<div id="tableUpdates" class="visuallyHidden" role="status" aria-atomic="true"></div>
 <section id="lobby" class="screen">
   <header><div class="eyebrow">◆ &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; ◆</div>
-    <h1 class="logo"><span>Traders</span> <span class="amp">&amp;</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
+    <h1 class="logo" tabindex="-1"><span class="visuallyHidden" id="entryTitle"></span><span>Traders</span> <span class="amp">&amp;</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
   </header>
   <div class="lobby-card">
     <button type="button" id="collection" style="float:right;padding:6px 12px">◆ Collection</button>
@@ -130,6 +132,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
       <label for="capacity">Players</label>
       <select id="capacity"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select>
       <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Stack · 18 rolls</option></select>
+      <label for="timedOffers">Trade offers</label><select id="timedOffers"><option value="on">25 s · TV &amp; bots</option><option value="off">No time limit</option></select>
       <label for="friendlyRobber">Friendly robber</label><select id="friendlyRobber"><option value="off">Off</option><option value="on">On · protect ≤ 2 VP</option></select>
       <button type="button" id="rulebookBtn" class="rulebook" data-popup="tracks" hidden><svg class="meter" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="9" rx="1.5" fill="#26785b"/><rect x="9.5" y="7" width="5" height="14" rx="1.5" fill="#ae6427"/><rect x="16" y="3" width="5" height="18" rx="1.5" fill="#345f9d"/></svg> Improvement rulebook</button></div>
     <label>Your name<input id="nameInput" maxlength="20" placeholder="Player 1"></label>
@@ -153,6 +156,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <p id="lobbyMsg" role="status" class="msg"></p>
     <details class="rules">
       <summary>How to play</summary>
+      <p>By default, TV offers and offers from computer players expire after 25 seconds while waiting for a person to respond. The host can choose “No time limit” when creating a room.</p>
       <ul>
         <li><b>Setup:</b> each player places a settlement and a road, then again in reverse order. The second settlement gives you its neighbouring resources.</li>
         <li><b>Your turn:</b> roll the dice. Every tile with that number produces for adjacent settlements (1) and cities (2).</li>
@@ -173,6 +177,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <!-- Waiting room -->
 <section id="waiting" class="screen hidden">
   <div class="lobby-card">
+    <h1 class="visuallyHidden" tabindex="-1"></h1>
     <h2 id="seatsFilled">Waiting for players…</h2><div id="roster"></div>
     <div id="botPicker" hidden>
       <div class="botOptions">
@@ -194,6 +199,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 
 <!-- Game -->
 <section id="game" class="screen hidden">
+  <h1 class="visuallyHidden" tabindex="-1"></h1>
   <div class="board-wrap">
     <svg id="board" viewBox="-5.3 -5.0 10.6 10.0" preserveAspectRatio="xMidYMid meet"></svg>
   </div>
@@ -209,7 +215,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <span id="approach"></span><span class="wake"><i><svg viewBox="0 0 40 40"><path fill="#fff4cd" d="M19 3h2.2v21H19ZM22.4 4Q34 12 32.4 23H22.4ZM17.6 7.5 7.5 23h10.1Z"/><path fill="#ffbb58" d="M2 25H38Q35.5 33 29 35H11Q4.5 33 2 25Z"/></svg></i></span>
     <span id="strength"></span></button>
   <div id="tools">
-    <button data-popup="journal" id="historyBtn" aria-label="Activity and chat" title="Activity and chat">Chat & dice</button>
+    <button data-popup="journal" id="historyBtn" aria-description="Opens the activity panel" title="Open activity panel">Chat &amp; dice</button>
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>
   <div id="fleet"></div>
@@ -235,6 +241,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div id="toast" role="status" class="toast hidden"></div>
 </section>
 <div id="throw" hidden aria-hidden="true"></div>
+</main>
 <dialog id="tracks" aria-labelledby="tracksTitle">
   <div id="castleFrame">
   <div class="castleHeader">
@@ -326,6 +333,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="handFans.js?v=build1"></script>
 <script src="recap.js?v=build1"></script>
 <script src="music.js?v=build1"></script>
+<script src="announcements.js?v=build1"></script>
 <script src="turnPic.js?v=build1"></script>
 <script src="client.js?v=build1"></script>
 </body>

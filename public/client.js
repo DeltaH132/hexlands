@@ -122,7 +122,7 @@
   const settings=()=>{
     const {mode,map}=selectedMap();
     // Duel Isle has no bandit, so Friendly robber never applies there.
-    return {friendlyRobber:map!=='duel'&&$('friendlyRobber').value==='on',capacity:+$('capacity').value,mode,map,diceMode:$('diceMode').value};
+    return {timedOffers:$('timedOffers').value==='on',friendlyRobber:map!=='duel'&&$('friendlyRobber').value==='on',capacity:+$('capacity').value,mode,map,diceMode:$('diceMode').value};
   };
   const seaHelp=m=>m.cities?`
     <li><b>Island Chase · Castles &amp; Raiders + Tides &amp; Sails</b> · First to ${m.target} VP on your turn. Start with a settlement, then a city on the mainland. Place a road or coastal ship with each.</li>
@@ -790,6 +790,7 @@
     const local=tab==='localTab', screen=tab==='tvTab';
     $('lobby').classList.toggle('tvSetup',screen);
     $('tvHint').hidden=!screen;
+    for(const el of document.querySelectorAll('#timedOffers,label[for="timedOffers"]')) el.hidden=local;
     $('onlinePane').classList.toggle('hidden',local);
     $('localPane').classList.toggle('hidden',!local);
     $('createBtn').textContent=screen?'Start TV room →':'Create room  →';
@@ -802,9 +803,24 @@
     store.set('hx-name', n);
     return n;
   }
+  const announce=tableAnnouncements($('tableUpdates'));
+  const titles={
+    lobby:tv?'Host on TV':phone?'Join the TV game':'Lobby',
+    waiting:tv?'TV waiting room':phone?'Controller waiting room':'Waiting room',
+    game:tv?'TV table':phone?'Phone controller':'Game table'
+  };
+  $('entryTitle').textContent=titles.lobby+' · ';
+  for(const id of ['waiting','game']) $(id).querySelector('h1').textContent=titles[id];
+  document.title=titles.lobby+' · Traders & Traitors';
   function show(id) {
+    const changed=$(id).classList.contains('hidden');
+    if(id==='lobby') announce(null);
     if(id!=='game'){window.GameAudio.play(false);wake?.release().catch(()=>{});wake=null;}
     ['lobby', 'waiting', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
+    if(changed){
+      document.title=titles[id]+' · Traders & Traitors';
+      $(id).querySelector('h1').focus({preventScroll:true});
+    }
   }
   $('createBtn').onclick = () => {
     if (window.account && !window.account.allowMap($('chart').value)) return;
@@ -962,13 +978,14 @@
         lobbyMsg('');
       } else if (m.t === 'room') {
         roomPlayers = m.players; roomTv = !!m.tv; chat = m.chat || []; me = m.you;
+        announce(m.view,m.players);
         if(tv) return screenRoom(m);
         if(phone) document.body.classList.toggle('hostReplay',!m.guestRematch);
         if (!m.view) {
           lastSoundView=null;
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
-          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'');
+          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = !m.tv && me===0, full = m.players.length===m.capacity;
           const bots = m.players.some(p=>p.bot);
@@ -1050,6 +1067,7 @@
     const a = E.actor(localState);
     me = a;
     V = E.view(localState, a);
+    announce(V);
     // The device still belongs to the acting seat until the handoff.
     if(before)window.GameAudio.notify(before,before.me===a?V:E.view(localState,before.me));
     if (localState.phase === 'over') { V = E.view(localState, a); $('pass').classList.add('hidden'); }
@@ -1088,6 +1106,8 @@
   function guard(part,fn) { try { fn(); } catch (e) { reportError(part,e); } }
   function toast(msg) {
     const t = $('toast');
+    // The persistent channel already speaks public roll and trade captions.
+    t.setAttribute('aria-hidden',String(!!V?.events.some(e=>e.seq===V.seq && e.announce && e.msg===msg)));
     t.innerHTML = banditText(msg); t.classList.remove('hidden');
     clearTimeout(toastT);
     toastT = setTimeout(() => t.classList.add('hidden'), 2600);
@@ -1344,6 +1364,12 @@
     let h = '';
     h += `<defs>
       <radialGradient id="tok" cx="40%" cy="35%"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#eadbb8"/></radialGradient>
+      <filter id="buildEdge" x="-50%" y="-50%" width="200%" height="200%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius=".06" result="edge"/>
+        <feFlood flood-color="#30200e" result="ink"/>
+        <feComposite in="ink" in2="edge" operator="in"/>
+        <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
       <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy=".04" stdDeviation=".04" flood-opacity=".5"/></filter>
       ${window.BoardLand.defs}
       ${Object.entries(TILE).map(([k, [a, b]]) => `<linearGradient id="g-${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')}
@@ -1572,6 +1598,7 @@
   }
 
   function renderPlayers() {
+    $('game').classList.toggle('placing',V.phase==='setup');
     const thinking=tv?V.actor:thinkingSeat();
     $('players').innerHTML = V.players.map((p, i) => {
       const bot=isBot(i), standIn=bot && !roomPlayers[i].bot;
@@ -1582,6 +1609,7 @@
       const crown=p.vp>Math.max(...V.players.filter(q=>q!==p).map(q=>q.vp))?'<span class="leaderMark" title="Public points leader">♛</span> ':'';
       const tags=(i === me && mode === 'online' ? '<small>(you)</small> ' : '')+(standIn ? '<span class="standInTag" title="A bot is playing this seat until its player returns">Bot</span>' : online ? '' : '<span class="offline">offline</span>');
       return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
+        ${V.current===i && V.phase!=='over'?'<span class="turnMark" role="img" aria-label="Current turn">▶</span>':''}
         ${photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div class="pinfo" style="flex:1;min-width:0">
           <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${standIn?'<span class="standInMark" aria-hidden="true">🤖</span>':''}${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>${control?`<div class="seatHost">${control}</div>`:''}
@@ -2699,7 +2727,11 @@
   }
   function tvPopup(lines,roll){
     const box=document.createElement('div');
-    box.innerHTML=lines.map(e=>typeof e==='string'?esc(e):banditText(e.msg,e)).join('  ·  ');
+    box.innerHTML=lines.map(e=>{
+      if(typeof e==='string') return esc(e);
+      const caption=banditText(e.msg,e);
+      return e.announce?`<span aria-hidden="true">${caption}</span>`:caption;
+    }).join('  ·  ');
     $('tvFeed').append(box);
     const motion=!reducedMotion();
     const animation=box.animate([{opacity:0,transform:motion?'translateY(18px)':'none'},

@@ -446,8 +446,8 @@
 #buildConfirm{width:max-content;max-width:95vw}
 #buildConfirm::backdrop{background:transparent;backdrop-filter:none}
 .buildGhost *{pointer-events:visiblePainted}
-.buildGhost{stroke:#fff0a1;stroke-width:.045;stroke-linejoin:round;cursor:pointer;pointer-events:all;filter:drop-shadow(0 .015px .025px #422c13) drop-shadow(0 0 .065px #ffe28a);opacity:.82}
-.buildGhost:is(:hover,:active){opacity:1;stroke:#fffbe0;animation:none;filter:drop-shadow(0 0 .11px white)}
+.buildGhost{stroke:#fff0a1;stroke-width:.045;stroke-linejoin:round;cursor:pointer;pointer-events:all;filter:url(#buildEdge) drop-shadow(0 0 .065px #ffe28a);opacity:.82}
+.buildGhost:is(:hover,:active){opacity:1;stroke:#fffbe0;animation:none;filter:url(#buildEdge) drop-shadow(0 0 .11px white)}
 @media(prefers-reduced-motion:no-preference){
   .buildGhost{animation:ghostPulse 1.3s ease-in-out infinite alternate}
 }

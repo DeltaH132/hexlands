@@ -83,3 +83,17 @@ test('banter respects cooldown and never quotes private card data',()=>{
   assert.equal(say(15000),undefined);
   assert.notEqual(say(31000).msg,first.msg);
 });
+
+test('untimed rooms leave TV and bot offers pending without expiry',()=>{
+  for(const tv of [true,false]){
+    const room=table();
+    room.tv=tv;
+    room.timedOffers=false;
+    step(room.state,0,{m:0},[],assert.fail);
+    if(tv) room.players[0]={};
+    const schedule=scheduler(new Map([[room.code,room]]),assert.fail,{setTimeout:assert.fail});
+    schedule(room);
+    assert.equal(room.expiry,undefined);
+    assert.deepEqual(room.state.trade.pending,[1]);
+  }
+});

@@ -624,8 +624,27 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     renderer.autoClear=true;
   }
   let previews=[],hovered;
+  // Draw solid silhouettes behind the translucent model. Expand local geometry
+  // about its centre so every instance keeps its original board position.
+  function previewRim(mesh,width,color,order){
+    const geometry=mesh.geometry.clone();
+    geometry.computeBoundingBox();
+    const centre=geometry.boundingBox.getCenter(new G.Vector3());
+    const size=geometry.boundingBox.getSize(new G.Vector3());
+    geometry.translate(-centre.x,-centre.y,-centre.z);
+    geometry.scale(...size.toArray().map(n=>1+width/Math.max(.1,n)));
+    geometry.translate(centre.x,centre.y,centre.z);
+    const material=new G.MeshBasicMaterial({color,transparent:true,depthWrite:false,depthTest:false,fog:false});
+    const rim=mesh.isInstancedMesh?new G.InstancedMesh(geometry,material,mesh.count):new G.Mesh(geometry,material);
+    if(mesh.isInstancedMesh) rim.instanceMatrix.copy(mesh.instanceMatrix);
+    rim.renderOrder=order;
+    mesh.add(rim);
+  }
   function previewModels(v){
-    for(const m of previews){dispose(m);m.dispose?.();m.material.dispose();}
+    for(const m of previews){
+      for(const rim of m.children){rim.geometry.dispose();rim.material.dispose();rim.dispose?.()}
+      dispose(m);m.dispose?.();m.material.dispose();
+    }
     previews=[];
     hovered=null;
     const spots=svg.previews||[];
@@ -663,6 +682,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         instances.userData.spots=spots;
         m=instances;
       }
+      previewRim(m,.105,0x34200d,8);
+      previewRim(m,.048,0xffda72,9);
       m.renderOrder=10;
       m.castShadow=false;
       previews.push(m);

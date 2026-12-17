@@ -328,6 +328,11 @@
     if (s.log.length > 200) s.log.splice(0, s.log.length - 200);
   }
 
+  function announce(s,msg) {
+    log(s,msg);
+    s.log.at(-1).announce=true;
+  }
+
   // ---------- rules helpers ----------
   function vertexFree(s, v) {
     if (s.buildings[v] || s.ck?.units[v]) return false;
@@ -643,7 +648,7 @@
         const d = dicePair(s);
         s.dice = d; s.rolled = true;
         const t = d[0] + d[1];
-        log(s, `${pl.name} rolled ${t}.`);
+        announce(s, `${pl.name} rolled ${t}.`);
         if (t === 7) {
           const disc = {};
           s.players.forEach((q, i) => { const {lose}=handStatus(s,i); if (lose) disc[i]=lose; });
@@ -834,7 +839,7 @@
         need(s.bank[a.get] > 0, `The bank is out of ${a.get}`);
         pl.res[a.give] -= ratio; s.bank[a.give] += ratio;
         pl.res[a.get]++; s.bank[a.get]--;
-        log(s, `${pl.name} traded ${ratio} ${a.give} for 1 ${a.get} ${ratio<4&&!s.ck?'at port':'with the bank'}.`);
+        announce(s, `${pl.name} traded ${ratio} ${a.give} for 1 ${a.get} ${ratio<4&&!s.ck?'at port':'with the bank'}.`);
         break;
       }
       case 'counterTrade':
@@ -863,9 +868,9 @@
           need(hasRes(fp.res, t.give), 'They no longer have those cards');
           addRes(fp.res, t.give, -1); addRes(pl.res, t.give);
           addRes(pl.res, t.get, -1); addRes(fp.res, t.get);
-          log(s, `${pl.name} accepted ${fp.name}’s offer and traded ${fmtRes(t.get)} for ${fmtRes(t.give)}.`);
+          announce(s, `${pl.name} accepted ${fp.name}’s offer and traded ${fmtRes(t.get)} for ${fmtRes(t.give)}.`);
         } else {
-          log(s,`${pl.name} declined the trade.`);
+          announce(s,`${pl.name} declined the trade.`);
           t.pending=t.pending.filter(i=>i!==p);
           t.declined.push(p);
           if(t.pending.length)break;
@@ -876,7 +881,7 @@
       case 'cancelTrade': {
         need(s.trade && s.trade.from === p, 'No offer to cancel');
         s.trade = null;
-        log(s, `${pl.name} withdrew the offer.`);
+        announce(s, `${pl.name} withdrew the offer.`);
         break;
       }
       case 'endTurn': {
@@ -1114,6 +1119,7 @@
         }
       }else if(!e.only){
         const line={msg:e.msg,seq,turn};
+        if(e.announce) line.announce=true;
         if(steal) line.steal={from:steal.from,to:steal.to};
         if(e.monopoly) line.monopoly=true;
         if(e.play){

@@ -122,6 +122,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     ck.event=['Ship','Ship','Ship',...fields][Math.floor(Math.random()*6)];
     const total=s.dice[0]+s.dice[1];
     log(s,`${s.players[s.current].name} rolled ${total}.`);
+    tag(s,{announce:true});
     if(ck.event==='Ship') {
       if(++ck.ship===7) raid(s);
       else log(s,`Barbarian ship advances · ${7-ck.ship} steps left.`);
