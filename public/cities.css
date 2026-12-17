@@ -406,10 +406,9 @@
 .alchemyDie[data-color="Red"] .die{color:#fff9e4;background:#c84036;border-color:#ffd5a6;box-shadow:0 3px #8b3225}
 
 #minimap{
-  position:absolute;right:0;bottom:calc(100% + 12px + var(--tracks,0px));
   width:clamp(196px,20vw,300px);overflow:hidden
 }
-#game #dock #mapToggle{
+#game #navigation #mapToggle{
   display:flex;align-items:center;justify-content:space-between;width:100%;min-height:0;
   padding:5px 12px;font-size:12px;border:0;box-shadow:none
 }
@@ -419,9 +418,6 @@
 #mapArt{display:block;width:100%;height:min(15vw,22vh);pointer-events:none}
 #game:has(.modelBoard) #mapArt{transform:rotate(var(--heading,0rad));--label-turn:calc(-1 * var(--heading,0rad))}
 #mapArt .mapLabel{transform:rotate(var(--label-turn,0rad))}
-@media(min-width:821px) and (max-width:1349px){
-  #dock:has(#devBtn:not([hidden])) #minimap{bottom:calc(100% + 68px + var(--tracks,0px))}
-}
 @media(max-width:820px),(max-height:600px){#minimap{display:none}}
 
 #buildPanel,#buildConfirm{

@@ -1,7 +1,7 @@
 :is(.tv,.phone) #lobby nav,:is(.tv,.phone) #localPane,:is(.tv,.phone) .divider,
 .tv .colorChoice,#lobby.tvSetup .colorChoice,.phone .edition,.phone #createBtn,.tv .join-row,.tv #lobby .lobby-card>label,
 .tv #waiting p:has(#waitingMode),.tv #copyLink,.phone #copyLink,
-.tv #hand,.tv #dock>:not(#minimap),.phone #volumes,.phone label:has(#sound),
+.tv #hand,.tv #dock>*,.phone #volumes,.phone label:has(#sound),
 .phone #game:not(.showMap) .board-wrap,.phone .showMap #pocket,
 .phone #game:not(.showMap) #magnify {display:none!important}
 .tv #waiting .lobby-card{max-width:920px;width:95vw;padding:24px 30px;display:grid;grid-template-columns:1fr 1fr;gap:10px 32px;align-items:center}

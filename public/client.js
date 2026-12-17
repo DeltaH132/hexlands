@@ -1269,11 +1269,6 @@
       sync();
       try{localStorage.setItem('hx-map-folded',folded?'1':'0')}catch{}
     };
-    const tracks=$('myTracks');
-    new ResizeObserver(()=>{
-      mini.style.setProperty('--tracks',tracks.offsetHeight?tracks.offsetHeight+8+'px':'0px');
-      positionPanel();
-    }).observe(tracks);
   }
   let mapped,mapSeq;
   function robberPawn(x,y,size){
@@ -1662,6 +1657,21 @@
     return [`${cur}'s turn`, false];
   }
 
+  // The phone header grows when either disclosure opens. Keep the board,
+  // controller and prompts below the actual rows, including wrapped text.
+  const hudObserver=new ResizeObserver(entries=>{
+    for(const {target,contentRect} of entries)
+      $('game').style.setProperty(target.id==='hud'?'--hud-height':'--banner-height',contentRect.height+'px');
+  });
+  hudObserver.observe($('hud'));
+  hudObserver.observe($('hud').querySelector('.turn'));
+  const seatToggle=$('seatToggle');
+  seatToggle.onclick=()=>{
+    const open=seatToggle.getAttribute('aria-expanded')!=='true';
+    seatToggle.setAttribute('aria-expanded',String(open));
+    seatToggle.setAttribute('aria-label',open?'Collapse player list':'Show all players');
+    seatToggle.textContent=open?'−':'+';
+  };
   function renderPlayers() {
     $('game').classList.toggle('placing',V.phase==='setup');
     const thinking=tv?V.actor:thinkingSeat();
@@ -1672,8 +1682,8 @@
       const control=standInControl(i);
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
       const crown=p.vp>Math.max(...V.players.filter(q=>q!==p).map(q=>q.vp))?'<span class="leaderMark" title="Public points leader">♛</span> ':'';
-      const tags=(i === me && mode === 'online' ? '<small>(you)</small> ' : '')+(standIn ? '<span class="standInTag" title="A bot is playing this seat until its player returns">Bot</span>' : online ? '' : '<span class="offline">offline</span>');
-      return `<div class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
+      const tags=(i === me && !tv ? '<small>(you)</small> ' : '')+(standIn ? '<span class="standInTag" title="A bot is playing this seat until its player returns">Bot</span>' : online ? '' : '<span class="offline">offline</span>');
+      return `<div role="listitem" class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
         ${V.current===i && V.phase!=='over'?'<span class="turnMark" role="img" aria-label="Current turn">▶</span>':''}
         ${photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div class="pinfo" style="flex:1;min-width:0">
@@ -1974,11 +1984,15 @@
   }
   desktop.onchange=()=>{if(building){exitBuild();render();}};
   function positionPanel(){
-    if(panel.hidden||!mini.offsetParent)return;
-    panel.style.bottom=mini.offsetParent.offsetHeight-mini.offsetTop+8+'px';
-    panel.style.maxHeight=Math.max(80,mini.getBoundingClientRect().top-116)+'px';
+    if(panel.hidden)return;
+    const dock=$('dock').getBoundingClientRect();
+    const bottom=Math.min(dock.top,shown($('myTracks'))?.top??Infinity,shown($('devBtn'))?.top??Infinity)-12;
+    panel.style.bottom=dock.bottom-bottom+'px';
+    panel.style.maxHeight=Math.max(80,bottom-$('navigation').getBoundingClientRect().bottom-12)+'px';
   }
-  new ResizeObserver(positionPanel).observe(mini);
+  const panelObserver=new ResizeObserver(positionPanel);
+  ['navigation','dock','myTracks','devBtn'].forEach(id=>panelObserver.observe($(id)));
+  addEventListener('resize',positionPanel);
   function prepareBuild(){
     if(!building)return;
     if(!myTurn()||V.phase!=='main'||V.pending||V.trade||selection||build)return exitBuild();
