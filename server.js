@@ -60,6 +60,7 @@ const server = http.createServer((req, res) => {
   if (url === '/tv') url = '/';
   // The privacy policy is one self-contained page, so only this path has to be open to signed-out visitors.
   if (url === '/privacy') url = '/privacy.html';
+  if (url === '/accessibility') url = '/accessibility.html';
   if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
   if (!built && url === '/engine.js') return sendFile(res, path.join(__dirname, 'shared', 'engine.js'));
   if (!built && url === '/board3d/three.js') return sendFile(res, path.join(__dirname, 'node_modules/three/build/three.module.min.js'));
