@@ -1229,10 +1229,22 @@
       const p=B.vertices[i];
       art+=`<path transform="translate(${p.x} ${p.y})" d="M0 -.34L.25 0 0 .34 -.25 0Z" fill="${colour(u.owner)}"/>`;
     }
-    for(const i of [V.robber,V.sea?.pirate]){
-      if(i===V.robber&&B.hexes[i])art+=robberPawn(B.hexes[i].x,B.hexes[i].y,.013);
-      else if(B.hexes[i])art+=`<g stroke="${cream}">${dot(B.hexes[i],.24,ink)}</g>`;
+    // Rotate each label and pawn together around the tile center as the camera turns.
+    for(const [i,h] of B.hexes.entries()){
+      const num=h.res!=='sea'&&h.res!=='desert'&&h.num;
+      const robber=i===V.robber;
+      if(!num&&!robber)continue;
+      art+=`<g transform="translate(${h.x} ${h.y})"><g class="mapLabel">`;
+      if(num){
+        const fill=num===6||num===8?'#c0392b':ink;
+        art+=`<text y="${robber ? .58 : .25}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold"
+          font-size="${robber ? .64 : .74}" fill="${fill}" stroke="${cream}" stroke-width=".13" paint-order="stroke">${num}</text>`;
+      }
+      if(robber)art+=num?robberPawn(0,-.35,.009):robberPawn(0,0,.013);
+      art+='</g></g>';
     }
+    const pirate=B.hexes[V.sea?.pirate];
+    if(pirate)art+=`<g stroke="${cream}">${dot(pirate,.24,ink)}</g>`;
     mapArt.setAttribute('viewBox',[-radius,-radius,2*radius,2*radius].join(' '));
     mapArt.innerHTML=`<g stroke="${ink}" stroke-width=".075" stroke-linejoin="round">${art}</g>`;
     mapped=V;

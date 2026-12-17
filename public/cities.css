@@ -420,7 +420,8 @@
 #mapToggle[aria-expanded=false]:after{content:'+'}
 #mapToggle[aria-expanded=false]+svg{display:none}
 #mapArt{display:block;width:100%;height:min(15vw,22vh);pointer-events:none}
-#game:has(.modelBoard) #mapArt{transform:rotate(var(--heading,0rad))}
+#game:has(.modelBoard) #mapArt{transform:rotate(var(--heading,0rad));--label-turn:calc(-1 * var(--heading,0rad))}
+#mapArt .mapLabel{transform:rotate(var(--label-turn,0rad))}
 @media(min-width:821px) and (max-width:1349px){
   #dock:has(#devBtn:not([hidden])) #minimap{bottom:calc(100% + 68px + var(--tracks,0px))}
 }
