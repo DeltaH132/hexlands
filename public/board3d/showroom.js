@@ -91,10 +91,14 @@ function stage(canvas){
 
 export function openCollection(){
   const {packs,current}=window.wardrobe;
+  // Locked sets (a server with accounts) can be previewed; equipping one asks to sign in.
+  const account=window.account, locked=id=>!!account?.packLocked(id);
+  const anyLocked=Object.keys(packs).some(locked);
+  const note=!anyLocked?'All sets unlocked':account.state.signedIn?'🔒 sets are not unlocked on this account':'Preview any set · Sign in to equip 🔒 sets';
   const dialog=document.createElement('dialog');
   dialog.id='hxCollection';
   dialog.setAttribute('aria-labelledby','hxTitle');
-  const options=Object.entries(packs).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
+  const options=Object.entries(packs).map(([key,label])=>`<option value="${key}">${locked(key)?'🔒 ':''}${label}</option>`).join('');
   dialog.innerHTML=`<link rel="stylesheet" href="board3d/showroom.css">
     <div class="hxHeading"><h2 id="hxTitle">Collection</h2><button aria-label="Close">×</button></div>
     <div class="hxStage"><canvas tabindex="0" aria-label="3D preview. Drag or use arrow keys to rotate."></canvas>
@@ -102,7 +106,7 @@ export function openCollection(){
     <div class="hxTiers"><button value="settlement">Settlement</button><button value="city" aria-pressed="true">City</button><button value="metro">Metropolis</button></div>
     <div class="hxChoices"><label>Full set<select name="pack"><option value="" disabled>Custom mix</option>${options}</select></label>
     ${Object.keys(current).map(key=>`<label>${key[0].toUpperCase()+key.slice(1)}<select name="${key}">${options}</select></label>`).join('')}</div>
-    <small>All sets unlocked · 3D only<br>Online players see your set. Pass & play shares one set.</small>
+    <small>${note} · 3D only<br>Online players see your set. Pass & play shares one set.</small>
     <div class="hxActions"><button>Reset to Classic</button><button class="primary">Equip set</button></div>`;
   document.body.append(dialog);
   dialog.showModal();
@@ -132,6 +136,11 @@ export function openCollection(){
   dialog.querySelector('.hxHeading button').onclick=()=>dialog.close();
   const [reset,equip]=dialog.querySelectorAll('.hxActions button');
   function save(){
+    if(Object.values(draft).some(locked)){
+      if(!account.state.signedIn) return account.signIn({collection:true});
+      dialog.querySelector('small').textContent='🔒 That set is not unlocked on this account.';
+      return;
+    }
     const stored=window.wardrobe.save(draft);
     const name=new Set(Object.values(draft)).size===1?packs[draft.roads]:'Custom';
     document.getElementById('collection').title=name+(stored?'':' · This tab only');

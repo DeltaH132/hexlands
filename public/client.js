@@ -803,6 +803,7 @@
     ['lobby', 'waiting', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
   }
   $('createBtn').onclick = () => {
+    if (window.account && !window.account.allowMap($('chart').value)) return;
     if ($('lobby').classList.contains('tvSetup')) {
       // Hand off this tab's options once, keeping the host token on /tv.
       sessionStorage.setItem('hx-start-tv',JSON.stringify(settings()));
@@ -828,6 +829,7 @@
   };
   $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
   $('localBtn').onclick = () => {
+    if (window.account && !window.account.allowMap($('chart').value)) return;
     const names=Array.from({length:settings().capacity},(_,i)=>i?$('p'+(i+1)+'Input').value.trim()||'Player '+(i+1):myName());
     if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); ws = null; }
     mode = 'local';
@@ -1010,6 +1012,8 @@
           render();
         }
       } else if (m.t === 'error') {
+        // A locked expansion: the server says so; the lobby offers sign-in.
+        if (m.locked) window.account?.refused(m);
         if (m.fatal) { leave(); lobbyMsg(m.msg); }
         else if (market.open) { submitting=false; drawMarket(); $('tradeError').textContent=m.msg; } else toast(m.msg);
       } else if (m.t === 'kicked') {

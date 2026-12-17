@@ -83,39 +83,36 @@ progress. A room is deleted, from memory and from the save file, once no person 
 <p>Signing in with Google is optional and unlocks extra content, such as expansions and cosmetics. When you sign in, Google tells us your <b>name</b>, <b>email address</b>
 and <b>profile picture</b>. We keep:</p>
 <ul>
-  <li>your email address, name and profile picture, to recognise you and show who you are in the game;</li>
+  <li>your Google account ID, email address, name and profile picture, to recognise you and show who you are in the
+    game. We keep a small copy of the picture on our server, so the game never loads it from Google;</li>
   <li>when your account was created and when you last signed in;</li>
-  <li>what your account owns or may use (expansions, cosmetics and access level), so it is there whenever you sign in;</li>
-  <li>a sign-in session, so you stay signed in (see Cookies below).</li>
+  <li>what your account owns or may use (expansions and cosmetics), so it is there whenever you sign in;</li>
+  <li>the cosmetics you equip, so they follow you to your other devices;</li>
+  <li>a sign-in session, so you stay signed in (see Cookies below). We store only a scrambled (hashed) form of it.</li>
 </ul>
-
-<h3>When you join with an invite link</h3>
-<p>If someone sends you a guest link you don't need an account. We keep the display name you type and a guest session
-for this site until the link expires or is withdrawn.</p>
 
 <h3>Purchases</h3>
 <p>When purchases are added, payments will be handled by the payment provider. We will receive a confirmation of what
 was bought so we can add it to your account. We never see or store your card number.</p>
 
 <h3>Server logs</h3>
-<p>Our servers write short technical logs to keep things working: the game logs room codes and errors, and the sign-in
-service logs the time and email address of each sign-in. Your IP address is used briefly in memory to limit repeated
-join attempts and is not saved by the game. We use logs only to run and fix the service.</p>
+<p>Our servers write short technical logs to keep things working: the game logs room codes and errors, and the time
+and account number of each sign-in. Your IP address is used briefly in memory to limit how many rooms, connections,
+chat messages, join attempts and sign-in attempts come from one network, and is not saved by the game. We use logs only to run and fix the service.</p>
 
 <h2>What stays on your device</h2>
 <p>The game saves a few things in your browser's local storage so you don't have to set them again. They are not sent to
 us except where noted: your name and preferred colour, your profile picture (sent to your room only when you join one),
 your seat codes for rooms you are in, sound, music and graphics settings, chat bubble and bot banter settings, and your
-chosen cosmetics. Clearing your browser's site data removes them. The match report image you can download is made on
+chosen cosmetics (also saved to your account while you are signed in). Clearing your browser's site data removes them. The match report image you can download is made on
 your device.</p>
 
 <h2>Cookies</h2>
 <p>We use only the cookies needed to sign you in. None are used for advertising or analytics.</p>
 <div class="table"><table>
   <tr><th>Cookie</th><th>Purpose</th><th>Lasts</th></tr>
-  <tr><td><code>hatt_session</code></td><td>Keeps you signed in on mrhatt.com sites.</td><td>90 days, renewed while you use it; deleted when you sign out</td></tr>
-  <tr><td><code>hatt_state</code></td><td>Protects the Google sign-in step.</td><td>10 minutes</td></tr>
-  <tr><td><code>hatt_guest</code>, <code>hatt_join</code></td><td>Guest access from an invite link, for this site only.</td><td>Until the link expires (<code>hatt_join</code>: 2 minutes)</td></tr>
+  <tr><td><code>__Host-tt_session</code></td><td>Keeps you signed in on traders.mrhatt.com. Set only when you sign in.</td><td>90 days, renewed while you use it; deleted when you sign out</td></tr>
+  <tr><td><code>__Host-tt_oauth</code></td><td>Protects the Google sign-in step.</td><td>10 minutes</td></tr>
   <tr><td><code>__cf_bm</code>, <code>cf_clearance</code></td><td>Set by Cloudflare to block bots and attacks.</td><td>Set by Cloudflare, usually 30 minutes to a day</td></tr>
 </table></div>
 
@@ -146,9 +143,8 @@ including the Limited Use requirements.</p>
 <div class="table"><table>
   <tr><th>Data</th><th>Kept</th></tr>
   <tr><td>Room: names, pictures, chat, game</td><td>Until no person has acted in the room for an hour. Backup copies of the save file made while we update the server are deleted within 30 days.</td></tr>
-  <tr><td>Account: email, name, picture, what you own</td><td>Until you ask us to delete your account</td></tr>
+  <tr><td>Account: email, name, picture, what you own, your cosmetics</td><td>Until you ask us to delete your account</td></tr>
   <tr><td>Sign-in session</td><td>Up to 90 days after you last use it, or until you sign out</td></tr>
-  <tr><td>Guest name and session</td><td>Until the invite link expires or is withdrawn</td></tr>
   <tr><td>Server logs</td><td>Deleted automatically as the logs rotate</td></tr>
 </table></div>
 
@@ -160,7 +156,7 @@ If you believe a child under 13 has given us personal data, contact us and we wi
 <ul>
   <li>Sign in only if you want extra content, and skip the profile picture: a name is all a game needs.</li>
   <li>Remove your profile picture at any time with the × next to it.</li>
-  <li>Sign out at <a href="https://auth.mrhatt.com/logout">auth.mrhatt.com/logout</a>.</li>
+  <li>Sign out with the <b>Sign out</b> button next to your name on the game's main screen.</li>
   <li>Ask for a copy of the data we hold about you, or to correct or delete it, including your whole account,
     using <a data-contact href="mailto:privacy@mrhatt.com">the contact link on this page</a>. We'll reply within 30 days.</li>
   <li>You can also remove the game's access from your

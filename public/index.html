@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','wardrobe.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','music.js','turnPic.js','client.js'];
+  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','music.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -94,6 +94,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <link rel="stylesheet" href="table.css?v=build1">
 <link rel="stylesheet" href="cities.css?v=build1">
 <link rel="stylesheet" href="voyage.css?v=build1">
+<link rel="stylesheet" href="account.css?v=build1">
 <link rel="stylesheet" href="extras.css?v=build1">
 <link rel="stylesheet" href="party.css?v=build1">
 <link rel="stylesheet" href="plays.css?v=build1">
@@ -118,12 +119,14 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   </header>
   <div class="lobby-card">
     <button type="button" id="collection" style="float:right;padding:6px 12px">◆ Collection</button>
+    <div id="account" class="account" hidden aria-live="polite"></div>
     <h2>Start a game</h2>
     <nav><button id="onlineTab" aria-pressed="true">Online</button><button id="localTab" aria-pressed="false">Pass &amp; play</button><button id="tvTab" aria-pressed="false">TV</button></nav>
     <p id="tvHint" hidden>Show the board on this screen. Players join on their phones with a code.</p>
     <div class="edition">
       <label id="edition" for="chart">Map</label><select id="chart" aria-describedby="editionHint"></select>
       <small id="editionHint" aria-live="polite"></small>
+      <p id="lockNote" class="lockNote" hidden role="status"></p>
       <label for="capacity">Players</label>
       <select id="capacity"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select>
       <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Stack · 18 rolls</option></select>
@@ -305,6 +308,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
 <script src="wardrobe.js?v=build1"></script>
+<script src="account.js?v=build1"></script>
 <script src="cities.js?v=build1"></script>
 <script src="engine.js?v=build1"></script>
 <script src="cardFace.js?v=build1"></script>
