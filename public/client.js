@@ -40,10 +40,9 @@
       pd?.type==='robber'&&(pd.only||robberPick)!=='pirate';
   }
   const stamp = (k,x,y,size) => `<g transform="translate(${x-size/2} ${y-size/2}) scale(${size/48})">${art[k]}</g>`;
-  for(const el of document.querySelectorAll('label[for="friendlyRobber"],#sevenRule'))
-    el.insertAdjacentHTML('afterbegin',bandit);
   const PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
   const $ = (id) => document.getElementById(id);
+  $('sevenRule').insertAdjacentHTML('afterbegin',bandit);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
