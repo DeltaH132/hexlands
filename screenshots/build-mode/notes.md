@@ -7,4 +7,4 @@ Headless Chrome at 1440 × 900 with software WebGL and reduced motion. Local pas
 - `sea-ships.png` shows the Ship filter. Click the same row again to see all types. A shared coast shows a ship by default. The popup offers both actions. Shared corners also show one preview with all choices in the popup.
 - `mobile-menu.png` shows the original dialog at 390 × 844. The original flow remains on /play and where the minimap is hidden (width up to 820px or height up to 600px).
 
-Cities & Knights still awards progress cards through the existing game rules. Its row opens held cards. Knight movement, chasing and ship movement use their existing placement flows. Only the Classic road purchase was confirmed end to end. Remote multiplayer, /play and animation timing were not manually exercised.
+Castles & Raiders still awards progress cards through the existing game rules. Its row opens held cards. Knight movement, chasing and ship movement use their existing placement flows. Only the Classic road purchase was confirmed end to end. Remote multiplayer, /play and animation timing were not manually exercised.

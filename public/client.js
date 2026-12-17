@@ -105,7 +105,7 @@
     <li>${bandit}Recruit knights with sheep and ore. Activate with wheat. Only active knights defend. A knight can move or chase the bandit starting on your next turn.</li>
     <li>Every seventh ship brings a raid. Match the number of cities to defend the island. The strongest defender earns a point. Tied defenders choose a progress deck. If defense fails, the weakest vulnerable players lose a city each.</li>
     <li>${bandit}The bandit starts on the desert. On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
-    <li>Longest Road still scores 2. Progress cards replace development cards and there is no Largest Army. Play or return progress cards until you have at most four at turn end.</li>`;
+    <li>Longest Route still scores 2. Progress cards replace development cards and there is no Strongest Guard. Play or return progress cards until you have at most four at turn end.</li>`;
   const classicHelp=document.querySelector('.rules ul').innerHTML;
   const groups=new Map();
   for (const [id,entry] of Object.entries(E.lobbyMaps)) {
@@ -122,12 +122,12 @@
     return {friendlyRobber:$('friendlyRobber').value==='on',capacity:+$('capacity').value,mode,map,diceMode:$('diceMode').value};
   };
   const seaHelp=m=>m.cities?`
-    <li><b>Island Chase · Cities &amp; Knights + Seafarers</b> · First to ${m.target} VP on your turn. Start with a settlement, then a city on the mainland. Place a road or coastal ship with each.</li>
+    <li><b>Island Chase · Castles &amp; Raiders + Tides &amp; Sails</b> · First to ${m.target} VP on your turn. Start with a settlement, then a city on the mainland. Place a road or coastal ship with each.</li>
     <li>Each player earns +${m.bonus} VP once per outer island, on their first settlement there. Flags mark landings. Ember Isle and Sunspire have gold. Choose one basic resource per settlement or two per city, never commodities.</li>
     <li>A ship costs wood and sheep. Join roads to ships at your own building. Move one older open ship per turn without stranding a knight. The longest route of at least five earns 2 VP.</li>
     <li>Use the event die, commodities, improvements, walls, metropolises and progress cards. Every seventh barbarian step attacks all islands together. All cities count and all active knights defend, even at sea.</li>
     <li>${bandit}The bandit starts on the desert and the pirate at sea; neither moves until the first raid. On a seven, discard half above your limit (7 plus 2 per wall). After the first raid, move the bandit on land or the pirate at sea and steal from a neighbouring building or ship. Nobody can build or move a ship on the pirate's edges.</li>
-    <li>${bandit}Knights travel along ships and can chase the adjacent pirate or bandit. Taxation moves only the bandit. Road Building allows ships. Diplomacy replaces like with like. Merchants cannot occupy gold.</li>`:`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
+    <li>${bandit}Knights travel along ships and can chase the adjacent pirate or bandit. Bounty moves only the bandit. Road Crew allows ships. Border Dispute replaces like with like. Traders cannot occupy gold.</li>`:`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
     <li>Ships cost one wood and one sheep. Connect roads to ships through your own settlement or city. The longest route of five or more earns 2 VP.</li>
     <li>Move one open end ship per turn, starting the turn after construction. Nobody can build or move a ship on the pirate's edges.</li>
     <li>${bandit}The bandit starts on the desert and the pirate at sea. On a seven or a knight, move either the bandit to a land tile or the pirate to another sea tile. The bandit robs a neighbouring building, the pirate robs a neighbouring ship.</li>
@@ -188,7 +188,7 @@
     const chase=V ? V.sea?.map==='chase' : mode==='online' ? waitingMap==='chase' :
       settings().mode==='sea' && settings().map==='chase';
     return (chase?'<ul>'+seaHelp(E.maps.chase)+'</ul>':'')+`<p class="trackNote">Spend a track's commodity to raise it one level at a time, up to ${CR.MAX}. You need at least one city to improve. <b>City gates.</b> When the event die shows a track's gate, every player draws one of that track's progress cards if their level covers the red die: ${CR.book[0].levels.map(l=>'level '+l.level+' covers red 1–'+l.drawUpTo).join(', ')}. Level 0 never draws. A Crane card saves 1 commodity. Levels stay if a raid downgrades a city.</p>
-      <p class="trackNote"><b>Commodity trade rates.</b> Paper, cloth and coin trade ${CR.commodityRates.bank}:1 with the bank, ${CR.commodityRates.harbor}:1 at a ${CR.commodityRates.harbor}:1 harbour you have settled, and ${CR.commodityRates.trade}:1 once your Trade track is level ${CR.PERK} or higher, or for one turn with the Merchant Fleet card.</p>`+
+      <p class="trackNote"><b>Commodity trade rates.</b> Paper, cloth and coin trade ${CR.commodityRates.bank}:1 with the bank, ${CR.commodityRates.harbor}:1 at a ${CR.commodityRates.harbor}:1 harbour you have settled, and ${CR.commodityRates.trade}:1 once your Trade track is level ${CR.PERK} or higher, or for one turn with the Trade Winds card.</p>`+
       CR.book.map(t=>`<section class="track book ${t.track}"><div>${icon(t.good)} <b>${t.track}</b> <small class="good">${t.good}</small></div>
         <ol>${t.levels.map(l=>`<li><b>Level ${l.level}</b><span class="cost">${l.cost} ${t.good}</span>
           <span>Draws on red 1–${l.drawUpTo}${l.unlocks.map(u=>`<em>${esc(u)}</em>`).join('')}</span></li>`).join('')}</ol></section>`).join('')+
@@ -474,13 +474,16 @@
     if(b){tracksTab=b.dataset.tracks;renderTracks();$('castleFrame').scrollTop=0;}
   });
   const STEAL_PICKS=['Espionage · take a progress card'];
+  // Progress card display names (engine keys stay internal; see createCities.names).
+  const cardName=n=>window.createCities?.cardName?window.createCities.cardName(n):n;
+  const choiceLabel=l=>l.startsWith('Return ')?'Return '+cardName(l.slice(7)):cardName(l);
   function choiceButtons(list) {
     const seen=new Set();
     return list.map(c=>{
       const key=c.card+'|'+c.label;
       if(seen.has(key)) return '';
       seen.add(key);
-      return `<button data-order="${c.id}">${E.ALL.includes(c.label)?icon(c.label):''}${banditText(c.label)}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
+      return `<button data-order="${c.id}">${E.ALL.includes(c.label)?icon(c.label):''}${banditText(choiceLabel(c.label))}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
     }).join('');
   }
   let returningWard=null;
@@ -536,7 +539,7 @@
       if(seen.has(key)) continue;
       seen.add(key);
       const multi=Array.isArray(c.target);
-      buttons.push(`<button class="${c.label==='Activate'?'primary':''}" ${multi?`data-kmove="${esc(key)}"`:`data-korder="${c.id}"`}>${banditText(c.label)}${c.card?` · ${esc(c.card)}`:''}${c.detail&&!multi?`<small>${c.label==='Activate'?icon('wheat')+' ':''}${esc(c.detail)}</small>`:''}</button>`);
+      buttons.push(`<button class="${c.label==='Activate'?'primary':''}" ${multi?`data-kmove="${esc(key)}"`:`data-korder="${c.id}"`}>${banditText(c.label)}${c.card?` · ${esc(cardName(c.card))}`:''}${c.detail&&!multi?`<small>${c.label==='Activate'?icon('wheat')+' ':''}${esc(c.detail)}</small>`:''}</button>`);
     }
     let note='';
     if(mine&&!u.active&&!here.some(c=>c.label==='Activate')) note=`<p class="why"><b>Activate</b> · ${knightReason(u)}</p>`;
@@ -610,13 +613,13 @@
   });
   function progressView(pl) {
     const actions=V.ck.choices.filter(c=>c.group==='Progress');
-    $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · ${!V.rolled&&pl.dev.includes('Alchemy')?'Play Alchemy before rolling.':'Play any number after rolling.'}</p>`+
+    $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · ${!V.rolled&&pl.dev.includes('Alchemy')?'Play '+cardName('Alchemy')+' before rolling.':'Play any number after rolling.'}</p>`+
       [...new Set(pl.dev)].map(name=>{
         const list=actions.filter(c=>c.card===name), isNew=window.GateCards?.freshFor(me).includes(name);
         const count=pl.dev.filter(c=>c===name).length;
         const buttons=(name==='Alchemy'&&alchemyPicker(list))||`<div class="ck-actions">${choiceButtons(list)||'<small>Unavailable right now</small>'}</div>`;
         if(CF?.find(name)) return `<section class="progress${isNew?' fresh':''}">${isNew?'<span class="newMark">New</span>':''}${CF.html(name,{size:'row',count})}${buttons}</section>`;
-        return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(name)} ×${count}</b>
+        return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(cardName(name))} ×${count}</b>
           <p>${banditText((V.sea&&voyageCardText[name])||cardText[name])}</p>${buttons}</section>`;
       }).join('')+`<div class="ck-actions">${choiceButtons(actions.filter(c=>!c.card))}</div>`;
   }
@@ -650,7 +653,8 @@
     if(V.pending?.type==='choice'&&V.pending.player===me&&!selection) {
       $('actions').innerHTML='<button data-popup="eventBox" class="primary">Resolve</button>';
       const {head,note}=window.CardPick?.heading(V.pending.title)||{head:V.pending.title,note:''};
-      $('eventTitle').textContent=head;
+      const shown=window.createCities?.titleOf?window.createCities.titleOf(head):head;
+      $('eventTitle').textContent=shown;
       $('eventNote').textContent=note; $('eventNote').hidden=!note;
       // A steal you may decline: the corner × is "Don't steal", the big buttons are the cards to take.
       const skip=STEAL_PICKS.includes(V.pending.title)&&c.choices.find(o=>o.label==='Pass');
@@ -878,7 +882,7 @@
   }
 
   // ---------- networking ----------
-  const botHints={builder:'Cities',trader:'Ports',warlord:'Largest Army',explorer:'Long roads'};
+  const botHints={builder:'Cities',trader:'Ports',warlord:'Strongest Guard',explorer:'Long roads'};
   function wsURL() { return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + (phone?'/play/ws':'/ws'); }
   const mobile=matchMedia('(max-width:820px)');
   let wake,requesting=false,probe;
@@ -1374,7 +1378,7 @@
         h += `<polygon points="${hexPoints(hx.x, hx.y, .93)}" fill="none" stroke="#fff6c8" stroke-width=".07" opacity=".9"/>`;
       }
     });
-    // bandit: on the desert from the start; in Cities & Knights it waits (faded) for the first raid
+    // bandit: on the desert from the start; in Castles & Raiders it waits (faded) for the first raid
     const waiting=V.ck&&!V.ck.raids;
     const rb = B.hexes[V.robber];
     const pawn=rb&&robberPawn(rb.x-.43,rb.y+.31,compactBoard.matches ? .0085 : .007);
@@ -1546,7 +1550,7 @@
     if (V.phase === 'over') return [`🏆 ${V.players[V.winner].name} wins!`, V.winner === me];
     const cur = V.players[V.current].name, mine = myTurn();
     if(selection) return [window.SwapAnim?.status(V,selection)||(selection.metro?selection.label:selection.label+' · choose a highlighted spot'),true];
-    if(V.pending?.type==='choice') return V.pending.player===me?[V.pending.title,true]:[V.players[V.pending.player].name+' is resolving an event',false];
+    if(V.pending?.type==='choice') return V.pending.player===me?[window.createCities?.titleOf?window.createCities.titleOf(V.pending.title):V.pending.title,true]:[V.players[V.pending.player].name+' is resolving an event',false];
     if(V.ck && V.phase==='setup' && V.setup.step>=V.players.length && V.setup.need==='settlement')
       return mine?['Place your starting city',true]:[cur+' is placing a city',false];
     if(V.pending?.type==='gold')return [V.pending.player===me?'Gold · choose a resource':'Waiting for gold choice',V.pending.player===me];
@@ -1592,7 +1596,7 @@
         <div class="pinfo" style="flex:1;min-width:0">
           <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}"><span class="pn">${standIn?'<span class="standInMark" aria-hidden="true">🤖</span>':''}${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>${control?`<div class="seatHost">${control}</div>`:''}
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}">✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest road">🛤 ${p.roadLen}</span>
-          ${V.longestRoad === i ? '<span class="badge">Longest '+(V.sea?'Route':'Road')+'</span>' : ''}${V.largestArmy === i ? '<span class="badge">Largest Army</span>' : ''}</div>
+          ${V.longestRoad === i ? '<span class="badge">Longest Route</span>' : ''}${V.largestArmy === i ? '<span class="badge">Strongest Guard</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
         </div>
         ${V.ck?trackMini(i):''}<div class="pvp">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</div>
@@ -2011,7 +2015,7 @@
   function army(pl){
     const n=pl.knights;
     return `<div class="muster"><div aria-hidden="true">${Array.from({length:Math.min(6,Math.max(n,3))},(_,i)=>`<i class="${i<n?'ready':''}" style="--i:${i}">${crest('knight')}</i>`).join('')}</div>
-      <b>Army · ${n}</b><small>${V.largestArmy===me?'Largest Army · +2 VP':'Need '+Math.max(3,...V.players.map((p,i)=>i===me?0:p.knights+1))+' played knights to lead'}</small></div>`;
+      <b>Army · ${n}</b><small>${V.largestArmy===me?'Strongest Guard · +2 VP':'Need '+Math.max(3,...V.players.map((p,i)=>i===me?0:p.knights+1))+' played knights to lead'}</small></div>`;
   }
   function renderAwards(){
     const award=(label,seat,stat,min,icon)=>{
@@ -2021,8 +2025,8 @@
       return `<div class="award ${owner?'held':''}" style="--owner:${owner?.color||'#91d4d0'}">
         <b>${icon} ${label}</b><span>${owner?esc(owner.name)+' · '+required+' · +2 VP':leader+' / '+min+' · +2 VP'}</span></div>`;
     };
-    const mark=award(V.sea?'Longest Route':'Longest Road',V.longestRoad,'roadLen',5,'◆')+
-      (V.ck?'':award('Largest Army',V.largestArmy,'knights',3,'♞'));
+    const mark=award('Longest Route',V.longestRoad,'roadLen',5,'◆')+
+      (V.ck?'':award('Strongest Guard',V.largestArmy,'knights',3,'♞'));
     if($('awards').dataset.last!==mark){$('awards').innerHTML=mark;$('awards').dataset.last=mark;}
     if(tv)return;
     const mine=myPl();
@@ -2412,7 +2416,7 @@
     document.body.classList.toggle('expansion',!!V.ck);
     $('watch').hidden=!V.ck;
     if(!V.ck && $('myTracks')) $('myTracks').hidden=true;
-    $('goal').textContent=(V.sea?E.maps[V.sea.map].name+' · ':V.ck?'Cities & Knights · ':V.duel?'Duel Isle · ':'Classic · ')+'First to '+V.vpTarget+' points'+(V.friendlyRobber?' · Friendly robber (≤2 visible VP)':'');
+    $('goal').textContent=(V.sea?E.maps[V.sea.map].name+' · ':V.ck?'Castles & Raiders · ':V.duel?'Duel Isle · ':'Classic · ')+'First to '+V.vpTarget+' points'+(V.friendlyRobber?' · Friendly robber (≤2 visible VP)':'');
     $('scenario').innerHTML=V.sea?'<ul>'+seaHelp(E.maps[V.sea.map])+'</ul>':V.ck?'<details class="rules"><summary>Expansion rules</summary><ul>'+cityHelp+'</ul></details>':'';
     $('deckName').textContent=V.ck?'Progress cards':'Development';
     const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
@@ -2741,7 +2745,7 @@
       $('game').classList.toggle('expanded',!!V.ck);
       $('codeTag').textContent='Room '+m.code;
       $('goal').textContent='First to '+V.vpTarget+' points';
-      $('phase').textContent='Room '+m.code+' · '+(V.ck?'Cities & Knights':V.sea?'Seafarers':'Classic');
+      $('phase').textContent='Room '+m.code+' · '+(V.ck?'Castles & Raiders':V.sea?'Tides & Sails':'Classic');
       $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+esc(turn);
       window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
       renderDice();

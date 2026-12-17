@@ -120,14 +120,14 @@ window.MatchRecap=(()=>{
       const card=document.createElement('canvas');card.width=1000;card.height=1140;
       const c=card.getContext('2d');c.fillStyle='#0b4656';c.fillRect(0,0,1000,1140);
       const line=(str,y,size,color='#fff8df')=>{c.fillStyle=color;c.font='bold '+size+'px system-ui';c.fillText(str,58,y,885)};
-      line('HEXLANDS    /    TURN '+end.turn,75,26,'#ffd373');
+      line('TRADERS & TRAITORS    /    TURN '+end.turn,75,26,'#ffd373');
       line(players[v.winner].name+' wins',150,56);
       const board=get('canvas').cloneNode();draw(board,v,end,highlight);c.drawImage(board,40,182);
       players.forEach((pl,i)=>{
         const y=825+i*70;c.fillStyle=pl.color;c.fillRect(36,y-26,10,31);
         line(pl.name+'   ·   '+end.points[i]+' VP   /   '+stats[i].made+' produced   /   '+stats[i].deals+' deals',y,29);
       });
-      const link=document.createElement('a');link.download='Hexlands-match.png';link.href=card.toDataURL();link.click();
+      const link=document.createElement('a');link.download='Traders-and-Traitors-match.png';link.href=card.toDataURL();link.click();
     };
     if(!caravan.complete)caravan.onload=show;
     stop();show();dialog.showModal();dialog.scrollTop=0;

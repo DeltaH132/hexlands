@@ -1,4 +1,4 @@
-// Road / ship choice for a free route (setup, or Road Building on Seafarers maps).
+// Road / ship choice for a free route (setup, or the Road Crew progress card on Tides & Sails maps).
 // Both kinds of legal edge are offered at once; an edge that takes either uses the toggle.
 (function(root){
   function options(V,me,E){

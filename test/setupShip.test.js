@@ -10,7 +10,7 @@ function coastal(s){
 for(const map of ['chase','horizon','isles','passage'].filter(m=>E.maps[m])) test(map+': a coastal starting settlement can take a ship instead of a road',()=>{
 
   const s=E.createGame(['Red','Blue'],{mode:'sea',map});
-  assert.ok(s.sea,'seafarers game');
+  assert.ok(s.sea,'Tides & Sails game');
   const p=s.current;
   assert.ok(E.act(s,p,{type:'setupSettlement',v:coastal(s)}).ok);
   const V=E.view(s,p),o=RP.options(V,p,E);

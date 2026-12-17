@@ -44,7 +44,7 @@ for(const mode of ['classic','sea'])test(mode+': a playable development card kee
   pl.dev=['knight'];s.devPlayed=true;
   assert.equal(E.rollOnly(s,p),true,'one development card per turn');
 });
-test('classic: road building with nowhere to build does not count',()=>{
+test('classic: road crew with nowhere to build does not count',()=>{
   const s=table('classic'),p=s.current;
   s.players[p].dev=['roadBuilding'];s.players[p].pieces.road=0;
   assert.equal(E.rollOnly(s,p),true);

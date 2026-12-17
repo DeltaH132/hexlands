@@ -1,5 +1,5 @@
 // Card picks dock above the hand instead of covering the table. Pure, so the tests can run it in Node.
-// A pick is a pending C&K choice whose every option is a resource or commodity name (Aqueduct,
+// A pick is a pending C&R choice whose every option is a resource or commodity name (Aqueduct,
 // Harbor, Wedding, Sabotage, Guild Dues). Board and progress-card choices keep the centred dialog.
 (function (root) {
   const CARDS = ['wood', 'brick', 'sheep', 'wheat', 'ore', 'cloth', 'coin', 'paper'];

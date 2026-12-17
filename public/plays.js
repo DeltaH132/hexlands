@@ -173,7 +173,7 @@ window.ProgressPlays=(()=>{
       <button type="button" aria-label="Skip card animation">Skip ×</button></section>`;
     const face=root.firstElementChild;
     face.querySelector('span').textContent=actor.name+(e.p===v.me?' (you)':'')+(e.points?' revealed':e.follow?'':' played');
-    face.querySelector('strong').textContent=e.name;
+    face.querySelector('strong').textContent=(typeof createCities==='function'&&createCities.cardName)?createCities.cardName(e.name):e.name;
     face.querySelector('.playRule').textContent=ui.cardText[e.name]||'Gain one permanent victory point.';
     face.querySelector('.playResult').textContent=e.result;
     face.querySelector('button').onclick=next;

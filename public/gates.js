@@ -54,7 +54,8 @@ window.GateCards=(()=>{
     if(drew?.empty) return 'deck empty';
     if(drew?.points) return '+1 point card';
     if(r.p!==me||!drew?.name) return r.p===me?'you drew a card':'drew a card';
-    return 'got '+(drew.name.length>12?drew.name.slice(0,11)+'…':drew.name);
+    const nm=(typeof createCities==='function'&&createCities.cardName)?createCities.cardName(drew.name):drew.name;
+    return 'got '+(nm.length>12?nm.slice(0,11)+'…':nm);
   }
   let hideT, anims=[];
   // The summary may name a private card. Never carry it into another seat's turn.

@@ -57,7 +57,7 @@ for(const {track,name} of cards) test('Public progress event · '+name,()=>{
     assert.equal(play.track,track);
     assert.equal(play.p,p);
     assert.equal(play.name,name);
-    assert.ok(play.result&&msg.includes(play.result)&&msg.includes(name));
+    assert.ok(play.result&&msg.includes(play.result)&&msg.includes(require('../public/cities.js').cardName(name)));
   }
 });
 for(const name of ['Commercial Harbor','Guild Dues','Wedding','Espionage','Sabotage','Taxation'])

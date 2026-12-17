@@ -41,6 +41,9 @@ WebP at quality 80–85 keeps each file small (under about 150 KB), which matter
 The list comes from `public/cardFace.js` (`CardFace.ids()`), which is the source of truth.
 `test/cardFace.test.js` checks that this README lists every id.
 
+Progress card ids keep the engine's internal card names (for example `progress-alchemy`), so saved
+rooms and art files stay valid; the Card column shows the name players see (`createCities.names`).
+
 ### Resources
 
 | id | Card | Type |
@@ -51,7 +54,7 @@ The list comes from `public/cardFace.js` (`CardFace.ids()`), which is the source
 | `wheat` | Wheat | resource |
 | `ore` | Ore | resource |
 
-### Commodities (Cities & Knights)
+### Commodities (Castles & Raiders)
 
 | id | Card | Type |
 |---|---|---|
@@ -59,7 +62,7 @@ The list comes from `public/cardFace.js` (`CardFace.ids()`), which is the source
 | `cloth` | Cloth | commodity |
 | `coin` | Coin | commodity |
 
-### Development cards (Classic and Seafarers)
+### Development cards (Classic and Tides & Sails)
 
 | id | Card | Type |
 |---|---|---|
@@ -69,45 +72,45 @@ The list comes from `public/cardFace.js` (`CardFace.ids()`), which is the source
 | `dev-bountiful-harvest` | Bountiful Harvest | development |
 | `dev-market-corner` | Market Corner | development |
 
-### Science progress cards (Cities & Knights)
+### Science progress cards (Castles & Raiders)
 
 | id | Card | Type |
 |---|---|---|
-| `progress-alchemy` | Alchemy | Science progress |
-| `progress-crane` | Crane | Science progress |
-| `progress-engineering` | Engineering | Science progress |
-| `progress-invention` | Invention | Science progress |
-| `progress-irrigation` | Irrigation | Science progress |
-| `progress-medicine` | Medicine | Science progress |
-| `progress-mining` | Mining | Science progress |
-| `progress-road-building` | Road Building | Science progress |
-| `progress-smithing` | Smithing | Science progress |
-| `progress-printing` | Printing | Science progress |
+| `progress-alchemy` | Loaded Dice | Science progress |
+| `progress-crane` | Hoist | Science progress |
+| `progress-engineering` | Masonry | Science progress |
+| `progress-invention` | Tinkering | Science progress |
+| `progress-irrigation` | Canals | Science progress |
+| `progress-medicine` | Remedy | Science progress |
+| `progress-mining` | Deep Veins | Science progress |
+| `progress-road-building` | Road Crew | Science progress |
+| `progress-smithing` | Armory | Science progress |
+| `progress-printing` | Almanac | Science progress |
 
-### Trade progress cards (Cities & Knights)
-
-| id | Card | Type |
-|---|---|---|
-| `progress-commercial-harbor` | Commercial Harbor | Trade progress |
-| `progress-guild-dues` | Guild Dues | Trade progress |
-| `progress-merchant` | Merchant | Trade progress |
-| `progress-merchant-fleet` | Merchant Fleet | Trade progress |
-| `progress-trade-monopoly` | Trade Monopoly | Trade progress |
-| `progress-resource-monopoly` | Resource Monopoly | Trade progress |
-
-### Politics progress cards (Cities & Knights)
+### Trade progress cards (Castles & Raiders)
 
 | id | Card | Type |
 |---|---|---|
-| `progress-diplomacy` | Diplomacy | Politics progress |
-| `progress-encouragement` | Encouragement | Politics progress |
-| `progress-espionage` | Espionage | Politics progress |
-| `progress-intrigue` | Intrigue | Politics progress |
-| `progress-sabotage` | Sabotage | Politics progress |
-| `progress-treason` | Treason | Politics progress |
-| `progress-taxation` | Taxation | Politics progress |
-| `progress-constitution` | Constitution | Politics progress |
-| `progress-wedding` | Wedding | Politics progress |
+| `progress-commercial-harbor` | Dockside Deal | Trade progress |
+| `progress-guild-dues` | Debt Collector | Trade progress |
+| `progress-merchant` | Trader | Trade progress |
+| `progress-merchant-fleet` | Trade Winds | Trade progress |
+| `progress-trade-monopoly` | Tribute | Trade progress |
+| `progress-resource-monopoly` | Market Squeeze | Trade progress |
+
+### Politics progress cards (Castles & Raiders)
+
+| id | Card | Type |
+|---|---|---|
+| `progress-diplomacy` | Border Dispute | Politics progress |
+| `progress-encouragement` | Rally | Politics progress |
+| `progress-espionage` | Informant | Politics progress |
+| `progress-intrigue` | Scheme | Politics progress |
+| `progress-sabotage` | Unrest | Politics progress |
+| `progress-treason` | Turncoat | Politics progress |
+| `progress-taxation` | Bounty | Politics progress |
+| `progress-constitution` | Charter | Politics progress |
+| `progress-wedding` | Banquet | Politics progress |
 
 ### Card back and board tiles
 

@@ -113,5 +113,5 @@ body:has(#market[open]) #toast{display:none}
   body.expansion #routePick{top:calc(100% + 64px)}
   #game #routePick button{min-height:34px}
 }
-/* The bandit and pirate fade while Cities & Knights holds them until the first raid. */
+/* The bandit and pirate fade while Castles & Raiders holds them until the first raid. */
 #board [data-slide].waiting{opacity:.62}

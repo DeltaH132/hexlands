@@ -1,5 +1,5 @@
-// The Seafarers pirate and the bandit's start: sea start per map, robber-or-pirate choice,
-// ship-owner theft, blocked ship edges, the Cities & Knights freeze and old saves.
+// The Tides & Sails pirate and the bandit's start: sea start per map, robber-or-pirate choice,
+// ship-owner theft, blocked ship edges, the Castles & Raiders freeze and old saves.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const E=require('../shared/engine');
@@ -140,7 +140,7 @@ test('nobody may build or move a ship on the pirate\'s edges',()=>{
   void b;
 });
 
-test('Cities & Knights: the bandit waits on the desert until the first raid, but sevens still discard',t=>{
+test('Castles & Raiders: the bandit waits on the desert until the first raid, but sevens still discard',t=>{
   t.mock.method(Math,'random',()=>0);
   const s=playing('cities');s.rolled=false;
   const desert=s.robber;
@@ -198,7 +198,7 @@ test('restored saves: a missing pirate returns only during setup, and the bandit
   try{doMove(b,{type:'roll'},0);}finally{Math.random=real;}
   assert.equal(b.ck.raids,1);
   assert.equal(b.sea.pirate,E.pirateStart(b));
-  // A Seafarers game that already had a pirate keeps it where it was.
+  // A Tides & Sails game that already had a pirate keeps it where it was.
   const old=playing('sea','isles');
   old.sea.pirate=old.board.hexes.findIndex(h=>h.res==='sea');
   const c=restore(old);

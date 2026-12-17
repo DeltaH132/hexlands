@@ -12,8 +12,8 @@ Headless Google Chrome at 390 × 844 CSS pixels, touch emulation, reduced motion
 | Theft notification | [Game](game-popup.png) | [Controller](controller-popup.png) |
 | Activity log | [Game](game-log.png) | [Controller](controller-log.png) |
 | Knight card | [Game](game-knight.png) | [Controller](controller-knight.png) |
-| Seafarers land and sea choices | [Game](game-sea.png) | [Controller](controller-sea.png) |
+| Tides & Sails land and sea choices | [Game](game-sea.png) | [Controller](controller-sea.png) |
 
 Both Classic boards had 18 legal targets. The wheat target measured 59 × 68 pixels in the game and 56 × 64 on the controller. Tapping it and cancelling sent no action. Tapping again and confirming produced exactly one moveRobber action for that tile and opened the steal picker. Blue and yellow dots identify eligible opponents using public hand counts. Motion-enabled clients pulse the gold outlines. Sea choices have no wagon.
 
-The two-seat Seafarers game screenshot shows the dice result overlapping part of the awards strip. That separate HUD layout is unchanged. No protocol or server changes.
+The two-seat Tides & Sails game screenshot shows the dice result overlapping part of the awards strip. That separate HUD layout is unchanged. No protocol or server changes.

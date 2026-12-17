@@ -44,10 +44,10 @@ test('a city gate lists who drew and who missed, with no hidden card names',()=>
     assert.equal(drawn[0].drew.track,'Science');
     if(p===a) {
       assert.equal(drawn[0].drew.name,'Alchemy');
-      assert.equal(drawn[0].msg,'You drew Alchemy.');
+      assert.equal(drawn[0].msg,'You drew Loaded Dice.','the log shows the display name');
     } else {
       assert.equal(drawn[0].drew.name,undefined);
-      assert.ok(!JSON.stringify(E.view(s,p).events).includes('Alchemy'),'rivals never see the card');
+      assert.ok(!/Alchemy|Loaded Dice/.test(JSON.stringify(E.view(s,p).events)),'rivals never see the card');
     }
   }
 });

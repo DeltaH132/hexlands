@@ -31,7 +31,7 @@
     if(loaded && !failed.has('client.js') && !['ready','engine startup'].includes(boot.phase))
       lines.push(boot.phase==='waiting'?'Client did not start (check for an older version)':'Client stopped during '+boot.phase);
     if(!lines.length) return;
-    const text='Traders VS Traitors '+build+' · '+lines.join(' · ');
+    const text='Traders & Traitors '+build+' · '+lines.join(' · ');
     if($('oopsText').textContent===text) return;
     $('oopsText').textContent=text;
     box.classList.remove('hidden');
@@ -83,11 +83,11 @@
 <script>
 if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 </script>
-<title>Traders VS Traitors — 2–4 Player Island Game</title>
-<meta name="description" content="Traders VS Traitors: a 2–4 player hex island game. Settle the coast, trade and build your island.">
-<meta name="application-name" content="Traders VS Traitors">
-<meta name="apple-mobile-web-app-title" content="TvT">
-<meta property="og:title" content="Traders VS Traitors">
+<title>Traders &amp; Traitors — 2–4 Player Island Game</title>
+<meta name="description" content="Traders &amp; Traitors: a 2–4 player hex island game. Settle the coast, trade and build your island.">
+<meta name="application-name" content="Traders &amp; Traitors">
+<meta name="apple-mobile-web-app-title" content="T&amp;T">
+<meta property="og:title" content="Traders &amp; Traitors">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,4 90,27 90,73 50,96 10,73 10,27' fill='%23d8a542'/></svg>">
 <link rel="stylesheet" href="recap.css?v=build1">
 <link rel="stylesheet" href="style.css?v=build1">
@@ -114,7 +114,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="island.js?v=build1"></script>
 <section id="lobby" class="screen">
   <header><div class="eyebrow">◆ &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; ◆</div>
-    <h1 class="logo"><span>Traders</span> <span class="vs">VS</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
+    <h1 class="logo"><span>Traders</span> <span class="amp">&amp;</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
   </header>
   <div class="lobby-card">
     <button type="button" id="collection" style="float:right;padding:6px 12px">◆ Collection</button>
@@ -157,7 +157,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
         <li>Settlements must be at least two corners apart and connect to your road.</li>
         <li id="sevenRule"><b>Rolling 7:</b> anyone with more than 7 cards discards half, then the roller moves the bandit and steals a card.</li>
         <li><b>Trade</b> 4:1 with the bank, 3:1 or 2:1 at harbours you've settled, or offer a deal to your opponent.</li>
-        <li><b>Bonus:</b> Longest Road (5+) and Largest Army (3+ knights) are worth 2 points each.</li>
+        <li><b>Bonus:</b> Longest Route (5+) and Strongest Guard (3+ knights) are worth 2 points each.</li>
         <li>Settlement = 1 point, City = 2, Victory Point cards = 1. First to <b>10</b> wins.</li>
       </ul>
       <details class="cardGuide"><summary>What the cards do</summary><div id="lobbyCards"></div></details>
@@ -266,7 +266,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   </div><aside id="diceStats"></aside></div>
 </dialog>
 <dialog id="tableMenu" aria-label="Game menu">
-  <div class="row"><h2 class="grow">Traders VS Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
+  <div class="row"><h2 class="grow">Traders &amp; Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
   <nav id="menuTabs" role="tablist" aria-label="Game settings">
     <button role="tab" id="gameTab" aria-controls="gamePanel">Game</button>
     <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Graphics</button>

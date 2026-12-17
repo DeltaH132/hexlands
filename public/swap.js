@@ -197,7 +197,7 @@ window.SwapAnim=(()=>{
       // 1. The card, with who played it, flies into the caption.
       const card=document.createElement('div');
       card.id='swapCard';
-      card.innerHTML=`<i class="pc Science">${window.GateCards?.icon||''}</i><b>Invention</b><span>${esc(info.who)}</span><small>swaps two numbers</small>`;
+      card.innerHTML=`<i class="pc Science">${window.GateCards?.icon||''}</i><b>${esc(window.createCities?.cardName?.('Invention')||'Invention')}</b><span>${esc(info.who)}</span><small>swaps two numbers</small>`;
       document.body.append(card);
       live.card=card;
       const box=board.getBoundingClientRect(),cx=box.left+box.width/2,cy=box.top+box.height/2;

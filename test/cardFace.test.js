@@ -43,7 +43,7 @@ test('descriptions are short enough for a phone in every mode',()=>{
     assert.match(text,/[.)]$/,c.id+' description should be a sentence');
   }
   assert.equal(CF.describe('brick',{ck:true}),'Builds roads, settlements and walls.');
-  assert.equal(CF.describe('knight',{}),'Move the bandit and steal 1 card. Counts toward Largest Army.');
+  assert.equal(CF.describe('knight',{}),'Move the bandit and steal 1 card. Counts toward Strongest Guard.');
 });
 
 test('the art manifest gates every picture',()=>{

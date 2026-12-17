@@ -114,7 +114,7 @@ window.TableExtras=(()=>{
       <dl class="diceFacts"><div><dt>Most</dt><dd>${rolls?list(most)+' <small>×'+Math.max(...totals)+'</small>':'–'}</dd></div><div><dt>Least</dt><dd>${rolls?list(least)+' <small>×'+Math.min(...totals)+'</small>':'–'}</dd></div><div><dt>7s</dt><dd>${sevens} <small>of ~${expected[5]}</small></dd></div><div><dt>Since 7</dt><dd>${since==null?'?':since} <small>roll${since===1?'':'s'}</small></dd></div></dl>
       ${stack?`<div class="stackInfo"><b>Stack resets · ${resets}</b><progress value="${draws%18}" max="18"></progress>
         <span>${18-draws%18} draws to reset</span>
-        <small>${lastReset?'Last reset on roll '+lastReset+'. <br>':''}All 36 pairs reshuffle after 18 draws.${view.ck?' Alchemy skips the stack.':''}</small></div>`:'<p class="diceNote">Random rolls · each roll is independent; past rolls never change the odds.</p>'}`;
+        <small>${lastReset?'Last reset on roll '+lastReset+'. <br>':''}All 36 pairs reshuffle after 18 draws.${view.ck?' Loaded Dice skips the stack.':''}</small></div>`:'<p class="diceNote">Random rolls · each roll is independent; past rolls never change the odds.</p>'}`;
     if($('diceStats').dataset.key!==html){
       $('diceStats').dataset.key=html;$('diceStats').innerHTML=html;
     }

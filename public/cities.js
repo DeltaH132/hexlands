@@ -1,4 +1,4 @@
-// Cities & Knights for two to four seats. Engine hooks are shared by Node and pass-and-play.
+// Castles & Raiders (internal mode 'cities') for two to four seats. Engine hooks are shared by Node and pass-and-play.
 function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalShips,canRoute,strandsKnight,legalCities,publicVP,pirateStart}) {
   const product={wood:'paper',sheep:'cloth',ore:'coin'};
   const R=createCities.rules, tracks=R.tracks;
@@ -62,14 +62,14 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
     }
     if(card==='Printing'||card==='Constitution') {
       pl.points.push(card);
-      log(s,`${pl.name} reveals ${card} (+1 point).`);
+      log(s,`${pl.name} reveals ${createCities.cardName(card)} (+1 point).`);
       tag(s,{drew:{p,track:k,name:card,points:true}});
       return 'points';
     }
     pl.dev.push(card);
     log(s,`${pl.name} draws a ${k} card.`,seats(s).filter(i=>i!==p));
     tag(s,{drew:{p,track:k}});
-    log(s,`You drew ${card}.`,[p]);
+    log(s,`You drew ${createCities.cardName(card)}.`,[p]);
     tag(s,{drew:{p,track:k,name:card}});
     if(p!==s.current && pl.dev.length>4) s.ck.queue.unshift({kind:'Return a progress card',p});
     return 'card';
@@ -366,7 +366,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
           break;
         case 'Merchant':
           H.forEach((h,i)=>{if(RES.includes(h.res) && h.verts.some(v=>s.buildings[v]?.owner===p))
-            add('Place merchant',()=>{ck.merchant={p,h:i};},i,'h');});break;
+            add('Place trader',()=>{ck.merchant={p,h:i};},i,'h');});break;
         case 'Merchant Fleet':
           for(const r of ALL) add(r+' at 2:1',()=>ck.fleet.push(r));break;
         case 'Trade Monopoly':case 'Resource Monopoly':
@@ -432,7 +432,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
   // written to separate, seat-filtered log entries just like ordinary steals.
   function announce(s,play,result,data={},only) {
     const {p,name,follow}=play;
-    log(s,s.players[p].name+(follow?' · ':' played ')+name+' · '+result+'.',only);
+    log(s,s.players[p].name+(follow?' · ':' played ')+createCities.cardName(name)+' · '+result+'.',only);
     tag(s,{play:{...play,result,...data}});
   }
   function exchange(s,play,from,to,item,back) {
@@ -495,7 +495,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       case 'Medicine': return say('Upgraded to a city for 2 ore and 1 wheat',site);
       case 'Road Building': return say(s.sea?'May build two free roads or ships':'May build two free roads');
       case 'Smithing': return say('Promoted a knight to rank '+unit.rank,site);
-      case 'Merchant': return say('Controls the merchant on '+tile(t)+' (+1 VP and 2:1)',{...site,item:tile(t),start:before.merchant?.h});
+      case 'Merchant': return say('Controls the trader on '+tile(t)+' (+1 VP and 2:1)',{...site,item:tile(t),start:before.merchant?.h});
       case 'Merchant Fleet': return say(label+' this turn',{item:label.split(' ')[0]});
       case 'Trade Monopoly': case 'Resource Monopoly': {
         const gifts=seats(s).map(i=>({from:i,count:before.amounts[i]-s.players[i].res[label]})).filter(g=>g.count>0);
@@ -587,4 +587,21 @@ createCities.rules=(()=>{
       tag:i+1===PERK?perks[track].name:i+1===METRO?'Metropolis':i+1===MAX?'Top level':'Red 1–'+drawUpTo(i+1)}))}));
   return {tracks,MAX,PERK,METRO,METRO_VP,progressLimit,cost,drawUpTo,perks,book,commodityRates};
 })();
+// Player-facing progress card names. Engine keys (hands, decks, saved rooms, queue kinds) keep
+// the original internal names; everything a player reads goes through cardName or titleOf.
+createCities.names={
+  Alchemy:'Loaded Dice',Crane:'Hoist',Engineering:'Masonry',Invention:'Tinkering',Irrigation:'Canals',
+  Medicine:'Remedy',Mining:'Deep Veins','Road Building':'Road Crew',Smithing:'Armory',Printing:'Almanac',
+  'Commercial Harbor':'Dockside Deal','Guild Dues':'Debt Collector',Merchant:'Trader','Merchant Fleet':'Trade Winds',
+  'Trade Monopoly':'Tribute','Resource Monopoly':'Market Squeeze',
+  Diplomacy:'Border Dispute',Encouragement:'Rally',Espionage:'Informant',Intrigue:'Scheme',Sabotage:'Unrest',
+  Treason:'Turncoat',Taxation:'Bounty',Constitution:'Charter',Wedding:'Banquet'
+};
+createCities.cardName=n=>createCities.names[n]||n;
+// A pending choice title such as 'Treason · remove a knight', shown with the card's display name.
+createCities.titleOf=kind=>{
+  const [head,...rest]=String(kind).split(' · ');
+  const key=head==='Harbor'?'Commercial Harbor':head;
+  return createCities.names[key]&&rest.length?[createCities.names[key],...rest].join(' · '):String(kind);
+};
 if(typeof module==='object' && module.exports) module.exports=createCities;

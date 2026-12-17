@@ -21,7 +21,7 @@ test('the fan draws one card per card up to the loose limit, then squeezes into 
     assert.ok(L.items[0].y>L.items[Math.floor(L.shown/2)].y,'the edges sit lower than the middle');
   }
 });
-test('the hand fan warns at and over the robber limit, using the walls-raised limit in C&K',()=>{
+test('the hand fan warns at and over the robber limit, using the walls-raised limit in C&R',()=>{
   assert.equal(F.hand({resCount:6},7).level,'safe');
   assert.equal(F.hand({resCount:7},7).level,'limit');
   assert.equal(F.hand({resCount:8},7).level,'over');

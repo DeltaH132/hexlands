@@ -68,13 +68,13 @@
   };
   // Land games historically store horizon as an unused map value.
   const lobbyMaps = {
-    classic: {section:'Classic', name:'Settlers’ Coast', mode:'classic', map:'horizon', hint:'Settle and trade on one island'},
+    classic: {section:'Classic', name:'Founders’ Shore', mode:'classic', map:'horizon', hint:'Settle and trade on one island'},
     duel: {section:'Classic', name:'Duel Isle', mode:'classic', map:'duel', hint:'Two players · smaller island · first to 8'},
-    cities: {section:'Cities & Knights', name:'Barbarian Bay', mode:'cities', map:'horizon', hint:'Defend cities from barbarian raids'},
-    horizon: {section:'Seafarers', name:maps.horizon.name, mode:'sea', map:'horizon', hint:'Sail to two distant shores'},
-    isles: {section:'Seafarers', name:maps.isles.name, mode:'sea', map:'isles', hint:'Settle four small islands'},
-    passage: {section:'Seafarers', name:maps.passage.name, mode:'sea', map:'passage', hint:'Cross the northern strait'},
-    chase: {section:'Island Chase (C&K + Seafarers)', name:maps.chase.name, mode:'sea', map:'chase', hint:'Sail for gold and repel raids'}
+    cities: {section:'Castles & Raiders', name:'Barbarian Bay', mode:'cities', map:'horizon', hint:'Defend cities from barbarian raids'},
+    horizon: {section:'Tides & Sails', name:maps.horizon.name, mode:'sea', map:'horizon', hint:'Sail to two distant shores'},
+    isles: {section:'Tides & Sails', name:maps.isles.name, mode:'sea', map:'isles', hint:'Settle four small islands'},
+    passage: {section:'Tides & Sails', name:maps.passage.name, mode:'sea', map:'passage', hint:'Cross the northern strait'},
+    chase: {section:'Island Chase (Castles & Raiders + Tides & Sails)', name:maps.chase.name, mode:'sea', map:'chase', hint:'Sail for gold and repel raids'}
   };
 
   function ocean(coords,map) {
@@ -88,13 +88,13 @@
     if(map.channel) coords.push(...map.channel);
     return islands;
   }
-  // Where the pirate starts on a Seafarers map: its open-sea hex, else the first sea hex.
+  // Where the pirate starts on a Tides & Sails map: its open-sea hex, else the first sea hex.
   function pirateStart(s) {
     const H=s.board.hexes,[q,r]=maps[s.sea?.map]?.pirate||[];
     const i=H.findIndex(h=>h.res==='sea'&&h.q===q&&h.r===r);
     return i>=0?i:H.findIndex(h=>h.res==='sea');
   }
-  // Cities & Knights: the bandit and the pirate stay put until the first barbarian raid.
+  // Castles & Raiders: the bandit and the pirate stay put until the first barbarian raid.
   const frozen=s=>!!s.ck&&!s.ck.raids;
   const protectedPlayer=(s,p)=>s.friendlyRobber && publicVP(s,p)<=2;
   function protectedTile(s,h) {
@@ -414,8 +414,8 @@
     const nh = max >= 5 && leaders.length === 1 ? leaders[0] : null;
     if (nh !== h) {
       s.longestRoad = nh;
-      if (nh != null) log(s, `${s.players[nh].name} takes Longest ${s.sea?'Route':'Road'} (${max}).`);
-      else log(s, s.sea?'Longest Route is up for grabs.':'Longest Road is up for grabs.');
+      if (nh != null) log(s, `${s.players[nh].name} takes Longest Route (${max}).`);
+      else log(s, 'Longest Route is up for grabs.');
     }
   }
   function victims(s, p, h) {
@@ -788,7 +788,7 @@
           const la = s.largestArmy;
           if (pl.knights >= 3 && la !== p && (la == null || pl.knights > s.players[la].knights)) {
             s.largestArmy = p;
-            log(s, `${pl.name} takes Largest Army (${pl.knights} knights).`);
+            log(s, `${pl.name} takes Strongest Guard (${pl.knights} knights).`);
           }
           s.pending = { type: 'robber' };
         } else if (c === 'roadBuilding') {

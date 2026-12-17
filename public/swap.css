@@ -1,4 +1,4 @@
-/* Invention swap (swap.js): table animation, caption, and the chooser's board hints. */
+/* Tinkering (internal: Invention) swap (swap.js): table animation, caption, and the chooser's board hints. */
 /* Opaque tiles in a half-transparent group: no seams where tiles meet. */
 #swapFx .swapDim{fill:#001d32;opacity:.5}
 #swapFx .swapRing{fill:#fff3b033;stroke:#ffd84a;stroke-width:.08;stroke-linejoin:round;filter:drop-shadow(0 0 .08px #ffd84a)}

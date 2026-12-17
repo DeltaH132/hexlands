@@ -65,7 +65,7 @@
   .fanN{font-size:8.5px;padding:1px 2px;margin-left:-.95em;translate:0 2px}
   .extraFan .fanN{font-size:8px}
 }
-/* Wide screens: C&K cards (level meters) stack the VP target under the score, as narrower
+/* Wide screens: C&R cards (level meters) stack the VP target under the score, as narrower
    screens already do, and use a slightly smaller portrait, so the fans keep a useful size. */
 @media(min-width:1341px){
   #game #players .pcard:has(.tk){gap:8px}

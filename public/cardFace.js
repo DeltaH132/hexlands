@@ -46,7 +46,7 @@
     { id: 'coin', key: 'coin', name: 'Coin', kind: 'commodity', tone: 'coin', text: () => 'Pays for Politics improvements. Trades like any card.' },
 
     { id: 'dev-knight', key: 'knight', name: 'Knight', kind: 'development', tone: 'development', emblem: 'knight',
-      text: m => 'Move the ' + (m.sea ? 'bandit or pirate' : 'bandit') + ' and steal 1 card. Counts toward Largest Army.' },
+      text: m => 'Move the ' + (m.sea ? 'bandit or pirate' : 'bandit') + ' and steal 1 card. Counts toward Strongest Guard.' },
     { id: 'dev-victory-point', key: 'vp', name: 'Victory Point', kind: 'development', tone: 'points', emblem: 'vp',
       text: () => 'Worth 1 point. Stays secret until the game ends.' },
     { id: 'dev-road-crew', key: 'roadBuilding', name: 'Road Crew', kind: 'development', tone: 'development', emblem: 'roadBuilding',
@@ -56,7 +56,7 @@
     { id: 'dev-market-corner', key: 'monopoly', name: 'Market Corner', kind: 'development', tone: 'development', emblem: 'monopoly',
       text: () => 'Name a resource. Every rival gives you all of theirs.' },
   ];
-  // Progress cards (Cities & Knights), grouped by deck. Text follows what the engine does.
+  // Progress cards (Castles & Raiders), grouped by deck. Text follows what the engine does.
   const PROGRESS = {
     Science: {
       Alchemy: 'Set both production dice before rolling. The event die stays random.',
@@ -73,8 +73,8 @@
     Trade: {
       'Commercial Harbor': 'Offer a resource to each rival for a commodity, if they have one.',
       'Guild Dues': 'Take up to 2 cards from one rival ahead of you on points.',
-      Merchant: { text: 'Place the merchant by your tile: +1 point and 2:1 for that resource.',
-        sea: 'Place the merchant on a basic tile by your building: +1 point and 2:1 there.' },
+      Merchant: { text: 'Place the trader by your tile: +1 point and 2:1 for that resource.',
+        sea: 'Place the trader on a basic tile by your building: +1 point and 2:1 there.' },
       'Merchant Fleet': 'Pick a card type to trade 2:1 with the bank this turn.',
       'Trade Monopoly': 'Name a commodity. Each rival gives you 1.',
       'Resource Monopoly': 'Name a resource. Each rival gives you up to 2.'
@@ -92,9 +92,12 @@
       Wedding: 'Each rival ahead of you on points gives you 2 cards of their choice.'
     }
   };
+  // Display names come from createCities.names; the key and art id stay on the engine's internal name.
+  const cities = root.createCities || (typeof module === 'object' && module.exports && typeof require === 'function' ? require('./cities.js') : null);
+  const shown = n => (cities && cities.names && cities.names[n]) || n;
   for (const [track, list] of Object.entries(PROGRESS)) for (const [name, t] of Object.entries(list)) {
     const text = typeof t === 'string' ? () => t : m => (m.sea && t.sea) || t.text;
-    CARDS.push({ id: 'progress-' + slug(name), key: name, name, kind: 'progress', track, tone: track, text, points: name === 'Printing' || name === 'Constitution' });
+    CARDS.push({ id: 'progress-' + slug(name), key: name, name: shown(name), kind: 'progress', track, tone: track, text, points: name === 'Printing' || name === 'Constitution' });
   }
   const BACK = { id: 'back', key: 'back', name: 'Card back', kind: 'back', tone: 'back', text: () => 'The back of every card.' };
   // Board tiles take art too (tile-<terrain>), drawn under the number token.

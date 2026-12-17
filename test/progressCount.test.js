@@ -11,7 +11,7 @@ function game(names,opts) {
   return s;
 }
 const hands=[['Merchant','Alchemy','Espionage','Wedding'],['Crane'],[],['Merchant','Merchant','Diplomacy','Smithing','Taxation']];
-for(const [label,opts] of [['Cities & Knights',{mode:'cities'}],['Island Chase',{mode:'sea',map:'chase'}]]) {
+for(const [label,opts] of [['Castles & Raiders',{mode:'cities'}],['Island Chase',{mode:'sea',map:'chase'}]]) {
   test(label+': every viewer sees each player\'s progress card count per track, never the cards',()=>{
     const s=game(['A','B','C','D'],opts);
     hands.forEach((h,i)=>{s.players[i].dev=h.slice();});

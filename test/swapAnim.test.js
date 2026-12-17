@@ -41,7 +41,7 @@ test('Invention logs a self-explaining swap that every seat can animate',()=>{
   const entry=after.events.findLast(e=>e.play?.tokenSwap);
   assert.deepEqual(entry.play.tokenSwap,{p,hexes:[first.target,second.target],nums});
   assert.equal(after.events.filter(e=>e.seq===after.seq).length,1,'one log line for the swap');
-  assert.match(entry.msg,new RegExp(`· Invention · Swapped ${nums[0]} \\(\\w+\\) and ${nums[1]} \\(\\w+\\) · (\\w+ now produces|the two \\w+ tiles now produce) on ${nums[1]}`));
+  assert.match(entry.msg,new RegExp(`· Tinkering · Swapped ${nums[0]} \\(\\w+\\) and ${nums[1]} \\(\\w+\\) · (\\w+ now produces|the two \\w+ tiles now produce) on ${nums[1]}`));
   const seen=Swap.detect(before,after);
   assert.deepEqual(plain(seen),entry.play.tokenSwap);
   const info=Swap.explain(after,seen);

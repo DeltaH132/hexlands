@@ -87,7 +87,7 @@
 #buildBox button:enabled{box-shadow:0 0 0 3px #3fbf9b33,0 0 14px #42d6a85c}
 #buildBox h4 .kstrength{display:flex;align-items:center;gap:6px;grid-column:auto;font:700 11px Arial;letter-spacing:0;text-transform:none;color:var(--muted)}
 .kstrip{display:inline-flex}.kstrip .kn{width:22px;height:23px;margin-right:-4px}
-/* C&K has up to 15 rows: tiles in a grid so the phone menu stays short. */
+/* C&R has up to 15 rows: tiles in a grid so the phone menu stays short. */
 #buildBox.compact{gap:6px}
 #buildBox.compact .buildGroup{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px}
 #buildBox.compact button{grid-template-columns:1fr;gap:2px;padding:6px 9px;font-size:14px;line-height:1.15;align-content:start}

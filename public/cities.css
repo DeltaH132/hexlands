@@ -118,7 +118,7 @@
 #knightPop .kacts button small{font-size:12px;font-weight:600;opacity:.8;display:flex;align-items:center;gap:3px}
 #knightPop .kacts button small svg{width:16px;height:16px}
 #knightPop .why{margin:9px 0 0;padding:10px;border-radius:10px;background:#e7ecee;color:#5b6b72;font-size:13px;min-height:24px}
-/* City improvement rulebook and levels. Only shown for Cities & Knights. */
+/* City improvement rulebook and levels. Only shown for Castles & Raiders. */
 #tracks{width:min(620px,96vw)}
 #tracks h4{margin:14px 0 6px}
 .rulebook{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px}

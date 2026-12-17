@@ -251,11 +251,11 @@ test('lobby choices preserve land defaults and select the correct sea boards', (
   assert.deepEqual(Object.entries(E.lobbyMaps).map(([id,m])=>[id,m.section,m.mode,m.map]), [
     ['classic','Classic','classic','horizon'],
     ['duel','Classic','classic','duel'],
-    ['cities','Cities & Knights','cities','horizon'],
-    ['horizon','Seafarers','sea','horizon'],
-    ['isles','Seafarers','sea','isles'],
-    ['passage','Seafarers','sea','passage'],
-    ['chase','Island Chase (C&K + Seafarers)','sea','chase']
+    ['cities','Castles & Raiders','cities','horizon'],
+    ['horizon','Tides & Sails','sea','horizon'],
+    ['isles','Tides & Sails','sea','isles'],
+    ['passage','Tides & Sails','sea','passage'],
+    ['chase','Island Chase (Castles & Raiders + Tides & Sails)','sea','chase']
   ]);
   for (const [id,entry] of Object.entries(E.lobbyMaps)) {
     const game=E.createGame(['A','B'],entry);

@@ -1,6 +1,6 @@
 # Tile art review
 
-Compare before and after PNGs by suffix. The baseline is 4eb7584. All captures are 1440×900 Chromium WebGL renders of the same Seafarers Chase fixture with constant RNG 0.314 and a settlement on corner 3 of the first pasture.
+Compare before and after PNGs by suffix. The baseline is 4eb7584. All captures are 1440×900 Chromium WebGL renders of the same Tides & Sails Chase fixture with constant RNG 0.314 and a settlement on corner 3 of the first pasture.
 
 - medium and ultra-plus show the whole board.
 - wood, brick, gold and sheep show Ultra+ details at 420 pixels per board unit.

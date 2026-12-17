@@ -5,7 +5,7 @@ Only /play has the Costs button and turn sheet. Standard phone games already kee
 ## Automatic switches removed
 
 - Controller initialization and leaving a room both defaulted the next game to Costs. Both now default to Board.
-- Every required target cleared the manual board choice. On completion or cancellation the next render fell back to Costs. This covered setup settlements and routes, paid roads, ships, settlements and cities, moving a ship, bandit or pirate placement, free Road Crew routes and Cities & Knights target selections. A required target now temporarily shows the map.
+- Every required target cleared the manual board choice. On completion or cancellation the next render fell back to Costs. This covered setup settlements and routes, paid roads, ships, settlements and cities, moving a ship, bandit or pirate placement, free Road Crew routes and Castles & Raiders target selections. A required target now temporarily shows the map.
 - Rolls, trades and responses, discards, steals and other card actions had no separate switch. They redrew the same view. Only the button now selects Costs. Prompt handlers and network messages are unchanged.
 
 ## Checks

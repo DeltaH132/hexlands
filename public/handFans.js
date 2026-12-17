@@ -1,5 +1,5 @@
 // Card fans on the player cards: a small arc of face-down cards showing how many cards each
-// player holds (resources, plus commodities in Cities & Knights), and a second, smaller arc for
+// player holds (resources, plus commodities in Castles & Raiders), and a second, smaller arc for
 // progress cards coloured by track (or development cards in the base game). Counts only: the
 // view already makes them public, and a fan never names a card.
 //
@@ -29,7 +29,7 @@
     const n = p.resCount || 0, lim = limit || 7;
     return { n, kinds: Array(n).fill('back'), level: n > lim ? 'over' : n === lim ? 'limit' : 'safe', limit: lim };
   }
-  // Pure: progress cards by track in Cities & Knights (a plain back when an older server only
+  // Pure: progress cards by track in Castles & Raiders (a plain back when an older server only
   // sends the total), or development cards in the base game.
   function extra(p, ck, limit) {
     const n = p.devCount || 0;
