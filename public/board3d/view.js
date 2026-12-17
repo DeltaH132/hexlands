@@ -10,10 +10,15 @@ const canvas=document.createElement('canvas');
 canvas.className='modelCanvas';
 canvas.setAttribute('aria-hidden','true');
 canvas.hidden=true;
-wrap.prepend(canvas);
+// WebKit resolves a replaced element's percentage height against the
+// padded board's content box. Give WebGL an unpadded, full-bleed parent.
+const surface=document.createElement('div');
+surface.className='modelSurface';
+surface.append(canvas);
+wrap.prepend(surface);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=touch1',import.meta.url);
+css.href=new URL('./view.css?v=touch2',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
@@ -124,7 +129,7 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('Lost gra
 canvas.addEventListener('webglcontextrestored',()=>{toggle.title='Switch to 3D board'});
 const observer=new ResizeObserver(()=>{if(active)scene.layout()});
 observer.observe(svg);
-observer.observe(wrap);
+observer.observe(surface);
 wrap.addEventListener('wheel',e=>{
   if(!active||e.ctrlKey)return;
   e.preventDefault();
