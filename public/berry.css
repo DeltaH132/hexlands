@@ -382,3 +382,9 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   body:not(.phone) #game #tools #historyBtn{font-size:0;min-height:35px}
   body:not(.phone) #game #tools #historyBtn::before{content:"Chat";font-size:12px}
 }
+
+/* Multiple named theft choices otherwise extend over the hand reveal button. */
+@media(min-width:821px){
+  #game #dock #actions:has([data-a=steal] + [data-a=steal]){flex-direction:column;max-width:19vw}
+  #game #dock #actions [data-a=steal]{white-space:normal;overflow-wrap:anywhere}
+}

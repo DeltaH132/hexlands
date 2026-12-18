@@ -28,7 +28,7 @@
 @property --heading{syntax:"<angle>";inherits:false;initial-value:0rad}
 .modelBoard #board{transform-origin:50% 50%;transform:var(--projection)!important;
   animation:none!important;filter:none;overflow:visible;user-select:none}
-.modelBoard #board > :not(defs,#oddsOverlay,[data-token],.harbour,.v-target,.e-target,.hex-target,.blocked,
+.modelBoard #board > :not(defs,.seatMark,#oddsOverlay,[data-token],.harbour,.v-target,.e-target,.hex-target,.blocked,
   .swapFirst,.swapTag,.swapArrow,.swapPreview,#swapFx,[stroke="#fff6c8"],[stroke="#ff705c"],[fill="#001d32"]){
   opacity:0!important;pointer-events:none!important;animation:none!important
 }
@@ -40,6 +40,7 @@
 .modelBoard #board .swapHalo{translate:0 -.08px;rotate:var(--halo-angle);scale:var(--halo-scale)}
 /* Leave the token group free for dice pulses and Invention flights. */
 .modelBoard #board [data-token]{translate:0 -.08px}
+.modelBoard #board .seatMark,
 .modelBoard #board .tokenFace,
 .modelBoard #board :is(.harbour,.swapTag,.swapPreview,.swapWas){
   transform-box:view-box;transform-origin:0 0;transform:var(--label-face);scale:none

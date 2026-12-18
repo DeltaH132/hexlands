@@ -1,5 +1,6 @@
 // A replay of public board changes. Never replay actions against a live game.
 window.MatchRecap=(()=>{
+  const symbols=window.SeatSymbols;
   const dialog=document.createElement('dialog');
   dialog.id='recap';
   dialog.setAttribute('aria-labelledby','recapTitle');
@@ -44,14 +45,16 @@ window.MatchRecap=(()=>{
       c.strokeStyle='#152531';c.lineWidth=.2;c.stroke();
       c.strokeStyle=color(p);c.lineWidth=.13;c.stroke();
       if(ship)disc((a.x+b.x)/2,(a.y+b.y)/2,.105,'#fff');
+      symbols.paint(c,p,(a.x+b.x)/2,(a.y+b.y)/2,.114);
     }
     for(const [id,p,rank] of frame.units){
-      const {x,y}=vertices[id];disc(x,y,.15,color(p));disc(x,y,.023*rank,'#112934');
+      const {x,y}=vertices[id];disc(x,y,.15,color(p));disc(x,y,.023*rank,'#112934');symbols.paint(c,p,x,y,.11);
     }
     for(const [id,p,n] of frame.homes){
       const {x,y}=vertices[id],r=.135+.047*n;
       if(highlight.has(id))disc(x,y,r+.13,'#ffda5b');
       disc(x,y,r+.045,'#132e3b');disc(x,y,r,color(p));if(n>1)disc(x,y,r*.46,n===3?'#ffda5b':'#fff');
+      symbols.paint(c,p,x,y,.14);
     }
     c.restore();
   }
@@ -59,10 +62,10 @@ window.MatchRecap=(()=>{
     if(!v.chronicle || v.phase!=='over')return;
     const {frames,stats,partial}=v.chronicle, end=frames.at(-1), players=v.players;
     const turns=Math.max(1,end.turn), ceiling=Math.max(v.vpTarget,...frames.flatMap(f=>f.points));
-    const name=i=>esc(players[i].name);
+    const name=i=>symbols.prefix(i)+esc(players[i].name);
     const badge=i=>'<i style="background:'+players[i].color+'"></i>'+name(i);
     const X=t=>24+406*t/turns,Y=n=>129-116*n/ceiling;
-    const paths=players.map((pl,i)=>'<path stroke="'+pl.color+'" d="M24 129 '+frames.map(f=>'H'+X(f.turn)+' V'+Y(f.points[i])).join(' ')+' H430"/>').join('');
+    const paths=players.map((pl,i)=>'<path stroke-dasharray="'+(symbols.dash(i).join(' ')||'none')+'" stroke="'+pl.color+'" d="M24 129 '+frames.map(f=>'H'+X(f.turn)+' V'+Y(f.points[i])).join(' ')+' H430"/>').join('');
     const swing=players.map((_,i)=>Math.max(0,...frames.map(f=>Math.max(...f.points)-f.points[i])));
     const recoveries=players.map((_,i)=>{
       let gap=0,recovered=0;
@@ -81,7 +84,7 @@ window.MatchRecap=(()=>{
       if(max<=0)return '';
       return '<article><small>'+title+'</small><b>'+players.map((_,i)=>values[i]===max?name(i):null).filter(Boolean).join(' &amp; ')+'</b>'+max+' '+unit+'</article>';
     }
-    const victory=esc(players[v.winner].name)+' wins';
+    const victory=name(v.winner)+' wins';
     const holder=i=>i==null?'Unclaimed':name(i);
     const history=new Map();
     frames.forEach((f,index)=>{
@@ -161,7 +164,7 @@ window.MatchRecap=(()=>{
     function show(){
       const f=frames[+range.value];
       const turn=f.turn?'Turn '+f.turn:'Setup';
-      const player=f.player==null?'Player unknown':players[f.player].name;
+      const player=f.player==null?'Player unknown':players[f.player].name+symbols.label(players,f.player);
       const event=f===end?players[v.winner].name+' wins':f.events?.[0]||(f.events?'Starting position':'Board position');
       range.setAttribute('aria-valuetext',[turn,player,event].join(', '));
       const next=history.get(f.turn).row;
@@ -179,7 +182,8 @@ window.MatchRecap=(()=>{
       draw(get('canvas'),v,f,f===end?highlight:new Set());
       get('#reportMarker').setAttribute('d','M'+X(f.turn)+' 6 V129');
       get('#reportTurn').textContent=f.turn?'Turn '+f.turn:'Setup';
-      get('#reportScores').innerHTML=players.map((_,i)=>'<span>'+badge(i)+' <b>'+f.points[i]+'</b></span>').join('');
+      const sample=i=>symbols.enabled?'<svg width="30" height="10" aria-hidden="true"><path d="M0 5H30" stroke="currentColor" stroke-width="3" stroke-dasharray="'+(symbols.dash(i).join(' ')||'none')+'"/></svg> ':'';
+      get('#reportScores').innerHTML=players.map((_,i)=>'<span>'+sample(i)+badge(i)+' <b>'+f.points[i]+'</b></span>').join('');
     }
     function stop(){clearInterval(timer);timer=null;button.textContent='Replay'}
     range.oninput=()=>{stop();show()};
@@ -199,7 +203,7 @@ window.MatchRecap=(()=>{
       const board=get('canvas').cloneNode();draw(board,v,end,highlight);c.drawImage(board,40,182);
       players.forEach((pl,i)=>{
         const y=825+i*70;c.fillStyle=pl.color;c.fillRect(36,y-26,10,31);
-        line(pl.name+'   ·   '+end.points[i]+' VP   /   '+stats[i].made+' produced   /   '+stats[i].deals+' deals',y,29);
+        line(symbols.prefix(i)+pl.name+'   ·   '+end.points[i]+' VP   /   '+stats[i].made+' produced   /   '+stats[i].deals+' deals',y,29);
       });
       const link=document.createElement('a');link.download='Traders-and-Traitors-match.png';link.href=card.toDataURL();link.click();
     };

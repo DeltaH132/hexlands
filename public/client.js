@@ -5,7 +5,7 @@
   const prefix=tv?'hx-tv-':phone?'hx-phone-':'hx-';
   const boot=window.HexBoot;
   if (boot) boot.phase='initialization';
-  const E = window.HexEngine;
+  const E = window.HexEngine, symbols=window.SeatSymbols;
   if (!E) {
     if (boot) boot.phase='engine startup';
     return;
@@ -1298,10 +1298,12 @@
       const line=`<path d="M${a.x} ${a.y}L${b.x} ${b.y}"`;
       art+=line+' stroke-width=".27"/>'+line+` stroke="${colour(owner)}" stroke-width=".15"/>`;
       if(V.sea?.ships[i]!=null)art+=`<path transform="translate(${m.x} ${m.y})" d="M0 -.3L.26 .18H-.26Z" fill="${colour(owner)}"/>`;
+      art+=symbols.mark(owner,m.x,m.y,.15,true);
     }
     for(const [i,b] of Object.entries(V.buildings)){
       const p=B.vertices[i];
       art+=b.type==='city'?`<rect x="${p.x-.26}" y="${p.y-.26}" width=".52" height=".52" fill="${colour(b.owner)}"/>`:dot(p,.2,colour(b.owner));
+      art+=symbols.mark(b.owner,p.x,p.y,.19);
     }
     for(const [i,u] of Object.entries(V.ck?.units||{})){
       const p=B.vertices[i];
@@ -1346,7 +1348,7 @@
       art+=`<g transform="translate(${hx.x} ${hx.y})">
         <polygon points="${hexPoints(0,0,.91)}" fill="#082439" fill-opacity=".15" stroke="#49321c" stroke-width=".135" stroke-linejoin="round"/>
         ${hx.res==='sea'?'':'<use href="#wagonHint" transform="translate(-.345 -.795) scale(.0215)"/>'}
-        ${seats.map((p,j)=>`<circle cx="${(j-(seats.length-1)/2)*.3}" cy=".56" r=".13" fill="${V.players[p].color}" stroke="#fff" stroke-width=".045"/>`).join('')}
+        ${seats.map((p,j)=>`<circle cx="${(j-(seats.length-1)/2)*.3}" cy=".56" r=".13" fill="${V.players[p].color}" stroke="#fff" stroke-width=".045"/>`+symbols.mark(p,(j-(seats.length-1)/2)*.3,.56,.105)).join('')}
       </g>`;
     }
     for(const id of [V.robber,V.sea?.pirate]){
@@ -1358,7 +1360,7 @@
   }
   function confirmMove(el){
     const h=+el.dataset.h, hx=V.board.hexes[h], seq=V.seq;
-    const names=theftSeats(hx).map(p=>esc(V.players[p].name)).join(' / ');
+    const names=theftSeats(hx).map(p=>symbols.prefix(p)+esc(V.players[p].name)).join(' / ');
     const label=hx.res==='sea'?'Move pirate':bandit+'Move bandit';
     const tile=esc(LM.hexLabel(V,h,{me}));
     confirmBuild.innerHTML=`<div><strong>${tile}</strong> · ${names?'Steal from '+names:'No theft'}</div>
@@ -1467,11 +1469,14 @@
     // roads
     for (const k in V.roads) {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
+      const owner=V.roads[k], x=(a.x+b.x)/2, y=(a.y+b.y)/2;
+      const mark=symbols.mark(owner,x,y,.108,true);
       if(V.sea?.ships[k]!=null){
-        h+=window.ShipArt.ship(V.players[V.roads[k]].color,a,b,'ship'+k,V.roads[k]);continue;
+        h+=window.ShipArt.ship(V.players[V.roads[k]].color,a,b,'ship'+k,V.roads[k])+mark;continue;
       }
       h += `<g data-seat="${V.roads[k]}" data-border="${k}" data-piece="e${k}" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})">
-        <rect x="-.37" y="-.074" width=".74" height=".148" fill="${V.players[V.roads[k]].color}" stroke="#241b19" stroke-width=".039"/></g>`;
+        <rect x="-.37" y="-.074" width=".74" height=".148" fill="${V.players[V.roads[k]].color}" stroke="#241b19" stroke-width=".039"/>
+        ${symbols.enabled?`<path d="M-.34 0H.34" stroke="#fffaf0" stroke-width=".044" stroke-dasharray="${symbols.dash(owner).map(n=>n*.02).join(' ')||'none'}"/>`:''}</g>`+mark;
     }
     B.vertices.forEach(({x,y,edges},i)=>{
       if(V.buildings[i]||V.ck?.units[i])return;
@@ -1503,6 +1508,14 @@
       h+=`<g data-slide="pirate" data-at="${V.sea.pirate}"${V.ck&&!V.ck.raids?' class="waiting"':''} pointer-events="none"><g transform="translate(${ph.x+ox} ${ph.y+oy})">${pirateShip(V.sea.pirate)}</g></g>`;
     }
     if(V.ck) h+=pieces();
+    for(const [i,b] of Object.entries(V.buildings)){
+      const {x,y}=B.vertices[i];
+      h+=symbols.mark(b.owner,x,y,.128);
+    }
+    for(const [i,u] of Object.entries(V.ck?.units||{})){
+      const {x,y}=B.vertices[i];
+      h+=symbols.mark(u.owner,x,y,.12);
+    }
     if(swapPick) h+=window.SwapAnim.boardMarkup(V,selection);
     // Each seat keeps the same flag position as other players arrive.
     if(V.sea?.map==='chase') E.maps.chase.names.forEach((name,index)=>{
@@ -1920,7 +1933,7 @@
         ${V.current===i && V.phase!=='over'?'<span class="turnMark" role="img" aria-label="Current turn">▶</span>':''}
         ${photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`}
         <div class="pinfo" style="flex:1;min-width:0">
-          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}">${awards}<span class="pn">${standIn?'<span class="standInMark" aria-hidden="true">🤖</span>':''}${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>${control?`<div class="seatHost">${control}</div>`:''}
+          <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}">${awards}<span class="pn">${standIn?'<span class="standInMark" aria-hidden="true">🤖</span>':''}${symbols.prefix(i)}${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>${control?`<div class="seatHost">${control}</div>`:''}
           <div class="pstats"><span title="${V.ck?'Resources and commodities':'Resource cards'}" >🂠 ${p.resCount}</span><span title="${V.ck?'Progress cards':'Development cards'}">✦ ${p.devCount}</span><span title="${V.ck?'Active strength'+(p.idle?' · '+p.idle+' inactive knight'+(p.idle>1?'s':''):''):'Knights played'}" >⚔ ${p.knights}${V.ck&&p.idle?`<i class="idle"> · ${p.idle} zz</i>`:''}</span><span title="Longest route">🛤 ${p.roadLen}</span>
           ${V.longestRoad === i ? '<span class="badge">Longest Route</span>' : ''}${V.largestArmy === i ? '<span class="badge">Strongest Guard</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
@@ -2081,7 +2094,7 @@
       const pd=V.pending;
       if (!pd) h=V.rolled?action('endTurn',dockIcon('endTurn')+'End turn'):action('roll',dockIcon('roll')+'Roll dice');
       else if (pd.type==='roadBuilding') h=action('endRoadBuilding','Done');
-      else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">${pd.pirate?'':bandit}Steal from ${esc(V.players[c].name)}</button>`).join('');
+      else if (pd.type==='steal') h=pd.cands.map(c=>`<button data-a="steal" data-t="${c}">${pd.pirate?'':bandit}Steal from ${symbols.prefix(c)}${esc(V.players[c].name)}</button>`).join('');
       else if (pd.type==='robber' && V.sea && !pd.only){
         robberModes.hidden=false;
         selectSegment(robberModes.querySelector(`[data-k="${robberPick||''}"]`));
@@ -2547,8 +2560,8 @@
     $('devBox').innerHTML = h + '</div>';
   }
 
-  const seatNames=ids=>ids.map(i=>V.players[i].name).join(', ');
-  const offerStatus=t=>V.players[t.from].name+(t.counter?' countered':' offered')+' · Waiting for '+seatNames(t.pending);
+  const seatNames=ids=>ids.map(i=>symbols.prefix(i)+V.players[i].name).join(', ');
+  const offerStatus=t=>symbols.prefix(t.from)+V.players[t.from].name+(t.counter?' countered':' offered')+' · Waiting for '+seatNames(t.pending);
   let recipient=null;
   $('market').addEventListener('change',e=>{
     if(e.target.id==='recipient'){recipient=e.target.value===''?null:Number(e.target.value);drawMarket();}
@@ -2655,9 +2668,9 @@
     const btn=(action,label,off=false,cls='')=>`<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
       <option value="">Everyone</option>
-      ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select>`;
+      ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${symbols.prefix(i)}${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select>`;
     const status=t ? esc(offerStatus(t))+(t.declined.length?' · Declined by '+esc(seatNames(t.declined)):'') :
-      countering?'Counter to '+esc(other.name):'';
+      countering?'Counter to '+symbols.prefix(target)+esc(other.name):'';
     const modes=$('tradeModes');
     modes.hidden=!!(t||countering);
     if(!modes.hidden) selectSegment(modes.children[bank?1:0]);
@@ -2930,6 +2943,9 @@
     if (build && (!canBuildNow() || V.trade)) build = null;
     $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
     if(mine && (phone||mobile.matches)) $('phase').textContent='Your move · '+(V.phase==='setup'?'Setup':'Turn '+V.turnNo);
+    const active=V.phase==='over'?V.winner:V.current;
+    const spokenPhase=$('phase').textContent+symbols.label(V.players,active);
+    $('phase').prepend(symbols.prefix(active));
     if(prev?.me!==me||prev?.turnNo!==V.turnNo)exitBuild();
     prepareBuild();
     guard('board',()=>drawBoard(prev));
@@ -2956,7 +2972,7 @@
       // One polite channel: the turn and what this seat must do next.
       const turn=V.phase+':'+V.turnNo+':'+V.current+':'+(V.setup?.step??'');
       if(st!==spoken.status||turn!==spoken.turn){
-        const lead=turn!==spoken.turn&&V.phase!=='over'?$('phase').textContent+'. ':'';
+        const lead=turn!==spoken.turn&&V.phase!=='over'?spokenPhase+'. ':'';
         if(spoken.status!=null||mine) announce.say(lead+st);
         spoken.status=st; spoken.turn=turn;
       }
@@ -2991,7 +3007,7 @@
     }
     if (!render.shownWin || render.shownWin !== V.seq) {
       render.shownWin = V.seq;
-      const rows=V.players.slice().sort((a,b)=>b.vp-a.vp).map(p=>`<li><b style="color:${p.color}">${esc(p.name)}</b><strong>${p.vp} VP</strong></li>`).join('');
+      const rows=V.players.slice().sort((a,b)=>b.vp-a.vp).map(p=>`<li><b style="color:${p.color}">${symbols.prefix(V.players.indexOf(p))}${esc(p.name)}</b><strong>${p.vp} VP</strong></li>`).join('');
       const finish=V.finish;
       celebrate();
       modalKind = 'over';
@@ -3188,7 +3204,7 @@
       $('codeTag').textContent='Room '+m.code;
       $('goal').textContent='First to '+V.vpTarget+' points';
       $('phase').textContent='Room '+m.code+' · '+(V.ck?'Castles & Raiders':V.sea?'Tides & Sails':'Classic');
-      $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+esc(turn);
+      $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+`<span id="tvSymbol">${symbols.prefix(V.phase==='over'?V.winner:V.actor)}</span>`+esc(turn);
       window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
       renderDice();
       renderPlayers();
@@ -3275,6 +3291,17 @@
   }
 
   // Detailed descriptions and the keyboard layer.
+  symbols.enabled=$('playerSymbols').checked=store.get('hx-symbols')!=='off';
+  $('playerSymbols').onchange=()=>{
+    symbols.enabled=$('playerSymbols').checked;
+    store.set('hx-symbols',symbols.enabled?'on':'off');
+    mapped=null;
+    if(V && tv){
+      if($('tvSymbol'))$('tvSymbol').textContent=symbols.prefix(V.phase==='over'?V.winner:V.actor);
+      drawBoard();renderPlayers();
+    }
+    else if(V)render();
+  };
   if($('detailDesc')){
     $('detailDesc').checked=detailed();
     $('detailDesc').onchange=()=>{
@@ -3288,7 +3315,7 @@
       say:msg=>announce.say(msg),
       resources:()=>RES,
       hand:()=>V?myPl().res||{}:{},
-      status:()=>V?[$('phase').textContent,$('status').textContent,V.dice&&V.phase!=='setup'?'Last roll '+(V.dice[0]+V.dice[1]):'',
+      status:()=>V?[$('phase').textContent+symbols.label(V.players,V.current),$('status').textContent,V.dice&&V.phase!=='setup'?'Last roll '+(V.dice[0]+V.dice[1]):'',
         $('safety').textContent].filter(Boolean).join('. ')+'.':'',
       focusBoard,
       choose:chooseTarget,

@@ -63,9 +63,10 @@
     const type=typeof p==='object'?p.type:p, ratio=typeof p==='object'?p.ratio:null;
     return type&&type!=='any'&&type!=='3:1'?'harbour '+name(type)+' '+(ratio||2)+':1':'harbour '+(ratio||3)+':1';
   }
+  const symbol=(V,i)=>root.SeatSymbols?.label(V.players,i)||'';
   function owner(V,seat,me){
     if(seat==null)return '';
-    return seat===me?'yours':(V.players[seat]?.name||'player '+(seat+1))+'’s';
+    return seat===me?'yours'+symbol(V,seat):(V.players[seat]?.name||'player '+(seat+1))+symbol(V,seat)+'’s';
   }
   // A corner: neighbouring land tiles first, then a harbour, then what stands there.
   function vertexLabel(V,v,opts={}){
@@ -131,7 +132,7 @@
       return '';
     }
     if(type==='h'){
-      const names=victims(V,i,me).map(p=>V.players[p].name+' ('+V.players[p].resCount+' cards)');
+      const names=victims(V,i,me).map(p=>V.players[p].name+symbol(V,p)+' ('+V.players[p].resCount+' cards)');
       const hx=V.board.hexes[i];
       return (hx.num?'Blocks '+name(hx.res)+' '+hx.num+'. ':'')+(names.length?'Steal from '+list(names):'No one to rob');
     }
@@ -158,7 +159,7 @@
     for(const h of T.h||[])push('h'+h,hexLabel(V,h,{...opts,me}));
     if(V&&V.pending?.type==='steal'&&V.current===me)
       for(const p of V.pending.cands)out.push({id:'p'+p,type:'p',index:p,kind:'steal',verb:'Steal',
-        label:V.players[p].name+', '+V.players[p].resCount+' cards',text:'Steal from '+V.players[p].name+', '+V.players[p].resCount+' cards'});
+        label:V.players[p].name+symbol(V,p)+', '+V.players[p].resCount+' cards',text:'Steal from '+V.players[p].name+symbol(V,p)+', '+V.players[p].resCount+' cards'});
     return out;
   }
   // A structured text board: summary lines plus tiles grouped by terrain.
@@ -177,7 +178,7 @@
       const roads=Object.values(V.roads).filter(o=>o===i).length;
       if(roads)pieces.push(n(roads,'route','routes'));
       const vp=i===me?(p.totalVP??p.vp):p.vp;
-      lines.push((i===me?'You':p.name)+': '+vp+' of '+V.vpTarget+' points, '+n(p.resCount??0,'card','cards')+
+      lines.push((i===me?'You':p.name)+symbol(V,i)+': '+vp+' of '+V.vpTarget+' points, '+n(p.resCount??0,'card','cards')+
         (pieces.length?', '+pieces.join(', '):'')+'.');
     }
     const groups=new Map();
