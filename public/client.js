@@ -874,7 +874,21 @@
     connect({ t: 'create', tv, ...settings(), name: myName() });
   };
   $('seatColor').value=store.get('hx-color')||'';
-  $('codeInput').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');};
+  async function previewOfferLimit(){
+    const input=$('codeInput'),hint=$('offerLimit');
+    const code=input.value=input.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    hint.textContent='';
+    if(code.length!==4)return;
+    hint.textContent='Checking trade offers…';
+    try{
+      const timed=await (await fetch('offer-limit/'+code)).json();
+      if(input.value===code)hint.textContent=timed==null?'Room not found':timed?'TV and bot offers expire after 25 seconds':'Trade offers have no time limit';
+    }catch{
+      if(input.value===code)hint.textContent='Offer timing unavailable';
+    }
+  }
+  $('codeInput').oninput=previewOfferLimit;
+  previewOfferLimit();
   $('nameInput').onkeydown=e=>{
     if(e.key==='Enter' && phone){
       if($('codeInput').value.length===4)$('joinBtn').click();

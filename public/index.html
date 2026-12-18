@@ -137,7 +137,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
       <div class="roomRules" role="group" aria-label="Rules">
         <strong>Rules</strong>
         <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Stack · 18 rolls</option></select>
-        <label for="timedOffers">Trade offers</label><select id="timedOffers"><option value="on">25 s · TV &amp; bots</option><option value="off">No time limit</option></select>
+        <label for="timedOffers">Trade offers</label><select id="timedOffers"><option value="on">25 s · TV &amp; bots</option><option value="off" selected>No time limit</option></select>
         <label for="friendlyRobber">Friendly robber</label><select id="friendlyRobber"><option value="off">Off</option><option value="on">On · protect ≤ 2 VP</option></select>
       </div>
       <button type="button" id="rulebookBtn" class="rulebook" data-popup="tracks" hidden><svg class="meter" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="9" rx="1.5" fill="#26785b"/><rect x="9.5" y="7" width="5" height="14" rx="1.5" fill="#ae6427"/><rect x="16" y="3" width="5" height="18" rx="1.5" fill="#345f9d"/></svg> Improvement rulebook</button></div>
@@ -149,7 +149,8 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
       </label>
       <div class="join-row">
         <input id="codeInput" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="4" aria-label="Room code" placeholder="Code" autocomplete="off">
-        <button id="joinBtn">Join room</button>
+        <button id="joinBtn" aria-describedby="offerLimit">Join room</button>
+        <span id="offerLimit" role="status"></span>
       </div>
     </div>
     <div id="localPane" class="hidden">
@@ -161,7 +162,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <p id="lobbyMsg" role="status" class="msg"></p>
     <details class="rules">
       <summary>How to play</summary>
-      <p>By default, TV offers and offers from computer players expire after 25 seconds while waiting for a person to respond. The host can choose “No time limit” when creating a room.</p>
+      <p>Trade offers have no time limit by default. Hosts can set a 25-second limit for TV and computer player offers.</p>
       <ul>
         <li><b>Setup:</b> each player places a settlement and a road, then again in reverse order. The second settlement gives you its neighbouring resources.</li>
         <li><b>Your turn:</b> roll the dice. Every tile with that number produces for adjacent settlements (1) and cities (2).</li>
