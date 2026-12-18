@@ -910,13 +910,27 @@
       robber:s.robber,pirate:s.sea?.pirate,numbers:s.board.hexes.map(h=>h.num||0)};
   }
   function record(s,p,a,before,trade,rolled,harvest) {
-    const book=s.chronicle ??= {frames:[before],partial:s.seq>0,stats:s.players.map(()=>({
+    const book=s.chronicle ??= {frames:[{...before,player:s.current,events:[]}],partial:s.seq>0,stats:s.players.map(()=>({
       made:0,expected:0,sites:{},deals:0,paid:0,received:0,bank:0,spent:0,targets:0,stolen:0,blocked:0
     }))};
     const {frames,stats}=book;
     const after=tableau(s), last=frames.at(-1);
-    if (s.phase==='over'||Object.keys(after).some(k=>k!=='turn'&&JSON.stringify(after[k])!==JSON.stringify(last[k])))
+    // Preserve quiet turns too. A setup road can advance the clock to turn 1.
+    if (!before.turn && s.phase!=='over') after.turn=0;
+    const roll=!rolled && s.rolled;
+    const changed=Object.keys(after).some(k=>k!=='turn'&&JSON.stringify(after[k])!==JSON.stringify(last[k]));
+    if (s.phase==='over'||changed||roll||(after.turn!==last.turn && a.type!=='endTurn')) {
+      after.player=after.turn?s.current:p;
+      after.events=[];
+      if(roll) after.roll=s.dice[0]+s.dice[1];
       frames.push(after);
+    }
+    // Keep only public messages. Never copy private draws, thefts or action payloads.
+    const events=frames.at(-1).events;
+    for(const entry of s.log) {
+      if(entry.seq===s.seq+1 && !entry.only && !entry.msg.startsWith('—') && events)
+        events.push(entry.msg);
+    }
     if (a.type==='respondTrade' && a.accept && trade) {
       const given=sumRes(trade.give),got=sumRes(trade.get);
       for(const [seat,n,m] of [[trade.from,given,got],[p,got,given]]){

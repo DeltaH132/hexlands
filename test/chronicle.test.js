@@ -63,3 +63,16 @@ test('the report exposes only public VP and the last board to both seats',()=>{
   assert.deepEqual(book.frames.at(-1).points,[2,0]);
   assert.deepEqual(book.frames.at(-1).homes,[[0,0,2]]);
 });
+test('quiet turns retain the roll and public actions without private draws',()=>{
+  const s=main();
+  s.stack=[[2,4],[3,2]];
+  Object.assign(s.players[0].res,{sheep:1,wheat:1,ore:1});
+  play(s,0,'roll');
+  play(s,0,'buyDev');
+  play(s,0,'endTurn');
+  play(s,1,'roll');
+  const rolls=s.chronicle.frames.filter(f=>f.roll);
+  assert.deepEqual(rolls.map(f=>[f.turn,f.player,f.roll]),[[1,0,5],[2,1,6]]);
+  assert.match(rolls[0].events.join(' '),/bought a development card/);
+  assert.doesNotMatch(JSON.stringify(rolls),/You drew/);
+});
