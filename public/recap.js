@@ -82,27 +82,100 @@ window.MatchRecap=(()=>{
       return '<article><small>'+title+'</small><b>'+players.map((_,i)=>values[i]===max?name(i):null).filter(Boolean).join(' &amp; ')+'</b>'+max+' '+unit+'</article>';
     }
     const victory=esc(players[v.winner].name)+' wins';
+    const holder=i=>i==null?'Unclaimed':name(i);
+    const history=new Map();
+    frames.forEach((f,index)=>{
+      if(!history.has(f.turn))history.set(f.turn,{events:[]});
+      const row=history.get(f.turn);
+      row.index=index;
+      row.roll??=f.roll;
+      row.events.push(...(f.events||[]));
+    });
+    const turnsHTML=Array.from(history,([turn,{events,index,roll}])=>{
+      const f=frames[index], label=turn?'Turn '+turn:'Setup';
+      return `<tr><th scope="row"><button tabindex="-1" data-frame="${index}">${label}</button></th>
+        <td>${esc(events.join(' ')||'No events recorded.')}</td>
+        <td>${!turn?'All':f.player==null?'Unknown':name(f.player)}</td><td>${roll??'—'}</td>
+        ${f.points.map(n=>'<td>'+n+'</td>').join('')}</tr>`;
+    }).join('');
     const totals=stats.map((s,i)=>{
       const luck=s.expected?Math.round(100*(s.made/s.expected-1)):null;
       const gain=s.received-s.paid;
       return '<tr><th>'+badge(i)+'</th>'+[end.points[i],s.made,s.expected.toFixed(1),luck==null?'—':(luck>0?'+':'')+luck+'%',s.deals,s.received+' / '+s.paid,(gain>0?'+':'')+gain,s.bank+' / '+s.spent,s.targets,s.stolen,s.blocked].map(n=>'<td>'+n+'</td>').join('')+'</tr>';
     }).join('');
     dialog.innerHTML=`<header><div><small>Match report · ${end.turn} turns</small><h2 id="recapTitle">${victory}</h2></div><button id="exitRecap" aria-label="Close report">✕</button></header>
+      <p class="result">Final points · ${players.map((_,i)=>name(i)+' '+end.points[i]).join(' · ')}<br>
+      Longest Route · ${holder(v.longestRoad)} &nbsp; Strongest Guard · ${v.ck?'Not in this game':holder(v.largestArmy)}</p>
+      ${frames.some(f=>!f.events)?'<p>This older replay may omit turns, players, rolls and events.</p>':''}
       ${partial?'<p>Earlier play was unavailable. Totals and replay start at the first recorded action.</p>':''}
       <div class="reportGrid"><section><canvas width="920" height="580" aria-label="Board replay"></canvas>
       <div class="scrub"><button id="playRecap">Replay</button><input type="range" min="0" max="${frames.length-1}" value="${frames.length-1}" aria-label="Board position"><b id="reportTurn"></b></div></section>
-      <section><h3>Victory points</h3><svg viewBox="0 0 450 153" role="img" aria-label="Public points over time">
+      <section><div class="reportHeading"><h3>Victory points</h3>
+      <button id="toggleTurns" aria-expanded="false" aria-controls="turnHistory">Turn by turn</button></div><svg viewBox="0 0 450 153" role="img" aria-label="Public points over time">
       ${[0,Math.floor(ceiling/2),ceiling].map(n=>'<text x="0" y="'+(Y(n)+4)+'">'+n+'</text><path d="M24 '+Y(n)+' H430" stroke="#c3d6cb"/>').join('')}
       <g fill="none" stroke-width="3" stroke-linejoin="round">${paths}</g><path id="reportMarker" stroke="#184453" stroke-dasharray="3 3"/>
       <text x="24" y="149">Start</text><text x="430" y="149" text-anchor="end">Turn ${end.turn}</text></svg><div id="reportScores"></div>
       <p>${swing[v.winner]?name(v.winner)+' overcame a '+swing[v.winner]+' VP deficit.':'The winner never trailed on public points.'}</p></section></div>
+      <div id="turnHistory" role="region" aria-labelledby="turnCaption" tabindex="0" hidden>
+        <table><caption id="turnCaption">Turn by turn · Public points after each turn. Select a turn to replay it. Use Up and Down on turn buttons to move between turns.</caption>
+        <thead><tr><th scope="col">Turn</th><th scope="col">Moves and events</th><th scope="col">Player</th><th scope="col">Roll</th>
+        ${players.map((_,i)=>'<th scope="col">'+name(i)+' VP</th>').join('')}</tr></thead>
+        <tbody>${turnsHTML}</tbody></table>
+      </div>
       <div class="honors">${award('Harvest champion',stats.map(s=>s.made),'produced')}${award('Deal maker',stats.map(s=>s.deals),'trades')}${award('Best settlement · gold ring',stats.map(s=>Math.max(0,...Object.values(s.sites))),'produced')}${award('Biggest comeback',recoveries,'VP down to tied or ahead')}</div>
       <h3 id="ledgerTitle">Final ledger</h3><div class="ledger" role="region" tabindex="0" aria-labelledby="ledgerTitle"><table><thead><tr>${['Player','VP','Made','Expected','Luck','Deals','In / out','Net','Bank / cost','Targeted','Stolen from','Blocked'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${totals}</tbody></table></div>
       <p>Luck compares harvests, including gold entitlements and commodities, with ordinary 2d6 odds on each pre-roll board. Stack draws, chosen rolls and shortages can affect it. Net counts cards in player trades. Bank shows trades and cards paid, including ports. ${window.CardFace?.bandit||''}Targeted counts opposing bandit and pirate placements. Blocked counts missed production.</p>
       <footer><button id="saveRecap" class="primary">Save match card ↓</button></footer>`;
     const get=s=>dialog.querySelector(s), range=get('input'),button=get('#playRecap');
+    const region=get('#turnHistory'), toggle=get('#toggleTurns');
+    const rows=Array.from(region.querySelectorAll('tbody tr'));
+    let selected;
+    function reveal(){
+      if(region.hidden)return;
+      const box=region.getBoundingClientRect(), row=selected.getBoundingClientRect();
+      const top=box.top+get('#turnHistory thead').offsetHeight;
+      if(row.top<top || row.bottom>box.bottom) region.scrollTop+=row.top-top;
+    }
+    toggle.onclick=()=>{
+      region.hidden=!region.hidden;
+      toggle.setAttribute('aria-expanded',String(!region.hidden));
+      reveal();
+      if(!region.hidden)region.scrollIntoView({block:'nearest'});
+    };
+    rows.forEach((row,i)=>{
+      const target=row.querySelector('button');
+      history.get(frames[target.dataset.frame].turn).row=row;
+      target.onkeydown=e=>{
+        const next={ArrowUp:i-1,ArrowDown:i+1,Home:0,End:rows.length-1}[e.key];
+        if(next==null)return;
+        e.preventDefault();
+        rows[next]?.querySelector('button').click();
+      };
+      row.onclick=()=>{
+        stop();
+        range.value=target.dataset.frame;
+        show();
+        target.focus({preventScroll:true});
+      };
+    });
     function show(){
       const f=frames[+range.value];
+      const turn=f.turn?'Turn '+f.turn:'Setup';
+      const player=f.player==null?'Player unknown':players[f.player].name;
+      const event=f===end?players[v.winner].name+' wins':f.events?.[0]||(f.events?'Starting position':'Board position');
+      range.setAttribute('aria-valuetext',[turn,player,event].join(', '));
+      const next=history.get(f.turn).row;
+      if(next!==selected){
+        if(selected){
+          const previous=selected.querySelector('button');
+          previous.removeAttribute('aria-current');
+          previous.tabIndex=-1;
+        }
+        selected=next;
+        selected.querySelector('button').tabIndex=0;
+        selected.querySelector('button').setAttribute('aria-current','step');
+        reveal();
+      }
       draw(get('canvas'),v,f,f===end?highlight:new Set());
       get('#reportMarker').setAttribute('d','M'+X(f.turn)+' 6 V129');
       get('#reportTurn').textContent=f.turn?'Turn '+f.turn:'Setup';

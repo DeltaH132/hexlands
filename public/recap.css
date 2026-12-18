@@ -24,3 +24,19 @@
 #recap header{margin:0;text-align:left}
 #recap header h2{overflow-wrap:anywhere}
 #recap footer{margin:12px 0 0}
+#recap .result{margin:0 0 12px;overflow-wrap:anywhere}
+.reportHeading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#recap .reportHeading h3{margin:0}
+#turnHistory{overflow:auto;max-height:min(42dvh,360px);margin-top:12px;border:1px solid #bd887b;border-radius:12px;scroll-padding-top:4rem}
+#turnHistory:focus-visible{outline:3px solid #351127;outline-offset:2px}
+#recap #turnHistory table{white-space:normal;text-align:left;line-height:1.4;color:var(--plum)}
+#turnHistory caption{text-align:left;padding:10px;font-weight:bold}
+#turnHistory thead{position:sticky;top:0;z-index:1;background:#f9e4db}
+#turnHistory th,#turnHistory td{overflow-wrap:anywhere;min-width:4em}
+#turnHistory td:nth-child(2){min-width:clamp(11em,54vw,24em)}
+#turnHistory tbody th{vertical-align:top}
+#recap #turnHistory tbody button{position:sticky;top:4rem}
+#turnHistory tbody tr{cursor:pointer}
+#recap #turnHistory tr:is(:hover,:focus-within,:has([aria-current]))>*{background:#ffe1d3}
+#recap #turnHistory button{white-space:nowrap;padding:7px;font-size:13px}
+#recap #turnHistory [aria-current],#recap #toggleTurns[aria-expanded=true]{background:#832347;color:white;text-decoration:underline}
