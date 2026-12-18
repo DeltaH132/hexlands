@@ -3379,7 +3379,7 @@
     if(tv){
       $('gamePanel').insertAdjacentHTML('beforeend','<section id="tvPanel"></section>');
       $('game').insertAdjacentHTML('beforeend','<aside id="tvTracks" hidden></aside><div id="tvFeed" role="status"></div>');
-      $('historyBtn').textContent='Chronicle';
+      $('historyBtn').querySelector('span').textContent='Chronicle';
       $('chatForm').classList.add('hidden');
     } else {
       document.querySelector('#lobby .eyebrow').textContent='TV controller';
@@ -3388,7 +3388,7 @@
       $('tools').insertAdjacentHTML('beforeend','<button id="phoneMap">Costs</button><button id="magnify">2×</button>');
       $('phoneMap').onclick=()=>{showCosts=!showCosts;phoneTable(targets());};
       $('magnify').onclick=()=>{$('magnify').textContent=$('game').classList.toggle('zoomMap')?'1×':'2×';};
-      $('historyBtn').textContent='Chat & log';
+      $('historyBtn').querySelector('span').textContent='Chat & log';
     }
   }
 

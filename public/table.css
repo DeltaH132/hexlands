@@ -126,7 +126,6 @@
   #tools{left:8px}
   #game button{padding:7px 10px;font-size:14px;min-height:42px}
   #game #historyBtn{font-size:0}
-  #historyBtn:before{content:'☷';font-size:19px}
   #game #tools button{width:38px;padding:3px}
   #game #historyBtn.unread:after{position:absolute;top:4px;right:4px}
   #historyBtn{position:relative}
@@ -207,4 +206,12 @@
   #game.placing #turnPic{display:none}
   #game.placing .turnText{text-align:center}
   #game.placing{--head:60px}
+}
+
+/* Keep the original intrinsic button sizes across text and compact layouts. */
+#tools > button[data-popup] > span{visibility:hidden}
+#tools > button[data-popup] > svg{
+  position:absolute;inset:0;margin:auto;width:18px;height:18px;
+  fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+  pointer-events:none
 }
