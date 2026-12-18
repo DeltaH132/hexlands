@@ -34,3 +34,72 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #8a6a3
 #describeBoard .spots{list-style:none;padding:4px 0 6px;display:grid;gap:4px}
 #describeBoard .spots button{text-align:left;width:100%;font-size:13px;min-height:44px}
 :is(.cfGallery,#recap .ledger):focus-visible{outline:3px solid #351127;outline-offset:-3px;box-shadow:inset 0 0 0 5px #fff6df}
+
+/* Reserve the map between two fixed rails. Closed panels retain layout so
+   shortcuts can still activate their controls, but leave the tab order. */
+#tableTabs{display:none}
+#tableDrawer{display:contents}
+@media(max-height:540px){
+  #game{--topRail:36px;--bottomRail:48px}
+  body #game .board-wrap,body #game #pocket{
+    inset:var(--topRail) 0 var(--bottomRail)!important;
+    padding:0!important;min-height:120px
+  }
+  #game #tableTabs{
+    display:flex;position:absolute;bottom:0;margin:0;left:50%;translate:-50% 0;
+    gap:4px;width:min(98%,440px);z-index:12
+  }
+  #game #tableTabs button{flex:1;padding:4px;font-size:14px;min-height:40px}
+  #game #tableTabs button[aria-expanded=true]{background:var(--jam);color:var(--cream)}
+  .tv #tableTabs :is(#moveList,[data-panel=actions]){display:none}
+  #game #tableDrawer{
+    position:absolute;inset:var(--topRail) 0 var(--bottomRail);margin:auto;
+    width:min(100%,480px);display:flex;flex-direction:column;align-items:center;
+    gap:10px;padding:10px;overflow:auto;background:var(--cream);border-radius:12px;
+    z-index:11;visibility:hidden;pointer-events:none
+  }
+  #game #tableDrawer:is([data-panel=players],[data-panel=tools],[data-panel=actions]){
+    visibility:visible;pointer-events:auto
+  }
+  #game #tableDrawer #hud{display:contents}
+  #game #tableDrawer #hud .turn{
+    position:fixed;inset:0 0 auto;translate:none;transform:none;margin:auto;
+    visibility:visible;pointer-events:auto;width:100%;max-width:100%;height:var(--topRail);
+    overflow:auto;clip-path:none;padding:3px;display:block;border-radius:0
+  }
+  #game #tableDrawer #hud :is(.turnRow,.turnText){display:block;padding:0;margin:0}
+  #game #tableDrawer #hud :is(#turnPic,#phase){display:none}
+  #game #tableDrawer #hud .turnRow::before{display:none}
+  #game #tableDrawer #hud #status{font-size:14px;line-height:24px}
+  #game #tableDrawer #hud #result:not(:empty){position:static}
+  #game #tableDrawer :is(#standings,#navigation,#tools,#hand,#dock,#boardCamera,#buildPanel,#seats){
+    position:static!important;translate:none!important;transform:none!important;
+    width:100%;max-width:100%;margin:0;flex:none;flex-wrap:wrap;justify-content:center
+  }
+  #game #tableDrawer #standings{display:grid;grid-template-columns:1fr;justify-items:stretch}
+  #game #tableDrawer #players{width:100%;flex:1}
+  #game #tableDrawer #tools #historyBtn{width:auto;padding-inline:10px}
+  #game #tableDrawer #players .pcard,#game #tableDrawer #awards{display:flex}
+  #game #tableDrawer #seatToggle{display:none}
+  #game #tableDrawer #tools #boardCamera,#game #tableDrawer #boardCamera div:not([hidden]){flex-direction:row}
+  #game #tableDrawer #awards{flex-direction:column}
+  #game #tableDrawer #actions{flex-wrap:wrap;justify-content:center}
+  #game #tableDrawer[data-panel=players] #hud .turn{
+    position:static;height:auto;flex:none;order:-1;background:var(--jam);color:var(--cream)
+  }
+  #game #tableDrawer[data-panel=players] #hud #phase{display:block}
+  #game #tableDrawer #dock{order:-1}
+  #game #tableDrawer #dock::before,#game #tableDrawer #tools::before{display:none}
+  #game #tableDrawer:not([data-panel=players]) #hud #result{display:none}
+  #game #toast{
+    inset:var(--topRail) auto auto 50%;translate:-50% 0;max-width:96%;
+    max-height:calc(100dvh - var(--topRail) - var(--bottomRail));padding:5px 9px
+  }
+  #game #tableDrawer:not([data-panel=players]) :is(#standings,#navigation),
+  #game #tableDrawer:not([data-panel=actions]) :is(#dock,#hand),
+  #game #tableDrawer:not([data-panel=tools]) #tools{
+    visibility:hidden;position:absolute!important;pointer-events:none;top:0;left:0
+  }
+  #game #rollPrompt{padding:0;inset:var(--topRail) 0 var(--bottomRail);overflow:auto}
+  #buildConfirm{max-height:calc(100dvh - 16px);overflow:auto}
+}

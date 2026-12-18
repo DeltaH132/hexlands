@@ -1392,6 +1392,7 @@
       const w=extent('x',box.width/2),h=extent('y',box.height/2);
       svg.setAttribute('viewBox',[-w,-h,2*w,2*h].join(' '));
     }
+    fullBoardBox=svg.getAttribute('viewBox');
     const old = new Set([...svg.querySelectorAll('[data-piece]')].map(el=>el.dataset.piece));
     const oldShips = window.ShipArt.snapshot(svg);
     let h = '';
@@ -1638,6 +1639,31 @@
   // ---------- keyboard and screen-reader board ----------
   // Legal targets stay the SVG elements every renderer already hits. In 3D the
   // SVG is projected onto the camera, so screen rectangles match the models.
+  const shortTable=matchMedia('(max-height:540px)');
+  const drawer=$('tableDrawer'), tabs=$('tableTabs');
+  let fullBoardBox;
+  function syncTableHeight(){
+    const turn=$('hud').querySelector('.turn');
+    if(shortTable.matches)turn.tabIndex=0;
+    else turn.removeAttribute('tabindex');
+    openPanel('');
+  }
+  shortTable.addEventListener('change',syncTableHeight);
+  syncTableHeight();
+  function openPanel(name){
+    if(name&&!shortTable.matches) return;
+    drawer.dataset.panel=name;
+    for(const button of tabs.querySelectorAll('[data-panel]'))
+      button.setAttribute('aria-expanded',String(button.dataset.panel===name));
+    drawer.scrollTop=0;
+  }
+  tabs.onclick=e=>{
+    const name=e.target.dataset.panel;
+    if(e.target===$('moveList')){
+      openPanel('');
+      window.HexAccessUI.describe(true);
+    }else if(name) openPanel(drawer.dataset.panel===name?'':name);
+  };
   const LM=window.LegalMoves, NAV=window.BoardNav;
   const boardSvg=$('board'), targetSel='[data-v],[data-e],[data-h],[data-spot]';
   boardSvg.setAttribute('role','group');
@@ -1648,6 +1674,11 @@
   highlight.setAttribute('aria-hidden','true');
   document.body.append(highlight);
   let highlighted=null;
+  // Reframe the same choice after rotation or browser zoom.
+  new ResizeObserver(()=>{
+    highlighted=null;
+    placeHighlight();
+  }).observe(boardSvg);
   function focusShape(el){
     const id=el.hasAttribute('data-tile')?'h'+el.dataset.tile:targetId(el);
     const i=+id.slice(1), B=V.board;
@@ -1688,7 +1719,12 @@
       'Arrow keys read the tiles. '+(window.HexAccessUI?'Press '+window.HexAccessUI.keyText('describe')+' to describe the board.':''));
   }
   function syncBoardFocus(T){
+    const previous=boardOptions;
     boardOptions=currentOptions(T);
+    $('moveList').disabled=!boardOptions.length;
+    if(boardOptions.length&&previous[0]?.verb!==boardOptions[0].verb&&drawer.dataset.panel==='actions')openPanel('');
+    // Drawing the board restores the full viewBox, including on unrelated updates.
+    if(shortTable.matches)highlighted=null;
     const byId=new Map(boardOptions.map(o=>[o.id,o]));
     const els=boardTargets();
     const lost=document.activeElement===document.body||!document.activeElement;
@@ -1737,26 +1773,40 @@
     else if(active===boardSvg&&tileCursor!=null) el=boardSvg.querySelector(`[data-tile="${tileCursor}"]`);
     if(!el||$('game').classList.contains('hidden')){
       highlighted=null;
+      if(!$('buildConfirm').open&&fullBoardBox&&boardSvg.getAttribute('viewBox')!==fullBoardBox)boardSvg.setAttribute('viewBox',fullBoardBox);
       highlight.replaceChildren();
       return;
     }
     if(highlighted!==el){
       highlighted=el;
-      handToggle.setAttribute('aria-expanded','false');
+      openPanel('');
       const wrap=boardSvg.parentElement;
       if(wrap.classList.contains('modelBoard'))boardSvg.panFocus?.(el);
+      else if(shortTable.matches&&fullBoardBox&&!$('game').classList.contains('zoomMap')){
+        const [,,w,h]=fullBoardBox.split(' ').map(Number);
+        const zoom=Math.min(3,Math.max(1,42/Math.min(boardSvg.clientWidth/w,boardSvg.clientHeight/h)));
+        const {x,y}=centre(el);
+        const p=new DOMPoint(x,y).matrixTransform(boardSvg.getScreenCTM().inverse());
+        const start=(x,size)=>Math.max(-size/2,Math.min(size/2-size/zoom,x-size/(2*zoom)));
+        boardSvg.setAttribute('viewBox',[start(p.x,w),start(p.y,h),w/zoom,h/zoom].join(' '));
+      }
       else if(wrap.scrollWidth>wrap.clientWidth||wrap.scrollHeight>wrap.clientHeight){
         el.scrollIntoView({block:'nearest',inline:'nearest'});
       }
       // A 3D model already carries the highlight on its own silhouette.
       // Keep the projected fallback when HUD controls obscure that model.
       const {x,y}=centre(el);
-      const native=wrap.classList.contains('modelBoard')&&el.classList.contains('buildGhost')&&
+      const native=!shortTable.matches&&wrap.classList.contains('modelBoard')&&el.classList.contains('buildGhost')&&
         !document.elementsFromPoint(x,y).some(node=>node.closest('#hud,#tools,#dock,#hand'));
       highlight.style.display=native?'none':'';
       const shape=focusShape(el);
       highlight.innerHTML=`<g><g stroke="#351127" stroke-width="7" fill="none">${shape}</g>
         <g stroke="#fff2a8" stroke-width="3" fill="#ffdf69" fill-opacity=".35">${shape}</g></g>`;
+    }
+    // A gesture or a late camera reset can move a stationary focus target.
+    if(shortTable.matches&&boardSvg.parentElement.classList.contains('modelBoard')){
+      const box=boardSvg.parentElement.getBoundingClientRect(),{x,y}=centre(el);
+      if(x<box.left+6||x>box.right-6||y<box.top+6||y>box.bottom-6)boardSvg.panFocus?.(el);
     }
     const m=boardSvg.getScreenCTM();
     if(m)highlight.firstChild.setAttribute('transform',`matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`);
@@ -1907,8 +1957,6 @@
   });
   hudObserver.observe($('hud'));
   hudObserver.observe($('hud').querySelector('.turn'));
-  const handToggle=$('handToggle');
-  handToggle.onclick=()=>handToggle.setAttribute('aria-expanded',String(handToggle.getAttribute('aria-expanded')!=='true'));
   const seatToggle=$('seatToggle');
   seatToggle.onclick=()=>{
     const open=seatToggle.getAttribute('aria-expanded')!=='true';
@@ -3130,8 +3178,15 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !rollPrompt.hidden) { dismissRollPrompt(); return; }
-    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { if(building){exitBuild();render();return;} if (build||selection) { selection=null; build = null; render(); } }
+    if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+    if(shortTable.matches&&drawer.dataset.panel){
+      tabs.querySelector('[aria-expanded=true]')?.focus();
+      openPanel('');
+      return;
+    }
+    if(!rollPrompt.hidden){dismissRollPrompt();return;}
+    if(building){exitBuild();render();return;}
+    if(build||selection){selection=null;build=null;render();}
   });
 
   // The controller uses the normal player controls. The screen renders only public HUD components.
@@ -3317,7 +3372,7 @@
       hand:()=>V?myPl().res||{}:{},
       status:()=>V?[$('phase').textContent+symbols.label(V.players,V.current),$('status').textContent,V.dice&&V.phase!=='setup'?'Last roll '+(V.dice[0]+V.dice[1]):'',
         $('safety').textContent].filter(Boolean).join('. ')+'.':'',
-      focusBoard,
+      focusBoard,openPanel,
       choose:chooseTarget,
       describe:()=>{
         if(!V) return null;

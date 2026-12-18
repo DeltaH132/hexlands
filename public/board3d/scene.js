@@ -167,6 +167,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     }
     return Math.min(devicePixelRatio||1,cap);
   }
+  const shortTable=matchMedia('(max-height:540px)');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   // WebKit can discard the single frame painted after rotation when animation
   // is off. Keep that frame without forcing a continuous redraw.
@@ -538,8 +539,11 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     lanterns.material.uniforms.radius.value=scale*(level===3 ? .49 : .68)*renderer.getPixelRatio();
     const wrapStyle=getComputedStyle(svg.parentElement);
     const midX=parseFloat(wrapStyle.paddingLeft)+W/2, midY=parseFloat(wrapStyle.paddingTop)+H/2;
-    dx=G.MathUtils.clamp(dx,-W*(zoom-1)/2,W*(zoom-1)/2);
-    dy=G.MathUtils.clamp(dy,-H*(zoom-1)/2,H*(zoom-1)/2);
+    // Allow the outermost focused piece and its outline to clear the rails.
+    const margin=shortTable.matches&&zoom>1&&svg.matches(':focus-within')?24:0;
+    const limitX=W*(zoom-1)/2+margin,limitY=H*(zoom-1)/2+margin;
+    dx=G.MathUtils.clamp(dx,-limitX,limitX);
+    dy=G.MathUtils.clamp(dy,-limitY,limitY);
     const cx=midX+dx-scale*(right+left)/2,cy=midY+dy-scale*(bottom+top)/2;
     camera.position.set(v*s*30,t*30,u*s*30);
     camera.up.set(-v*t,s,-u*t);
@@ -960,11 +964,20 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   }
   // Use the camera's padded play area, not the rotated SVG bounding box.
   svg.panFocus=el=>{
-    if(!active||zoom<=1)return;
+    if(!active||!svg.clientHeight)return;
+    if(shortTable.matches&&bounds){
+      // Keep the projected board roughly 340 CSS pixels high during navigation.
+      const minimum=Math.min(3,Math.max(1,340/svg.clientHeight));
+      if(zoom<minimum)adjust(minimum/zoom);
+    }
+    if(zoom<=1)return;
     const rect=el.getBoundingClientRect(),wrap=svg.parentElement;
     const box=wrap.getBoundingClientRect(),css=getComputedStyle(wrap);
     const left=box.left+parseFloat(css.paddingLeft),top=box.top+parseFloat(css.paddingTop);
-    const shift=(lo,hi,start,size)=>Math.max(0,start+6-lo)+Math.min(0,start+size-6-hi);
+    const shift=(lo,hi,start,size)=>{
+      if(shortTable.matches&&(lo<start+10||hi>start+size-10))return start+(size-lo-hi)/2;
+      return Math.max(0,start+6-lo)+Math.min(0,start+size-6-hi);
+    };
     dx+=shift(rect.left,rect.right,left,svg.clientWidth);
     dy+=shift(rect.top,rect.bottom,top,svg.clientHeight);
     layout();

@@ -15,6 +15,7 @@
   const click=sel=>{
     const el=typeof sel==='string'?document.querySelector(sel):sel;
     if(!usable(el))return false;
+    if(el.id==='mapToggle')hooks.openPanel('players');
     el.click();
     return true;
   };
@@ -39,7 +40,7 @@
     }
     const el=$('hand').querySelectorAll('.card')[n-1];
     if(el){
-      if(!el.getClientRects().length&&$('handToggle').getClientRects().length)$('handToggle').click();
+      hooks.openPanel('actions');
       el.focus();return true;
     }
     return false;
@@ -174,14 +175,19 @@
     const tab=$('controlsTab');
     if(tab){tab.click();tab.focus();}
   }
-  function describe(){
+  function describe(listOnly=false){
     const data=hooks?.describe();
     if(!data)return;
     const d=dialog('describeBoard','Board description');
     d.classList.add('describeBoard');
     const {summary,options}=data;
     const spots=(list)=>list.length?`<ul class="spots">${list.map(o=>`<li><button type="button" data-target="${o.id}">${esc(o.text)}</button></li>`).join('')}</ul>`:'';
-    d.querySelector('.body').innerHTML=`<div id="describeList">
+    const title=listOnly?'Choose a move':'Board description';
+    d.querySelector('h2').textContent=title;
+    d.querySelector('[data-close]').setAttribute('aria-label','Close '+title.toLowerCase());
+    d.querySelector('.body').innerHTML=listOnly?
+      `<div id="describeList"><h3>Legal moves (${options.length})</h3>${spots(options)}</div>`:
+      `<div id="describeList">
       <h3>Summary</h3><ul>${summary.lines.map(l=>'<li>'+esc(l)+'</li>').join('')}</ul>
       ${options.length?`<h3>Your choices (${options.length})</h3><p class="note">Choose a spot to preview it on the board, then confirm.</p>`:'<p class="note">You have nothing to place right now.</p>'}
       ${spots(options.filter(o=>o.type==='p'))}
