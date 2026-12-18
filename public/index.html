@@ -216,7 +216,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div id="hud">
     <div id="standings">
       <div id="seats">
-        <button id="seatToggle" aria-expanded="false" aria-controls="players" aria-label="Show all players">+</button>
+        <button id="seatToggle" aria-expanded="false" aria-controls="players awards" aria-label="Show all players">+</button>
         <div id="players" role="list" aria-label="Players in turn order"></div>
       </div>
       <div id="awards" aria-live="polite"></div>
@@ -246,6 +246,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     </div>
   </div>
   <div id="tools">
+    <button id="handToggle" aria-controls="hand" aria-expanded="false">Hand</button>
     <button data-popup="journal" id="historyBtn" aria-description="Opens the activity panel" title="Open activity panel">Chat &amp; dice</button>
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>

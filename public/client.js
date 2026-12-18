@@ -1256,7 +1256,7 @@
   // Keep geometry in board coordinates. Camera movement only rotates the finished layer.
   const mini=$('minimap'),mapToggle=$('mapToggle'),mapArt=$('mapArt');
   if(!phone){
-    let folded=matchMedia('(max-width:759px)').matches;
+    let folded=matchMedia('(max-width:759px),(max-height:540px)').matches;
     try{
       const saved=localStorage.getItem('hx-map-folded');
       if(saved!==null) folded=saved==='1';
@@ -1729,7 +1729,12 @@
     }
     if(highlighted!==el){
       highlighted=el;
+      handToggle.setAttribute('aria-expanded','false');
       const wrap=boardSvg.parentElement;
+      if(wrap.classList.contains('modelBoard'))boardSvg.panFocus?.(el);
+      else if(wrap.scrollWidth>wrap.clientWidth||wrap.scrollHeight>wrap.clientHeight){
+        el.scrollIntoView({block:'nearest',inline:'nearest'});
+      }
       // A 3D model already carries the highlight on its own silhouette.
       // Keep the projected fallback when HUD controls obscure that model.
       const {x,y}=centre(el);
@@ -1889,6 +1894,8 @@
   });
   hudObserver.observe($('hud'));
   hudObserver.observe($('hud').querySelector('.turn'));
+  const handToggle=$('handToggle');
+  handToggle.onclick=()=>handToggle.setAttribute('aria-expanded',String(handToggle.getAttribute('aria-expanded')!=='true'));
   const seatToggle=$('seatToggle');
   seatToggle.onclick=()=>{
     const open=seatToggle.getAttribute('aria-expanded')!=='true';

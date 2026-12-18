@@ -958,6 +958,17 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     rebuilding=false;
     layout();
   }
+  // Use the camera's padded play area, not the rotated SVG bounding box.
+  svg.panFocus=el=>{
+    if(!active||zoom<=1)return;
+    const rect=el.getBoundingClientRect(),wrap=svg.parentElement;
+    const box=wrap.getBoundingClientRect(),css=getComputedStyle(wrap);
+    const left=box.left+parseFloat(css.paddingLeft),top=box.top+parseFloat(css.paddingTop);
+    const shift=(lo,hi,start,size)=>Math.max(0,start+6-lo)+Math.min(0,start+size-6-hi);
+    dx+=shift(rect.left,rect.right,left,svg.clientWidth);
+    dy+=shift(rect.top,rect.bottom,top,svg.clientHeight);
+    layout();
+  };
   function adjust(factor,x=0,y=0){
     focus=null;
     flyStart=null;

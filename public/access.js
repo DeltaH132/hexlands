@@ -38,7 +38,10 @@
       return false;
     }
     const el=$('hand').querySelectorAll('.card')[n-1];
-    if(el){el.focus();return true;}
+    if(el){
+      if(!el.getClientRects().length&&$('handToggle').getClientRects().length)$('handToggle').click();
+      el.focus();return true;
+    }
     return false;
   }
   const actions={
