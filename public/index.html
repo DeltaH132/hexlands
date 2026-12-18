@@ -203,6 +203,10 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 </section>
 
 <!-- Game -->
+<span hidden id="scoreHint">Show score breakdown</span>
+<span hidden id="watchHint">Open the castle panel for barbarians and knights</span>
+<span hidden id="tracksHint">Open city improvements and rulebook</span>
+<span hidden id="cardsHint"></span>
 <section id="game" class="screen hidden">
   <h1 class="visuallyHidden" tabindex="-1"></h1>
   <div class="board-wrap">
@@ -215,7 +219,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
         <div id="players" role="list" aria-label="Players in turn order"></div>
       </div>
       <div id="awards" aria-live="polite"></div>
-      <button id="watch" data-popup="tracks" data-tracks-tab="status" hidden aria-label="Barbarians and knights: open the castle panel">
+      <button id="watch" data-popup="tracks" data-tracks-tab="status" hidden aria-describedby="watchHint">
         <span id="approach"></span><span class="wake"><i><svg viewBox="0 0 40 40"><path fill="#fff4cd" d="M19 3h2.2v21H19ZM22.4 4Q34 12 32.4 23H22.4ZM17.6 7.5 7.5 23h10.1Z"/><path fill="#ffbb58" d="M2 25H38Q35.5 33 29 35H11Q4.5 33 2 25Z"/></svg></i></span>
         <span id="strength"></span></button>
     </div>
@@ -253,8 +257,8 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   </div>
   <div id="dock">
     <div id="buildPanel" hidden></div>
-    <button id="myTracks" data-popup="tracks" hidden aria-label="City improvements: your levels. Open to improve."></button>
-    <button data-popup="cards" id="devBtn" hidden>Cards</button>
+    <button id="myTracks" data-popup="tracks" hidden aria-describedby="tracksHint"></button>
+    <button data-popup="cards" id="devBtn" aria-describedby="cardsHint" hidden>Cards</button>
     <button data-popup="workshop" id="buildBtn" hidden>Build</button>
     <div id="tradeBox"></div>
     <div id="actions"></div>

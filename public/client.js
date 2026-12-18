@@ -350,7 +350,7 @@
       d.querySelector('.mtLvl').textContent=t.level;
       d.querySelector('.mtNext').innerHTML=(nx.level==null?'':`<span>${icon(t.good)}${nx.cost} ${t.good}</span>`)+esc(tag);
     });
-    box.setAttribute('aria-label',st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', metropolis':''}`).join('. ')+'. Open city improvements and rulebook.');
+    $('tracksHint').textContent='Open city improvements and rulebook. '+st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', metropolis':''}`).join('. ');
     box.classList.toggle('ready',ready);
   }
   let focusedDistrict=null;
@@ -1346,7 +1346,7 @@
     const h=+el.dataset.h, hx=V.board.hexes[h], seq=V.seq;
     const names=theftSeats(hx).map(p=>esc(V.players[p].name)).join(' / ');
     const label=hx.res==='sea'?'Move pirate':bandit+'Move bandit';
-    const tile=esc(hx.res[0].toUpperCase()+hx.res.slice(1))+(hx.num?' · '+hx.num:'');
+    const tile=esc(LM.hexLabel(V,h,{me}));
     confirmBuild.innerHTML=`<div><strong>${tile}</strong> · ${names?'Steal from '+names:'No theft'}</div>
       <button>Cancel</button> <button class="primary" data-move>${label}</button>`;
     el.classList.add('moveChosen');
@@ -1566,7 +1566,7 @@
   function confirmOpening(el){
     previewOpening(el);
     const rect=el.getBoundingClientRect(),v=+el.dataset.v;
-    confirmBuild.innerHTML='<button class="primary" data-opening>Confirm</button> <button>Cancel</button>';
+    confirmBuild.innerHTML=`<div>${esc(LM.vertexLabel(V,v,{me}))}</div><button class="primary" data-opening>Confirm</button> <button>Cancel</button>`;
     confirmBuild.addEventListener('close',()=>previewOpening(null),{once:true});
     confirmBuild.onclick=e=>{
       const b=e.target.closest('button');
@@ -1670,7 +1670,7 @@
     for(const el of els){
       const id=targetId(el), o=byId.get(id);
       el.setAttribute('role','button');
-      el.setAttribute('aria-label',o?o.verb+': '+o.label:'Choose this spot');
+      el.setAttribute('aria-label',o?o.verb+': '+o.label:'Choose spot '+id);
       if(o?.detail) el.setAttribute('aria-description',o.detail); else el.removeAttribute('aria-description');
       el.querySelector('title')?.remove();
       el.tabIndex=-1;
@@ -1904,7 +1904,7 @@
           ${V.longestRoad === i ? '<span class="badge">Longest Route</span>' : ''}${V.largestArmy === i ? '<span class="badge">Strongest Guard</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
         </div>
-        ${V.ck?trackMini(i):''}<button class="pvp" data-popup="scoreDetail" data-seat-index="${i}" aria-label="${esc(p.name)}, ${p.totalVP??p.vp} of ${V.vpTarget} points. Show score breakdown">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</button>
+        ${V.ck?trackMini(i):''}<button class="pvp" data-popup="scoreDetail" data-seat-index="${i}" aria-describedby="scoreHint" aria-label="${p.totalVP??p.vp} / ${V.vpTarget} VP${hidden?', '+p.vp+' public':''}, ${esc(p.name)}">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</button>
       </div>`;
     }).join('');
     // Card fans keep their elements between renders so cards can slide in and out.
@@ -2084,7 +2084,7 @@
       const newCards=V.ck?window.GateCards?.sync(me,myPl().dev).length||0:0;
       $('devBtn').classList.toggle('fresh',!!newCards);
       if(newCards) $('devBtn').insertAdjacentHTML('beforeend',`<span class="newMark">${newCards} new</span>`);
-      $('devBtn').setAttribute('aria-label',V.ck?'Progress cards, '+myPl().devCount+(newCards?', '+newCards+' new':''):'Development cards, '+myPl().devCount+' · Army, '+myPl().knights);
+      $('cardsHint').textContent=V.ck?'Progress cards':'Development cards. Army, '+myPl().knights;
     });
     if ($('devBtn').hidden) $('cards').close();
     renderRollPrompt();
@@ -2315,7 +2315,7 @@
     const options=spots.get(id);
     if(!options)return;
     const rect=$('board').querySelector('[data-spot="'+id+'"]').getBoundingClientRect();
-    confirmBuild.innerHTML=options.map((r,i)=>`<div><strong>${banditText(r.label)}</strong> ${costStr(r.cost)} <button class="primary" data-choice="${i}">Build</button></div>`).join('')+'<button>Cancel</button>';
+    confirmBuild.innerHTML=`<div>${esc(boardOptions.find(o=>o.id===id)?.label||id)}</div>`+options.map((r,i)=>`<div><strong>${banditText(r.label)}</strong> ${costStr(r.cost)} <button class="primary" data-choice="${i}">Build</button></div>`).join('')+'<button>Cancel</button>';
     confirmBuild.onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
@@ -2326,6 +2326,11 @@
     showConfirm(rect,ev.clientX,ev.clientY);
   }
   function showConfirm(rect,x,y){
+    const location=confirmBuild.querySelector('div');
+    if(location){
+      location.id='choiceLocation';
+      confirmBuild.setAttribute('aria-describedby',location.id);
+    }
     confirmBuild.showModal();
     const {offsetWidth:w,offsetHeight:h}=confirmBuild;
     confirmBuild.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';
