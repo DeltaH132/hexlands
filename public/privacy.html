@@ -30,6 +30,7 @@
   p,li{margin:6px 0}
   ul{padding-left:20px}
   a{color:var(--accent);font-weight:700}
+  .table:focus-visible{outline:3px solid #351127;outline-offset:2px}
   a:focus-visible{outline:3px solid #db8134;outline-offset:2px}
   .meta{color:var(--muted);margin:0 0 16px}
   .promise{background:#e4f0e8;border:1px solid #adcfc1;border-radius:14px;padding:12px 16px 12px 34px}
@@ -109,7 +110,7 @@ your device.</p>
 
 <h2>Cookies</h2>
 <p>We use only the cookies needed to sign you in. None are used for advertising or analytics.</p>
-<div class="table"><table>
+<div class="table" tabindex="0" role="region" aria-label="Cookies"><table>
   <tr><th>Cookie</th><th>Purpose</th><th>Lasts</th></tr>
   <tr><td><code>__Host-tt_session</code></td><td>Keeps you signed in on traders.mrhatt.com. Set only when you sign in.</td><td>90 days, renewed while you use it; deleted when you sign out</td></tr>
   <tr><td><code>__Host-tt_oauth</code></td><td>Protects the Google sign-in step.</td><td>10 minutes</td></tr>
@@ -140,7 +141,7 @@ except to run the game or help you when you ask.</p>
 including the Limited Use requirements.</p>
 
 <h2>How long we keep it</h2>
-<div class="table"><table>
+<div class="table" tabindex="0" role="region" aria-label="Data retention"><table>
   <tr><th>Data</th><th>Kept</th></tr>
   <tr><td>Room: names, pictures, chat, game</td><td>Until no person has acted in the room for an hour. Backup copies of the save file made while we update the server are deleted within 30 days.</td></tr>
   <tr><td>Account: email, name, picture, what you own, your cosmetics</td><td>Until you ask us to delete your account</td></tr>

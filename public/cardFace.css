@@ -23,7 +23,7 @@
 /* small: rulebook gallery tiles */
 .cf-small{width:100%;padding:7px 7px 8px;gap:4px;align-content:start;font-size:12px}
 .cfGallery section{margin:10px 0}
-.cfGallery h4{margin:0 0 6px}
+.cfGallery h3{margin:0 0 6px}
 .cfGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
 @media(max-width:420px){.cfGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.cf-small{font-size:11.5px}}
 /* row: art beside the text, for the cards dialog */
