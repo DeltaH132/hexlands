@@ -215,3 +215,21 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
   #game:not(.expanded):not(.party):has(#result:not(:empty)){--head:190px}
   #game #awards .award,#game #awards .award span{font-size:12px}
 }
+.cameraHint{display:none}
+@media(pointer:coarse){
+  .cameraHint:not([hidden]){display:block;margin:8px 0 14px;line-height:1.5}
+  @media(max-width:759px){ #game #tools #boardCamera button{width:38px;height:38px;min-height:38px}}
+  #buildConfirm button{min-height:44px}
+}
+#game .board-wrap.modelBoard,#game .modelBoard #board{touch-action:none;overscroll-behavior:contain}
+.placementRing{
+  position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%);
+  width:36px;height:36px;border-radius:50%;border:3px solid #fff6ac;
+  box-shadow:0 0 0 2px #163838,inset 0 0 0 2px #163838,0 0 12px #ffe880
+}
+.phone #game.showMap .board-wrap.modelBoard{overflow:hidden;padding:0}
+.phone #game:not(.showMap) #boardCamera,.phone #game:has(.modelBoard) #magnify{display:none}
+.phone #game #tools #boardCamera{
+  bottom:calc(100% + 4px);left:50%;translate:-50% 0;flex-direction:row
+}
+.phone #boardCamera div:not([hidden]){flex-direction:row}

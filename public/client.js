@@ -1459,6 +1459,7 @@
     const previewMove=!tv&&T.kind==='moveRobber'&&(phone||compactBoard.matches);
     if(confirmBuild.open&&confirmBuild.querySelector('[data-move]')&&(!previewMove&&!confirmBuild.dataset.keyboard||prev?.seq!==V.seq))confirmBuild.close();
     if(confirmBuild.open&&confirmBuild.querySelector('[data-opening]')&&(T.kind!=='setupSettlement'||prev?.seq!==V.seq))confirmBuild.close();
+    if(confirmBuild.open&&confirmBuild.querySelector('[data-place]')&&prev&&prev.seq!==V.seq)confirmBuild.close();
     $('game').classList.toggle('banditPick',picking);
     $('game').classList.toggle('swapPick',swapPick);
     if(picking) B.hexes.forEach((hx,i)=>{
@@ -1547,7 +1548,6 @@
     lastRoute = T.route || null;
     guard('board focus',()=>syncBoardFocus(T));
     // The optional model layer shares this exact view and the SVG's legal targets.
-    if(phone) return;
     svg.modelLayer ??= import('./board3d/view.js?v=build1').catch(error => console.warn('Using 2D', error));
     const snapshot=V;
     svg.modelLayer.then(layer => {
@@ -1606,29 +1606,67 @@
     if(rect.bottom+confirmBuild.offsetHeight+18<innerHeight)confirmBuild.style.top=(rect.bottom+10)+"px";
   }
 
-  $('board').addEventListener('click', (ev) => {
+  const boardSurface=$('board').parentElement;
+  let lastPointer;
+  boardSurface.addEventListener('pointerdown',e=>{
+    if(e.isPrimary)lastPointer=e.pointerType;
+  });
+  function markPlacement(point){
+    const marker=document.createElement('span');
+    marker.className='placementRing';
+    marker.style.left=point.x+'px';
+    marker.style.top=point.y+'px';
+    document.body.append(marker);
+    confirmBuild.addEventListener('close',()=>marker.remove(),{once:true});
+  }
+  function confirmPlacement(action,label,point){
+    const seq=V.seq;
+    confirmBuild.innerHTML='<button>Cancel</button> <button class="primary" data-place></button>';
+    confirmBuild.querySelector('[data-place]').textContent='Place '+label;
+    confirmBuild.onclick=e=>{
+      const button=e.target.closest('button');
+      if(!button)return;
+      confirmBuild.close();
+      if(button.hasAttribute('data-place')&&V?.seq===seq&&$('board').dataset.kind===action.type)send(action);
+    };
+    markPlacement(point);
+    showConfirm({top:point.y-24,bottom:point.y+24},point.x);
+  }
+  boardSurface.addEventListener('click', (ev) => {
     if(tv) return;
-    const kind = $('board').dataset.kind;
+    const svg=$('board'),kind=svg.dataset.kind;
+    const touch=!keyActivation&&(ev.pointerType==='touch'||ev.sourceCapabilities?.firesTouchEvents||(ev.detail&&lastPointer==='touch'));
+    if(!touch&&!svg.contains(ev.target))return;
+    const near=touch&&svg.previews?.length?window.RoutePick.touchSpot(V.board,svg.previews,svg.getScreenCTM(),ev.clientX,ev.clientY,kind==='setupSettlement'):null;
     if(kind==='preview'){
-      const pick=$('board').pickPreview;
+      if(near){
+        chooseSpot(near.id,{clientX:near.x,clientY:near.y,touch:true});
+        if(confirmBuild.open)markPlacement(near);
+        return;
+      }
+      const pick=svg.pickPreview;
       return chooseSpot(pick?pick(ev):ev.target.closest('[data-spot]')?.dataset.spot,ev);
     }
     // A keyboard choice names its target; a 3D ray through its centre could hit a neighbour.
-    const hit=keyActivation?null:$('board').modelPick?.(ev);
+    const hit=keyActivation?null:near?.id||svg.modelPick?.(ev);
     const el = hit ? $('board').querySelector(`[data-${hit[0]}="${hit.slice(1)}"]`) : ev.target.closest('[data-v],[data-e],[data-h]');
     const knight = ev.target.closest('[data-knight]');
     if (knight && !el && !kind && V?.ck) { openKnight(+knight.dataset.knight, knight); return; }
     if (!kind) return;
     if (!el) return;
     if(kind==='moveRobber'&&el.matches('.moveOption'))return confirmMove(el);
-    if(kind==='setupSettlement'&&el.matches('.openingSpot')&&(phone||ev.pointerType==='touch'||ev.sourceCapabilities?.firesTouchEvents))return confirmOpening(el);
-    if(phone && !keyActivation && !confirm('Confirm this location?')) return;
+    if(kind==='setupSettlement'&&el.matches('.openingSpot')&&(phone||touch))return confirmOpening(el);
+    const freePick=kind==='setupRoad'||kind==='buildRoad'&&!build;
+    if(phone && !keyActivation && !(near&&freePick) && !confirm('Confirm this location?')) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if(kind==='moveShip'){
       if(origin==null){origin=+el.dataset.e;render();return;}
       const from=origin;origin=build=null;send({type:kind,from,e:+el.dataset.e});return;
     }
     const ship=lastRoute&&el.dataset.e!==undefined?lastRoute.isShip(+el.dataset.e,seaShip):seaShip||build==='ship';
+    if(near&&freePick){
+      return confirmPlacement({type:kind,ship,e:+el.dataset.e},ship?"ship":"road",near);
+    }
     if (/^build/.test(kind)) build = null;
     if (el.dataset.v !== undefined) send({ type: kind, v: +el.dataset.v });
     else if (el.dataset.e !== undefined) send({ type: kind, ship, e: +el.dataset.e });
@@ -2413,7 +2451,8 @@
       const choice=options[b.dataset.choice];
       if(choice)send(choice.action);
     };
-    showConfirm(rect,ev.clientX,ev.clientY);
+    if(ev.touch)showConfirm({top:ev.clientY-24,bottom:ev.clientY+24},ev.clientX);
+    else showConfirm(rect,ev.clientX,ev.clientY);
   }
   function showConfirm(rect,x,y){
     const location=confirmBuild.querySelector('div');

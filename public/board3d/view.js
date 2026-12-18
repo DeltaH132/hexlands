@@ -29,9 +29,10 @@ bar.innerHTML='<button type="button" class="switchView">2D</button><div hidden><
 document.getElementById('tools').append(bar);
 const [toggle,plus,minus,home]=bar.querySelectorAll('button');
 const controls=bar.lastElementChild;
-const preference='hexlands-board-view';
-let districts,view,scene,loading,drag,blocked=false,wanted=true,active=false;
-try{wanted=localStorage.getItem(preference)!=='2D'}catch{}
+const controller=document.body.classList.contains('phone');
+const preference=controller?'hx-controller-view':'hexlands-board-view';
+let districts,view,scene,loading,drag,blocked=false,wanted=!controller,active=false;
+try{const saved=localStorage.getItem(preference);if(saved)wanted=saved==='3D'}catch{}
 const picker=document.createElement('label');
 picker.className='modelQuality';
 picker.innerHTML='3D graphics <select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option><option value="4">Ultra+</option></select>';
@@ -50,6 +51,10 @@ quality.onchange=()=>{
   try{localStorage.setItem('hexlands-detail',quality.value)}catch{}
   try{scene?.quality(+quality.value);sync(view)}catch(error){fail(error)}
 };
+const hint=document.createElement('small');
+hint.className='cameraHint';
+hint.textContent='Drag to rotate · Pinch to zoom · Move two fingers to pan';
+picker.after(hint);
 const decorate=preferences(picker,key=>{
   if(!active||key==='dice')return;
   if(key!=='surface')scene?.restyle();
@@ -77,10 +82,15 @@ function mode(on){
   resetFocus();
   showTours(on);
   decorate(view,on);
-  picker.hidden=!on;
   if(active!==on)svg.resetFocusFrame?.();
+  picker.hidden=hint.hidden=!on;
   active=on;
   canvas.hidden=controls.hidden=!on;
+  if(controller&&on){
+    document.getElementById('game').classList.remove('zoomMap');
+    document.getElementById('magnify').textContent='2×';
+    wrap.scrollTo(0,0);
+  }
   wrap.classList.toggle('modelBoard',on);
   toggle.textContent=on?'2D':'3D';
   switchBoard.textContent=toggle.title='Switch to '+toggle.textContent+' board';
@@ -144,6 +154,10 @@ wrap.addEventListener('pointerdown',e=>{
   if(!active)return;
   drag??=cameraGesture(wrap,scene);
   if(drag.down(e))blocked=true;
+  else if(e.pointerType==='touch'&&svg.previews?.length&&svg.contains(e.target)){
+    // Keep click delivery stable even if the tapped ghost is redrawn.
+    svg.setPointerCapture(e.pointerId);
+  }
 });
 // The SVG target can disappear in a state update before the drag threshold.
 document.addEventListener('pointermove',e=>{
@@ -264,9 +278,10 @@ document.addEventListener('pointerdown',e=>{
   clearPress();
   if(eye.contains(e.target)||seat===all)return;
   if(e.pointerType!=='touch'||!e.isPrimary||!wrap.contains(e.target))return select(null);
-  const owner=hit(e);
-  if(owner==null)return select(null);
+  if(svg.dataset.kind)return select(null);
   press={x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+    const owner=hit(e);
+    if(owner==null)return select(null);
     select(owner===seat?null:owner);
     blocked=true;
   },400)};
@@ -305,7 +320,7 @@ mode(false);
 svg.pickPreview=e=>active?scene.pickPreview(e.clientX,e.clientY):e.target.closest('[data-spot]')?.dataset.spot;
 svg.modelPick=e=>active&&svg.previews?.length?svg.pickPreview(e):null;
 function hoverPreview(e){
-  if(active)svg.style.cursor=svg.dataset.kind!=='setupSettlement'&&svg.modelPick(e)?'pointer':'';
+  if(active&&e.pointerType!=='touch'&&!drag?.active())svg.style.cursor=svg.dataset.kind!=='setupSettlement'&&svg.modelPick(e)?'pointer':'';
 }
 wrap.addEventListener('pointermove',hoverPreview);
 wrap.addEventListener('pointerdown',hoverPreview);

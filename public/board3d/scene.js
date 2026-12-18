@@ -157,6 +157,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   // High resolves a multisampled board and shades the ocean at canvas size.
   // Keep the HUD and SVG at native resolution, even on a Retina display.
   const tv=location.pathname==='/tv';
+  const mobile=!tv&&matchMedia('(pointer: coarse)').matches;
+  const samples=()=>level<2?0:mobile?2:4;
   let slow=0,reduced=false,width=0,height=0;
   function pixels(){
     let cap=level===0?1:level===1?1.25:2;
@@ -164,6 +166,11 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       const budget=Math.sqrt(2400000/(width*height));
       cap=Math.min(tv?1.25:1.5,Math.max(1,budget));
       if(reduced)cap=Math.max(.8,cap*.8);
+    }
+    if(mobile&&level===3){
+      // Retain Ultra geometry and effects. Bound the cost of offscreen passes on high-DPI phones.
+      cap=Math.min(1.65,Math.sqrt(950000/Math.max(1,width*height)));
+      if(reduced)cap=Math.max(.9,cap*.75);
     }
     return Math.min(devicePixelRatio||1,cap);
   }
@@ -253,7 +260,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   surface.rotation.copy(water.rotation);
   surface.position.copy(water.position);
   surface.renderOrder=-1;
-  const board=new G.WebGLRenderTarget(1,1,{samples:level>=2?4:0,colorSpace:G.SRGBColorSpace});
+  const board=new G.WebGLRenderTarget(1,1,{samples:samples(),colorSpace:G.SRGBColorSpace});
   const uniforms=water.material.uniforms;
   const offshore=offshoreModels(uniforms);
   function optics(){
@@ -304,7 +311,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
       // Drop once after sustained misses, never on a single popup or GC.
       // Retry full detail on resize or a quality change to avoid oscillation.
-      if(level===2&&!reduced&&!motion.matches&&lastTime!=null){
+      if((level===2||mobile&&level===3)&&!reduced&&!motion.matches&&lastTime!=null){
         slow=now-lastTime>23?slow+1:Math.max(0,slow-1);
         if(slow>=8){reduced=true;layout()}
       }
@@ -968,7 +975,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(shortTable.matches&&bounds){
       // Keep the projected board roughly 340 CSS pixels high during navigation.
       const minimum=Math.min(3,Math.max(1,340/svg.clientHeight));
-      if(zoom<minimum)adjust(minimum/zoom);
+      if(zoom<minimum){adjust(minimum/zoom);layout()}
     }
     if(zoom<=1)return;
     const rect=el.getBoundingClientRect(),wrap=svg.parentElement;
@@ -982,12 +989,18 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     dy+=shift(rect.top,rect.bottom,top,svg.clientHeight);
     layout();
   };
-  function adjust(factor,x=0,y=0){
+  // Pointer events can arrive faster than the display. Update camera state
+  // immediately, but only reproject labels and targets once per frame.
+  let cameraFrame;
+  function queueLayout(){
+    cameraFrame??=requestAnimationFrame(()=>{cameraFrame=null;layout()});
+  }
+  function adjust(factor,x=0,y=0,panX=0,panY=0){
     focus=null;
     flyStart=null;
     const next=G.MathUtils.clamp(zoom*factor,1,3.5);
-    dx=x+(dx-x)*next/zoom;dy=y+(dy-y)*next/zoom;
-    zoom=next;layout();
+    dx=x+(dx-x)*next/zoom+panX;dy=y+(dy-y)*next/zoom+panY;
+    zoom=next;queueLayout();
   }
   return {pickPreview,pick,highlight,lightTile,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
     quality(value){
@@ -1003,15 +1016,20 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       slow=0;reduced=false;
       renderer.shadowMap.enabled=level>0;
       board.dispose();optics();
-      board.samples=level>=2?4:0;
+      board.samples=samples();
       uniforms.detail.value=level;
+    },
+    pinch(factor,x,y,panX,panY){
+      const box=canvas.getBoundingClientRect(),pad=getComputedStyle(svg.parentElement);
+      adjust(factor,x-box.left-parseFloat(pad.paddingLeft)-svg.clientWidth/2,
+        y-box.top-parseFloat(pad.paddingTop)-svg.clientHeight/2,panX,panY);
     },
     drag(x,y,orbit){
       focus=flyStart=null;
       const delta=cameraDrag(x,y,zoom,orbit);
       dx+=delta.dx;dy+=delta.dy;yaw+=delta.yaw;
       tilt=G.MathUtils.clamp(tilt+delta.tilt,0,.94);
-      layout();
+      queueLayout();
     },
     stop(){endTour();tileGlow=null;amount=target=0;svg.classList.remove('showNumbers');svg.style.removeProperty('--piece-dim');focus=flyStart=null;active=false;lastTime=null;cancelAnimationFrame(frame);frame=0}
   };
