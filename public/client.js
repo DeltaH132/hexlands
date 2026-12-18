@@ -1674,6 +1674,14 @@
   highlight.setAttribute('aria-hidden','true');
   document.body.append(highlight);
   let highlighted=null;
+  // The 3D camera projects around the board origin. A focused 2D viewBox
+  // may be cropped and off-centre even when the SVG itself hasn't resized.
+  boardSvg.resetFocusFrame=()=>{
+    if(fullBoardBox)boardSvg.setAttribute('viewBox',fullBoardBox);
+    highlighted=null;
+    // Reapply focus once the new renderer has laid out its camera.
+    requestAnimationFrame(placeHighlight);
+  };
   // Reframe the same choice after rotation or browser zoom.
   new ResizeObserver(()=>{
     highlighted=null;

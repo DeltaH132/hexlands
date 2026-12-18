@@ -78,6 +78,7 @@ function mode(on){
   showTours(on);
   decorate(view,on);
   picker.hidden=!on;
+  if(active!==on)svg.resetFocusFrame?.();
   active=on;
   canvas.hidden=controls.hidden=!on;
   wrap.classList.toggle('modelBoard',on);
