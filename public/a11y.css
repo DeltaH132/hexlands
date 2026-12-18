@@ -1,15 +1,7 @@
-/* Keyboard focus on the board: one ring shared by the 2D SVG and the 3D canvas.
-   Dark contour plus a light band keeps 3:1 against grain, sand and sea. */
 #board :is([data-v],[data-e],[data-h],[data-spot]):focus{outline:none}
 #board:focus-visible{outline:3px solid #db8134;outline-offset:-3px}
-#boardRing{position:fixed;z-index:40;pointer-events:none;border-radius:50%;
-  box-shadow:0 0 0 2px #1b1208,0 0 0 5px #ffd36b,0 0 0 7px #1b1208;transition:none}
-#boardRing.tile{border-radius:22%}
-#boardRing[hidden]{display:none}
-@media(prefers-reduced-motion:no-preference){
-  #boardRing:not([hidden]){animation:ringIn .16s ease-out}
-  @keyframes ringIn{from{scale:1.25;opacity:0}}
-}
+#boardHighlight{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40;stroke-linejoin:round}
+#boardHighlight :is(path,rect,polygon){vector-effect:non-scaling-stroke}
 /* Focus shows the same preview as hover. */
 .buildGhost:focus{opacity:1;stroke:#fffbe0;animation:none;filter:url(#buildEdge) drop-shadow(0 0 .11px white)}
 .hex-target:focus{stroke:#fffbe1;stroke-width:.085}

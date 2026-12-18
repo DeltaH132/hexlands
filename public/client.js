@@ -1559,7 +1559,8 @@
     openingBoard.addEventListener(type,e=>{
       if(e.pointerType==='touch'||confirmBuild.open)return;
       const spot=e.target.closest('.openingSpot');
-      if(spot)previewOpening(type.endsWith('out')?null:spot);
+      if(spot&&(!type.startsWith('pointer')||!openingBoard.contains(document.activeElement)))
+        previewOpening(type.endsWith('out')?null:spot);
     });
   }
   function confirmOpening(el){
@@ -1614,10 +1615,27 @@
   const boardSvg=$('board'), targetSel='[data-v],[data-e],[data-h],[data-spot]';
   boardSvg.setAttribute('role','group');
   boardSvg.setAttribute('aria-roledescription','board');
-  const ring=document.createElement('div');
-  ring.id='boardRing'; ring.hidden=true; ring.setAttribute('aria-hidden','true');
-  document.body.append(ring);
-  let boardOptions=[], boardFocusId=null, keyActivation=false, tileCursor=null, boardFocused=false, ringFrame=0;
+  // Project the piece silhouette above the HUD, keeping both edges in CSS pixels.
+  const highlight=document.createElementNS(boardSvg.namespaceURI,'svg');
+  highlight.id='boardHighlight';
+  highlight.setAttribute('aria-hidden','true');
+  document.body.append(highlight);
+  let highlighted=null;
+  function focusShape(el){
+    const id=el.hasAttribute('data-tile')?'h'+el.dataset.tile:targetId(el);
+    const i=+id.slice(1), B=V.board;
+    if(id[0]==='h') return '<polygon points="'+el.getAttribute('points')+'"/>';
+    if(id[0]==='v'){
+      const {x,y}=B.vertices[i];
+      if(el.classList.contains('ordered'))return `<path transform="translate(${x} ${y})" d="M0-.32 .32 0 0 .32-.32 0Z"/>`;
+      return `<path d="${buildingPath(x,y,boardSvg.previews.find(p=>p.id===id)?.key==='city')}"/>`;
+    }
+    const [a,b]=B.edges[i].v.map(v=>B.vertices[v]);
+    const at=`translate(${(a.x+b.x)/2} ${(a.y+b.y)/2})`;
+    if(el.querySelector('.shipPiece'))return `<path transform="${at}" d="M-.32 0H.32L.19 .15H-.2Z M-.2-.05L0-.4 .2-.05Z"/>`;
+    return `<rect transform="${at} rotate(${window.ShipArt.heading(a,b)})" x="-.41" y="-.09" width=".82" height=".18" rx=".04"/>`;
+  }
+  let boardOptions=[], boardFocusId=null, keyActivation=false, tileCursor=null, boardFocused=false, highlightFrame=0;
   const detailed=()=>store.get('hx-detail-desc')==='on';
   const targetId=el=>el.dataset.spot||(el.dataset.v!=null?'v'+el.dataset.v:el.dataset.e!=null?'e'+el.dataset.e:'h'+el.dataset.h);
   const boardTargets=()=>[...boardSvg.querySelectorAll(targetSel)].filter(el=>!el.closest('.pieceLift'));
@@ -1674,7 +1692,7 @@
     boardSvg.setAttribute('aria-label',boardLabel(els.length));
     if(had&&current&&document.activeElement!==current&&!document.querySelector('dialog:modal')) focusTarget(current);
     else if(had&&!current&&lost) boardSvg.focus({preventScroll:true});
-    placeRing();
+    placeHighlight();
   }
   function focusTarget(el){
     for(const other of boardTargets()) other.tabIndex=other===el?0:-1;
@@ -1682,23 +1700,36 @@
     boardFocusId=targetId(el);
     el.focus({preventScroll:true});
     boardSvg.focusPreview?.(boardFocusId);
-    placeRing();
+    placeHighlight();
   }
-  function placeRing(){
-    cancelAnimationFrame(ringFrame);
+  function placeHighlight(){
+    cancelAnimationFrame(highlightFrame);
     const active=document.activeElement;
     let el=null;
     if(boardSvg.contains(active)&&active!==boardSvg&&active.matches(targetSel)) el=active;
     else if(active===boardSvg&&tileCursor!=null) el=boardSvg.querySelector(`[data-tile="${tileCursor}"]`);
-    if(!el||$('game').classList.contains('hidden')){ ring.hidden=true; return; }
-    const r=el.getBoundingClientRect(), size=Math.max(26,r.width,r.height)+10;
-    const tile=el.hasAttribute('data-tile')||el.dataset.h!=null;
-    const w=tile?r.width+8:size, h=tile?r.height+8:size;
-    Object.assign(ring.style,{left:r.left+r.width/2-w/2+'px',top:r.top+r.height/2-h/2+'px',width:w+'px',height:h+'px'});
-    ring.classList.toggle('tile',tile);
-    ring.hidden=false;
+    if(!el||$('game').classList.contains('hidden')){
+      highlighted=null;
+      highlight.replaceChildren();
+      return;
+    }
+    if(highlighted!==el){
+      highlighted=el;
+      const wrap=boardSvg.parentElement;
+      // A 3D model already carries the highlight on its own silhouette.
+      // Keep the projected fallback when HUD controls obscure that model.
+      const {x,y}=centre(el);
+      const native=wrap.classList.contains('modelBoard')&&el.classList.contains('buildGhost')&&
+        !document.elementsFromPoint(x,y).some(node=>node.closest('#hud,#tools,#dock,#hand'));
+      highlight.style.display=native?'none':'';
+      const shape=focusShape(el);
+      highlight.innerHTML=`<g><g stroke="#351127" stroke-width="7" fill="none">${shape}</g>
+        <g stroke="#fff2a8" stroke-width="3" fill="#ffdf69" fill-opacity=".35">${shape}</g></g>`;
+    }
+    const m=boardSvg.getScreenCTM();
+    if(m)highlight.firstChild.setAttribute('transform',`matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`);
     // Follow camera moves in 3D.
-    ringFrame=requestAnimationFrame(placeRing);
+    highlightFrame=requestAnimationFrame(placeHighlight);
   }
   function moveTile(key){
     const tiles=[...boardSvg.querySelectorAll('[data-tile]')].map(el=>({id:+el.dataset.tile,el,...centre(el)}));
@@ -1707,7 +1738,7 @@
     const next=cur?NAV.nearest(cur,tiles,key):NAV.first(tiles);
     if(!next) return;
     tileCursor=next.id;
-    placeRing();
+    placeHighlight();
     announce.say(LM.hexLabel(V,next.id,{detail:true,me})+'. '+neighbourText(next.id));
   }
   function neighbourText(h){
@@ -1718,11 +1749,11 @@
   boardSvg.addEventListener('focusin',e=>{
     boardFocused=true;
     if(e.target.matches?.(targetSel)){ boardFocusId=targetId(e.target); boardSvg.focusPreview?.(boardFocusId); }
-    placeRing();
+    placeHighlight();
   });
   document.addEventListener('focusin',e=>{ if(!boardSvg.contains(e.target)&&!e.target.closest?.('dialog')) boardFocused=false; });
   boardSvg.addEventListener('focusout',()=>requestAnimationFrame(()=>{
-    if(!boardSvg.contains(document.activeElement)){ boardSvg.focusPreview?.(null); placeRing(); }
+    if(!boardSvg.contains(document.activeElement)){ boardSvg.focusPreview?.(null); placeHighlight(); }
   }));
   boardSvg.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||tv) return;

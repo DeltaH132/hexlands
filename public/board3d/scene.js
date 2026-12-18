@@ -299,7 +299,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       for(const m of previews){
         m.visible=!target&&!tour&&(!dots||m===hovered);
         m.material.opacity=m===hovered ? .98 : motion.matches ? .72 : .7+.11*Math.sin(now*.003);
-        m.material.emissiveIntensity=dots ? .28 : m===hovered ? 1.5 : m.material.opacity;
+        m.material.emissiveIntensity=m===focused ? 1.15 : dots ? .28 : m===hovered ? 1.5 : m.material.opacity;
       }
       // Drop once after sustained misses, never on a single popup or GC.
       // Retry full detail on resize or a quality change to avoid oscillation.
@@ -649,7 +649,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     wash.children.length=0;
     renderer.autoClear=true;
   }
-  let previews=[],hovered,dots;
+  let previews=[],hovered,dots,focused;
   const placement=new G.Scene();
   const routeOrder=4,vertexOrder=8;
   function preparePlacement(){
@@ -680,6 +680,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     const rim=new G.Mesh(geometry,material);
     rim.renderOrder=order;
     mesh.add(rim);
+    // Keep the centre fixed when widening the keyboard highlight.
+    rim.userData.centre=centre;
+    rim.userData.size=size;
   }
   function previewModels(v){
     for(const m of previews){
@@ -687,15 +690,31 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       dispose(m);m.dispose?.();m.material.dispose();
     }
     previews=[];
-    hovered=null;
+    hovered=focused=null;
     const spots=svg.previews||[];
-    if(dots){for(const rim of dots.children){rim.geometry.dispose();rim.material.dispose();rim.dispose()}dispose(dots);dots.dispose();dots.material.dispose();dots=null}
+    if(dots){
+      for(const rim of dots.children){rim.geometry.dispose();rim.material.dispose();rim.dispose()}
+      dispose(dots);dots.dispose();dots.material.dispose();dots=null;
+    }
     svg.showOpening=null;
-    // Keyboard focus shows the same highlight as pointer hover.
+    // Brighten the real silhouette so the focus follows camera tilt and ship moorings.
     svg.focusPreview=id=>{
-      if(dots)return;
-      const next=previews.find(m=>m.userData.spot===id)||null;
-      if(hovered!==next){hovered=next;draw()}
+      const next=id&&(dots?hovered:previews.find(m=>m.userData.spot===id));
+      if(next===focused)return;
+      for(const mesh of [focused,next]){
+        if(!mesh)continue;
+        const on=mesh===next;
+        mesh.children.forEach((rim,i)=>{
+          const {centre,size}=rim.userData;
+          const extra=on?(i ? .078 : .096):0;
+          rim.scale.set(...size.toArray().map(n=>1+extra/Math.max(.15,n)));
+          rim.position.copy(centre).sub(centre.clone().multiply(rim.scale));
+          if(i)rim.material.color.set(on?0xffea89:0xfff6df);
+        });
+      }
+      focused=next;
+      if(!dots)hovered=next;
+      draw();
     };
     const opening=svg.dataset.kind==='setupSettlement';
     for(const {id,i,key,order,owner,color} of spots){
@@ -759,6 +778,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       m.castShadow=false;
       previews.push(m);
       if(opening)break;
+    }
+    const el=document.activeElement;
+    if(svg.contains(el)&&el.matches('.buildGhost')){
+      svg.focusPreview(el.dataset.spot||(el.dataset.v!=null?'v'+el.dataset.v:'e'+el.dataset.e));
     }
   }
   function pickPreview(x,y){
