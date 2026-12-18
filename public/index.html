@@ -213,6 +213,13 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div class="board-wrap">
     <svg id="board" viewBox="-5.3 -5.0 10.6 10.0" preserveAspectRatio="xMidYMid meet"></svg>
   </div>
+  <nav id="tableTabs" aria-label="Table controls">
+    <button id="moveList">Moves</button>
+    <button data-panel="players" aria-controls="standings navigation routePick" aria-expanded="false">Table</button>
+    <button data-panel="actions" aria-controls="dock hand" aria-expanded="false">Actions</button>
+    <button data-panel="tools" aria-controls="tools" aria-expanded="false">Tools</button>
+  </nav>
+  <div id="tableDrawer">
   <div id="hud">
     <div id="standings">
       <div id="seats">
@@ -246,7 +253,6 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     </div>
   </div>
   <div id="tools">
-    <button id="handToggle" aria-controls="hand" aria-expanded="false">Hand</button>
     <button data-popup="journal" id="historyBtn" aria-description="Opens the activity panel" title="Open activity panel">Chat &amp; dice</button>
     <button data-popup="tableMenu" aria-label="Game menu">☰</button>
   </div>
@@ -269,6 +275,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
       <button role="radio" aria-checked="false" data-a="robberPick" data-k="bandit">Bandit</button>
       <button role="radio" aria-checked="false" data-a="robberPick" data-k="pirate">Pirate</button>
     </nav>
+  </div>
   </div>
   <div id="toast" role="status" class="toast hidden"></div>
 </section>
