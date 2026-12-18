@@ -18,7 +18,7 @@ export function labelMatrix(x,y,u,v,t,s,scale,overhead,out=[]){
 // only changes their matrices, so keep selectors off the frame path.
 export function labelAnchors(svg){
   const labels=[];
-  for(const el of svg.querySelectorAll('.tokenFace,.harbour,.swapTag,.swapPreview,.swapWas,.swapHalo')){
+  for(const el of svg.querySelectorAll('.seatMark,.tokenFace,.harbour,.swapTag,.swapPreview,.swapWas,.swapHalo')){
     // Keep Invention notes above/below the number even after a half-turn.
     const note=el.hasAttribute('data-anchor-y');
     const circle=el.querySelector('circle')||el;

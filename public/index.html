@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
+  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -324,6 +324,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   </nav>
   <div id="graphicsPanel" role="tabpanel" aria-labelledby="graphicsTab" tabindex="0" hidden>
     <p class="controllerNote">The controller uses the 2D board. Change 3D settings on the TV.</p>
+    <label class="sound"><input id="playerSymbols" type="checkbox" checked> Player symbols</label>
     <label class="sound"><input id="detailDesc" type="checkbox" aria-describedby="detailNote"> Detailed descriptions</label>
     <p class="note" id="detailNote">Board spots and tiles describe roll odds, neighbours, harbours, pieces, cost and gain for screen readers.</p>
   </div>
@@ -394,6 +395,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="ships.js?v=build1"></script>
 <script src="steal.js?v=build1"></script>
 <script src="handFans.js?v=build1"></script>
+<script src="symbols.js?v=build1"></script>
 <script src="recap.js?v=build1"></script>
 <script src="music.js?v=build1"></script>
 <script src="announcements.js?v=build1"></script>

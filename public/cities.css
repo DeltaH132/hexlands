@@ -454,3 +454,4 @@
 .board-wrap:not(.modelBoard) #board :is(.openingSpot.chosen,.openingRoad){
   animation:none;opacity:1;stroke:#fff6df;stroke-width:.045;paint-order:stroke;filter:url(#buildEdge)
 }
+#mapArt .seatMark{transform-box:fill-box;transform-origin:center;transform:rotate(var(--label-turn,0rad))}
