@@ -2257,7 +2257,7 @@
         const {x,y}=B.vertices[i];
         h+=`<g class="buildGhost v-target openingSpot" data-v="${i}" fill="${color}"><title>${key}</title>
           <circle cx="${x}" cy="${y}" r=".35" fill="transparent" stroke="none"/>
-          <circle cx="${x}" cy="${y}" r=".13" fill="white" stroke="none"/>
+          <circle cx="${x}" cy="${y}" r=".13" fill="white" stroke="#351127" stroke-width=".036" paint-order="stroke"/>
           <path d="${buildingPath(x,y,key==='city')}"/></g>`;
         continue;
       }

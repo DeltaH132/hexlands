@@ -676,7 +676,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     // Test each silhouette against homes, but leave depth untouched so
     // the larger shell cannot hide the inner trim or translucent model.
     const material=new G.MeshBasicMaterial({color,transparent:true,depthWrite:false,
-      depthTest:mesh.material.depthTest,fog:false});
+      depthTest:mesh.material.depthTest,fog:false,toneMapped:false});
     const rim=new G.Mesh(geometry,material);
     rim.renderOrder=order;
     mesh.add(rim);
@@ -689,7 +689,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     previews=[];
     hovered=null;
     const spots=svg.previews||[];
-    if(dots){dispose(dots);dots.dispose();dots.material.dispose();dots=null}
+    if(dots){for(const rim of dots.children){rim.geometry.dispose();rim.material.dispose();rim.dispose()}dispose(dots);dots.dispose();dots.material.dispose();dots=null}
     svg.showOpening=null;
     // Keyboard focus shows the same highlight as pointer hover.
     svg.focusPreview=id=>{
@@ -723,6 +723,14 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         const disc=new G.CircleGeometry(.13,24).rotateX(-Math.PI/2);
         const white=new G.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false});
         dots=new G.InstancedMesh(disc,white,spots.length);
+        // A narrow plum edge shares the dots' instance transforms.
+        const edge=new G.RingGeometry(.127,.159,32).rotateX(-Math.PI/2);
+        const ink=white.clone();
+        ink.color.set(0x351127);
+        const rims=new G.InstancedMesh(edge,ink,spots.length);
+        rims.instanceMatrix=dots.instanceMatrix;
+        rims.renderOrder=6;
+        dots.add(rims);
         dots.renderOrder=7;
         scene.add(dots);
         svg.showOpening=vertex=>{
@@ -736,6 +744,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
               m.position.set(x,m.position.y,y);
             }else dots.setMatrixAt(dots.count++,matrix.makeTranslation(x,.018,y));
           }
+          rims.count=dots.count;
+          rims.boundingSphere=dots.boundingSphere=null;
           dots.instanceMatrix.needsUpdate=true;
           dirty=true;
           draw();
@@ -743,8 +753,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         svg.showOpening(Number(svg.querySelector('.openingSpot.chosen')?.dataset.v));
       }
       const layer=id[0]==='e'?routeOrder:vertexOrder;
-      previewRim(m,.105,0x34200d,layer);
-      previewRim(m,.048,0xffda72,layer+1);
+      previewRim(m,.105,0x351127,layer);
+      previewRim(m,.052,0xfff6df,layer+1);
       m.renderOrder=layer+2;
       m.castShadow=false;
       previews.push(m);

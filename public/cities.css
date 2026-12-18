@@ -452,5 +452,5 @@
 .buildGhost.openingSpot :is(path,circle:last-of-type){pointer-events:none}
 .openingSpot:not(.chosen) path,.openingSpot.chosen circle:last-of-type{display:none}
 .board-wrap:not(.modelBoard) #board :is(.openingSpot.chosen,.openingRoad){
-  stroke:none;filter:drop-shadow(0 .025px .025px #28170966)
+  animation:none;opacity:1;stroke:#fff6df;stroke-width:.045;paint-order:stroke;filter:url(#buildEdge)
 }
