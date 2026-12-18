@@ -197,8 +197,8 @@
       groups.push(['Commodities', CARDS.filter(c => c.kind === 'commodity')]);
       for (const t of Object.keys(PROGRESS)) groups.push([t + ' progress cards', CARDS.filter(c => c.track === t)]);
     } else groups.push(['Development cards', CARDS.filter(c => c.kind === 'development')]);
-    return `<div class="cfGallery">${groups.map(([title, list]) =>
-      `<section><h4>${esc(title)}</h4><div class="cfGrid">${list.map(c => html(c.id, { size: 'small', mode: m })).join('')}</div></section>`).join('')}</div>`;
+    return `<div class="cfGallery" role="region" tabindex="0" aria-label="Card gallery">${groups.map(([title, list]) =>
+      `<section><h3>${esc(title)}</h3><div class="cfGrid">${list.map(c => html(c.id, { size: 'small', mode: m })).join('')}</div></section>`).join('')}</div>`;
   }
 
   // ---------- peek: tap, long-press or hover a mini card for its full face ----------

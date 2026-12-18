@@ -81,7 +81,7 @@
     const unit=V.ck?.units?.[v];
     let state=b?owner(V,b.owner,opts.me)+' '+(b.metro?'metropolis':b.type)+(b.wall?' with wall':''):'free';
     if(unit)state+=', '+owner(V,unit.owner,opts.me)+' '+(unit.active?'active':'inactive')+' knight rank '+(unit.rank||1);
-    return 'Corner '+(tiles.length>1?'between ':'by ')+list(tiles)+coast+', '+state;
+    return 'Corner C'+(+v+1)+' — '+(tiles.length>1?'between ':'by ')+list(tiles)+coast+', '+state;
   }
   function edgeLabel(V,e,opts={}){
     const ed=V.board.edges[e];
@@ -90,7 +90,7 @@
     const port=V.board.ports.find(p=>p.edge===e);
     const seat=V.roads[e];
     const piece=seat==null?'free':owner(V,seat,opts.me)+' '+(V.sea?.ships?.[e]!=null?'ship':'road');
-    return 'Edge '+(sides.length?(sides.length>1?'between ':'beside ')+list(sides):'')+
+    return 'Edge E'+(+e+1)+' — '+(sides.length?(sides.length>1?'between ':'beside ')+list(sides):'')+
       (port?', harbour '+(port.type&&port.type!=='any'?name(port.type)+' ':'')+port.ratio+':1':'')+', '+piece;
   }
   // Public piece counts only: who could lose a card, never what they hold.
@@ -103,7 +103,7 @@
   function hexLabel(V,h,opts={}){
     const hx=V.board.hexes[h];
     if(!hx)return '';
-    let text='Tile '+tile(V,h,opts.detail);
+    let text='Tile T'+(+h+1)+' — '+tile(V,h,opts.detail);
     if(opts.detail){
       if(TERRAIN[hx.res])text+=', '+TERRAIN[hx.res];
       const near=new Set();
@@ -144,7 +144,8 @@
     const out=[];
     const ship=e=>T.route?T.route.isShip(e,opts.seaShip):(opts.ships||[]).includes(e)||opts.seaShip;
     const push=(id,label,extra)=>{
-      const verb=verbs[T.kind]||'Choose';
+      const action=verbs[T.kind]||'Choose';
+      const verb=extra?.ship?action.replace('road','ship'):action;
       const more=opts.detail?gain(V,id,T.kind,me,extra?.ship):'';
       out.push({id,type:id[0],index:+id.slice(1),kind:T.kind,verb,label,detail:more,
         text:verb+': '+label+(more?'. '+more:''),...extra});

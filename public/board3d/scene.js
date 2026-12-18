@@ -299,7 +299,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       for(const m of previews){
         m.visible=!target&&!tour&&(!dots||m===hovered);
         m.material.opacity=m===hovered ? .98 : motion.matches ? .72 : .7+.11*Math.sin(now*.003);
-        m.material.emissiveIntensity=dots ? .28 : m===hovered ? 1.5 : m.material.opacity;
+        m.material.emissiveIntensity=m===focused ? 1.15 : dots ? .28 : m===hovered ? 1.5 : m.material.opacity;
       }
       // Drop once after sustained misses, never on a single popup or GC.
       // Retry full detail on resize or a quality change to avoid oscillation.
@@ -649,7 +649,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     wash.children.length=0;
     renderer.autoClear=true;
   }
-  let previews=[],hovered,dots;
+  let previews=[],hovered,dots,focused;
   const placement=new G.Scene();
   const routeOrder=4,vertexOrder=8;
   function preparePlacement(){
@@ -676,10 +676,13 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     // Test each silhouette against homes, but leave depth untouched so
     // the larger shell cannot hide the inner trim or translucent model.
     const material=new G.MeshBasicMaterial({color,transparent:true,depthWrite:false,
-      depthTest:mesh.material.depthTest,fog:false});
+      depthTest:mesh.material.depthTest,fog:false,toneMapped:false});
     const rim=new G.Mesh(geometry,material);
     rim.renderOrder=order;
     mesh.add(rim);
+    // Keep the centre fixed when widening the keyboard highlight.
+    rim.userData.centre=centre;
+    rim.userData.size=size;
   }
   function previewModels(v){
     for(const m of previews){
@@ -687,15 +690,31 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       dispose(m);m.dispose?.();m.material.dispose();
     }
     previews=[];
-    hovered=null;
+    hovered=focused=null;
     const spots=svg.previews||[];
-    if(dots){dispose(dots);dots.dispose();dots.material.dispose();dots=null}
+    if(dots){
+      for(const rim of dots.children){rim.geometry.dispose();rim.material.dispose();rim.dispose()}
+      dispose(dots);dots.dispose();dots.material.dispose();dots=null;
+    }
     svg.showOpening=null;
-    // Keyboard focus shows the same highlight as pointer hover.
+    // Brighten the real silhouette so the focus follows camera tilt and ship moorings.
     svg.focusPreview=id=>{
-      if(dots)return;
-      const next=previews.find(m=>m.userData.spot===id)||null;
-      if(hovered!==next){hovered=next;draw()}
+      const next=id&&(dots?hovered:previews.find(m=>m.userData.spot===id));
+      if(next===focused)return;
+      for(const mesh of [focused,next]){
+        if(!mesh)continue;
+        const on=mesh===next;
+        mesh.children.forEach((rim,i)=>{
+          const {centre,size}=rim.userData;
+          const extra=on?(i ? .078 : .096):0;
+          rim.scale.set(...size.toArray().map(n=>1+extra/Math.max(.15,n)));
+          rim.position.copy(centre).sub(centre.clone().multiply(rim.scale));
+          if(i)rim.material.color.set(on?0xffea89:0xfff6df);
+        });
+      }
+      focused=next;
+      if(!dots)hovered=next;
+      draw();
     };
     const opening=svg.dataset.kind==='setupSettlement';
     for(const {id,i,key,order,owner,color} of spots){
@@ -723,6 +742,14 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         const disc=new G.CircleGeometry(.13,24).rotateX(-Math.PI/2);
         const white=new G.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false});
         dots=new G.InstancedMesh(disc,white,spots.length);
+        // A narrow plum edge shares the dots' instance transforms.
+        const edge=new G.RingGeometry(.127,.159,32).rotateX(-Math.PI/2);
+        const ink=white.clone();
+        ink.color.set(0x351127);
+        const rims=new G.InstancedMesh(edge,ink,spots.length);
+        rims.instanceMatrix=dots.instanceMatrix;
+        rims.renderOrder=6;
+        dots.add(rims);
         dots.renderOrder=7;
         scene.add(dots);
         svg.showOpening=vertex=>{
@@ -736,6 +763,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
               m.position.set(x,m.position.y,y);
             }else dots.setMatrixAt(dots.count++,matrix.makeTranslation(x,.018,y));
           }
+          rims.count=dots.count;
+          rims.boundingSphere=dots.boundingSphere=null;
           dots.instanceMatrix.needsUpdate=true;
           dirty=true;
           draw();
@@ -743,12 +772,16 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         svg.showOpening(Number(svg.querySelector('.openingSpot.chosen')?.dataset.v));
       }
       const layer=id[0]==='e'?routeOrder:vertexOrder;
-      previewRim(m,.105,0x34200d,layer);
-      previewRim(m,.048,0xffda72,layer+1);
+      previewRim(m,.105,0x351127,layer);
+      previewRim(m,.052,0xfff6df,layer+1);
       m.renderOrder=layer+2;
       m.castShadow=false;
       previews.push(m);
       if(opening)break;
+    }
+    const el=document.activeElement;
+    if(svg.contains(el)&&el.matches('.buildGhost')){
+      svg.focusPreview(el.dataset.spot||(el.dataset.v!=null?'v'+el.dataset.v:'e'+el.dataset.e));
     }
   }
   function pickPreview(x,y){
@@ -925,6 +958,17 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     rebuilding=false;
     layout();
   }
+  // Use the camera's padded play area, not the rotated SVG bounding box.
+  svg.panFocus=el=>{
+    if(!active||zoom<=1)return;
+    const rect=el.getBoundingClientRect(),wrap=svg.parentElement;
+    const box=wrap.getBoundingClientRect(),css=getComputedStyle(wrap);
+    const left=box.left+parseFloat(css.paddingLeft),top=box.top+parseFloat(css.paddingTop);
+    const shift=(lo,hi,start,size)=>Math.max(0,start+6-lo)+Math.min(0,start+size-6-hi);
+    dx+=shift(rect.left,rect.right,left,svg.clientWidth);
+    dy+=shift(rect.top,rect.bottom,top,svg.clientHeight);
+    layout();
+  };
   function adjust(factor,x=0,y=0){
     focus=null;
     flyStart=null;

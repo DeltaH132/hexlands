@@ -33,7 +33,7 @@
 .fanN{position:relative;z-index:30;flex:none;align-self:flex-end;margin-left:calc(var(--fw)*-.35);min-width:1.45em;box-sizing:border-box;padding:2px 3px;
   border-radius:8px;text-align:center;font:800 10px/1 Arial,sans-serif;color:#fffbe8;background:#0b4a50;box-shadow:0 0 0 1.5px #fffaf0}
 .extraFan .fanN{font-size:9px;background:#5a6b70}
-.fan.empty .fanN{background:#8b9a9e}
+.fan.empty .fanN{background:#48585e}
 .extraFan:not(.devFan):not(.empty) .fanN{background:#173847}
 /* Hand at or over the robber limit: the same gold and red as the hand warning above your fan. */
 .handFan.limit .cf-back{--cf:#e9ae37!important}

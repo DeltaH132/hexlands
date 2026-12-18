@@ -423,3 +423,22 @@ test('TV reconstructs one public theft without exposing either receipt or castle
   assert.doesNotMatch(JSON.stringify(v),/PRIVATE|No one else|"next":/);
   assert.equal(v.ck.status[0].levels.length,3);
 });
+
+test('new rooms default to untimed offers and expose the host choice before joining',async()=>{
+  const server=startServer(tmpFile());
+  await server.ready;
+  try{
+    for(const options of [{},{timedOffers:true}]){
+      const host=client(server.port);
+      await host.open;
+      host.send({t:'create',name:'Ann',tv:true,...options});
+      const room=await host.wait(m=>m.t==='room');
+      assert.equal(room.timedOffers,!!options.timedOffers);
+      for(const prefix of ['/','/play/']){
+        const res=await fetch('http://127.0.0.1:'+server.port+prefix+'offer-limit/'+room.code);
+        assert.equal(await res.json(),room.timedOffers);
+      }
+      host.close();
+    }
+  }finally{await server.stop();}
+});

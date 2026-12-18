@@ -15,7 +15,7 @@
 #safety.risk{background:#b5302a;color:white;border-color:#ffbea5;box-shadow:0 0 0 0 #ff5a3c99,0 3px 9px #08293066}
 #market::backdrop{background:#03253322;backdrop-filter:none}
 body:has(#market[open]) #watch,body:has(#market[open]) #game :is(#dock,#tools,#safety,.turn){visibility:hidden}
-#log h5{margin:12px 0 3px;color:#607875;letter-spacing:1.5px;text-transform:uppercase}
+#log h5{margin:12px 0 3px;color:#425856;letter-spacing:1.5px;text-transform:uppercase}
 #log .deal{color:#89500a;background:#fff0c9;border-radius:6px}
 #log .chat{background:#e1f2ec;border-radius:6px}
 #scenario{font-size:14px;line-height:1.44}

@@ -293,3 +293,6 @@ svg.banditIcon{display:inline-block;width:clamp(20px,1.65em,32px);height:auto;ve
 #menuTabs button:focus-visible{outline:2px solid var(--accent)}
 #tableMenu [role=tabpanel]{max-height:calc(90dvh - 165px);overflow:auto;padding:4px}
 body:not(.phone) .controllerNote{display:none}
+.join-row{flex-wrap:wrap}
+#offerLimit:not(:empty){flex-basis:100%;font-size:14px}
+#offerLimit:empty{display:none}

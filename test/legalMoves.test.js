@@ -28,7 +28,7 @@ test('setup targets come from the engine and carry stable ids and corner labels'
   assert.equal(options.length,T.v.length);
   assert.deepEqual(options.map(o=>o.id),T.v.map(i=>'v'+i));
   for(const o of options){
-    assert.match(o.label,/^Corner (between|by) .+, free$/);
+    assert.match(o.label,/^Corner C[0-9]+ — (between|by) .+, free$/);
     assert.equal(o.verb,'Place settlement');
   }
   // A harbour corner names its trade.
@@ -59,7 +59,7 @@ test('road, city and robber targets follow the turn, with steal choices from pub
   assert.equal(T.kind,'buildRoad');
   assert.deepEqual(T.e,E.legalRoads(v,0));
   const road=M.options(v,0,T,{detail:true})[0];
-  assert.match(road.label,/^Edge (between|beside) /);
+  assert.match(road.label,/^Edge E[0-9]+ — (between|beside) /);
   assert.match(road.detail,/Costs 1 Wood and 1 Brick/);
   T=M.targets(v,0,{build:'city'},E,RoutePick);
   assert.equal(T.kind,'buildCity');
@@ -116,6 +116,18 @@ test('sea maps offer ships on coasts and label them as ship routes',()=>{
   const T=M.targets(v,0,{},E,RoutePick);
   assert.equal(T.kind,'setupRoad');
   const options=M.options(v,0,T,{seaShip:true});
-  if(T.route.ships.length) assert.ok(options.some(o=>o.ship&&/^Ship route/.test(o.label)));
+  if(T.route.ships.length) assert.ok(options.some(o=>o.ship&&o.verb==='Place ship'&&/^Ship route/.test(o.label)));
   assert.equal(options.length,T.e.length);
+});
+
+test('board locations have unique stable labels in either detail mode',()=>{
+  const view=E.view(setupGame(),0);
+  for(const [items,label,prefix] of [[view.board.vertices,M.vertexLabel,'C'],
+    [view.board.edges,M.edgeLabel,'E'],[view.board.hexes,M.hexLabel,'T']]){
+    for(const detail of [false,true]){
+      const labels=items.map((_,i)=>label(view,i,{detail}));
+      assert.equal(new Set(labels).size,items.length);
+      labels.forEach((text,i)=>assert.ok(text.includes(' '+prefix+(i+1)+' — ')));
+    }
+  }
 });

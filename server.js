@@ -46,6 +46,12 @@ const server = http.createServer((req, res) => {
     return res.end();
   }
   if (url === '/qr.js') return sendFile(res, require.resolve('qrcode-generator'));
+  const offerPreview = url.match(/^\/(play\/)?offer-limit\/([A-Z0-9]{4})$/);
+  if (offerPreview) {
+    const room = rooms.get(offerPreview[2]);
+    res.writeHead(200, {'Content-Type':'application/json', 'Cache-Control':'no-store'});
+    return res.end(JSON.stringify(room && (!offerPreview[1] || room.tv) ? room.timedOffers : null));
+  }
   if (url.startsWith('/play/')) url = url.slice(5);
   if (url === '/audio/themes.json') {
     const themes=[];
@@ -99,7 +105,7 @@ function roomOptions(m) {
   const duel=mode==='classic' && m.map==='duel';
   return {
     // Duel Isle has no bandit, so Friendly robber is always off there.
-    mode, timedOffers:m.timedOffers!==false, friendlyRobber:!duel && m.friendlyRobber===true,
+    mode, timedOffers:m.timedOffers===true, friendlyRobber:!duel && m.friendlyRobber===true,
     capacity:!duel && [3,4].includes(m.capacity)?m.capacity:2,
     map:duel?'duel':Object.hasOwn(E.maps,m.map)?m.map:'horizon',
     diceMode:m.diceMode==='stack'?'stack':'random',

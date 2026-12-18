@@ -350,7 +350,7 @@
       d.querySelector('.mtLvl').textContent=t.level;
       d.querySelector('.mtNext').innerHTML=(nx.level==null?'':`<span>${icon(t.good)}${nx.cost} ${t.good}</span>`)+esc(tag);
     });
-    box.setAttribute('aria-label',st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', metropolis':''}`).join('. ')+'. Open city improvements and rulebook.');
+    $('tracksHint').textContent='Open city improvements and rulebook. '+st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', metropolis':''}`).join('. ');
     box.classList.toggle('ready',ready);
   }
   let focusedDistrict=null;
@@ -874,7 +874,21 @@
     connect({ t: 'create', tv, ...settings(), name: myName() });
   };
   $('seatColor').value=store.get('hx-color')||'';
-  $('codeInput').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');};
+  async function previewOfferLimit(){
+    const input=$('codeInput'),hint=$('offerLimit');
+    const code=input.value=input.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    hint.textContent='';
+    if(code.length!==4)return;
+    hint.textContent='Checking trade offers…';
+    try{
+      const timed=await (await fetch('offer-limit/'+code)).json();
+      if(input.value===code)hint.textContent=timed==null?'Room not found':timed?'TV and bot offers expire after 25 seconds':'Trade offers have no time limit';
+    }catch{
+      if(input.value===code)hint.textContent='Offer timing unavailable';
+    }
+  }
+  $('codeInput').oninput=previewOfferLimit;
+  previewOfferLimit();
   $('nameInput').onkeydown=e=>{
     if(e.key==='Enter' && phone){
       if($('codeInput').value.length===4)$('joinBtn').click();
@@ -1242,7 +1256,7 @@
   // Keep geometry in board coordinates. Camera movement only rotates the finished layer.
   const mini=$('minimap'),mapToggle=$('mapToggle'),mapArt=$('mapArt');
   if(!phone){
-    let folded=matchMedia('(max-width:759px)').matches;
+    let folded=matchMedia('(max-width:759px),(max-height:540px)').matches;
     try{
       const saved=localStorage.getItem('hx-map-folded');
       if(saved!==null) folded=saved==='1';
@@ -1346,7 +1360,7 @@
     const h=+el.dataset.h, hx=V.board.hexes[h], seq=V.seq;
     const names=theftSeats(hx).map(p=>esc(V.players[p].name)).join(' / ');
     const label=hx.res==='sea'?'Move pirate':bandit+'Move bandit';
-    const tile=esc(hx.res[0].toUpperCase()+hx.res.slice(1))+(hx.num?' · '+hx.num:'');
+    const tile=esc(LM.hexLabel(V,h,{me}));
     confirmBuild.innerHTML=`<div><strong>${tile}</strong> · ${names?'Steal from '+names:'No theft'}</div>
       <button>Cancel</button> <button class="primary" data-move>${label}</button>`;
     el.classList.add('moveChosen');
@@ -1559,13 +1573,14 @@
     openingBoard.addEventListener(type,e=>{
       if(e.pointerType==='touch'||confirmBuild.open)return;
       const spot=e.target.closest('.openingSpot');
-      if(spot)previewOpening(type.endsWith('out')?null:spot);
+      if(spot&&(!type.startsWith('pointer')||!openingBoard.contains(document.activeElement)))
+        previewOpening(type.endsWith('out')?null:spot);
     });
   }
   function confirmOpening(el){
     previewOpening(el);
     const rect=el.getBoundingClientRect(),v=+el.dataset.v;
-    confirmBuild.innerHTML='<button class="primary" data-opening>Confirm</button> <button>Cancel</button>';
+    confirmBuild.innerHTML=`<div>${esc(LM.vertexLabel(V,v,{me}))}</div><button class="primary" data-opening>Confirm</button> <button>Cancel</button>`;
     confirmBuild.addEventListener('close',()=>previewOpening(null),{once:true});
     confirmBuild.onclick=e=>{
       const b=e.target.closest('button');
@@ -1614,10 +1629,27 @@
   const boardSvg=$('board'), targetSel='[data-v],[data-e],[data-h],[data-spot]';
   boardSvg.setAttribute('role','group');
   boardSvg.setAttribute('aria-roledescription','board');
-  const ring=document.createElement('div');
-  ring.id='boardRing'; ring.hidden=true; ring.setAttribute('aria-hidden','true');
-  document.body.append(ring);
-  let boardOptions=[], boardFocusId=null, keyActivation=false, tileCursor=null, boardFocused=false, ringFrame=0;
+  // Project the piece silhouette above the HUD, keeping both edges in CSS pixels.
+  const highlight=document.createElementNS(boardSvg.namespaceURI,'svg');
+  highlight.id='boardHighlight';
+  highlight.setAttribute('aria-hidden','true');
+  document.body.append(highlight);
+  let highlighted=null;
+  function focusShape(el){
+    const id=el.hasAttribute('data-tile')?'h'+el.dataset.tile:targetId(el);
+    const i=+id.slice(1), B=V.board;
+    if(id[0]==='h') return '<polygon points="'+el.getAttribute('points')+'"/>';
+    if(id[0]==='v'){
+      const {x,y}=B.vertices[i];
+      if(el.classList.contains('ordered'))return `<path transform="translate(${x} ${y})" d="M0-.32 .32 0 0 .32-.32 0Z"/>`;
+      return `<path d="${buildingPath(x,y,boardSvg.previews.find(p=>p.id===id)?.key==='city')}"/>`;
+    }
+    const [a,b]=B.edges[i].v.map(v=>B.vertices[v]);
+    const at=`translate(${(a.x+b.x)/2} ${(a.y+b.y)/2})`;
+    if(el.querySelector('.shipPiece'))return `<path transform="${at}" d="M-.32 0H.32L.19 .15H-.2Z M-.2-.05L0-.4 .2-.05Z"/>`;
+    return `<rect transform="${at} rotate(${window.ShipArt.heading(a,b)})" x="-.41" y="-.09" width=".82" height=".18" rx=".04"/>`;
+  }
+  let boardOptions=[], boardFocusId=null, keyActivation=false, tileCursor=null, boardFocused=false, highlightFrame=0;
   const detailed=()=>store.get('hx-detail-desc')==='on';
   const targetId=el=>el.dataset.spot||(el.dataset.v!=null?'v'+el.dataset.v:el.dataset.e!=null?'e'+el.dataset.e:'h'+el.dataset.h);
   const boardTargets=()=>[...boardSvg.querySelectorAll(targetSel)].filter(el=>!el.closest('.pieceLift'));
@@ -1652,7 +1684,7 @@
     for(const el of els){
       const id=targetId(el), o=byId.get(id);
       el.setAttribute('role','button');
-      el.setAttribute('aria-label',o?o.verb+': '+o.label:'Choose this spot');
+      el.setAttribute('aria-label',o?o.verb+': '+o.label:'Choose spot '+id);
       if(o?.detail) el.setAttribute('aria-description',o.detail); else el.removeAttribute('aria-description');
       el.querySelector('title')?.remove();
       el.tabIndex=-1;
@@ -1674,7 +1706,7 @@
     boardSvg.setAttribute('aria-label',boardLabel(els.length));
     if(had&&current&&document.activeElement!==current&&!document.querySelector('dialog:modal')) focusTarget(current);
     else if(had&&!current&&lost) boardSvg.focus({preventScroll:true});
-    placeRing();
+    placeHighlight();
   }
   function focusTarget(el){
     for(const other of boardTargets()) other.tabIndex=other===el?0:-1;
@@ -1682,23 +1714,41 @@
     boardFocusId=targetId(el);
     el.focus({preventScroll:true});
     boardSvg.focusPreview?.(boardFocusId);
-    placeRing();
+    placeHighlight();
   }
-  function placeRing(){
-    cancelAnimationFrame(ringFrame);
+  function placeHighlight(){
+    cancelAnimationFrame(highlightFrame);
     const active=document.activeElement;
     let el=null;
     if(boardSvg.contains(active)&&active!==boardSvg&&active.matches(targetSel)) el=active;
     else if(active===boardSvg&&tileCursor!=null) el=boardSvg.querySelector(`[data-tile="${tileCursor}"]`);
-    if(!el||$('game').classList.contains('hidden')){ ring.hidden=true; return; }
-    const r=el.getBoundingClientRect(), size=Math.max(26,r.width,r.height)+10;
-    const tile=el.hasAttribute('data-tile')||el.dataset.h!=null;
-    const w=tile?r.width+8:size, h=tile?r.height+8:size;
-    Object.assign(ring.style,{left:r.left+r.width/2-w/2+'px',top:r.top+r.height/2-h/2+'px',width:w+'px',height:h+'px'});
-    ring.classList.toggle('tile',tile);
-    ring.hidden=false;
+    if(!el||$('game').classList.contains('hidden')){
+      highlighted=null;
+      highlight.replaceChildren();
+      return;
+    }
+    if(highlighted!==el){
+      highlighted=el;
+      handToggle.setAttribute('aria-expanded','false');
+      const wrap=boardSvg.parentElement;
+      if(wrap.classList.contains('modelBoard'))boardSvg.panFocus?.(el);
+      else if(wrap.scrollWidth>wrap.clientWidth||wrap.scrollHeight>wrap.clientHeight){
+        el.scrollIntoView({block:'nearest',inline:'nearest'});
+      }
+      // A 3D model already carries the highlight on its own silhouette.
+      // Keep the projected fallback when HUD controls obscure that model.
+      const {x,y}=centre(el);
+      const native=wrap.classList.contains('modelBoard')&&el.classList.contains('buildGhost')&&
+        !document.elementsFromPoint(x,y).some(node=>node.closest('#hud,#tools,#dock,#hand'));
+      highlight.style.display=native?'none':'';
+      const shape=focusShape(el);
+      highlight.innerHTML=`<g><g stroke="#351127" stroke-width="7" fill="none">${shape}</g>
+        <g stroke="#fff2a8" stroke-width="3" fill="#ffdf69" fill-opacity=".35">${shape}</g></g>`;
+    }
+    const m=boardSvg.getScreenCTM();
+    if(m)highlight.firstChild.setAttribute('transform',`matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`);
     // Follow camera moves in 3D.
-    ringFrame=requestAnimationFrame(placeRing);
+    highlightFrame=requestAnimationFrame(placeHighlight);
   }
   function moveTile(key){
     const tiles=[...boardSvg.querySelectorAll('[data-tile]')].map(el=>({id:+el.dataset.tile,el,...centre(el)}));
@@ -1707,7 +1757,7 @@
     const next=cur?NAV.nearest(cur,tiles,key):NAV.first(tiles);
     if(!next) return;
     tileCursor=next.id;
-    placeRing();
+    placeHighlight();
     announce.say(LM.hexLabel(V,next.id,{detail:true,me})+'. '+neighbourText(next.id));
   }
   function neighbourText(h){
@@ -1718,11 +1768,11 @@
   boardSvg.addEventListener('focusin',e=>{
     boardFocused=true;
     if(e.target.matches?.(targetSel)){ boardFocusId=targetId(e.target); boardSvg.focusPreview?.(boardFocusId); }
-    placeRing();
+    placeHighlight();
   });
   document.addEventListener('focusin',e=>{ if(!boardSvg.contains(e.target)&&!e.target.closest?.('dialog')) boardFocused=false; });
   boardSvg.addEventListener('focusout',()=>requestAnimationFrame(()=>{
-    if(!boardSvg.contains(document.activeElement)){ boardSvg.focusPreview?.(null); placeRing(); }
+    if(!boardSvg.contains(document.activeElement)){ boardSvg.focusPreview?.(null); placeHighlight(); }
   }));
   boardSvg.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||tv) return;
@@ -1844,6 +1894,8 @@
   });
   hudObserver.observe($('hud'));
   hudObserver.observe($('hud').querySelector('.turn'));
+  const handToggle=$('handToggle');
+  handToggle.onclick=()=>handToggle.setAttribute('aria-expanded',String(handToggle.getAttribute('aria-expanded')!=='true'));
   const seatToggle=$('seatToggle');
   seatToggle.onclick=()=>{
     const open=seatToggle.getAttribute('aria-expanded')!=='true';
@@ -1873,7 +1925,7 @@
           ${V.longestRoad === i ? '<span class="badge">Longest Route</span>' : ''}${V.largestArmy === i ? '<span class="badge">Strongest Guard</span>' : ''}</div>
           ${V.sea?.map==='chase'?`<small class="islandScore">Islands · ${p.landings.length} × 2 = ${2*p.landings.length} VP</small>`:''}
         </div>
-        ${V.ck?trackMini(i):''}<button class="pvp" data-popup="scoreDetail" data-seat-index="${i}" aria-label="${esc(p.name)}, ${p.totalVP??p.vp} of ${V.vpTarget} points. Show score breakdown">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</button>
+        ${V.ck?trackMini(i):''}<button class="pvp" data-popup="scoreDetail" data-seat-index="${i}" aria-describedby="scoreHint" aria-label="${p.totalVP??p.vp} / ${V.vpTarget} VP${hidden?', '+p.vp+' public':''}, ${esc(p.name)}">${p.totalVP != null ? p.totalVP : p.vp}<em> / ${V.vpTarget}<span class="vpw"> VP</span></em>${hidden}</button>
       </div>`;
     }).join('');
     // Card fans keep their elements between renders so cards can slide in and out.
@@ -2053,7 +2105,7 @@
       const newCards=V.ck?window.GateCards?.sync(me,myPl().dev).length||0:0;
       $('devBtn').classList.toggle('fresh',!!newCards);
       if(newCards) $('devBtn').insertAdjacentHTML('beforeend',`<span class="newMark">${newCards} new</span>`);
-      $('devBtn').setAttribute('aria-label',V.ck?'Progress cards, '+myPl().devCount+(newCards?', '+newCards+' new':''):'Development cards, '+myPl().devCount+' · Army, '+myPl().knights);
+      $('cardsHint').textContent=V.ck?'Progress cards':'Development cards. Army, '+myPl().knights;
     });
     if ($('devBtn').hidden) $('cards').close();
     renderRollPrompt();
@@ -2257,7 +2309,7 @@
         const {x,y}=B.vertices[i];
         h+=`<g class="buildGhost v-target openingSpot" data-v="${i}" fill="${color}"><title>${key}</title>
           <circle cx="${x}" cy="${y}" r=".35" fill="transparent" stroke="none"/>
-          <circle cx="${x}" cy="${y}" r=".13" fill="white" stroke="none"/>
+          <circle cx="${x}" cy="${y}" r=".13" fill="white" stroke="#351127" stroke-width=".036" paint-order="stroke"/>
           <path d="${buildingPath(x,y,key==='city')}"/></g>`;
         continue;
       }
@@ -2284,7 +2336,7 @@
     const options=spots.get(id);
     if(!options)return;
     const rect=$('board').querySelector('[data-spot="'+id+'"]').getBoundingClientRect();
-    confirmBuild.innerHTML=options.map((r,i)=>`<div><strong>${banditText(r.label)}</strong> ${costStr(r.cost)} <button class="primary" data-choice="${i}">Build</button></div>`).join('')+'<button>Cancel</button>';
+    confirmBuild.innerHTML=`<div>${esc(boardOptions.find(o=>o.id===id)?.label||id)}</div>`+options.map((r,i)=>`<div><strong>${banditText(r.label)}</strong> ${costStr(r.cost)} <button class="primary" data-choice="${i}">Build</button></div>`).join('')+'<button>Cancel</button>';
     confirmBuild.onclick=e=>{
       const b=e.target.closest('button');
       if(!b)return;
@@ -2295,6 +2347,11 @@
     showConfirm(rect,ev.clientX,ev.clientY);
   }
   function showConfirm(rect,x,y){
+    const location=confirmBuild.querySelector('div');
+    if(location){
+      location.id='choiceLocation';
+      confirmBuild.setAttribute('aria-describedby',location.id);
+    }
     confirmBuild.showModal();
     const {offsetWidth:w,offsetHeight:h}=confirmBuild;
     confirmBuild.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';

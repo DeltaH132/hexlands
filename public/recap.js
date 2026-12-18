@@ -2,6 +2,7 @@
 window.MatchRecap=(()=>{
   const dialog=document.createElement('dialog');
   dialog.id='recap';
+  dialog.setAttribute('aria-labelledby','recapTitle');
   document.body.append(dialog);
   let timer;
   const caravan=new Image();
@@ -86,7 +87,7 @@ window.MatchRecap=(()=>{
       const gain=s.received-s.paid;
       return '<tr><th>'+badge(i)+'</th>'+[end.points[i],s.made,s.expected.toFixed(1),luck==null?'—':(luck>0?'+':'')+luck+'%',s.deals,s.received+' / '+s.paid,(gain>0?'+':'')+gain,s.bank+' / '+s.spent,s.targets,s.stolen,s.blocked].map(n=>'<td>'+n+'</td>').join('')+'</tr>';
     }).join('');
-    dialog.innerHTML=`<header><div><small>Match report · ${end.turn} turns</small><h2>${victory}</h2></div><button id="exitRecap" aria-label="Close report">✕</button></header>
+    dialog.innerHTML=`<header><div><small>Match report · ${end.turn} turns</small><h2 id="recapTitle">${victory}</h2></div><button id="exitRecap" aria-label="Close report">✕</button></header>
       ${partial?'<p>Earlier play was unavailable. Totals and replay start at the first recorded action.</p>':''}
       <div class="reportGrid"><section><canvas width="920" height="580" aria-label="Board replay"></canvas>
       <div class="scrub"><button id="playRecap">Replay</button><input type="range" min="0" max="${frames.length-1}" value="${frames.length-1}" aria-label="Board position"><b id="reportTurn"></b></div></section>
@@ -96,7 +97,7 @@ window.MatchRecap=(()=>{
       <text x="24" y="149">Start</text><text x="430" y="149" text-anchor="end">Turn ${end.turn}</text></svg><div id="reportScores"></div>
       <p>${swing[v.winner]?name(v.winner)+' overcame a '+swing[v.winner]+' VP deficit.':'The winner never trailed on public points.'}</p></section></div>
       <div class="honors">${award('Harvest champion',stats.map(s=>s.made),'produced')}${award('Deal maker',stats.map(s=>s.deals),'trades')}${award('Best settlement · gold ring',stats.map(s=>Math.max(0,...Object.values(s.sites))),'produced')}${award('Biggest comeback',recoveries,'VP down to tied or ahead')}</div>
-      <h3>Final ledger</h3><div class="ledger"><table><thead><tr>${['Player','VP','Made','Expected','Luck','Deals','In / out','Net','Bank / cost','Targeted','Stolen from','Blocked'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${totals}</tbody></table></div>
+      <h3 id="ledgerTitle">Final ledger</h3><div class="ledger" role="region" tabindex="0" aria-labelledby="ledgerTitle"><table><thead><tr>${['Player','VP','Made','Expected','Luck','Deals','In / out','Net','Bank / cost','Targeted','Stolen from','Blocked'].map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${totals}</tbody></table></div>
       <p>Luck compares harvests, including gold entitlements and commodities, with ordinary 2d6 odds on each pre-roll board. Stack draws, chosen rolls and shortages can affect it. Net counts cards in player trades. Bank shows trades and cards paid, including ports. ${window.CardFace?.bandit||''}Targeted counts opposing bandit and pirate placements. Blocked counts missed production.</p>
       <footer><button id="saveRecap" class="primary">Save match card ↓</button></footer>`;
     const get=s=>dialog.querySelector(s), range=get('input'),button=get('#playRecap');
