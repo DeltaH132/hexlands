@@ -70,7 +70,6 @@
 .phone #game #awards{display:none}
 .phone #game #tools{left:50%;translate:-50% 0;bottom:var(--controls);gap:6px}
 .phone #game #tools button{width:auto;padding:5px 11px;min-height:36px;white-space:nowrap;font:700 13px/1.3 system-ui;color:#103949}
-.phone #historyBtn:before{content:none}
 .phone #game{--controls:calc(var(--foot) + 5px)}
 .phone #game.showMap .board-wrap,.phone #game #pocket{inset:var(--head) 3% calc(var(--controls) + 44px);padding:0;overflow:auto}
 .phone #game #pocket{padding:12px}

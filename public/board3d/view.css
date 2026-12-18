@@ -190,8 +190,7 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
    Keep the companion's dedicated pocket and TV layouts independent. */
 @media (any-pointer:coarse) and (min-width:760px) and (min-height:620px){
   body:not(.phone,.tv) #game #tools button{min-height:44px;min-width:44px;width:auto;padding-inline:10px;font-size:14px}
-  body:not(.phone,.tv) #game #tools #historyBtn:before{content:none}
-  body:not(.phone,.tv) #tools [data-popup=tableMenu]:after{content:" Menu"}
+  body:not(.phone,.tv) #tools [data-popup=tableMenu] span:after{content:" Menu"}
   #game #tools #boardCamera button{width:44px;height:44px;padding:0;font-size:20px}
   #game #tools #boardCamera .switchView{font-size:14px}
   #game #navigation #mapToggle{min-height:44px}
