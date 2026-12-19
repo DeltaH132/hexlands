@@ -885,6 +885,13 @@ test('chimneys share a normal-alpha draw and omit smoke under reduced motion',as
   trails.dispose();
 });
 
+test('lantern halos respect board depth without writing to it',()=>{
+  const source=fs.readFileSync(path.join(__dirname,'../public/board3d/scene.js'),'utf8');
+  const settings=source.slice(source.indexOf('const lanterns='),source.indexOf('lanterns.frustumCulled'));
+  assert.match(settings,/depthTest:\s*true/);
+  assert.match(settings,/depthWrite:\s*false/);
+});
+
 test('active watchtowers share a fixed nearest-light pool and settle under reduced motion',async t=>{
   const {Scene,OrthographicCamera,outpost,beaconLighting}=await loadScene(t);
   const scene=new Scene(),eye=new OrthographicCamera(),rig=beaconLighting(scene);
@@ -901,6 +908,8 @@ test('active watchtowers share a fixed nearest-light pool and settle under reduc
   assert.equal(scene.children.find(o=>o.visible).geometry.instanceCount,4);
   const tint=scene.children.find(o=>o.visible);
   assert.equal(tint.geometry.index.count,6);
+  assert.equal(tint.material.depthTest,true);
+  assert.equal(tint.material.depthWrite,false);
   rig.quality(1);
   assert.equal(lamps().length,0);
   assert.ok(tint.visible);
