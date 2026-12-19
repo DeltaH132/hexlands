@@ -197,7 +197,8 @@
       CR.book.map(t=>`<section class="track book ${t.track}"><div>${icon(t.good)} <b>${t.track}</b> <small class="good">${t.good}</small></div>
         <ol>${t.levels.map(l=>`<li><b>Level ${l.level}</b><span class="cost">${l.cost} ${t.good}</span>
           <span>Draws on red 1–${l.drawUpTo}${l.unlocks.map(u=>`<em>${esc(u)}</em>`).join('')}</span></li>`).join('')}</ol></section>`).join('')+
-      (window.CardFace?`<h3 class="cardsTitle">What the cards do</h3>`+window.CardFace.gallery({ck:true,sea:chase||!!V?.sea}):'');
+      (window.CardFace?`<h3 class="cardsTitle">What the cards do</h3>`+window.CardFace.gallery({ck:true,sea:chase||!!V?.sea}):'')+
+      `<p class="disclaimer">Traders &amp; Traitors is an independent game. It is not affiliated with, endorsed by or sponsored by any board game publisher, including Catan GmbH.</p>`;
   }
   const bookLevel=(k,n)=>CR.book.find(t=>t.track===k).levels[n-1];
   const metroText={claim:'Claims the metropolis.',take:'Takes the metropolis from its holder.',keep:'You keep your metropolis.',
