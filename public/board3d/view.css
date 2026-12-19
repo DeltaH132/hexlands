@@ -105,7 +105,7 @@ dialog.hxCinema[open]{position:fixed;inset:0;width:100vw;height:100dvh;max-width
 #myTracks .hxDistrict{position:absolute;object-fit:contain}
 #myTracks .mt:has(.hxDistrict) .hxModel,body:has(#tracks.flying) #myTracks .hxDistrict{visibility:hidden}
 .modelBoard #board :where([data-token],.harbour,#oddsOverlay){opacity:var(--piece-dim,1)}
-.board-wrap:not(.modelBoard) #board[data-kind=""] > [data-seat]{pointer-events:visiblePainted}
+.board-wrap:not(.modelBoard) #board > [data-seat]:not([data-mark]){pointer-events:visiblePainted}
 #board .pieceLift,#board .pieceLift *{pointer-events:none!important}
 .board-wrap:not(.modelBoard) #board:has(> .pieceLift){overflow:visible}
 /* The live number discs are projected SVG above the WebGL canvas. */

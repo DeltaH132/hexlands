@@ -182,7 +182,7 @@ window.MatchRecap=(()=>{
       draw(get('canvas'),v,f,f===end?highlight:new Set());
       get('#reportMarker').setAttribute('d','M'+X(f.turn)+' 6 V129');
       get('#reportTurn').textContent=f.turn?'Turn '+f.turn:'Setup';
-      const sample=i=>symbols.enabled?'<svg width="30" height="10" aria-hidden="true"><path d="M0 5H30" stroke="currentColor" stroke-width="3" stroke-dasharray="'+(symbols.dash(i).join(' ')||'none')+'"/></svg> ':'';
+      const sample=i=>'<svg width="30" height="10" aria-hidden="true"><path d="M0 5H30" stroke="currentColor" stroke-width="3" stroke-dasharray="'+(symbols.dash(i).join(' ')||'none')+'"/></svg> ';
       get('#reportScores').innerHTML=players.map((_,i)=>'<span>'+sample(i)+badge(i)+' <b>'+f.points[i]+'</b></span>').join('');
     }
     function stop(){clearInterval(timer);timer=null;button.textContent='Replay'}

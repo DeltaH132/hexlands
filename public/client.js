@@ -1483,13 +1483,13 @@
     for (const k in V.roads) {
       const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
       const owner=V.roads[k], x=(a.x+b.x)/2, y=(a.y+b.y)/2;
-      const mark=symbols.mark(owner,x,y,.108,true);
+      const mark=symbols.mark(owner,x,y,.108,true,'e'+k);
       if(V.sea?.ships[k]!=null){
         h+=window.ShipArt.ship(V.players[V.roads[k]].color,a,b,'ship'+k,V.roads[k])+mark;continue;
       }
       h += `<g data-seat="${V.roads[k]}" data-border="${k}" data-piece="e${k}" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})">
         <rect x="-.37" y="-.074" width=".74" height=".148" fill="${V.players[V.roads[k]].color}" stroke="#241b19" stroke-width=".039"/>
-        ${symbols.enabled?`<path d="M-.34 0H.34" stroke="#fffaf0" stroke-width=".044" stroke-dasharray="${symbols.dash(owner).map(n=>n*.02).join(' ')||'none'}"/>`:''}</g>`+mark;
+        <path class="roadPattern" d="M-.34 0H.34" stroke="#fffaf0" stroke-width=".044" stroke-dasharray="${symbols.dash(owner).map(n=>n*.02).join(' ')||'none'}"/></g>`+mark;
     }
     B.vertices.forEach(({x,y,edges},i)=>{
       if(V.buildings[i]||V.ck?.units[i])return;
@@ -1523,11 +1523,11 @@
     if(V.ck) h+=pieces();
     for(const [i,b] of Object.entries(V.buildings)){
       const {x,y}=B.vertices[i];
-      h+=symbols.mark(b.owner,x,y,.128);
+      h+=symbols.mark(b.owner,x,y,.128,false,'v'+i);
     }
     for(const [i,u] of Object.entries(V.ck?.units||{})){
       const {x,y}=B.vertices[i];
-      h+=symbols.mark(u.owner,x,y,.12);
+      h+=symbols.mark(u.owner,x,y,.12,false,'v'+i);
     }
     if(swapPick) h+=window.SwapAnim.boardMarkup(V,selection);
     // Each seat keeps the same flag position as other players arrive.
@@ -1911,14 +1911,19 @@
     const near=V.board.hexes.map((o,i)=>({o,i})).filter(({o,i})=>i!==h&&o.res!=='sea'&&Math.hypot(o.x-hx.x,o.y-hx.y)<1.9);
     return near.length?'Neighbours: '+near.map(({o})=>LM.name(o.res)+(o.num?' '+o.num:'')).join(', ')+'.':'';
   }
+  function focusMark(id){
+    boardSvg.querySelector('.focusedMark')?.classList.remove('focusedMark');
+    if(id)boardSvg.querySelector(`[data-mark="${id}"]`)?.classList.add('focusedMark');
+  }
   boardSvg.addEventListener('focusin',e=>{
+    focusMark(e.target.matches?.(targetSel)?targetId(e.target):null);
     boardFocused=true;
     if(e.target.matches?.(targetSel)){ boardFocusId=targetId(e.target); boardSvg.focusPreview?.(boardFocusId); }
     placeHighlight();
   });
   document.addEventListener('focusin',e=>{ if(!boardSvg.contains(e.target)&&!e.target.closest?.('dialog')) boardFocused=false; });
   boardSvg.addEventListener('focusout',()=>requestAnimationFrame(()=>{
-    if(!boardSvg.contains(document.activeElement)){ boardSvg.focusPreview?.(null); placeHighlight(); }
+    if(!boardSvg.contains(document.activeElement)){ focusMark(null); boardSvg.focusPreview?.(null); placeHighlight(); }
   }));
   boardSvg.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||tv) return;
@@ -3505,16 +3510,12 @@
   }
 
   // Detailed descriptions and the keyboard layer.
-  symbols.enabled=$('playerSymbols').checked=store.get('hx-symbols')!=='off';
-  $('playerSymbols').onchange=()=>{
-    symbols.enabled=$('playerSymbols').checked;
-    store.set('hx-symbols',symbols.enabled?'on':'off');
-    mapped=null;
-    if(V && tv){
-      if($('tvSymbol'))$('tvSymbol').textContent=symbols.prefix(V.phase==='over'?V.winner:V.actor);
-      drawBoard();renderPlayers();
-    }
-    else if(V)render();
+  const pieceSymbols=$('playerSymbols');
+  pieceSymbols.checked=symbols.piecesEnabled(store.get('hx-symbols'));
+  boardSvg.classList.toggle('showSymbols',pieceSymbols.checked);
+  pieceSymbols.onchange=()=>{
+    boardSvg.classList.toggle('showSymbols',pieceSymbols.checked);
+    store.set('hx-symbols',pieceSymbols.checked?'on':'off');
   };
   if($('detailDesc')){
     $('detailDesc').checked=detailed();
