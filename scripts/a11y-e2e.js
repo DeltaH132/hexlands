@@ -306,8 +306,18 @@ async function skipAhead(page,srv,hand){
     await page.locator('#buildConfirm button',{hasText:'Cancel'}).click();
     assert.equal(await page.locator('.openingSpot.chosen').count(),0);
     await pick(spots[mid]);
-    const board=await page.locator('#board').boundingBox();
-    await page.mouse.click(board.x+5,board.y+board.height/2);
+    // The HUD can cover the board edge. Click exposed space between options.
+    const blank=await page.locator('#board').evaluate(board=>{
+      const r=board.getBoundingClientRect();
+      for(let y=r.top+r.height/2;y<r.bottom;y+=20){
+        for(let x=r.left+5;x<r.right;x+=20){
+          const hit=document.elementFromPoint(x,y);
+          if(board.contains(hit)&&!hit.closest('[data-v],[data-e],[data-h]'))return {x,y};
+        }
+      }
+    });
+    assert.ok(blank,'exposed board background');
+    await page.mouse.click(blank.x,blank.y);
     assert.equal(await page.locator('#buildConfirm[open]').count(),0);
     await page.context().close();
   });
