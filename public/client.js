@@ -1458,7 +1458,7 @@
     const picking=T.kind==='moveRobber'||swapPick;
     const previewMove=!tv&&T.kind==='moveRobber'&&(phone||compactBoard.matches);
     if(confirmBuild.open&&confirmBuild.querySelector('[data-move]')&&(!previewMove&&!confirmBuild.dataset.keyboard||prev?.seq!==V.seq))confirmBuild.close();
-    if(confirmBuild.open&&confirmBuild.querySelector('[data-opening]')&&(T.kind!=='setupSettlement'||prev?.seq!==V.seq))confirmBuild.close();
+    if(openingChoice&&(T.kind!==openingChoice.type||openingChoice.seq!==V.seq))cancelOpening();
     if(confirmBuild.open&&confirmBuild.querySelector('[data-place]')&&prev&&prev.seq!==V.seq)confirmBuild.close();
     $('game').classList.toggle('banditPick',picking);
     $('game').classList.toggle('swapPick',swapPick);
@@ -1591,20 +1591,49 @@
         previewOpening(type.endsWith('out')?null:spot);
     });
   }
-  function confirmOpening(el){
-    previewOpening(el);
-    const rect=el.getBoundingClientRect(),v=+el.dataset.v;
-    confirmBuild.innerHTML=`<div>${esc(LM.vertexLabel(V,v,{me}))}</div><button class="primary" data-opening>Confirm</button> <button>Cancel</button>`;
-    confirmBuild.addEventListener('close',()=>previewOpening(null),{once:true});
-    confirmBuild.onclick=e=>{
-      const b=e.target.closest('button');
-      if(!b)return;
-      confirmBuild.close();
-      if(b.hasAttribute('data-opening'))send({type:'setupSettlement',v});
-    };
-    showConfirm(rect,rect.left+rect.width/2);
-    if(rect.bottom+confirmBuild.offsetHeight+18<innerHeight)confirmBuild.style.top=(rect.bottom+10)+"px";
+  let openingChoice=null;
+  function cancelOpening(){
+    if(!openingChoice)return;
+    openingChoice=null;
+    confirmBuild.close();
+    openingBoard.querySelector('.routeChosen')?.classList.remove('routeChosen');
+    delete openingBoard.dataset.routeChoice;
+    previewOpening(null);
   }
+  function confirmOpening(el){
+    const type=openingBoard.dataset.kind, settlement=type==='setupSettlement';
+    const e=+el.dataset.e, ship=!settlement&&(lastRoute?lastRoute.isShip(e,seaShip):seaShip);
+    const action=settlement?{type,v:+el.dataset.v}:{type,e,ship};
+    const label=settlement?'Settlement':ship?'Ship':'Road';
+    openingChoice={type,seq:V.seq};
+    if(settlement)previewOpening(el);
+    else {
+      openingBoard.dataset.routeChoice='e'+e;
+      openingBoard.querySelector('.routeChosen')?.classList.remove('routeChosen');
+      el.classList.add('routeChosen');
+    }
+    confirmBuild.innerHTML='<button class="primary" data-opening>Confirm</button> <button>Cancel</button>';
+    confirmBuild.removeAttribute('aria-describedby');
+    confirmBuild.onclick=ev=>{
+      const button=ev.target.closest('button');
+      if(!button||!openingChoice)return;
+      const valid=openingChoice.seq===V?.seq&&openingBoard.dataset.kind===type;
+      cancelOpening();
+      if(valid&&button.hasAttribute('data-opening'))send(action);
+    };
+    // Keep the board interactive so another tap can replace the selection.
+    const rect=el.getBoundingClientRect();
+    showConfirm(rect,rect.left+rect.width/2,null,true);
+    confirmBuild.querySelector('.primary').focus({preventScroll:true});
+    announce.say(label+' spot selected, press Enter to confirm.');
+  }
+  document.addEventListener('keydown',ev=>{
+    if(!openingChoice||document.querySelector('dialog:modal'))return;
+    if(ev.key==='Escape'){
+      ev.preventDefault();
+      cancelOpening();
+    }else if(ev.key==='Enter'&&ev.repeat)ev.preventDefault();
+  });
 
   const boardSurface=$('board').parentElement;
   let lastPointer;
@@ -1636,7 +1665,7 @@
     if(tv) return;
     const svg=$('board'),kind=svg.dataset.kind;
     const touch=!keyActivation&&(ev.pointerType==='touch'||ev.sourceCapabilities?.firesTouchEvents||(ev.detail&&lastPointer==='touch'));
-    if(!touch&&!svg.contains(ev.target))return;
+    if(!touch&&!svg.contains(ev.target))return cancelOpening();
     const near=touch&&svg.previews?.length?window.RoutePick.touchSpot(V.board,svg.previews,svg.getScreenCTM(),ev.clientX,ev.clientY,kind==='setupSettlement'):null;
     if(kind==='preview'){
       if(near){
@@ -1653,10 +1682,10 @@
     const knight = ev.target.closest('[data-knight]');
     if (knight && !el && !kind && V?.ck) { openKnight(+knight.dataset.knight, knight); return; }
     if (!kind) return;
-    if (!el) return;
+    if (!el) return cancelOpening();
     if(kind==='moveRobber'&&el.matches('.moveOption'))return confirmMove(el);
-    if(kind==='setupSettlement'&&el.matches('.openingSpot')&&(phone||touch))return confirmOpening(el);
-    const freePick=kind==='setupRoad'||kind==='buildRoad'&&!build;
+    if(kind==='setupSettlement'||kind==='setupRoad')return confirmOpening(el);
+    const freePick=kind==='buildRoad'&&!build;
     if(phone && !keyActivation && !(near&&freePick) && !confirm('Confirm this location?')) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if(kind==='moveShip'){
@@ -1917,12 +1946,12 @@
   function activateTarget(el){
     const kind=boardSvg.dataset.kind, id=targetId(el);
     focusTarget(el);
+    if(kind==='setupSettlement'||kind==='setupRoad')return confirmOpening(el);
     const focusPrimary=()=>confirmBuild.open&&confirmBuild.querySelector('.primary')?.focus();
     // A keyboard confirmation stays open across unrelated redraws of the same move.
     confirmBuild.dataset.keyboard='1';
     confirmBuild.addEventListener('close',()=>delete confirmBuild.dataset.keyboard,{once:true});
     if(kind==='preview'){ const c=centre(el); chooseSpot(id,{clientX:c.x,clientY:c.y}); return focusPrimary(); }
-    if(kind==='setupSettlement'&&el.matches('.openingSpot')){ confirmOpening(el); return focusPrimary(); }
     if(kind==='moveRobber'){ confirmMove(el); return focusPrimary(); }
     if(kind==='moveShip'&&origin==null) return keyClick(el);
     const o=boardOptions.find(o=>o.id===id), seq=V.seq;
@@ -2454,13 +2483,14 @@
     if(ev.touch)showConfirm({top:ev.clientY-24,bottom:ev.clientY+24},ev.clientX);
     else showConfirm(rect,ev.clientX,ev.clientY);
   }
-  function showConfirm(rect,x,y){
+  function showConfirm(rect,x,y,nonmodal=false){
     const location=confirmBuild.querySelector('div');
     if(location){
       location.id='choiceLocation';
       confirmBuild.setAttribute('aria-describedby',location.id);
     }
-    confirmBuild.showModal();
+    if(nonmodal)confirmBuild.show();
+    else confirmBuild.showModal();
     const {offsetWidth:w,offsetHeight:h}=confirmBuild;
     confirmBuild.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';
     const top=(y==null?rect.top:Math.min(rect.top,y-22))-h-10;
@@ -3121,8 +3151,8 @@
     const a = b.dataset.a;
     switch (a) {
       case 'gold':pickResources('Gold · pick one resource',1,items=>send({type:'gold',r:items[0]}),'Your gold field produced · take 1 resource of your choice.');break;
-      case 'switchRoute':seaShip=!seaShip;render();break;
-      case 'pickRoute':seaShip=!!b.dataset.ship;render();break;
+      case 'switchRoute':cancelOpening();seaShip=!seaShip;render();break;
+      case 'pickRoute':cancelOpening();seaShip=!!b.dataset.ship;render();break;
       case 'roll': send({ type: 'roll' }); break;
       case 'endTurn': exitBuild(); build = null; send({ type: 'endTurn' }); break;
       case 'endRoadBuilding': send({ type: 'endRoadBuilding' }); break;

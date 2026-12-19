@@ -455,3 +455,6 @@
   animation:none;opacity:1;stroke:#fff6df;stroke-width:.045;paint-order:stroke;filter:url(#buildEdge)
 }
 #mapArt .seatMark{transform-box:fill-box;transform-origin:center;transform:rotate(var(--label-turn,0rad))}
+#buildConfirm:has([data-opening]){z-index:1000;padding:6px}
+#buildConfirm [data-opening],#buildConfirm [data-opening]+button{min-height:44px}
+.board-wrap:not(.modelBoard) #board[data-route-choice] .buildGhost:not(.routeChosen){animation:none;opacity:.32}
