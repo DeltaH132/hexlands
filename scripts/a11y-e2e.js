@@ -170,7 +170,6 @@ async function turn(page,shot,opts={}){
 
 // Offer one held card for one the bot holds, with number keys and Tab.
 async function trade(page){
-  await page.keyboard.press('Escape');
   await page.keyboard.press('t');
   await page.waitForSelector('#market[open]');
   const held=await page.evaluate(()=>[...document.querySelectorAll('#market #hand .card')].map(c=>+c.querySelector('.n').textContent));
