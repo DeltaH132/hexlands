@@ -49,11 +49,10 @@ window.TableExtras=(()=>{
         }catch{$('lobbyMsg').textContent='Choose a JPEG, PNG or WebP picture under 15 MB.';}
       };
     });
-    let last=-Infinity;
+    const takeEmote=window.createEmoteLimit();
     document.addEventListener('click',event=>{
       const key=event.target.closest('[data-emote]')?.dataset.emote;
-      if(!key||performance.now()-last<1250)return;
-      last=performance.now();onEmote(key);
+      if(key && takeEmote())onEmote(key);
     });
   }
   const reactions={hurry:['⏳','Hurry up!'],happy:['😄','Happy'],cry:['😭','Cry'],
@@ -65,12 +64,23 @@ window.TableExtras=(()=>{
     if(!Object.hasOwn(reactions,key))return;
     const [icon,label]=reactions[key];
     const parent=document.querySelector('dialog[open]')||$('game');
-    parent.querySelector('.reaction[data-seat="'+seat+'"]')?.remove();
+    const side=seat%2?'right':'left';
+    let stack=parent.querySelector('.reactionStack.'+side);
+    if(!stack){
+      stack=document.createElement('div');
+      stack.className='reactionStack '+side;
+      parent.append(stack);
+    }
+    if(stack.children.length>=4)stack.firstChild.remove();
     const el=document.createElement('div');
     el.className='reaction';el.dataset.seat=seat;el.role='status';
     el.innerHTML='<b>'+icon+'</b><span></span>';
     el.lastChild.textContent=name+(key==='hurry'?' · '+label:'');
-    parent.append(el);setTimeout(()=>el.remove(),2450);
+    stack.append(el);
+    setTimeout(()=>{
+      el.remove();
+      if(!stack.children.length)stack.remove();
+    },1400);
   }
   function clearSpeech(){
     document.querySelectorAll('.tableSpeech').forEach(el=>el.remove());

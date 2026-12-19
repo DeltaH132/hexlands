@@ -317,8 +317,15 @@ test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject 
   assert.equal(room.report,undefined);
   one.send({t:'portrait',data:'data:image/jpeg;base64,/9j/AA=='});
   await host.wait(m=>m.t==='portrait'&&m.seat===0&&m.data);
-  two.send({t:'emote',seat:0,key:'happy'});
-  await host.wait(m=>m.t==='emote'&&m.seat===1&&m.key==='happy');
+  const start=two.msgs.length;
+  for(let i=0;i<20;i++)two.send({t:'emote',seat:0,key:'happy'});
+  // A later portrait on the same connection marks the end of the burst.
+  two.send({t:'portrait',data:'data:image/jpeg;base64,/9j/AA=='});
+  for(const client of [host,two]){
+    await client.wait(m=>m.t==='portrait'&&m.seat===1&&m.data);
+    assert.equal(client.msgs.filter(m=>m.t==='emote'&&m.seat===1&&m.key==='happy').length,8);
+  }
+  assert.ok(!two.msgs.slice(start).some(m=>m.t==='error'||m.t==='kicked'));
   restore.send({t:'join',code,token,rejoinOnly:true});
   await one.wait(m=>m.t==='kicked');
   const seat=await restore.wait(m=>m.view);

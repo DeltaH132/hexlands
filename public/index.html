@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
+  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','emoteLimit.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -408,6 +408,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="dice.js?v=build1"></script>
 <script src="rollPrompt.js?v=build1"></script>
 <script src="pick.js?v=build1"></script>
+<script src="emoteLimit.js?v=build1"></script>
 <script src="tableExtras.js?v=build1"></script>
 <script src="swap.js?v=build1"></script>
 <script src="route.js?v=build1"></script>
