@@ -72,3 +72,17 @@ test('the fans are sized to their column, so they never reach the level meters o
   assert.match(read('handFans.js'),/hand: \{ cap: 14, loose: 7, step: 0\.4/);
   assert.match(read('handFans.js'),/extra: \{ cap: 6, loose: 5, step: 0\.35/);
 });
+
+test('player cards show active headcount separately from strength only in Castles & Raiders',()=>{
+  const client=read('client.js');
+  const badge=Function(client.slice(client.indexOf('  function knightBadge('),client.indexOf('  function renderPlayers('))+'return knightBadge')();
+  assert.match(client,/V\.ck\?[^\n]*knightBadge\(p\)/);
+  const p={army:[{active:true},{active:false}],knights:2};
+  assert.match(badge(p),/aria-label="1 knight active \(strength 2\)"/);
+  p.army[1].active=true;
+  p.knights=3;
+  assert.match(badge(p),/title="2 knights active \(strength 3\)"/);
+  p.army.forEach(k=>k.active=false);
+  p.knights=0;
+  assert.match(badge(p),/aria-label="0 knights active \(strength 0\)"/);
+});

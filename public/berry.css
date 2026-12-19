@@ -400,3 +400,19 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #costRows{max-height:32dvh}
   #game #tableDrawer #dock:has(.reference) #devBtn{position:static}
 }
+
+/* Keep strength and active headcount together, even in the collapsed seat list. */
+#players .armyPortrait{display:grid;justify-items:center;align-items:center;flex:none}
+#players .armyPortrait .pdot{margin-block:5px}
+#players .knightBadge{
+  display:flex;align-items:center;gap:3px;position:relative;margin-top:-5px;
+  background:var(--cream);color:var(--plum);border-radius:10px;padding-left:3px;
+  font:800 11px/15px Arial,sans-serif;box-shadow:0 0 0 1px #75344647
+}
+#players .knightBadge b{background:var(--plum);color:var(--cream);padding-inline:3px;border-radius:10px}
+/* A narrow rail (e.g. beside the open minimap) needs a full row for the fans. */
+#players:has(.armyPortrait){container-type:inline-size}
+@container (max-width:182px){
+  #game #hud #players .pcard:has(.armyPortrait){flex-wrap:wrap;justify-content:space-between}
+  #players .armyPortrait ~ .pinfo{order:1;flex-basis:100%!important}
+}
