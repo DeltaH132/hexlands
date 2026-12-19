@@ -204,14 +204,22 @@ export function building(c,b,growth=0,trim='classic',ultra=false,style=null){
       m.box(0xab8662,Math.cos(t)*r,.073,Math.sin(t)*r,.045,.077,r*.41,-t);
     }
   }
-  if(b.wall){
-    for(let i=0;i<12;i++){
-      const a=i*tau/12,x=Math.sin(a)*(r+.006),z=Math.cos(a)*(r+.006);
-      m.box(0xa39988,x,.128,z,.178,.172,.057,a);
-      m.box(cream,x,.226,z,.09,.06,.063,a);
-    }
-  }
+  if(b.wall)addWall(m,r);
   return m.mesh();
+}
+
+export function wallPreview(metro){
+  const m=new Model();
+  addWall(m,metro ? .34 : .29);
+  return m.mesh();
+}
+
+function addWall(m,r){
+  for(let i=0;i<12;i++){
+    const a=i*tau/12,x=Math.sin(a)*(r+.006),z=Math.cos(a)*(r+.006);
+    m.box(0xa39988,x,.128,z,.178,.172,.057,a);
+    m.box(cream,x,.226,z,.09,.06,.063,a);
+  }
 }
 
 export function vessel(c,pirate=false,trim='classic',style=null){

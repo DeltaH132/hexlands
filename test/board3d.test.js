@@ -695,3 +695,118 @@ test('touch selects nearby legal corners and road interiors on a rotated board',
   matrix.b=30;
   assert.equal(tap(100,71.6).id,'v0');
 });
+
+test('classic city upgrade previews use the live roads and leave the settlement intact',async t=>{
+  const {pieces,placementPreview}=await loadScene(t);
+  const {buildSpots,pickSpots}=require('../public/route');
+  for(const level of [0,3]){
+    const v=engine.createGame(['A','B'],{first:0});
+    Object.assign(v,{phase:'main',rolled:true,current:0});
+    v.roads[0]=0;
+    for(const k of engine.RES)v.players[0].res[k]=6;
+    assert.ok(engine.act(v,0,{type:'buildSettlement',v:0}).ok);
+    const [home]=pieces(v,'classic',level).values();
+    const before=JSON.stringify(v);
+    const menu=buildSpots(v,0,engine,[{key:'city',ready:true}]);
+    const direct=pickSpots(v,{kind:'buildCity',v:[0],e:[]});
+    for(const options of [menu,direct]){
+      const [option]=options.get('v0');
+      const m=placementPreview(v,{...option,id:'v0',i:0,owner:0,color:v.players[0].color},'classic',level);
+      assert.notEqual(m.material,home.material);
+      m.userData.outline.focus(true);
+      m.userData.outline.focus(false);
+      m.userData.outline.dispose();
+      assert.equal(JSON.stringify(v),before);
+      assert.equal(home.material.transparent,false);
+      if(options===direct){
+        assert.ok(engine.act(v,0,menu.get('v0')[0].action).ok);
+        const [city]=pieces(v,'classic',level).values();
+        assert.deepEqual(m.geometry.attributes.position.array,city.geometry.attributes.position.array);
+      }
+      m.material.dispose();m.geometry.dispose();
+    }
+  }
+});
+
+test('setup, free routes, moving ships, knight orders and city walls own their preview resources',async t=>{
+  const {placementPreview,berth}=await loadScene(t);
+  const {pickSpots}=require('../public/route');
+  const v=engine.createGame(['A','B'],{mode:'sea',map:'chase'});
+  const e=v.board.edges.findIndex(e=>e.hexes.some(i=>v.board.hexes[i].res==='sea'));
+  const i=v.board.edges[e].v[0];
+  v.buildings[i]={owner:0,type:'city',metro:'Science'};
+  v.ck.units[3]={owner:0,rank:1,active:true};
+  const cases=[];
+  for(const kind of ['setupRoad','buildRoad','moveShip']){
+    for(const ships of [[],[e]])cases.push(...pickSpots(v,{kind,v:[],e:[e]},ships));
+  }
+  for(const step of [0,2]){
+    v.setup.step=step;
+    cases.push(...pickSpots(v,{kind:'setupSettlement',v:[2],e:[]}));
+  }
+  for(const order of ['Recruit','Activate','Promote','Build wall']){
+    cases.push(['v'+(order==='Recruit'?2:order==='Build wall'?i:3),[{order}]]);
+  }
+  const before=JSON.stringify(v);
+  for(const [id,[option]] of cases){
+    const m=placementPreview(v,{...option,id,i:+id.slice(1),owner:0,color:v.players[0].color},'classic',3);
+    assert.equal(m.userData.spot,id);
+    if(option.key==='ship')assert.equal(m.scale.x,berth(v,e).scale);
+    m.userData.outline.focus(true);
+    m.userData.outline.focus(false);
+    m.userData.outline.dispose();m.material.dispose();m.geometry.dispose();
+  }
+  assert.equal(JSON.stringify(v),before);
+  // Displace, move and metropolis choices are SVG targets, never model previews.
+  assert.equal(pickSpots(v,{kind:'cities',v:[3],e:[]}).get('v3')[0].key,'target');
+});
+
+test('one failed city model leaves the other previews, roads and bandit available',async t=>{
+  const {placementPreview,pieces}=await loadScene(t);
+  const v=engine.createGame(['A','B']);
+  const errors=t.mock.method(console,'error',()=>{});
+  const spot={id:'v0',i:0,key:'city',owner:0,color:v.players[0].color};
+  v.looks=[{get buildings(){throw Error('broken city skin')}}];
+  assert.equal(placementPreview(v,spot),undefined);
+  assert.ok(placementPreview(v,{...spot,id:'e0',key:'road'}));
+  v.buildings[0]={owner:0,type:'city'};
+  v.buildings[3]={owner:1,type:'settlement'};
+  v.roads[0]=0;
+  const models=pieces(v);
+  assert.ok(models.has('road0')&&models.has('bandit'));
+  assert.ok([...models.keys()].some(k=>k.startsWith('home3')));
+  assert.equal(errors.mock.calls.length,2);
+  for(const {arguments:[message,error]} of errors.mock.calls){
+    assert.match(message,/city.*v0/);
+    assert.match(error.message,/broken city skin/);
+  }
+});
+
+test('one wheat and one ore offer a low settlement silhouette, never a city or wall',async t=>{
+  const {placementPreview,building}=await loadScene(t);
+  const {buildSpots}=require('../public/route');
+  const s=engine.createGame(['A','B'],{mode:'sea',map:'chase',first:0});
+  Object.assign(s,{phase:'main',rolled:true,current:0});
+  Object.assign(s.players[0].res,{wood:3,brick:1,sheep:1,wheat:1,ore:1});
+  s.buildings[0]={type:'settlement',owner:0};
+  s.buildings[15]={type:'city',owner:0};
+  s.roads={0:0,1:0,2:0};
+  const v=engine.view(s,0),{color,res}=v.players[0];
+  const rows=['road','settlement','city'].map(key=>({key,ready:engine.hasRes(res,engine.COST[key])}));
+  for(const order of ['Recruit','Build wall']){
+    rows.push({order,ready:v.ck.choices.some(c=>!c.card&&c.label===order)});
+  }
+  const spots=buildSpots(v,0,engine,rows);
+  assert.ok(!spots.has('v0')&&!spots.has('v15'));
+  assert.ok([...spots.values()].some(([r])=>r.key==='road'));
+  assert.ok([...spots.values()].some(([r])=>r.order==='Recruit'));
+  const [id,options]=[...spots].find(([,options])=>options.length>1);
+  assert.deepEqual(options.map(o=>o.key||o.order),['settlement','Recruit']);
+  const m=placementPreview(v,{...options[0],id,i:+id.slice(1),owner:0,color},'royal',3);
+  const plain=building(color,{type:'settlement'});
+  plain.geometry.scale(1.23,1.24,1.23);
+  assert.deepEqual(m.geometry.attributes.position.array,plain.geometry.attributes.position.array);
+  const wall=placementPreview(v,{id:'v15',i:15,order:'Build wall',owner:0,color},'classic',3);
+  wall.geometry.computeBoundingBox();
+  assert.ok(wall.geometry.boundingBox.max.y<.35,'wall excludes the city towers');
+});

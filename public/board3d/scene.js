@@ -13,7 +13,7 @@ import {sea} from './water.js?v=duel1';
 import {labelAnchors,projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
-import {Model, vessel, caravan, merchant, pennant, figure} from './models.js';
+import {Model, vessel, caravan, merchant, pennant, figure, wallPreview} from './models.js';
 
 // Project the active camera's right vector onto the board, ignoring tilt.
 export function mapHeading(eye){
@@ -45,7 +45,13 @@ export function berth(v,id){
     y:y+shift*(b.y-a.y)+(land?drift*(y-land.y):0),scale};
 }
 
-export function pieces(v,trim='classic',level=0,preview=false){
+// A bad miniature must not discard the rest of the player's board.
+function optionalModel(label,make){
+  try{return make()}
+  catch(error){console.error('3D skipped '+label,error)}
+}
+
+export function pieces(v,trim='classic',level=0,preview=false,context=v){
   const pieces=new Map(), {vertices,edges,hexes}=v.board;
   const color=i=>v.players[i].color;
   const look=i=>v.looks?.[i]||{};
@@ -57,33 +63,43 @@ export function pieces(v,trim='classic',level=0,preview=false){
     return mesh;
   }
   for(const [i,b] of Object.entries(v.buildings)){
-      const links=vertices[i].edges.filter(e=>v.roads[e]===b.owner).length;
-      const model=houseModel(look(b.owner).buildings,color(b.owner),b,links,trim,level===3);
+    optionalModel(b.type+' at v'+i,()=>{
+      const links=vertices[i].edges.filter(e=>context.roads[e]===b.owner).length;
+      // A ghost should show the action. Ultra settlement pennants resemble
+      // city towers, and a wall should not repaint the city underneath it.
+      const simple=preview&&b.type==='settlement';
+      const model=preview&&b.wall ? wallPreview(b.metro) :
+        houseModel(look(b.owner).buildings,color(b.owner),b,simple?0:links,simple?'classic':trim,!simple&&level===3);
       model.geometry.scale(1.23,1.24,1.23);
       put(b.owner,'home'+i+JSON.stringify(b),vertices[i],model,-.32).userData.corner=+i;
-    }
+    });
+  }
   for(const [i,u] of Object.entries(v.ck?.units||{})){
-    const c=color(u.owner);
-    let model;
-    try{
-      model=watchModel(look(u.owner).buildings,c,u);
-    }catch(error){
-      console.error('3D watchtower failed at vertex '+i+'. Using knight figure.',error);
-      model=figure(c,u);
-    }
-    put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],model).userData.corner=+i;
+    optionalModel('knight at v'+i,()=>{
+      const c=color(u.owner);
+      let model;
+      try{
+        model=watchModel(look(u.owner).buildings,c,u);
+      }catch(error){
+        console.error('3D watchtower failed at vertex '+i+'. Using knight figure.',error);
+        model=figure(c,u);
+      }
+      put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],model).userData.corner=+i;
+    });
   }
   for(const [i,owner] of Object.entries(v.roads)){
-    const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-    const yaw=Math.atan2(a.y-b.y,b.x-a.x);
-    if(v.sea?.ships[i]!=null){
-      const mooring=berth(v,i),ship=shipModel(look(owner).ships,color(owner),trim);
-      ship.scale.setScalar(mooring.scale);
-      // Lift small hulls above shoreline rocks and shallow water.
-      put(owner,'ship'+owner+'-'+i,mooring,ship,yaw,-.059).userData.border=+i;
-    }else{
-      put(owner,'road'+i,p,roadModel(look(owner).roads,color(owner),level),yaw).userData.border=+i;
-    }
+    optionalModel('route at e'+i,()=>{
+      const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      const yaw=Math.atan2(a.y-b.y,b.x-a.x);
+      if(v.sea?.ships[i]!=null){
+        const mooring=berth(context,i),ship=shipModel(look(owner).ships,color(owner),trim);
+        ship.scale.setScalar(mooring.scale);
+        // Lift small hulls above shoreline rocks and shallow water.
+        put(owner,'ship'+owner+'-'+i,mooring,ship,yaw,-.059).userData.border=+i;
+      }else{
+        put(owner,'road'+i,p,roadModel(look(owner).roads,color(owner),level),yaw).userData.border=+i;
+      }
+    });
   }
   if(preview)return pieces;
   // Batch the junctions. Never bridge different players or cover a building.
@@ -93,7 +109,7 @@ export function pieces(v,trim='classic',level=0,preview=false){
     const roads=edges.filter(e=>v.roads[e]!=null&&v.sea?.ships[e]==null);
     if(!roads.length)return;
     const owner=v.roads[roads[0]];
-    if(roads.some(e=>v.roads[e]!==owner))return;
+    if(!v.players[owner]||roads.some(e=>v.roads[e]!==owner))return;
     if(!junctions.has(owner))junctions.set(owner,new Model());
     const hubs=junctions.get(owner);
     hubs.drum(0x512d1b,x,.056,y,.136,.098,.136,6);
@@ -103,17 +119,21 @@ export function pieces(v,trim='classic',level=0,preview=false){
   for(const [owner,hubs] of junctions)put(owner,'junctions'+owner,{x:0,y:0},hubs.mesh());
   const waiting=v.ck&&!v.ck.raids;
   const thief=hexes[v.robber], pirate=hexes[v.sea?.pirate], trader=v.ck?.merchant;
-  if(thief)put(null,'bandit',{x:thief.x-.48,y:thief.y+.36},caravan(level,waiting),-.79,.058);
+  if(thief)optionalModel('bandit',()=>put(null,'bandit',{x:thief.x-.48,y:thief.y+.36},caravan(level,waiting),-.79,.058));
   if(pirate){
-    const port=v.board.ports.find(p=>Math.hypot(p.x-pirate.x,p.y-pirate.y)<.85);
-    const a=port?Math.atan2(pirate.y-port.y,pirate.x-port.x):0;
-    const corsair=vessel(0x222033,true);
-    if(pirate.edges.some(e=>v.sea.ships[e]!=null))corsair.scale.setScalar(1.01);
-    put(null,'pirate',{x:pirate.x+(port ? .35 : 0)*Math.cos(a),y:pirate.y+(port ? .35 : 0)*Math.sin(a)},corsair,-.39,waiting?-.27:-.08);
+    optionalModel('pirate',()=>{
+      const port=v.board.ports.find(p=>Math.hypot(p.x-pirate.x,p.y-pirate.y)<.85);
+      const a=port?Math.atan2(pirate.y-port.y,pirate.x-port.x):0;
+      const corsair=vessel(0x222033,true);
+      if(pirate.edges.some(e=>v.sea.ships[e]!=null))corsair.scale.setScalar(1.01);
+      put(null,'pirate',{x:pirate.x+(port ? .35 : 0)*Math.cos(a),y:pirate.y+(port ? .35 : 0)*Math.sin(a)},corsair,-.39,waiting?-.27:-.08);
+    });
   }
   if(trader){
-    const t=hexes[trader.h];
-    put(null,'merchant',{x:t.x+.495,y:t.y+.23},merchant(color(trader.p)));
+    optionalModel('merchant',()=>{
+      const t=hexes[trader.h];
+      put(null,'merchant',{x:t.x+.495,y:t.y+.23},merchant(color(trader.p)));
+    });
   }
   if(v.sea?.map==='chase')v.players.forEach((player,seat)=>{
     for(const id of player.landings){
@@ -171,6 +191,38 @@ export function previewOutline(mesh,layer){
       for(const {rim} of rims){rim.geometry.dispose();rim.material.dispose()}
     }
   };
+}
+
+// Build just the candidate, retaining the live road links and occupied berths.
+export function placementPreview(v,{id,i,key,order,owner,color},trim,level){
+  return optionalModel('preview '+id+' ('+(order||key)+')',()=>{
+    const buildings={},roads={},units={},ships={};
+    if(id[0]==='e'){
+      roads[i]=owner;
+      if(key==='ship')ships[i]=owner;
+    }else if(order&&order!=='Build wall'){
+      const u=v.ck?.units[i];
+      units[i]={owner,rank:(u?.rank||1)+(order==='Promote'?1:0),active:order==='Activate'||u?.active};
+    }else if(order==='Build wall'){
+      buildings[i]={...v.buildings[i],owner,type:'city',wall:true};
+    }else if(key==='settlement'||key==='city')buildings[i]={owner,type:key};
+    else throw Error('Unknown placement');
+    const state={board:v.board,players:v.players,looks:v.looks,buildings,roads,ck:{units},sea:{ships}};
+    const m=pieces(state,trim,level,true,v).values().next().value;
+    if(!m)return;
+    m.userData.spot=id;
+    m.position.y+=.05;
+    m.material=m.material.clone();
+    m.material.transparent=true;
+    m.material.side=G.FrontSide;
+    m.material.depthWrite=m.material.depthTest=id[0]==='e';
+    m.material.emissive.set(color).lerp(new G.Color(0xffda72),.32);
+    const layer=id[0]==='e'?4:8;
+    m.userData.outline=previewOutline(m,layer);
+    m.renderOrder=layer+2;
+    m.castShadow=false;
+    return m;
+  });
 }
 
 export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=()=>{}){
@@ -540,7 +592,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         renderer.setRenderTarget(board);
         renderer.setClearAlpha(0);
         renderer.render(scene,eye);
-        if(tileGlow)paintTile(eye);
+        if(tileGlow){
+          try{paintTile(eye)}
+          catch(error){tileGlow=null;console.error('3D skipped tile highlight',error)}
+        }
         orientMap(eye);
         renderer.setRenderTarget(null);
         dirty=moves.length>0;
@@ -551,15 +606,25 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(placement.children.length&&!tour&&!target){
         renderer.autoClear=false;
         renderer.clearDepth();
-        renderer.render(placement,eye);
-        renderer.autoClear=true;
+        try{renderer.render(placement,eye)}
+        finally{renderer.autoClear=true}
       }
       if(running&&!uniforms.tabletop.value)showers(renderer,eye,worldTime,uniforms.weather.value,uniforms.season.value);
-      if(!tour&&(target||amount))paintLift(now);
+      if(!tour&&(target||amount)){
+        try{paintLift(now)}
+        catch(error){
+          target=amount=0;
+          svg.classList.remove('showNumbers');svg.style.removeProperty('--piece-dim');
+          console.error('3D skipped piece highlight',error);
+        }
+      }
       if(plus)soundscape(eye,latest,uniforms.weather.value);
       if((previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||focus||flyStart)draw();
       else if(wagon&&!motion.matches)idleTimer=setTimeout(draw,125);
-    }catch(error){fail(error)}
+    }catch(error){
+      if(renderer.getContext().isContextLost())return fail(error);
+      console.error('3D skipped frame',error);
+    }
   }
   // Reduced motion may leave the scene idle between setup taps.
   new MutationObserver(draw).observe(svg,{attributeFilter:['data-route-choice']});
@@ -688,34 +753,35 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   function paintTile(eye){
     const {h,alpha}=tileGlow,i=latest.board.hexes.indexOf(h);
     if(i<0)return;
-    for(const child of island.children)if(child.userData.tile!=null&&child.userData.tile!==i)
-      child.geometry.setDrawRange(0,0);
-    for(const mesh of [island,...island.children]){
-      const starts=mesh.userData.starts;
-      if(!starts)continue;
-      mesh.geometry.setDrawRange(starts[i],starts[i+1]-starts[i]);
+    try{
+      for(const child of island.children)if(child.userData.tile!=null&&child.userData.tile!==i)
+        child.geometry.setDrawRange(0,0);
+      for(const mesh of [island,...island.children]){
+        const starts=mesh.userData.starts;
+        if(!starts)continue;
+        mesh.geometry.setDrawRange(starts[i],starts[i+1]-starts[i]);
+      }
+      renderer.autoClear=false;
+      wash.children.push(island);
+      wash.overrideMaterial.opacity=.046*alpha;
+      renderer.render(wash,eye);
+      wash.children.length=0;
+      for(const obj of objects.values()){
+        const {corner,border}=obj.userData;
+        if(h.verts.includes(corner)||h.edges.includes(border))wash.children.push(obj);
+      }
+      wash.overrideMaterial.opacity=.085*alpha;
+      if(wash.children.length)renderer.render(wash,eye);
+    }finally{
+      for(const mesh of [island,...island.children])if(mesh.userData.count!=null||mesh.userData.tile!=null)
+        mesh.geometry.setDrawRange(0,mesh.userData.count??Infinity);
+      wash.children.length=0;
+      renderer.autoClear=true;
     }
-    renderer.autoClear=false;
-    wash.children.push(island);
-    wash.overrideMaterial.opacity=.046*alpha;
-    renderer.render(wash,eye);
-    for(const mesh of [island,...island.children])if(mesh.userData.count!=null||mesh.userData.tile!=null)
-      mesh.geometry.setDrawRange(0,mesh.userData.count??Infinity);
-    wash.children.length=0;
-    for(const obj of objects.values()){
-      const {corner,border}=obj.userData;
-      if(h.verts.includes(corner)||h.edges.includes(border))wash.children.push(obj);
-    }
-    wash.overrideMaterial.opacity=.085*alpha;
-    if(wash.children.length)renderer.render(wash,eye);
-    wash.children.length=0;
-    renderer.autoClear=true;
   }
   let previews=[],hovered,dots,focused;
   const placement=new G.Scene();
-  const routeOrder=4,vertexOrder=8;
   function preparePlacement(){
-    placement.children.length=0;
     if(!previews.some(m=>m.userData.spot[0]==='e')){
       for(const mesh of previews)scene.add(mesh);
       return;
@@ -726,9 +792,12 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     for(const [id,obj] of objects)if(id.startsWith('home'))placement.children.push(obj);
   }
   function previewModels(v){
+    // Drop borrowed references before disposing any previous previews.
+    placement.children.length=0;
     for(const m of previews){
-      m.userData.outline.dispose();
-      dispose(m);m.dispose?.();m.material.dispose();
+      scene.remove(m);
+      optionalModel('outline cleanup '+m.userData.spot,()=>m.userData.outline.dispose());
+      optionalModel('preview cleanup '+m.userData.spot,()=>{m.geometry.dispose();m.material.dispose()});
     }
     previews=[];
     hovered=focused=null;
@@ -745,34 +814,19 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       for(const mesh of [focused,next]){
         if(!mesh)continue;
         const on=mesh===next;
-        mesh.userData.outline.focus(on);
+        optionalModel('highlight '+mesh.userData.spot,()=>mesh.userData.outline.focus(on));
       }
       focused=next;
       if(!dots)hovered=next;
       draw();
     };
     const opening=svg.dataset.kind==='setupSettlement';
-    for(const {id,i,key,order,owner,color} of spots){
-      const buildings={},roads={},units={},ships={};
-      if(id[0]==='e'){
-        roads[i]=owner;
-        if(key==='ship')ships[i]=owner;
-      }else if(order&&order!=='Build wall'){
-        const u=v.ck.units[i];
-        units[i]={owner,rank:(u?.rank||1)+(order==='Promote'?1:0),active:order==='Activate'||u?.active};
-      }else buildings[i]={owner,type:key||'city',wall:!!order};
-      const state={...v,buildings,roads,ck:{units},sea:{...v.sea,ships}};
-      let m=pieces(state,style.trim,level,true).values().next().value;
-      m.userData.spot=id;
-      m.position.y+=.05;
-      m.material=m.material.clone();
-      m.material.transparent=true;
-      m.material.side=G.FrontSide;
-      m.material.depthWrite=m.material.depthTest=id[0]==='e';
-      m.material.emissive.set(color).lerp(new G.Color(0xffda72),.32);
+    for(const spot of spots){
+      const m=placementPreview(v,spot,style.trim,level);
+      if(!m)continue;
       if(opening){
         m.scale.multiplyScalar(.82);
-        m.material.emissive.set(color);
+        m.material.emissive.set(spot.color);
         // The projected SVG supplies the larger hit areas for both renderers.
         const disc=new G.CircleGeometry(.13,24).rotateX(-Math.PI/2);
         const white=new G.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false,depthTest:false,fog:false,toneMapped:false});
@@ -806,10 +860,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         };
         svg.showOpening(Number(svg.querySelector('.openingSpot.chosen')?.dataset.v));
       }
-      const layer=id[0]==='e'?routeOrder:vertexOrder;
-      m.userData.outline=previewOutline(m,layer);
-      m.renderOrder=layer+2;
-      m.castShadow=false;
       previews.push(m);
       if(opening)break;
     }
@@ -850,9 +900,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     for(const obj of objects.values())if(selected.owners.has(obj.userData.owner))lift.children.push(obj);
     renderer.autoClear=false;
     renderer.clearDepth();
-    renderer.render(lift,camera);
-    renderer.autoClear=true;
-    lift.children.length=1;
+    try{renderer.render(lift,camera)}
+    finally{renderer.autoClear=true;lift.children.length=1}
   }
   function dispose(obj){scene.remove(obj);obj.geometry.dispose()}
   function sync(v,botMove=false){
@@ -948,7 +997,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       signature=key;
     }
     previewModels(v);
-    town?.sync(v,worldTime,!motion.matches&&!fresh&&!resetView);
+    if(town)optionalModel('village update',()=>town.sync(v,worldTime,!motion.matches&&!fresh&&!resetView));
     if(style.camera&&!fresh&&v.phase==='over'&&!watching&&!motion.matches&&level){
       focus=null;flyStart={time:performance.now(),yaw};
     }
