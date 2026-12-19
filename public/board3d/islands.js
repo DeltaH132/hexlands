@@ -194,7 +194,7 @@ function gulls(){
 }
 
 // All timers belong to the local renderer. Match events are read only.
-export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
+export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o,raidLane=false){
   const root=new G.Group(), animated=[], crew=[], fleet=[];
   scene.add(root);
   function add(o,x,y,z,fn){
@@ -277,7 +277,7 @@ export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
   let traffic=1;
   const convoy=Array.from({length:3},()=>new G.Vector4(100,100,0,0));
   const {cx,rx,rz}=shippingLane(board,left,right);
-  if(!tabletop)for(let j=0;j<(level>1?3:1);j++){
+  if(!tabletop&&!raidLane)for(let j=0;j<(level>1?3:1);j++){
     const boat=vessel([0xc25c32,0x197275,0x764158][j]);
     boat.scale.multiplyScalar(level===3 ? .92 : .71);
     add(offshore(boat),left,-.064,0,(o,t)=>{
@@ -342,11 +342,13 @@ export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
     lastTurn=v.harvest?.turn;
     if(!instant&&raids!=null&&raids<v.ck?.raids){
       clear(fleet);raidAt=now;
-      for(let i=0;i<3;i++){
+      // Island Chase keeps its original raid animation.
+      if(v.sea)for(let i=0;i<3;i++){
         const boat=vessel(0x5d1934,true);
         fleet.push(add(tabletop?boat:offshore(boat),left-1.7,-.064,2.79+i*1.06));
       }
     }
+    if(instant)raidAt=-1e5;
     raids=v.ck?.raids;
   }
   function tick(now){
@@ -369,7 +371,7 @@ export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
       o.rotation.y=Math.atan2(-.92*Math.sin(a),reach*Math.cos(a));
       o.rotation.z=.085*Math.sin(i+3*t);
     });
-    return fleet.length>0;
+    return r<1;
   }
   tick(0);
   return {root,tick,sync,convoy,beam,shore:coast.userData,dispose};
