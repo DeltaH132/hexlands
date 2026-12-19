@@ -164,6 +164,7 @@ test('occupied spaces clear relief locally and restore the exact terrain when va
   const s=engine.createGame(['A','B'],{mode:'cities'});
   const model=terrain(s.board,2);
   const pos=model.geometry.attributes.position;
+  clearings(model,s);
   const before=pos.array.slice();
   const tile=s.board.hexes.find(h=>h.res==='ore');
   for(const v of tile.verts)s.buildings[v]={owner:1,type:'city'};
@@ -809,4 +810,62 @@ test('one wheat and one ore offer a low settlement silhouette, never a city or w
   const wall=placementPreview(v,{id:'v15',i:15,order:'Build wall',owner:0,color},'classic',3);
   wall.geometry.computeBoundingBox();
   assert.ok(wall.geometry.boundingBox.max.y<.35,'wall excludes the city towers');
+});
+
+test('merchant clears settled scenery and moving animals beside the bandit',async t=>{
+  const {terrain,clearings,construction,Group,Object3D,Matrix4,pieces}=await loadScene(t);
+  const s=engine.createGame(['A','B'],{mode:'cities'});
+  s.board.ports=[];
+  s.robber=0;
+  s.buildings[0]={owner:0,type:'city'};
+  for(const level of [0,3])for(const res of ['wood','brick','sheep','wheat','ore','desert','gold']){
+    // Five consecutive plots exercise every seeded style, including both mill sides.
+    s.board.hexes=Array.from({length:5},(_,i)=>({res,x:2*i,y:0,verts:[0]}));
+    const island=terrain(s.board,level,true),root=new Group(),cart=new Object3D();
+    if(res==='ore'){
+      Object.assign(cart.userData,{tile:0,mineCart:true});
+      root.add(cart);
+    }
+    const works=construction(island,{root},null,level);
+    const sync=(instant=false)=>{clearings(island,s);works.sync(s,0,instant,false)};
+    s.ck.merchant=null;
+    sync(true);
+    const original=island.geometry.index.array.slice(0,island.geometry.drawRange.count);
+    for(let h=0;h<5;h++){
+      s.robber=h;
+      s.ck.merchant={p:0,h};
+      sync();
+      const all=pieces(s,'classic',level),spot=all.get('merchant').position;
+      assert.ok(spot.distanceTo(all.get('bandit').position)>.8);
+      assert.ok(Math.hypot(spot.x-2*h,spot.z)>.49);
+      if(res==='ore')assert.equal(cart.visible,h!==0);
+      for(const mesh of [island,...island.children]){
+        if(!mesh.userData.props)continue;
+        const {index,drawRange,attributes:{position}}=mesh.geometry;
+        for(let k=0;k<drawRange.count;k++){
+          const i=index.array[k];
+          if(position.getY(i)>spot.y+.012&&Math.hypot(position.getX(i)-spot.x,position.getZ(i)-spot.z)<.18)
+            assert.fail(`${res} style ${h} level ${level} intrudes on merchant`);
+        }
+      }
+      if(res==='sheep'){
+        const flock=island.children.find(o=>o.isInstancedMesh),pose=new Matrix4();
+        for(let time=0;time<30;time+=.5){
+          island.userData.graze(time);
+          for(let j=0;j<flock.count;j++){
+            flock.getMatrixAt(j,pose);
+            assert.ok(Math.hypot(pose.elements[12]-spot.x,pose.elements[14]-spot.z)>.31);
+          }
+          const dog=island.children.find(o=>o.userData.tile===h);
+          if(dog)assert.ok(dog.position.distanceTo(spot)>.35);
+        }
+      }
+    }
+    s.ck.merchant=null;
+    s.robber=0;
+    sync();
+    assert.deepEqual(island.geometry.index.array.slice(0,island.geometry.drawRange.count),original);
+    if(res==='ore')assert.equal(cart.visible,true);
+    works.dispose();
+  }
 });

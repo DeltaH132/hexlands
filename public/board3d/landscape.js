@@ -272,6 +272,25 @@ export function landscape(m,h,index,level,plot){
   }
 }
 
+// Match the SVG merchant target. The caravan runs diagonally on the opposite side.
+export const merchantSpot=h=>({x:h.x+.49,y:h.y+.28});
+export const banditSpot=h=>({x:h.x-.48,y:h.y+.36});
+
+// A prop's anchor can be far from its roof, fence or track. Cache the actual
+// horizontal extent once, before construction animates the vertex heights.
+function overlaps(prop,attr,sites){
+  if(!prop.bounds){
+    let left=Infinity,right=-Infinity,back=Infinity,front=-Infinity;
+    for(let i=prop.start;i<prop.end;i++){
+      const x=attr.getX(i),z=attr.getZ(i);
+      left=min(left,x);right=max(right,x);back=min(back,z);front=max(front,z);
+    }
+    prop.bounds={left,right,back,front};
+  }
+  const {left,right,back,front}=prop.bounds;
+  return sites.some(([x,z,r])=>max(left-x,0,x-right)**2+max(back-z,0,z-front)**2<r*r);
+}
+
 // Carve room for newly placed pieces without changing the underlying hexes.
 // Store only the original heights so removing or moving a piece is reversible.
 export function clearings(mesh,v){
@@ -280,9 +299,20 @@ export function clearings(mesh,v){
   const heights=mesh.userData.heights??=Float32Array.from({length:attr.count},(_,i)=>attr.getY(i));
   
   const sites=[];
-  // Clear the wagon and its horse along the diagonal beside the token.
+  // Keep only 0.5% of the relief under the low bases of land pieces.
+  // The wagon and its horse follow the diagonal beside the token.
   const camp=v.board.hexes[v.robber];
-  if(camp&&camp.res!=='desert')for(const d of [-.21,0,.21])sites.push([camp.x-.48+d,camp.y+.36+d,.2]);
+  if(camp){
+    const {x,y}=banditSpot(camp);
+    for(const d of [-.21,0,.21])sites.push([x+d,y+d,.22,.005]);
+  }
+  const trader=v.board.hexes[v.ck?.merchant?.h];
+  if(trader){
+    const {x,y}=merchantSpot(trader);
+    sites.push([x,y,.26,.005]);
+  }
+  mesh.userData.reservePastures?.(v.robber,v.ck?.merchant?.h);
+  const pieces=sites.slice();
   for(const id of [...Object.keys(v.buildings),...Object.keys(v.ck?.units||{})]){
     const p=v.board.vertices[id];
     sites.push([p.x,p.y,.395]);
@@ -294,12 +324,15 @@ export function clearings(mesh,v){
   }
   // Spatial bins keep this linear in the terrain size on developed boards.
   const bins=new Map();
-  for(const [x,z,r] of sites)for(let i=Math.floor(x-r-.3);i<=x+r+.3;i++)
-    for(let j=Math.floor(z-r-.3);j<=z+r+.3;j++){
-      const key=i*64+j;
-      if(!bins.has(key))bins.set(key,[]);
-      bins.get(key).push([x,z,r]);
-    }
+  for(const site of sites){
+    const [x,z,r]=site;
+    for(let i=Math.floor(x-r-.3);i<=x+r+.3;i++)
+      for(let j=Math.floor(z-r-.3);j<=z+r+.3;j++){
+        const key=i*64+j;
+        if(!bins.has(key))bins.set(key,[]);
+        bins.get(key).push(site);
+      }
+  }
   let next=0;
   const props=mesh.userData.props;
   const omitted=[];
@@ -308,7 +341,7 @@ export function clearings(mesh,v){
     if(props[next]?.start===i){
       const prop=props[next++],{x,z,end}=prop;
       const near=bins.get(Math.floor(x)*64+Math.floor(z));
-      const hide=near?.some(([a,b,r])=>(x-a)**2+(z-b)**2<(r+.04)**2);
+      const hide=overlaps(prop,attr,pieces)||near?.some(([a,b,r])=>(x-a)**2+(z-b)**2<(r+.04)**2);
       if(mesh.userData.works){
         prop.blocked=hide;
         i=end-1;
@@ -323,9 +356,9 @@ export function clearings(mesh,v){
     if(y<.055)continue;
     const x=attr.getX(i),z=attr.getZ(i),near=bins.get(Math.floor(x)*64+Math.floor(z));
     let margin=1;
-    if(near)for(const [a,b,r] of near){
+    if(near)for(const [a,b,r,floor=.035] of near){
       const d=(x-a)**2+(z-b)**2;
-      if(d<(r+.13)**2)margin=min(margin,max(.035,(Math.sqrt(d)-r)/.13));
+      if(d<(r+.13)**2)margin=min(margin,max(floor,(Math.sqrt(d)-r)/.13));
     }
     attr.setY(i,.055+(y-.055)*margin);
   }

@@ -252,6 +252,7 @@ export function life(scene,board,level,plus=false,tabletop=false,offshore=o=>o){
         o.rotation.y=-.62;
       });
       cart.userData.tile=i;
+      cart.userData.mineCart=true;
     }
     if(h.res==='wheat'&&styles[i].mill){
       const m=new Model();

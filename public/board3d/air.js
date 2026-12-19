@@ -56,8 +56,8 @@ export function air(scene,plus,tabletop=false){
     }
     for(const [i,{x,y:z,res}] of v.board.hexes.entries()){
       if(res==='brick'&&ready.has(i)){
-        emit(x-.43,.47,z+.26,0,12);
-        emit(x+.31,.41,z+.04,0,10);
+        if(i!==v.robber)emit(x-.43,.47,z+.26,0,12);
+        if(i!==v.ck?.merchant?.h)emit(x+.31,.41,z+.04,0,10);
       }
       // Ultra+ gets its warmth from stationary lantern pools, without pollen.
       if(!plus&&['wood','sheep','wheat'].includes(res))for(let i=0;i<12;i++)

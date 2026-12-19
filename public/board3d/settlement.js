@@ -29,6 +29,11 @@ export function construction(island,world,town,level){
   function sync(v,now,instant,reduced){
     for(const [i,s] of sites){
       const next=settled(v.board.hexes[i],v.buildings);
+      // Keep the cart off hidden rails even when construction is already complete.
+      for(const o of s.actors)if(o.userData.mineCart){
+        o.userData.blocked=i===v.ck?.merchant?.h;
+        o.visible=!o.userData.blocked&&(s.fade?s.amount>0:s.amount>.68);
+      }
       if(!instant&&s.target===next)continue;
       s.target=next;
       s.from=s.amount;
@@ -52,7 +57,7 @@ export function construction(island,world,town,level){
         changed=true;
       }
       for(const o of s.actors){
-        o.visible=s.fade?amount>0:amount>.68;
+        o.visible=!o.userData.blocked&&(s.fade?amount>0:amount>.68);
         o.scale.setScalar(s.fade?1:clamp((amount-.68)/.32));
         if(!s.fade&&!s.material)continue;
         // The figure parts normally share the board material. Only borrow

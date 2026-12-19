@@ -171,16 +171,32 @@ function flocks(mesh,pastures,level){
     p.dog.visible=false;
     mesh.add(p.dog);
   }
+  // Route animals around occupied sides of the grazing arc. Repose immediately
+  // on Low and reduced motion, where there may be no animation tick.
+  let robber,merchant,time=0;
+  mesh.userData.reservePastures=(camp,trader)=>{
+    robber=camp;merchant=trader;
+    mesh.userData.graze(time);
+  };
   mesh.userData.graze=t=>{
+    time=t;
     let i=0;
-    for(const {x,z,phase,altitude,dog} of pastures){
+    for(const {x,z,phase,altitude,dog,index} of pastures){
+      const left=index===robber,right=index===merchant;
+      // Keep the two middle sheep on separate radii when both sides are taken.
+      const steer=a=>{
+        if(left&&right)return .27+.09*a;
+        if(left)return .69+.4*a;
+        if(right)return -.42+.65*a;
+        return a;
+      };
       const beat=.26*t+phase,drift=.55*G.MathUtils.clamp(1.18*Math.sin(beat),-1,1);
       const turn=Math.tanh(6*Math.cos(beat));
       let push=0;
       if(dog){
         const clock=level>1?t:0,beat=clock*1.58;
         const crouch=Math.max(0,Math.cos(beat))**5;
-        const a=1.17*Math.sin(.82*clock-.44*Math.sin(beat)+.91);
+        const a=steer(1.17*Math.sin(.82*clock-.44*Math.sin(beat)+.91));
         const u=.64*Math.sin(a),v=.26+.45*Math.cos(a);
         dog.position.set(x+u,altitude(u,v)+.009*Math.abs(Math.sin(12*clock)),z+v);
         dog.rotation.set(0,Math.atan2(v-.35,-u),-.19*crouch,'YXZ');
@@ -190,7 +206,8 @@ function flocks(mesh,pastures,level){
         }
       }
       for(let j=0;j<4;j++){
-        const [offset,r]=spacing[j],a=push+drift+offset+.026*Math.sin(phase+4*j);
+        if((left&&j===0)||(right&&j===3))continue;
+        const [offset,r]=spacing[j],a=steer(push+drift+offset+.026*Math.sin(phase+4*j));
         const u=r*Math.sin(a),v=r*Math.cos(a);
         pose.position.set(x+u,altitude(u,v),z+v);
         pose.rotation.set(0,a+Math.PI*.5*(1-turn)+.15*Math.sin(i),-.12+.13*Math.sin(2*t+i));
@@ -199,6 +216,7 @@ function flocks(mesh,pastures,level){
         sheep.setMatrixAt(i++,pose.matrix);
       }
     }
+    sheep.count=i;
     sheep.instanceMatrix.needsUpdate=true;
   };
   mesh.userData.graze(0);
