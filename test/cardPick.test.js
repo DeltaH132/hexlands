@@ -61,3 +61,21 @@ test('the client measures the real card positions, not the #hand box',()=>{
   assert.match(client,/CardPick\.anchorTop\(/);
   assert.doesNotMatch(client,/dockBottom\(ref\.getBoundingClientRect\(\)\.top/);
 });
+test('gold offers only basic resources to the active picker and follows remaining supply',()=>{
+  const p=0,view=E.view(E.createGame(['Red','Blue'],{mode:'sea',map:'chase'}),p);
+  const other=1-p;
+  view.pending={type:'gold',player:p};
+  view.sea.gold[p]=2;
+  view.sea.gold[other]=1;
+  view.bank.wood=0;
+  assert.equal(CP.goldPick(view,other,E.RES),null);
+  const pick=CP.goldPick(view,p,E.RES);
+  assert.equal(pick.head,'Gold · choose 2 resources');
+  assert.equal(CP.isCardPick(pick.choices),true);
+  assert.deepEqual(pick.choices.map(c=>c.label),E.RES);
+  assert.deepEqual(pick.choices.filter(c=>c.disabled).map(c=>c.label),['wood']);
+  view.sea.gold[p]--;
+  assert.equal(CP.goldPick(view,p,E.RES).head,'Gold · choose 1 resource');
+  view.pending=null;
+  assert.equal(CP.goldPick(view,p,E.RES),null);
+});

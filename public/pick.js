@@ -6,6 +6,15 @@
   function isCardPick(choices) {
     return !!choices && choices.length > 0 && choices.every(c => CARDS.includes(c.label));
   }
+  function goldPick(view, seat, resources) {
+    if (view.pending?.type !== 'gold' || view.pending.player !== seat) return null;
+    const left = view.sea.gold[seat];
+    return {
+      head: `Gold · choose ${left} resource${left === 1 ? '' : 's'}`,
+      note: 'Your gold field produced · take one resource at a time.',
+      choices: resources.map(label => ({ label, gold: true, disabled: !view.bank[label], detail: `${view.bank[label]} available` })),
+    };
+  }
   // Heading and one-line reason for a pending choice title.
   const NOTES = {
     'Aqueduct · take a resource': ['Aqueduct', 'Nothing from that roll · pick 1 free resource.'],
@@ -27,7 +36,7 @@
     if (strip && top != null && strip.top < top && strip.bottom >= top - 24) top = strip.top;
     return top;
   }
-  const api = { isCardPick, heading, dockBottom, anchorTop, CARDS };
+  const api = { goldPick, isCardPick, heading, dockBottom, anchorTop, CARDS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CardPick = api;
 })(this);

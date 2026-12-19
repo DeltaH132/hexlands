@@ -488,7 +488,8 @@
       const key=c.card+'|'+c.label;
       if(seen.has(key)) return '';
       seen.add(key);
-      return `<button data-order="${c.id}">${E.ALL.includes(c.label)?icon(c.label):''}${banditText(choiceLabel(c.label))}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
+      const attr=c.gold?`data-gold="${c.label}"${c.disabled?' disabled':''}`:`data-order="${c.id}"`;
+      return `<button ${attr}>${E.ALL.includes(c.label)?icon(c.label):''}${banditText(choiceLabel(c.label))}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
     }).join('');
   }
   let returningWard=null;
@@ -587,6 +588,11 @@
       selection={seq:V.seq,kind:options[0].kind,label:multi.querySelector('span')?.textContent||labels.join(' or '),options};
       render();return;
     }
+    const gold=e.target.closest('[data-gold]');
+    if(gold && V?.pending?.type==='gold' && V.pending.player===me){
+      $('eventBox').close();
+      return send({type:'gold',r:gold.dataset.gold});
+    }
     const trigger=e.target.closest('[data-order]');
     if(trigger && V?.ck) cityOrder(+trigger.dataset.order,trigger.closest('.ward')?.dataset.ward);
   });
@@ -655,9 +661,19 @@
     document.getElementById("devBtn").dataset.count=pl.devCount;
     if(pl.devCount) guard('progress cards',()=>progressView(pl));
     else $('devBox').textContent='No progress cards in hand.';
-    if(V.pending?.type==='choice'&&V.pending.player===me&&!selection) {
-      $('actions').innerHTML='<button data-popup="eventBox" class="primary">Resolve</button>';
-      const {head,note}=window.CardPick?.heading(V.pending.title)||{head:V.pending.title,note:''};
+    if(selection) {
+      $('actions').innerHTML=selection.swap?.second!=null?'<button data-a="cancelBuild">Choose again</button><button class="primary" data-a="swapConfirm">Confirm swap</button>':'<button data-a="cancelBuild">Cancel</button>';
+      $('tradeBox').replaceChildren();
+      $('buildBtn').hidden=$('devBtn').hidden=true;
+    }
+  }
+  let eventButtons;
+  function renderEvent() {
+    const gold=window.CardPick.goldPick(V,me,E.RES);
+    const c=gold||V.ck;
+    if(gold || (V.pending?.type==='choice'&&V.pending.player===me&&!selection)) {
+      $('actions').innerHTML=`<button data-popup="eventBox" class="primary">${gold?"Choose resource":"Resolve"}</button>`;
+      const {head,note}=gold||window.CardPick?.heading(V.pending.title)||{head:V.pending.title,note:''};
       const shown=window.createCities?.titleOf?window.createCities.titleOf(head):head;
       $('eventTitle').textContent=shown;
       $('eventNote').textContent=note; $('eventNote').hidden=!note;
@@ -665,7 +681,12 @@
       const choices=STEAL_PICKS.includes(V.pending.title)
         ? c.choices.map(o=>o.label==='Pass'?{...o,label:"Don't steal"}:o)
         : c.choices;
-      $('eventChoices').innerHTML=choiceButtons(choices);
+      const buttons=choiceButtons(choices);
+      // Keep keyboard focus on the selected card during same-state broadcasts.
+      if(eventButtons!==buttons) {
+        $('eventChoices').innerHTML=buttons;
+        eventButtons=buttons;
+      }
       // Resource and commodity picks dock above the hand, so your cards and the table stay in view.
       const dock=!!window.CardPick?.isCardPick(c.choices);
       if(dock!==$('eventBox').classList.contains('dock')) $('eventBox').close();
@@ -685,11 +706,6 @@
       }
     } else $('eventBox').close();
     if(!V.pending) $('eventBox').dataset.shown='';
-    if(selection) {
-      $('actions').innerHTML=selection.swap?.second!=null?'<button data-a="cancelBuild">Choose again</button><button class="primary" data-a="swapConfirm">Confirm swap</button>':'<button data-a="cancelBuild">Cancel</button>';
-      $('tradeBox').replaceChildren();
-      $('buildBtn').hidden=$('devBtn').hidden=true;
-    }
   }
   // Shared watchtower for the board, army roster and knight actions.
   function knightMark(color,rank,active) {
@@ -1157,7 +1173,7 @@
     guard('progress plays',showPlays);
     renderRollPrompt();
     if (V.trade) openMarket();
-    else if(V.ck) renderCouncil();
+    else renderEvent();
   };
 
   // ---------- toast ----------
@@ -2009,7 +2025,7 @@
     if(V.pending?.type==='choice') return V.pending.player===me?[window.createCities?.titleOf?window.createCities.titleOf(V.pending.title):V.pending.title,true]:[V.players[V.pending.player].name+' is resolving an event',false];
     if(V.ck && V.phase==='setup' && V.setup.step>=V.players.length && V.setup.need==='settlement')
       return mine?['Place your starting city',true]:[cur+' is placing a city',false];
-    if(V.pending?.type==='gold')return [V.pending.player===me?'Gold · choose a resource':'Waiting for gold choice',V.pending.player===me];
+    if(V.pending?.type==='gold')return [V.pending.player===me?window.CardPick.goldPick(V,me,E.RES).head:'Waiting for gold choice',V.pending.player===me];
     if(build==='move')return [origin==null?'Pick an open ship':'Choose a new sea route',true];
     if(V.sea&&V.phase==='setup'&&V.setup.need==='road')return [mine?(routeChoice()?'Place a road or a ship':'Place a road next to it'):cur+' is placing a route',mine];
     if (V.phase === 'setup') return mine ? [V.setup.need === 'settlement' ? 'Place a settlement on a white spot' : 'Place a road next to it', true] : [`${cur} is placing a ${V.setup.need}…`, false];
@@ -2144,6 +2160,7 @@
   function openPopup(dialog) {
     if (dialog.classList.contains('dock')) { dialog.show(); placeDock(dialog); window.GateCards?.place?.(); }
     else dialog.showModal();
+    if(dialog===$('eventBox')&&dialog.classList.contains('dock')) $('eventChoices').querySelector('button:enabled')?.focus({preventScroll:true});
   }
   addEventListener('resize',placeDocks);
   $('hand').addEventListener('animationend',()=>window.GateCards?.place?.());
@@ -2240,7 +2257,6 @@
     if(V.ck && V.phase==='main' && myTurn() && V.rolled && !V.pending && !V.trade && !build && myPl().devCount>4)
       h='<button data-popup="cards">Reduce hand</button>';
     if(V.pending?.type==='discard'&&V.pending.need[me])h=action('showDiscard','Discard cards');
-    if(V.pending?.type==='gold'&&V.pending.player===me)h=action('gold','Choose resource');
     $('actions').innerHTML=h;
     const choice=routeChoice();
     $('fleet').innerHTML=!window.RoutePick&&choice?action('switchRoute',seaShip?'Use road':'Use ship'):'';
@@ -2984,12 +3000,12 @@
       <div class="row" style="margin-top:12px"><span class="grow">${chosen} / ${amt} selected</span><button class="primary" data-a="discard" ${chosen === amt ? '' : 'disabled'}>Discard</button></div>`);
   }
 
-  // Free-resource picks (gold, Bountiful Harvest, Market Corner) dock above the hand like Aqueduct.
+  // Free-resource picks (Bountiful Harvest, Market Corner) dock above the hand like Aqueduct.
   function pickResources(title, count, cb, note='') {
     modalKind = 'pick';
     const picked = [];
     const draw = () => {
-      openModal(`<h3>${title}</h3>${note?`<p class="note">${note}</p>`:''}<div class="respick">${(V.pending?.type==='gold'?E.RES:RES).map((r) => `<button data-pick="${r}" ${V.pending?.type==="gold"&&!V.bank[r]?"disabled":""} title="${r}">${chip(r)}</button>`).join('')}</div>
+      openModal(`<h3>${title}</h3>${note?`<p class="note">${note}</p>`:''}<div class="respick">${RES.map((r) => `<button data-pick="${r}" title="${r}">${chip(r)}</button>`).join('')}</div>
         <p>${picked.length ? 'Chosen: ' + picked.map((r) => icon(r)).join(' ') : `Pick ${count}.`}</p><div class="row"><div class="grow"></div><button data-a="closeModal">Cancel</button></div>`, true);
       $('modalCard').querySelectorAll('[data-pick]').forEach((b) => {
         b.onclick = () => { picked.push(b.dataset.pick); if (picked.length >= count) { closeModal(); modalKind = null; cb(picked); } else draw(); };
@@ -3181,6 +3197,7 @@
     guard('hand keys',()=>window.HexAccessUI?.update());
     guard('cards',renderDev); guard('trade',renderTrade); guard('log',renderLog);
     if(V.ck) guard('cities',renderCouncil);
+    guard('event',renderEvent);
     {
       if(prev?.me===me && myPl().devCount>prev.players[me].devCount &&
          !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -3220,7 +3237,6 @@
     if (!b || b.disabled) return;
     const a = b.dataset.a;
     switch (a) {
-      case 'gold':pickResources('Gold · pick one resource',1,items=>send({type:'gold',r:items[0]}),'Your gold field produced · take 1 resource of your choice.');break;
       case 'switchRoute':cancelOpening();seaShip=!seaShip;render();break;
       case 'pickRoute':cancelOpening();seaShip=!!b.dataset.ship;render();break;
       case 'roll': send({ type: 'roll' }); break;
