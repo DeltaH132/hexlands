@@ -11,7 +11,7 @@ test('defaults cover the gameplay actions without duplicate keys',()=>{
     assert.ok(map[id]?.length,id);
   const all=Object.values(map).flat();
   assert.equal(new Set(all).size,all.length);
-  for(const k of all) assert.ok(!K.RESERVED.has(k));
+  for(const [id,keys] of Object.entries(map))for(const k of keys)assert.ok(K.check({map},id,k).ok);
 });
 
 test('key names keep Shift for letters and drop it for typed symbols',()=>{
@@ -79,4 +79,23 @@ test('preferences persist, survive bad storage and reset to defaults',()=>{
 test('single-character shortcuts are recognised for WCAG 2.1.4',()=>{
   for(const c of ['R','Shift+D','?','+','-','0','1']) assert.equal(K.single(c),true,c);
   for(const c of ['Ctrl+R','Alt+Shift+D','F2']) assert.equal(K.single(c),false,c);
+});
+
+test('Escape opens settings by default and remains reserved for cancellation after rebinding',()=>{
+  const store=memory();
+  const prefs=K.load(store);
+  K.save(store,prefs);
+  assert.equal(K.match(K.load(store),key('Escape')),'settings');
+  assert.equal(K.match(prefs,key('Escape'),true),null);
+  assert.ok(K.assign(prefs,'settings','Alt+S').ok);
+  K.save(store,prefs);
+  const saved=K.load(store);
+  assert.equal(K.match(saved,key('Escape')),null);
+  assert.equal(K.match(saved,key('s',{alt:true})),'settings');
+  assert.equal(K.match(saved,key('s',{alt:true}),true),null);
+  assert.equal(K.assign(saved,'roll','Escape').ok,false);
+  K.clear(saved,'settings');
+  assert.equal(K.match(saved,key('s',{alt:true})),null);
+  K.reset(saved);
+  assert.equal(K.match(saved,key('Escape')),'settings');
 });

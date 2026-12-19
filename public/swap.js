@@ -185,7 +185,7 @@ window.SwapAnim=(()=>{
     board.append(fx);
     live.fx=fx;
     live.skip=e=>{if(!e.target.closest?.('#swapNote button')) finishMotion();};
-    live.key=e=>{if(e.key==='Escape') finishMotion();};
+    live.key=e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!document.querySelector('dialog:modal')){e.preventDefault();finishMotion();}};
     document.addEventListener('pointerdown',live.skip,true);
     document.addEventListener('keydown',live.key,true);
     if(quiet) {
