@@ -13,7 +13,7 @@ import {sea} from './water.js?v=duel1';
 import {labelAnchors,projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
 import {terrain} from './terrain.js?v=round1';
-import {Model, vessel, caravan, merchant, pennant} from './models.js';
+import {Model, vessel, caravan, merchant, pennant, figure} from './models.js';
 
 // Project the active camera's right vector onto the board, ignoring tilt.
 export function mapHeading(eye){
@@ -62,8 +62,17 @@ export function pieces(v,trim='classic',level=0,preview=false){
       model.geometry.scale(1.23,1.24,1.23);
       put(b.owner,'home'+i+JSON.stringify(b),vertices[i],model,-.32).userData.corner=+i;
     }
-  for(const [i,u] of Object.entries(v.ck?.units||{}))
-    put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],watchModel(look(u.owner).buildings,color(u.owner),u)).userData.corner=+i;
+  for(const [i,u] of Object.entries(v.ck?.units||{})){
+    const c=color(u.owner);
+    let model;
+    try{
+      model=watchModel(look(u.owner).buildings,c,u);
+    }catch(error){
+      console.error('3D watchtower failed at vertex '+i+'. Using knight figure.',error);
+      model=figure(c,u);
+    }
+    put(u.owner,'knight'+i+JSON.stringify(u),vertices[i],model).userData.corner=+i;
+  }
   for(const [i,owner] of Object.entries(v.roads)){
     const [a,b]=edges[i].v.map(k=>vertices[k]), p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const yaw=Math.atan2(a.y-b.y,b.x-a.x);
@@ -123,6 +132,45 @@ export function pieces(v,trim='classic',level=0,preview=false){
     }
   }
   return pieces;
+}
+
+// Only the two outlines belong to the preview. A knight may already have
+// a beacon child with geometry and material shared by every active tower.
+export function previewOutline(mesh,layer){
+  // Draw solid silhouettes behind the translucent model. Expand local geometry
+  // about its centre to keep the original board position.
+  function previewRim(width,color,order){
+    const geometry=mesh.geometry.clone();
+    geometry.computeBoundingBox();
+    const centre=geometry.boundingBox.getCenter(new G.Vector3());
+    const size=geometry.boundingBox.getSize(new G.Vector3());
+    geometry.translate(-centre.x,-centre.y,-centre.z);
+    geometry.scale(...size.toArray().map(n=>1+width/Math.max(.1,n)));
+    geometry.translate(centre.x,centre.y,centre.z);
+    // Test each silhouette against homes, but leave depth untouched so
+    // the larger shell cannot hide the inner trim or translucent model.
+    const material=new G.MeshBasicMaterial({color,transparent:true,depthWrite:false,
+      depthTest:mesh.material.depthTest,fog:false,toneMapped:false});
+    const rim=new G.Mesh(geometry,material);
+    rim.renderOrder=order;
+    mesh.add(rim);
+    return {rim,centre,size};
+  }
+  const rims=[previewRim(.105,0x351127,layer),previewRim(.052,0xfff6df,layer+1)];
+  return {
+    focus(on){
+      rims.forEach(({rim,centre,size},i)=>{
+        const extra=on?(i ? .078 : .096):0;
+        rim.scale.set(...size.toArray().map(n=>1+extra/Math.max(.15,n)));
+        // Keep the centre fixed when widening the keyboard highlight.
+        rim.position.copy(centre).sub(centre.clone().multiply(rim.scale));
+        if(i)rim.material.color.set(on?0xffea89:0xfff6df);
+      });
+    },
+    dispose(){
+      for(const {rim} of rims){rim.geometry.dispose();rim.material.dispose()}
+    }
+  };
 }
 
 export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=()=>{}){
@@ -677,30 +725,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     placement.children.push(...lampsForLift,...previews);
     for(const [id,obj] of objects)if(id.startsWith('home'))placement.children.push(obj);
   }
-  // Draw solid silhouettes behind the translucent model. Expand local geometry
-  // about its centre to keep the original board position.
-  function previewRim(mesh,width,color,order){
-    const geometry=mesh.geometry.clone();
-    geometry.computeBoundingBox();
-    const centre=geometry.boundingBox.getCenter(new G.Vector3());
-    const size=geometry.boundingBox.getSize(new G.Vector3());
-    geometry.translate(-centre.x,-centre.y,-centre.z);
-    geometry.scale(...size.toArray().map(n=>1+width/Math.max(.1,n)));
-    geometry.translate(centre.x,centre.y,centre.z);
-    // Test each silhouette against homes, but leave depth untouched so
-    // the larger shell cannot hide the inner trim or translucent model.
-    const material=new G.MeshBasicMaterial({color,transparent:true,depthWrite:false,
-      depthTest:mesh.material.depthTest,fog:false,toneMapped:false});
-    const rim=new G.Mesh(geometry,material);
-    rim.renderOrder=order;
-    mesh.add(rim);
-    // Keep the centre fixed when widening the keyboard highlight.
-    rim.userData.centre=centre;
-    rim.userData.size=size;
-  }
   function previewModels(v){
     for(const m of previews){
-      for(const rim of m.children){rim.geometry.dispose();rim.material.dispose();rim.dispose?.()}
+      m.userData.outline.dispose();
       dispose(m);m.dispose?.();m.material.dispose();
     }
     previews=[];
@@ -718,13 +745,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       for(const mesh of [focused,next]){
         if(!mesh)continue;
         const on=mesh===next;
-        mesh.children.forEach((rim,i)=>{
-          const {centre,size}=rim.userData;
-          const extra=on?(i ? .078 : .096):0;
-          rim.scale.set(...size.toArray().map(n=>1+extra/Math.max(.15,n)));
-          rim.position.copy(centre).sub(centre.clone().multiply(rim.scale));
-          if(i)rim.material.color.set(on?0xffea89:0xfff6df);
-        });
+        mesh.userData.outline.focus(on);
       }
       focused=next;
       if(!dots)hovered=next;
@@ -786,8 +807,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         svg.showOpening(Number(svg.querySelector('.openingSpot.chosen')?.dataset.v));
       }
       const layer=id[0]==='e'?routeOrder:vertexOrder;
-      previewRim(m,.105,0x351127,layer);
-      previewRim(m,.052,0xfff6df,layer+1);
+      m.userData.outline=previewOutline(m,layer);
       m.renderOrder=layer+2;
       m.castShadow=false;
       previews.push(m);
