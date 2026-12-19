@@ -1118,6 +1118,7 @@
     };
   }
   function send(action) {
+    if(action.type==='roll')window.HexAccessUI?.rolled();
     if (V?.trade) action.offerId = V.trade.id;
     if (mode === 'local') {
       const p = E.actor(localState);
@@ -2993,6 +2994,7 @@
     $('deckName').textContent=V.ck?'Progress cards':'Development';
     const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
     if (newThrow) {
+      window.HexAccessUI?.rolled();
       const snapshot=V;
       // The timer also identifies this throw. Ignore late completions after
       // leaving a room or after the watchdog already released the controls.
