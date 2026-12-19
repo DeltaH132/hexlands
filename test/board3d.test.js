@@ -869,3 +869,36 @@ test('merchant clears settled scenery and moving animals beside the bandit',asyn
     works.dispose();
   }
 });
+
+test('active watchtowers share a fixed nearest-light pool and settle under reduced motion',async t=>{
+  const {Scene,OrthographicCamera,outpost,beaconLighting}=await loadScene(t);
+  const scene=new Scene(),eye=new OrthographicCamera(),rig=beaconLighting(scene);
+  const towers=Array.from({length:5},(_,x)=>{
+    const tower=outpost(0xff0000,{rank:1,active:x!==0});
+    tower.position.x=x;
+    return tower;
+  });
+  const lamps=()=>scene.children.filter(o=>o.isPointLight);
+  rig.quality(0);
+  rig.sync(towers);
+  rig.update(eye,100,true);
+  assert.equal(lamps().length,0);
+  assert.equal(scene.children.find(o=>o.visible).geometry.instanceCount,4);
+  rig.quality(3);
+  const pool=lamps();
+  rig.update(eye,200,true);
+  assert.deepEqual(pool.map(o=>Math.round(o.position.x)),[1,2,3]);
+  eye.position.x=6;
+  rig.update(eye,300,false);
+  assert.deepEqual(pool.map(o=>Math.round(o.position.x)),[4,3,2]);
+  assert.ok(pool.every(o=>o.intensity>0&&!o.castShadow));
+  assert.equal(towers[1].userData.beacon.scale.y,1);
+  const power=pool[0].intensity;
+  rig.update(eye,800,false);
+  assert.equal(pool[0].intensity,power);
+  rig.sync([towers[0]]);
+  rig.update(eye,900,true);
+  assert.deepEqual(lamps(),pool);
+  assert.ok(pool.every(o=>o.intensity===0));
+  assert.ok(scene.children.every(o=>o.isLight||!o.visible));
+});

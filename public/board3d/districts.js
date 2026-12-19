@@ -14,11 +14,11 @@ function flag(m,x,y,z,c,s){
 // A knight occupies a vertex. One, two or three studs mark strength.
 // Share the unlit beacon geometry across towers and board rebuilds.
 const fire=new Model();
-fire.ball(0xff5015,0,.083,0,.124,.103,.124);
-fire.drum(0xff5015,0,.192,0,.113,.252,.002,8);
-fire.ball(0xffdd40,0,.071,0,.129,.069,.129);
-fire.drum(0xffbd18,.065,.158,.045,.063,.19,.002,7);
-fire.drum(0xffbd18,-.069,.14,-.046,.062,.16,.002,7);
+fire.ball(0xff8410,0,.083,0,.124,.103,.124);
+fire.drum(0xff8410,0,.192,0,.113,.252,.002,8);
+fire.ball(0xfff387,0,.071,0,.129,.069,.129);
+fire.drum(0xffd43a,.065,.158,.045,.063,.19,.002,7);
+fire.drum(0xffd43a,-.069,.14,-.046,.062,.16,.002,7);
 const flame=fire.mesh().geometry,light=new G.MeshBasicMaterial({vertexColors:true});
 
 export function outpost(color,{rank,active}){
@@ -351,4 +351,92 @@ export function districtViews(renderer){
     }
     apply();
   };
+}
+
+// Keep the shader light count constant across activations and board rebuilds.
+export function beaconLighting(scene){
+  const lights=[];
+  let towers=[];
+  // One horizontal pool and one camera-facing halo per instance.
+  // The third coordinate selects the billboard in the vertex shader.
+  const plane=new G.BufferGeometry();
+  plane.setAttribute('position',new G.Float32BufferAttribute([
+    -1,-1,0, 1,-1,0, 1,1,0, -1,1,0,
+    -1,-1,1, 1,-1,1, 1,1,1, -1,1,1
+  ],3));
+  plane.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+  function quality(level){
+    const count=[0,1,2,3,3][level];
+    while(lights.length>count)scene.remove(lights.pop());
+    while(lights.length<count){
+      const lamp=new G.PointLight(0xff8028,0,1.85);
+      scene.add(lamp);
+      lights.push(lamp);
+    }
+  }
+  // One draw for every pool of firelight, including distant towers on Low.
+  const glow=new G.Mesh(plane,new G.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:G.AdditiveBlending,
+    vertexShader:`attribute vec4 source;
+      varying vec3 p;
+      varying float power;
+      void main(){
+        p=position;
+        power=source.w;
+        vec4 pos=modelViewMatrix*vec4(source.xyz,1.);
+        if(p.z>.5)pos.xyz+=vec3(.51*p.xy,.15);
+        else pos=modelViewMatrix*vec4(source.x+.68*p.x,.046,source.z-.68*p.y,1.);
+        gl_Position=projectionMatrix*pos;
+      }`,
+    fragmentShader:`varying vec3 p;
+      varying float power;
+      void main(){
+        float r=length(p.xy);
+        float fade=p.z>.5 ? 1.-smoothstep(0.,1.,r) : 1.-smoothstep(.24,1.,r);
+        vec3 tint=p.z>.5 ? vec3(1.,.32,.045) : vec3(.86,.29,.022);
+        gl_FragColor=vec4(tint,power*fade);
+      }`
+  }));
+  glow.frustumCulled=false;
+  glow.visible=false;
+  scene.add(glow);
+  let sources;
+  function sync(objects){
+    towers=Array.from(objects.values()).filter(o=>o.userData.beacon);
+    glow.visible=towers.length>0;
+    if(!glow.visible)return;
+    if(!sources||sources.count<towers.length){
+      glow.geometry.dispose();
+      const geometry=new G.InstancedBufferGeometry().copy(plane);
+      sources=new G.InstancedBufferAttribute(new Float32Array(4*Math.max(16,towers.length)),4);
+      geometry.setAttribute('source',sources);
+      glow.geometry=geometry;
+    }
+    glow.geometry.instanceCount=towers.length;
+  }
+  function update(eye,time,animate){
+    if(towers.length>lights.length&&lights.length){
+      const distance=o=>o.position.distanceToSquared(eye.position);
+      towers.sort((a,b)=>distance(a)-distance(b));
+    }
+    towers.forEach((o,i)=>{
+      const fire=o.userData.beacon,{x,z}=o.position;
+      const t=time*.012+x*5+z;
+      const pulse=animate ? .14*Math.sin(t)+.08*Math.sin(2.7*t) : 0;
+      fire.scale.y=1+pulse;
+      fire.rotation.z=animate ? .14*Math.sin(t*.71) : 0;
+      const y=o.position.y+fire.position.y+.11;
+      sources.setXYZW(i,x,y,z,.78+.55*pulse);
+      if(i<lights.length){
+        // Move slightly toward the viewer so the visible wall receives light.
+        lights[i].position.set(eye.position.x-x,0,eye.position.z-z)
+          .setLength(.32).add(o.position);
+        lights[i].position.y=y;
+        lights[i].intensity=2.2*(1+pulse);
+      }
+    });
+    if(towers.length)sources.needsUpdate=true;
+    for(let i=towers.length;i<lights.length;i++)lights[i].intensity=0;
+  }
+  return {quality,sync,update,get active(){return towers.length>0}};
 }

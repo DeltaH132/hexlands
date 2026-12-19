@@ -1,3 +1,4 @@
+import {beaconLighting} from './districts.js';
 import {construction,homeDuration} from './settlement.js';
 import {offshoreModels} from './fog.js';
 import {houseModel,roadModel,shipModel,watchModel} from './civilizations.js';
@@ -406,6 +407,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(!active||!canvas.clientWidth)return;
     try{
       if(!motion.matches&&lastTime!=null)worldTime+=Math.min(500,now-lastTime);
+      if(!level&&beacons.active&&!motion.matches)dirty=true;
       if(dots)dots.visible=!target&&!tour;
       const routeChoice=svg.dataset.routeChoice;
       for(const m of previews){
@@ -454,13 +456,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         island.userData.graze?.(worldTime*.001);
         atmosphere?.tick(worldTime);
         town?.tick(worldTime);
-        objects.forEach(o=>{
-          const fire=o.userData.beacon;
-          if(!fire)return;
-          const t=worldTime*.012+o.position.x*5+o.position.z;
-          fire.scale.y=1+.14*Math.sin(t)+.08*Math.sin(2.7*t);
-          fire.rotation.z=.14*Math.sin(t*.71);
-        });
         if(plus){
           const time=worldTime*.001;
           world.root.children.forEach(o=>billow(o,time));
@@ -580,6 +575,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         lastTime=now;
         lanterns.visible=false;
         renderer.setRenderTarget(null);
+        beacons.update(eye,worldTime,!motion.matches);
         renderer.render(scene,eye);
         orientMap(eye);
         draw();return;
@@ -594,6 +590,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         board.setSize(canvas.width,canvas.height);
         renderer.setRenderTarget(board);
         renderer.setClearAlpha(0);
+        beacons.update(eye,worldTime,!motion.matches);
         renderer.render(scene,eye);
         if(tileGlow){
           try{paintTile(eye)}
@@ -623,7 +620,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
       if(plus)soundscape(eye,latest,uniforms.weather.value);
       if((previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||focus||flyStart)draw();
-      else if(wagon&&!motion.matches)idleTimer=setTimeout(draw,125);
+      else if((wagon||beacons.active)&&!motion.matches)idleTimer=setTimeout(draw,125);
     }catch(error){
       if(renderer.getContext().isContextLost())return fail(error);
       console.error('3D skipped frame',error);
@@ -636,6 +633,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     cancelAnimationFrame(frame);
     frame=0;
     lastTime=null;
+    dirty=true;
     draw();
   }
   document.addEventListener('visibilitychange',resume);
@@ -722,6 +720,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     });
     return mesh;
   }
+  const beacons=beaconLighting(scene);
+  beacons.quality(quality);
   const lampsForLift=scene.children.filter(o=>o.isLight);
   let selected=null,amount=0,target=0,changedAt=0;
   function highlight(group){
@@ -1036,6 +1036,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       }
       objects.forEach(dispose);
       objects=next;
+      beacons.sync(objects);
       survey(v);
       lastPieces=stamp;restyling=false;
     }
@@ -1081,6 +1082,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     quality(value){
       if(tour?.replay)endTour();
       rebuilding=true;
+      beacons.quality(value);
+      lampsForLift.splice(0,lampsForLift.length,...scene.children.filter(o=>o.isLight));
       plus=value===4;level=Math.min(3,value);
       previousTick=-Infinity;
       weatherTime=null;
