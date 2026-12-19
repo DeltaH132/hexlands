@@ -7,7 +7,7 @@ import {village} from './village.js';
 import {cinema} from './cinema.js';
 import {billow} from './models.js';
 import {air} from './air.js';
-import {clearings} from './landscape.js';
+import {clearings,merchantSpot,banditSpot} from './landscape.js';
 import {life} from './islands.js';
 import {sea} from './water.js?v=duel1';
 import {labelAnchors,projectLabels} from './labels.js?v=round1';
@@ -119,7 +119,7 @@ export function pieces(v,trim='classic',level=0,preview=false,context=v){
   for(const [owner,hubs] of junctions)put(owner,'junctions'+owner,{x:0,y:0},hubs.mesh());
   const waiting=v.ck&&!v.ck.raids;
   const thief=hexes[v.robber], pirate=hexes[v.sea?.pirate], trader=v.ck?.merchant;
-  if(thief)optionalModel('bandit',()=>put(null,'bandit',{x:thief.x-.48,y:thief.y+.36},caravan(level,waiting),-.79,.058));
+  if(thief)optionalModel('bandit',()=>put(null,'bandit',banditSpot(thief),caravan(level,waiting),-.79,.058));
   if(pirate){
     optionalModel('pirate',()=>{
       const port=v.board.ports.find(p=>Math.hypot(p.x-pirate.x,p.y-pirate.y)<.85);
@@ -132,7 +132,7 @@ export function pieces(v,trim='classic',level=0,preview=false,context=v){
   if(trader){
     optionalModel('merchant',()=>{
       const t=hexes[trader.h];
-      put(null,'merchant',{x:t.x+.495,y:t.y+.23},merchant(color(trader.p)));
+      put(null,'merchant',merchantSpot(t),merchant(color(trader.p)),0,.055);
     });
   }
   if(v.sea?.map==='chase')v.players.forEach((player,seat)=>{
@@ -340,9 +340,12 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     if(world&&!uniforms.tabletop.value)points.push(world.shore.right,1.81,-.84);
     if(level===3)for(const i of works.ready){
       const {x,y,res}=v.board.hexes[i];
-      if(res==='brick')points.push(x-.43,.135,y+.48,x+.31,.135,y+.26);
-      if(res==='gold')points.push(x-.473,.301,y+.175);
-      if(res==='ore')points.push(x+.46,.2,y+.38);
+      if(res==='brick'){
+        if(i!==v.robber)points.push(x-.43,.135,y+.48);
+        if(i!==v.ck?.merchant?.h)points.push(x+.31,.135,y+.26);
+      }
+      if(res==='gold'&&i!==v.robber)points.push(x-.473,.301,y+.175);
+      if(res==='ore'&&i!==v.ck?.merchant?.h)points.push(x+.46,.2,y+.38);
     }
     lampGeo.dispose();
     lampGeo.setAttribute('position',new G.Float32BufferAttribute(points,3));
