@@ -36,7 +36,22 @@
     if (strip && top != null && strip.top < top && strip.bottom >= top - 24) top = strip.top;
     return top;
   }
-  const api = { goldPick, isCardPick, heading, dockBottom, anchorTop, CARDS };
+  // Only the confirmation button carries an order. Radio selection stays local.
+  function progressOption(face, choice, action, group) {
+    const key = group === 'hand' ? choice.label.slice(7) : choice.label;
+    const card = face.find(key);
+    if (card?.kind !== 'progress') return '';
+    const id = group + '-progress-' + choice.id;
+    const escape = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+    const name = escape(card.name);
+    return `<div class="progressOption">
+      <input type="radio" name="${group}-progress" id="${id}" aria-labelledby="${id}-face">
+      <div id="${id}-face">${face.html(key, {size:'row'})}</div>
+      <label for="${id}" title="${name} · ${card.track} · ${escape(face.describe(key))}"></label>
+      <button class="primary" data-order="${choice.id}">${action} ${name}</button>
+    </div>`;
+  }
+  const api = { progressOption, goldPick, isCardPick, heading, dockBottom, anchorTop, CARDS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.CardPick = api;
 })(this);

@@ -482,12 +482,16 @@
   // Progress card display names (engine keys stay internal; see createCities.names).
   const cardName=n=>window.createCities?.cardName?window.createCities.cardName(n):n;
   const choiceLabel=l=>l.startsWith('Return ')?'Return '+cardName(l.slice(7)):cardName(l);
-  function choiceButtons(list) {
+  function choiceButtons(list,progressAction,group) {
     const seen=new Set();
     return list.map(c=>{
       const key=c.card+'|'+c.label;
       if(seen.has(key)) return '';
       seen.add(key);
+      if(progressAction && CF) {
+        const option=window.CardPick.progressOption(CF,c,progressAction,group);
+        if(option) return option;
+      }
       const attr=c.gold?`data-gold="${c.label}"${c.disabled?' disabled':''}`:`data-order="${c.id}"`;
       return `<button ${attr}>${E.ALL.includes(c.label)?icon(c.label):''}${banditText(choiceLabel(c.label))}${c.detail?`<small>${esc(c.detail)}</small>`:''}</button>`;
     }).join('');
@@ -623,6 +627,10 @@
   });
   function progressView(pl) {
     const actions=V.ck.choices.filter(c=>c.group==='Progress');
+    const extra=actions.filter(c=>!c.card);
+    const returns=extra.filter(c=>c.label.startsWith('Return '));
+    const picker=returns.length?`<h3>Select a card to return</h3>
+      <div class="ck-actions">${choiceButtons(returns,'Return','hand')}</div>`:'';
     $('devBox').innerHTML=`<p>${pl.dev.length} / 4 held · ${!V.rolled&&pl.dev.includes('Alchemy')?'Play '+cardName('Alchemy')+' before rolling.':'Play any number after rolling.'}</p>`+
       [...new Set(pl.dev)].map(name=>{
         const list=actions.filter(c=>c.card===name), isNew=window.GateCards?.freshFor(me).includes(name);
@@ -631,7 +639,7 @@
         if(CF?.find(name)) return `<section class="progress${isNew?' fresh':''}">${isNew?'<span class="newMark">New</span>':''}${CF.html(name,{size:'row',count})}${buttons}</section>`;
         return `<section class="progress${isNew?' fresh':''}"><b>${isNew?'<span class="newMark">New</span>':''}${esc(cardName(name))} ×${count}</b>
           <p>${banditText((V.sea&&voyageCardText[name])||cardText[name])}</p>${buttons}</section>`;
-      }).join('')+`<div class="ck-actions">${choiceButtons(actions.filter(c=>!c.card))}</div>`;
+      }).join('')+`<div class="ck-actions">${choiceButtons(extra.filter(c=>!returns.includes(c)))}</div>${picker}`;
   }
   function renderCouncil() {
     const c=V.ck,pl=myPl();
@@ -681,9 +689,10 @@
       const choices=STEAL_PICKS.includes(V.pending.title)
         ? c.choices.map(o=>o.label==='Pass'?{...o,label:"Don't steal"}:o)
         : c.choices;
-      const buttons=choiceButtons(choices);
+      const action=STEAL_PICKS.includes(V.pending.title)?'Take':V.pending.title==='Return a progress card'?'Return':null;
+      const buttons=choiceButtons(choices,action,'event');
       // Keep keyboard focus on the selected card during same-state broadcasts.
-      if(eventButtons!==buttons) {
+      if(eventButtons!==buttons || (action && $('eventBox').dataset.shown!==String(V.seq))) {
         $('eventChoices').innerHTML=buttons;
         eventButtons=buttons;
       }
