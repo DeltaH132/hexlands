@@ -55,6 +55,7 @@
     board:()=>hooks?.focusBoard(),
     describe:()=>describe(),
     minimap:()=>click('#mapToggle')||say('The minimap is not shown.'),
+    focusMode:()=>click('#revealEye'),
     view:()=>click('#boardCamera .switchView'),
     zoomIn:()=>click('#boardCamera [aria-label="Zoom in"]')||say('Zoom is available on the 3D board.'),
     zoomOut:()=>click('#boardCamera [aria-label="Zoom out"]')||say('Zoom is available on the 3D board.'),
@@ -71,6 +72,7 @@
     const target=e.target;
     const id=K.match(prefs,e,typing(target));
     if(!id)return;
+    if(id==='focusMode'&&(e.repeat||typing(target)||document.querySelector('dialog[open]')||!$('modal').classList.contains('hidden')))return;
     // client.js consumes Escape for cancellable selections before this listener.
     // Leave native dialog dismissal and focus restoration to the browser.
     if(id==='settings'){
@@ -285,6 +287,7 @@
     // Capture first, so a rebind never also triggers the old action or closes the menu.
     window.addEventListener('keydown',captureKey,true);
     $('tableMenu')?.addEventListener('close',()=>{if(capture)endCapture();});
+    $('revealEye')?.addEventListener('focusmodechange',e=>say(e.detail?'Focus mode on.':'Focus mode off.'));
     document.addEventListener('keydown',onKey);
     document.addEventListener('keydown',arrows);
     $('hand').addEventListener('focusin',e=>{

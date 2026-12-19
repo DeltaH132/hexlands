@@ -12,6 +12,7 @@
     {id:'board',label:'Go to the board',group:'Board',keys:['G']},
     {id:'describe',label:'Describe board',group:'Board',keys:['Shift+D']},
     {id:'minimap',label:'Toggle minimap',group:'View',keys:['M']},
+    {id:'focusMode',label:'Focus mode',group:'View',keys:['F']},
     {id:'view',label:'Switch 2D / 3D',group:'View',keys:['V']},
     {id:'zoomIn',label:'Zoom in',group:'View',keys:['+','=']},
     {id:'zoomOut',label:'Zoom out',group:'View',keys:['-']},
@@ -66,6 +67,8 @@
     if(saved&&typeof saved.map==='object')
       for(const [id,keys] of Object.entries(saved.map))
         if(map[id]&&Array.isArray(keys))map[id]=keys.filter(k=>typeof k==='string'&&k&&!reserved(id,k));
+    // Preserve an existing custom F binding from before focus mode.
+    if(!saved?.map?.focusMode&&check({map},'focusMode','F').conflict)map.focusMode=[];
     return {map,single:saved?.single!==false};
   }
   function save(store,prefs){
