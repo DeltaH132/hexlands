@@ -2108,7 +2108,7 @@
   const shown=el=>{ if(!el||el.hidden) return null; const r=el.getBoundingClientRect(); return r.height&&getComputedStyle(el).visibility!=='hidden'?r:null; };
   function placeDock(el) {
     const parts=[...$('hand').querySelectorAll('.card'),$('safety')].map(shown).filter(Boolean);
-    const castle=shown($('myTracks')),sheet=el===$('modal')?$('modalCard'):el;
+    const castle=shown($('dockStack'))||shown($('myTracks')),sheet=el===$('modal')?$('modalCard'):el;
     const strip=castle && castle.left<sheet.getBoundingClientRect().right+6?castle:null;
     const top=window.CardPick.anchorTop(parts.map(r=>r.top),strip,shown($('dock'))?.top);
     el.style.setProperty('--dock-bottom',window.CardPick.dockBottom(top,innerHeight,10)+'px');
@@ -2390,6 +2390,11 @@
   }
   desktop.onchange=()=>{if(building){exitBuild();render();}};
   function positionPanel(){
+    const stack=$('dockStack');
+    if(stack.classList.contains('reference')&&innerWidth>820&&innerHeight>540){
+      const space=stack.getBoundingClientRect().bottom-$('navigation').getBoundingClientRect().bottom-10;
+      stack.style.setProperty('--stack-limit',Math.max(160,space)+'px');
+    }
     if(panel.hidden)return;
     const dock=$('dock').getBoundingClientRect();
     const bottom=Math.min(dock.top,shown($('myTracks'))?.top??Infinity,shown($('devBtn'))?.top??Infinity)-12;
@@ -2493,6 +2498,55 @@
     const top=(y==null?rect.top:Math.min(rect.top,y-22))-h-10;
     confirmBuild.style.top=(y==null&&top<8?Math.min(innerHeight-h-8,rect.bottom+10):Math.max(8,top))+'px';
   }
+  const tightDock=matchMedia('(max-width:820px), (max-height:600px)');
+  const dockChoices=new Map();
+  const stackedDock=matchMedia('(max-width:820px) and (min-height:541px)');
+  stackedDock.addEventListener('change',()=>$('game').style.removeProperty('--stack-height'));
+  // Keep the last portrait footprint through turn changes so the map and fan stay put.
+  new ResizeObserver(()=>{
+    const stack=$('dockStack');
+    if(stackedDock.matches&&stack.classList.contains('reference')){
+      $('game').style.setProperty('--stack-height',stack.offsetHeight+'px');
+    }
+  }).observe($('dockStack'));
+  function disclosure(button,visible) {
+    button.hidden=!visible;
+    if(!visible)return false;
+    const key=prefix+'dock-'+(roomCode||'local')+'-'+me+'-'+button.id;
+    const saved=dockChoices.get(key)??store.get(key);
+    const open=saved==null?!tightDock.matches:saved==='1';
+    button.setAttribute('aria-expanded',String(open));
+    button.onclick=()=>{
+      const value=open?'0':'1';
+      dockChoices.set(key,value);
+      store.set(key,value);
+      renderReference();
+    };
+    return open;
+  }
+  function renderReference() {
+    const show=V.phase==='main'&&!myTurn();
+    const stack=$('dockStack'), rows=$('costRows');
+    stack.classList.toggle('reference',show);
+    stack.classList.toggle('playing',V.phase==='main');
+    if(V.phase!=='main')$('game').style.removeProperty('--stack-height');
+    const costs=disclosure($('costToggle'),show);
+    const city=disclosure($('cityToggle'),show&&!!V.ck?.status?.[me]);
+    stack.classList.toggle('foldCity',show&&!city);
+    rows.hidden=!costs;
+    if(!costs){ rows.replaceChildren(); return; }
+    const hand=myPl().res;
+    rows.innerHTML=Object.values(buildRows()).flat().map(({label,cost})=>{
+      const items=Object.entries(cost||{}).filter(([,n])=>n);
+      const affordable=items.length&&items.every(([k,n])=>hand[k]>=n);
+      const price=items.map(([k,n])=>n+' '+k).join(', ');
+      const name=banditText(label);
+      const status=price?(affordable?'Affordable':'Insufficient resources'):'';
+      return `<button disabled aria-label="${esc([label,price,status,'Not your turn'].filter(Boolean).join('. '))}">
+        <span>${name}</span><span>${affordable?'✓ ':''}${costStr(cost||{})}</span></button>`;
+    }).join('');
+  }
+  tightDock.addEventListener('change',()=>{if(V&&!tv)renderReference();});
   function renderBuild() {
     const pl=myPl();
     const available=V.phase==='main' && myTurn() && !V.trade && !V.pending && !build;
@@ -2502,6 +2556,7 @@
     trigger.setAttribute('aria-disabled',String(trigger.disabled));
     trigger.title=trigger.disabled?'Roll first to build':'';
     trigger.innerHTML=dockIcon(trigger.disabled?'lock':'build')+(building?'Done building':'Build');
+    renderReference();
     positionPanel();
     if (building)return;
     if (!available) { $('workshop').close(); $('buildBox').replaceChildren(); return; }
