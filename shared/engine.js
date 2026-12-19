@@ -831,6 +831,30 @@
         }
         break;
       }
+      case 'bankTradeBatch': {
+        freeToBuild();
+        const {give,get}=a, resources=types(s);
+        for (const bag of [give,get]) {
+          need(bag && typeof bag==='object' && !Array.isArray(bag) &&
+            Object.entries(bag).every(([k,n])=>resources.includes(k) && Number.isSafeInteger(n) && n>=0),
+            'Invalid bank trade');
+        }
+        let picks=0;
+        for (const k of resources) {
+          const paid=give[k]||0, received=get[k]||0, rate=tradeRatio(s,p,k);
+          need(!paid || !received, 'Choose different resources');
+          need(paid%rate===0, `Give multiples of ${rate} ${k}`);
+          need(paid<=pl.res[k], `Not enough ${k}`);
+          need(received<=s.bank[k], `Not enough ${k} in the bank`);
+          picks+=paid/rate;
+        }
+        need(picks>0 && picks===sumRes(get), 'Choose exactly one card per trade');
+        pay(s,p,give);
+        addRes(pl.res,get);
+        addRes(s.bank,get,-1);
+        announce(s, `${pl.name} traded ${fmtRes(give)} with the bank for ${fmtRes(get)}.`);
+        break;
+      }
       case 'bankTrade': {
         freeToBuild();
         need(types(s).includes(a.give) && types(s).includes(a.get) && a.give !== a.get, 'Pick two different resources');
@@ -936,6 +960,10 @@
       for(const [seat,n,m] of [[trade.from,given,got],[p,got,given]]){
         stats[seat].deals++;stats[seat].paid+=n;stats[seat].received+=m;
       }
+    }
+    if (a.type==='bankTradeBatch') {
+      stats[p].bank+=sumRes(a.get);
+      stats[p].spent+=sumRes(a.give);
     }
     if (a.type==='bankTrade') {
       stats[p].bank++;stats[p].spent+=tradeRatio(s,p,a.give);

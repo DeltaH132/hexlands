@@ -6,7 +6,7 @@ const fixture=`
   localState.phase='main';
   localState.current=0;
   localState.rolled=true;
-  localState.players.forEach(p=>Object.assign(p.res,{wood:6,ore:3,brick:2}));
+  localState.players.forEach(p=>Object.assign(p.res,{wood:10,wheat:7,ore:3,brick:1}));
   window.previewDeadline=()=>{offerUntil=Date.now()+60000;drawMarket();};
   window.addPort=()=>{
     const v=localState.board.vertices.findIndex(v=>v.port?.type==='wood');
@@ -46,7 +46,7 @@ async function run(browser,width,height,mode){
   await click('givewood');await p.keyboard.press('Enter');
   await click('getore');
   assert.equal(await receipt(),'Give 2 wood → Get 1 ore');
-  assert.equal(await p.locator('#hand .wood .n').innerText(),'6');
+  assert.equal(await p.locator('#hand .wood .n').innerText(),'10');
   assert.equal(await p.innerText('#getCards .ore .n'),'1');
   assert.equal(await p.innerText('#giveCards .wood .n'),'2');
   assert(await p.locator('[data-key=giveore]').isDisabled());
@@ -55,16 +55,32 @@ async function run(browser,width,height,mode){
   await click('clearOffer');
   await p.keyboard.press('Escape');
   await p.waitForSelector('#game #hand');
-  assert.equal(await p.locator('#hand .wood .n').innerText(),'6');
+  assert.equal(await p.locator('#hand .wood .n').innerText(),'10');
   await action('market');
   await click('bank');
+  if (width<500) await p.locator('[data-key=givewood]').tap();
+  else await p.locator('[data-key=givewood]').press('Enter');
+  await click('givewheat');
+  await click('getbrick'); await click('getore');
+  assert.match(await receipt(),/2 of 2 chosen/);
+  assert.match(await receipt(),/3 wheat left · 1 more/);
+  await shot('mixed');
+  await click('minusgivewood');
+  assert(await p.locator('[data-key=bankTrade]').isDisabled());
+  await click('givewood');
+  await click('bankTrade');
+  await p.waitForSelector('#market',{state:'hidden'});
+  await p.waitForSelector('#tableUpdates:text-matches("traded 4 wood, 4 wheat with the bank for 1 brick, 1 ore")',{state:'attached'});
+  for (const [k,n] of Object.entries({wood:6,wheat:3,brick:2,ore:4}))
+    assert.equal(await p.innerText('#hand .'+k+' .n'),String(n));
+  await action('market'); await click('bank');
   for(const [name,n] of [['bank',4],['port',2]]){
     if(n===2){
       await p.evaluate(()=>window.addPort());
       await action('market');await click('bank');
     }
     await click('givewood');await click('getore');
-    assert.equal(await receipt(),'Give '+n+' wood → Get 1 ore');
+    assert.equal((await receipt()).split('\n')[0],'Give '+n+' wood → Get 1 ore');
     assert((await p.innerText('#hand .wood .rate')).endsWith(n+':1'));
     await shot(name);
     await click('bankTrade');
@@ -98,6 +114,6 @@ async function run(browser,width,height,mode){
 (async()=>{
   const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
   try {
-    for(const mode of ['2D','3D']) for(const [w,h] of [[390,844],[1440,900]]) await run(browser,w,h,mode);
+    for(const mode of ['2D','3D']) for(const [w,h] of [[390,844],[1440,900],[820,1180]]) await run(browser,w,h,mode);
   } finally { await browser.close(); }
 })();

@@ -63,7 +63,7 @@
   let seaShip=false,origin=null,lastRoute=null;
   let robberPick=null;      // null shows both, or 'bandit' | 'pirate' while choosing which one moves
   let build = null;         // 'road' | 'settlement' | 'city'
-  const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bankGive: null, bankGet: null, discard: E.emptyRes() };
+  const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bank: { give: {}, get: {} }, discard: E.emptyRes() };
 
   let offerUntil=0, offerClock;
   for (const key of ['speechEnabled','banterEnabled']) {
@@ -2785,7 +2785,7 @@
   let tab = 'player', previousDeal = '', submitting = false;
   function resetDraft() {
     ui.offer = {give:E.emptyRes(), get:E.emptyRes()};
-    ui.bankGive = ui.bankGet = null;
+    ui.bank = {give:{},get:{}};
   }
   function openMarket() {
     if (!$('pass').classList.contains('hidden')) return;
@@ -2863,17 +2863,16 @@
     const other=V.players[target??(seats.length===1?seats[0]:-1)]||
       {name:'Everyone',resCount:Math.max(...seats.map(i=>V.players[i].resCount))};
     const spectator=t&&!mine&&!t.pending.includes(me);
-    const g=ui.bankGive, r=ui.bankGet;
     // Incoming offers are stored from the sender's perspective.
     let {give,get}=t||ui.offer;
     if (t && !mine && !spectator) [give,get]=[get,give];
-    if (bank) {
-      give=g?{[g]:pl.ratios[g]}:{};
-      get=r?{[r]:1}:{};
-    }
+    if (bank) ({give,get}=ui.bank);
+    const picks=bank ? RES.reduce((n,k)=>n+(give[k]||0)/pl.ratios[k],0) : 0;
+    const remaining=picks-E.sumRes(get);
+    const short=bank && RES.find(k=>get[k]>V.bank[k]);
     const missing=RES.filter(k=>give[k]>pl.res[k]).map(k=>(give[k]-pl.res[k])+' '+k).join(', ');
     const excessive=!bank && !t && E.sumRes(get)>other.resCount;
-    const ready=bank ? g && r && g!==r && V.bank[r] && !missing :
+    const ready=bank ? picks>0 && remaining===0 && !short && !missing :
       E.sumRes(give) && E.sumRes(get) && !missing && !excessive;
     const btn=(action,label,off=false,cls='')=>`<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
@@ -2888,10 +2887,24 @@
     $('tradeActions').innerHTML=t
       ? mine?btn('cancelTrade','Withdraw offer'):spectator?'':btn('decline','Decline')+btn('counter','Counter')+btn('accept','Accept',!!missing,'primary')
       : (countering?btn('backOffer','Back'):'')+btn('clearOffer','Reset')+(bank||countering?'':picker)+
-        btn(bank?'bankTrade':'offer',bank?'Trade with bank':countering?'Send counter':'Send offer',!ready||submitting,'primary');
-    $('tradeError').textContent=spectator?'':missing?'You need '+missing+' more.':excessive?'Recipient holds at most '+other.resCount+' cards.':'';
+        btn(bank?'bankTrade':'offer',bank?'Confirm trade':countering?'Send counter':'Send offer',!ready||submitting,'primary');
+    $('tradeError').textContent=spectator?'':short?'Not enough '+short+' in the bank.':missing?'You need '+missing+' more.':excessive?'Recipient holds at most '+other.resCount+' cards.':'';
     const fmt=obj=>RES.filter(k=>obj[k]).map(k=>obj[k]+' '+k).join(', ')||'—';
     $('receipt').textContent=(spectator?V.players[t.from].name+' gives ':'Give ')+fmt(give)+' → Get '+fmt(get);
+    if (bank) {
+      const hints=[];
+      for (const k of RES) {
+        const left=pl.res[k]-give[k];
+        if (give[k] && left>0) hints.push(left+' '+k+' left'+(left<pl.ratios[k]?' · '+(pl.ratios[k]-left)+' more for another trade':''));
+      }
+      $('receipt').append(document.createElement('br'),E.sumRes(get)+' of '+picks+' chosen');
+      for (const hint of hints) {
+        const line=document.createElement('small');
+        line.textContent=hint;
+        $('receipt').append(line);
+      }
+      if (remaining<0) $('tradeError').textContent='Remove '+(-remaining)+' requested or offer more cards.';
+    }
     $('giveLabel').textContent=spectator?'They give':'You give';
     $('getLabel').textContent=spectator?'They get':'You get';
     $('copies').hidden=!!t||!choosingRequest;
@@ -2918,17 +2931,19 @@
         if(!n) continue;
         const selected=face(n);
         if(!t){
-          if(!bank) edit(selected,side,1,'plus'+side+k,'Add one '+k+' to '+side,side==='give'?paid>=pl.res[k]:received>=19);
+          const step=bank&&side==='give'?rate:1;
+          edit(selected,side,1,'plus'+side+k,'Add '+step+' '+k+' to '+side,
+            side==='give'?paid+step>pl.res[k]:bank?remaining<=0||received>=V.bank[k]:received>=19);
           edit(selected,side,-1,'minus'+side+k,'Remove '+(bank&&side==='give'?rate:1)+' '+k+' from '+side);
         }
         $(side+'Cards').append(selected);
       }
       if(!t){
         const choice=face(bank?V.bank[k]:'');
-        edit(choice,'get',1,'get'+k,'Request '+k+(bank?', bank stock '+V.bank[k]:''),!!paid||(bank?!V.bank[k]||!!received:received>=19));
+        edit(choice,'get',1,'get'+k,'Request '+k+(bank?', bank stock '+V.bank[k]:''),!!paid||(bank?remaining<=0||received>=V.bank[k]:received>=19));
         $('copies').append(choice);
         edit(card,'give',1,'give'+k,'Give '+(bank?rate:1)+' '+k+', held '+pl.res[k]+', rate '+rate+' to 1',
-          !!received||(bank?pl.res[k]<rate||!!paid:paid>=pl.res[k]));
+          !!received||(bank?pl.res[k]<paid+rate:paid>=pl.res[k]));
       }
       const harbour=Object.entries(V.buildings).some(([v,b])=>{
         const port=V.board.vertices[v].port;
@@ -2936,8 +2951,9 @@
       });
       card.insertAdjacentHTML('beforeend',`<span class="rate">${harbour?'⚓ ':''}${rate}:1</span>`);
     });
+    if(bank && !picks && !E.sumRes(get)) $('getCards').textContent='Offer cards first';
     if(!$('giveCards').childElementCount) $('giveCards').textContent='Tap your hand';
-    if(!t) $('getCards').insertAdjacentHTML('beforeend',`<button data-a="request" data-key="request" aria-controls="copies" aria-expanded="${choosingRequest}">${choosingRequest?'Done':'+ Request'}</button>`);
+    if(!t && (!bank || remaining>0 || choosingRequest)) $('getCards').insertAdjacentHTML('beforeend',`<button data-a="request" data-key="request" aria-controls="copies" aria-expanded="${choosingRequest}">${choosingRequest?'Done':'+ Request'}</button>`);
     clearInterval(offerClock);
     if (offerUntil && $('offerClock')) {
       offerClock=setInterval(updateOfferClock,500);
@@ -2946,7 +2962,7 @@
     if (focus) {
       const find=key=>market.querySelector('[data-key="'+key+'"]:not(:disabled)');
       const firstChoice=choosingRequest && focus==='request' && $('copies').querySelector('button:enabled');
-      const current=!choosingRequest && focus.startsWith('get')?find('request'):find(focus);
+      const current=!choosingRequest && focus.startsWith('get')?(find('request')||find('bankTrade')):find(focus);
       const fallback=find(focus.replace(/^minus/,''))||find('minus'+focus)||find('request')||find('backOffer')||find('closeMarket');
       (firstChoice||current||fallback)?.focus({preventScroll:true});
     }
@@ -3275,15 +3291,14 @@
       case 'closeMarket': market.close(); break;
       case 'request': choosingRequest=!choosingRequest; drawMarket(); break;
       case 'bank': case 'player': choosingRequest=false; tab=a; drawMarket(); break;
-      case 'selectBank':
+      case 'selectBank': {
+        const {side,r,d}=b.dataset, bag=ui.bank[side];
+        const step=side==='give'?myPl().ratios[r]:1;
+        bag[r]=(bag[r]||0)+step*Number(d);
         choosingRequest=false;
-        if (b.dataset.d==='-1') ui[b.dataset.side==='give'?'bankGive':'bankGet']=null;
-        else if (b.dataset.side === 'give') {
-          ui.bankGive=b.dataset.r;
-          if (ui.bankGet===ui.bankGive) ui.bankGet=null;
-        } else ui.bankGet=b.dataset.r;
         drawMarket(); break;
-      case 'bankTrade': submitting={seq:V.seq}; b.disabled=true; send({ type: 'bankTrade', give: ui.bankGive, get: ui.bankGet }); break;
+      }
+      case 'bankTrade': submitting={seq:V.seq}; b.disabled=true; send({type:'bankTradeBatch',...ui.bank}); break;
       case 'step': {
         const s = b.dataset.side, r = b.dataset.r, d = +b.dataset.d;
         choosingRequest=false;
