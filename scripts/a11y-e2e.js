@@ -343,6 +343,26 @@ async function skipAhead(page,srv,hand){
     await page.waitForFunction(f=>document.querySelector('[data-slide=bandit]').dataset.at!==f,from,{timeout:10000});
     await page.context().close();
   });
+  await check('discard by touch on a short screen',async()=>{
+    const ctx=await browser.newContext({viewport:{width:844,height:390},hasTouch:true});
+    const page=current=await ctx.newPage();
+    await lobby(page,base,'2D');
+    await waitKind(page,'setupSettlement');
+    srv=await skipAhead(page,srv,{wood:5,brick:5,sheep:5,wheat:5,ore:5});
+    await page.waitForFunction(()=>/roll the dice/.test(document.getElementById('status').textContent));
+    await page.keyboard.press('Space');
+    const card=page.locator('#discardHand button').first();
+    await card.tap();
+    await page.locator('#discardPile button').first().tap();
+    assert.equal(await page.locator('#discardPile button').count(),0);
+    for(let i=0;i<12;i++)await card.tap();
+    const confirm=page.locator('#discardPicker [data-a=discard]');
+    assert.ok(await confirm.isEnabled());
+    await page.screenshot({path:path.join(out,'discard-touch.png')});
+    await confirm.tap();
+    await waitKind(page,'moveRobber',20000);
+    await ctx.close();
+  });
   await check('rebind a key, reload, and the new key rolls; discard and robber by keyboard',async()=>{
     const page=await pageFor();
     await lobby(page,base,'2D');
@@ -355,7 +375,7 @@ async function skipAhead(page,srv,hand){
     await page.waitForSelector('.bindKey.capturing');
     await page.screenshot({path:path.join(out,'rebind-capture.png')});
     await page.keyboard.press('e');
-    assert.match(await page.textContent('#bindStatus'),/Roll dice is now E\. End turn no longer has a key/);
+    assert.match(await page.textContent('#bindStatus'),/Roll dice is now E\. End turn is now Space/);
     await tabTo(page,()=>document.activeElement.dataset.bind==='roll',3,'Shift+Tab').catch(()=>{});
     await page.locator('[data-bind=roll]').focus();
     await page.keyboard.press('Enter');
@@ -386,11 +406,25 @@ async function skipAhead(page,srv,hand){
     await page.keyboard.press('q');
     // Discard four with number keys, then Tab to Discard.
     await page.waitForSelector('#modal:not(.hidden) [data-a=discard]',{timeout:20000});
+    const confirm=page.locator('#discardPicker [data-a=discard]');
+    assert.ok(await confirm.isDisabled());
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    assert.equal(await page.locator('#discardPile button').count(),1);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#discardPile button:visible').count(),1);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#discardPile button').count(),0);
     for(const k of ['1','1','2','3'])await page.keyboard.press(k);
     await page.keyboard.press('Shift+3');
+    assert.ok(await confirm.isDisabled());
     await page.keyboard.press('4');
-    assert.match(await page.textContent('#modalCard'),/4 \/ 4 selected/);
-    await page.locator('#modalCard [data-a=dstep]').first().focus();
+    assert.match(await page.textContent('#modalCard'),/Discard 4 · 4 chosen/);
+    for(const [width,height] of [[390,844],[844,390],[768,1024],[1280,800]]){
+      await page.setViewportSize({width,height});
+      await page.screenshot({path:path.join(out,'discard-'+width+'.png')});
+    }
+    await page.locator('#discardPile button').last().focus();
     await tabTo(page,()=>document.activeElement.dataset.a==='discard');
     await page.keyboard.press('Enter');
     await waitKind(page,'moveRobber',20000);

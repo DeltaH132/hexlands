@@ -68,6 +68,20 @@ for(const name of ['Commercial Harbor','Guild Dues','Wedding','Espionage','Sabot
       const h=s.board.hexes.findIndex((h,i)=>i!==s.robber&&h.verts.some(v=>s.buildings[v]?.owner===q));
       act(s,{type:'moveRobber',h});
       if(s.pending) act(s,{type:'steal',target:q});
+    } else if(name==='Sabotage') {
+      const discard=i=>{
+        const res={};
+        let left=s.pending.need[i];
+        for(const k of E.ALL) left-=(res[k]=Math.min(left,s.players[i].res[k]));
+        assert.ok(E.act(s,i,{type:'discard',res}).ok);
+      };
+      assert.equal(Object.keys(s.pending.need).length,2);
+      const first=Object.keys(s.pending.need).map(Number).find(i=>i!==q);
+      discard(first);
+      assert.equal(s.pending.need[first],undefined);
+      assert.equal(Object.keys(s.pending.need).length,1);
+      discard(E.actor(s));
+      assert.equal(s.pending,null);
     } else choose(s,c=>c.label!=='Pass');
     const [event]=plays(s,q);
     assert.ok(event.play.item);

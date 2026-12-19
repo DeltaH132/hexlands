@@ -29,7 +29,7 @@
     if(!r)return false;
     const modal=$('modalCard');
     if(!$('modal').classList.contains('hidden')){
-      return click(modal.querySelector(`[data-a=dstep][data-r="${r}"][data-d="${shift?-1:1}"]`))||
+      return click(modal.querySelector(`#discard${shift?'Pile':'Hand'} [data-r="${r}"]`))||
         click(modal.querySelector(`[data-pick="${r}"]`));
     }
     if($('market').open){
@@ -108,7 +108,7 @@
   }
 
   // ---------- arrow keys in toolbars, hand and button rows ----------
-  const GROUPS='#tools,#dock,#actions,#buildPanel,#buildBox,#devBox,#modalCard .row,#modalCard .stepgrid,.victoryActions,#tradeActions,#tradeBar,#routePick,.ck-actions,.respick,#reactionBar,#helpKeys .keyActions,#describeList .spots';
+  const GROUPS='#tools,#dock,#actions,#buildPanel,#buildBox,#devBox,#modalCard .row,#discardPicker,.victoryActions,#tradeActions,#tradeBar,#routePick,.ck-actions,.respick,#reactionBar,#helpKeys .keyActions,#describeList .spots';
   function arrows(e){
     if(!/^Arrow(Left|Right|Up|Down)$/.test(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;
     const t=e.target;

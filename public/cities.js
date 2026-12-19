@@ -415,8 +415,10 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         case 'Sabotage':
           {
             const affected=rivals.filter(i=>publicVP(s,i)>=publicVP(s,p)&&sumRes(s.players[i].res)>1);
-            if(affected.length)add('Force discards',()=>affected.forEach(i=>ck.queue.push({
-              kind:'Sabotage · discard a card',p:i,count:Math.floor(sumRes(s.players[i].res)/2)})));
+            if(affected.length)add('Force discards',()=>{
+              const need=Object.fromEntries(affected.map(i=>[i,Math.floor(sumRes(s.players[i].res)/2)]));
+              s.pending={type:'discard',need};
+            });
           }break;
         case 'Treason':
           for(const i of rivals)if(army(s,i).length)add('Demand a knight'+targetName(i),()=>ck.queue.push({kind:'Treason · remove a knight',p:i,other:p}));break;
@@ -509,7 +511,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
       case 'Espionage': return say('May inspect and take a progress card from '+who(next.other),{peer:next.other});
       case 'Intrigue': return say('Displaced a knight belonging to '+who(before.knight.owner),{...site,peer:before.knight.owner});
       case 'Sabotage': case 'Wedding': {
-        const peers=s.ck.queue.map(o=>o.p);
+        const peers=name==='Sabotage'?keys(s.pending.need).map(Number):s.ck.queue.map(o=>o.p);
         return say(peers.map(who).join(', ')+(name==='Wedding'?' owe up to two cards each':' must discard half their hand'),{peers});
       }
       case 'Treason': return say(who(next.p)+' must remove a knight for possible replacement',{peer:next.p});

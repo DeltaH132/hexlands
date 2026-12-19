@@ -6,7 +6,6 @@
 .expansion .option strong{margin-top:2px}
 .expansion .option button{padding:4px 0}
 .expansion .option .minus{padding:0}
-.expansion .stepgrid{margin-top:8px}
 #game.expanded #hand{--card:clamp(44px,min(5vw,9dvh),82px)}
 .expanded .card{margin-inline:calc(var(--card)*-.065)}
 .card.paper{--sky:#c8eadd;--hill:#5eb69a;--ink-card:#205844}

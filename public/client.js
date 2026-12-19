@@ -63,7 +63,7 @@
   let seaShip=false,origin=null,lastRoute=null;
   let robberPick=null;      // null shows both, or 'bandit' | 'pirate' while choosing which one moves
   let build = null;         // 'road' | 'settlement' | 'city'
-  const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bank: { give: {}, get: {} }, discard: E.emptyRes() };
+  const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bank: { give: {}, get: {} } };
 
   let offerUntil=0, offerClock;
   for (const key of ['speechEnabled','banterEnabled']) {
@@ -1062,7 +1062,7 @@
     returningWard=null; selection=null; window.SwapAnim?.dismiss(); document.body.classList.remove('expansion'); closePopups(); previousView=null; chat=[];
     $('historyBtn').classList.remove('unread'); $('toast').classList.add('hidden');
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
-    modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
+    modalKind = null; render.shownWin = null;
     extras.remote.length=0;
     endCelebration?.();
     exitBuild();mode = null; V = null; localState = null; build = null;
@@ -1213,6 +1213,7 @@
       } else if (m.t === 'kicked') {
         // Another tab took this seat. Say so plainly instead of leaving a table that looks live.
         ws.onclose = null; lobbyMsg(m.msg);
+        $('discardPicker')?.close();
         closePopups(); $('kicked')?.classList.remove('hidden'); $('kickedBack')?.focus();
       }
     };
@@ -1264,6 +1265,7 @@
     renderRollPrompt();
     if (V.trade) openMarket();
     else renderEvent();
+    renderDiscardModal();
   };
 
   // ---------- toast ----------
@@ -2121,7 +2123,7 @@
     if (V.phase === 'setup') return mine ? [V.setup.need === 'settlement' ? 'Place a settlement on a white spot' : 'Place a road next to it', true] : [`${cur} is placing a ${V.setup.need}…`, false];
     const pd = V.pending;
     if (pd) {
-      if (pd.type === 'discard') return pd.need[me] ? [`Discard ${pd.need[me]} cards`, true] : ['Waiting for discards…', false];
+      if (pd.type === 'discard') return pd.need[me] ? [`Discard ${pd.need[me]} cards`, true] : ['Choosing discards · '+Object.keys(pd.need).map(i=>V.players[i].name).join(', '), false];
       if (pd.type === 'robber') {
         const pick=pd.only||robberPick;
         if(!mine) return [`${cur} is moving the ${pd.only||(V.sea?'bandit or pirate':'bandit')}…`, false];
@@ -2435,14 +2437,17 @@
 
   // The hand-limit badge (#safety) lives in #hand too, so only touch .card children.
   const cards=()=>[...$('hand').querySelectorAll('.card')];
+  function handFace(r) {
+    const url=CF?.art(r);
+    return url?`<span class="cardArt"><img src="${esc(url)}" alt="${r}" draggable="false"></span>`:icon(r);
+  }
   function renderHand() {
     const pl=myPl();
     if (!pl.res) { cards().forEach(card=>card.remove()); return; }
     // Keep each stack mounted across chat messages and other unrelated updates.
     if (!cards().length) {
-      const face=r=>{ const url=CF?.art(r); return url?`<span class="cardArt"><img src="${esc(url)}" alt="${r}" draggable="false"></span>`:icon(r); };
       $('hand').insertAdjacentHTML('beforeend',RES.map((r,i)=>`<div class="card ${r}"${CF?` data-card="${r}" title="${esc(CF.nameOf(r)+' · '+CF.describe(r))}"`:''} style="--angle:${(i-(RES.length-1)/2)*(V.ck?4:8)}deg;--drop:${(i-(RES.length-1)/2)**2*(V.ck ? .32 : 1)};--delay:${i*50}ms">
-        <div class="n"></div>${face(r)}<div class="lbl">${r}</div></div>`).join(''));
+        <div class="n"></div>${handFace(r)}<div class="lbl">${r}</div></div>`).join(''));
     }
     cards().forEach((card,i)=>{
       const count=pl.res[RES[i]], number=card.querySelector('.n');
@@ -3096,24 +3101,56 @@
     $('modalCard').innerHTML = html; $('modal').classList.toggle('dock', dock); $('modal').classList.remove('hidden');
     if (dock && window.CardPick) placeDock($('modal'));
   }
-  function closeModal() { $('modal').classList.add('hidden'); $('modal').classList.remove('dock'); $('modalCard').innerHTML = ''; }
+  function closeModal() { $('discardPicker')?.close(); $('modal').classList.add('hidden'); $('modal').classList.remove('dock'); $('modalCard').innerHTML = ''; }
   let modalKind = null;
 
   function renderDiscardModal() {
-    const amt = V.pending && V.pending.type === 'discard' && V.pending.need[me];
-    if (!amt) { if (modalKind === 'discard') { closeModal(); modalKind = null; } return; }
-    modalKind = 'discard';
-    const pl = myPl();
-    RES.forEach((r) => { ui.discard[r] = Math.min(ui.discard[r], pl.res[r]); });
-    const chosen = E.sumRes(ui.discard);
-    const discardRow=rs=>`<div class="stepgrid" style="grid-template-columns:repeat(${rs.length},1fr)">${rs.map(r=>`<span class="h">${chip(r)}<br><small>${pl.res[r]}</small></span>`).join('')}
-      ${rs.map(r=>`<div class="step"><button aria-label="Discard one more ${r}" data-a="dstep" data-r="${r}" data-d="1">▲</button><span>${ui.discard[r]}</span><button aria-label="Discard one fewer ${r}" data-a="dstep" data-r="${r}" data-d="-1">▼</button></div>`).join('')}</div>`;
-    openModal(`<h3>${bandit}Discard ${amt} cards</h3><p>You rolled into a seven with too many cards. Choose ${amt} to give back.</p>
-      ${discardRow(E.RES)}${V.ck?discardRow(E.GOODS):''}
-      <div class="row" style="margin-top:12px"><span class="grow">${chosen} / ${amt} selected</span><button class="primary" data-a="discard" ${chosen === amt ? '' : 'disabled'}>Discard</button></div>`);
+    const pd=V.pending;
+    const amt=pd?.type==='discard' && pd.need[me];
+    if (!amt || !$('pass').classList.contains('hidden')) {
+      if (modalKind==='discard') { closeModal(); modalKind=null; }
+      return;
+    }
+    // Keep the same buttons and focus when another player finishes or chat updates.
+    const peers=Object.keys(pd.need).filter(i=>+i!==me).map(i=>V.players[i].name);
+    if (!$('discardPicker')) {
+      modalKind='discard';
+      const hand=myPl().res;
+      const faces=RES.map(r=>Array.from({length:hand[r]},(_,i)=>
+        `<button type="button" data-r="${r}" aria-pressed="false" aria-label="${r} ${i+1} of ${hand[r]}">
+          ${handFace(r)}<span>${r}</span></button>`).join('')).join('');
+      openModal(`<dialog id="discardPicker" aria-labelledby="discardCount" aria-describedby="discardHint">
+        <h3 id="discardCount" aria-live="polite" aria-atomic="true"></h3>
+        <p id="discardHint">Choose cards from your hand. Select them again to take them back.</p>
+        <div class="discardPiles">
+          <section><strong>Your hand</strong><div id="discardHand">${faces}</div></section>
+          <section><strong>Discard</strong><div id="discardPile"></div></section>
+        </div>
+        <footer><small id="discardPeers" role="status"></small><button class="primary" data-a="discard" disabled>Confirm</button></footer>
+      </dialog>`);
+      const picker=$('discardPicker'), pile=$('discardPile'), keep=$('discardHand');
+      const update=()=>{
+        const chosen=pile.childElementCount;
+        $('discardCount').textContent=`Discard ${amt} · ${chosen} chosen`;
+        picker.querySelector('[data-a=discard]').disabled=chosen!==amt;
+      };
+      picker.oncancel=e=>e.preventDefault();
+      picker.onclick=e=>{
+        const card=e.target.closest('button[data-r]');
+        if(!card)return;
+        const adding=card.parentNode===keep;
+        if(adding && pile.childElementCount===amt)return;
+        card.setAttribute('aria-pressed',String(adding));
+        (adding?pile:keep).append(card);
+        update();
+        card.focus();
+      };
+      update();
+    }
+    if (!$('discardPicker').open && $('kicked').classList.contains('hidden')) $('discardPicker').showModal();
+    $('discardPeers').textContent=peers.length?'Also choosing · '+peers.join(', '):'';
   }
 
-  // Free-resource picks (Bountiful Harvest, Market Corner) dock above the hand like Aqueduct.
   function pickResources(title, count, cb, note='') {
     modalKind = 'pick';
     const picked = [];
@@ -3420,15 +3457,11 @@
       case 'accept': send({ type: 'respondTrade', accept: true }); break;
       case 'decline': send({ type: 'respondTrade', accept: false }); break;
       case 'showDiscard': renderDiscardModal(); break;
-      case 'dstep': {
-        const r = b.dataset.r, d = +b.dataset.d;
-        ui.discard[r] = Math.max(0, Math.min(myPl().res[r], ui.discard[r] + d));
-        renderDiscardModal();
-        break;
-      }
       case 'discard': {
-        const res={...ui.discard}; ui.discard=E.emptyRes();closeModal();modalKind=null;
-        send({type:'discard',res});break;
+        const res=E.emptyRes();
+        for(const card of $('discardPile').children) res[card.dataset.r]++;
+        send({type:'discard',res});
+        break;
       }
       case 'recap': window.MatchRecap?.open(V,esc); break;
       case 'closeModal': closeModal(); modalKind = null; break;
