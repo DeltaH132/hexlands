@@ -360,3 +360,4 @@ function hoverPreview(e){
 wrap.addEventListener('pointermove',hoverPreview);
 wrap.addEventListener('pointerdown',hoverPreview);
 wrap.addEventListener('pointerleave',hoverPreview);
+svg.metroShot=(change,still)=>active?scene.metroShot(change,still):undefined;

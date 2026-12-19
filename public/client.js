@@ -869,6 +869,74 @@
     return n;
   }
   const announce=tableAnnouncements($('tableUpdates'));
+  const detectMetros=metropolisChanges();
+  const cutscenes=$('cutscenes');
+  cutscenes.checked=store.get('hx-cutscenes')!=='off';
+  cutscenes.onchange=()=>store.set('hx-cutscenes',cutscenes.checked?'on':'off');
+  let endCelebration;
+  function celebrateMetro(before){
+    const changes=detectMetros(V,before&&V.seq>=before.seq);
+    if(!before||V.seq<before.seq)endCelebration?.();
+    if(!changes.length)return;
+    const messages=changes.map(({owner,track,old})=>{
+      const title=track+' Metropolis';
+      return V.players[owner].name+(old?' takes the '+title+' from '+V.players[old.owner].name:' raises a '+title)+'!';
+    });
+    announce.say(messages.join(' '));
+    if(!cutscenes.checked||document.hidden)return;
+    endCelebration?.();
+    const board=$('board'),banner=document.createElement('div');
+    banner.className='metroBanner';
+    banner.setAttribute('aria-hidden','true');
+    changes.forEach(({owner},i)=>{
+      const line=document.createElement('div'),badge=document.createElement('b');
+      badge.style.backgroundColor=V.players[owner].color;
+      badge.textContent=symbols.prefix(owner).trim();
+      line.append(badge,messages[i]);
+      banner.append(line);
+    });
+    // A pointer-down on this removable shield cannot click a game control
+    // when the subsequent pointer-up lands on the restored board.
+    const shield=document.createElement('div');
+    shield.className='metroShield';
+    document.body.append(shield);
+    $('game').append(banner);
+    const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let stop;
+    guard('metropolis camera',()=>{stop=board.metroShot?.(changes[0],still)});
+    if(!stop)for(const {track} of changes)board.classList.add('glow'+track);
+    const listeners=new AbortController(),tones=[];
+    const timer=setTimeout(finish,still?1750:3150);
+    function finish(){
+      clearTimeout(timer);
+      listeners.abort();
+      banner.remove();shield.remove();
+      for(const {track} of changes)board.classList.remove('glow'+track);
+      stop?.();
+      for(const tone of tones)tone.stop();
+      endCelebration=null;
+    }
+    endCelebration=finish;
+    for(const type of ['pointerdown','click','keydown','wheel','visibilitychange']){
+      window.addEventListener(type,e=>{
+        if(type==='keydown'&&!['Escape',' ','Enter'].includes(e.key))return;
+        if(e.cancelable)e.preventDefault();
+        e.stopImmediatePropagation();
+        finish();
+      },{capture:true,passive:false,signal:listeners.signal});
+    }
+    if(!still&&audio?.state==='running'&&$('sound').checked){
+      for(const [i,hz] of [392,494,587,784].entries()){
+        const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime+.12*i;
+        tone.frequency.value=hz;
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(.07,t+.025);
+        gain.gain.exponentialRampToValueAtTime(.0001,t+.8);
+        tone.connect(gain).connect(victoryGain);
+        tone.start(t);tone.stop(t+.81);tones.push(tone);
+      }
+    }
+  }
   // The idle-room countdown (public/idleWarning.js); Stay goes to the server for everyone.
   const idleWarning=window.IdleWarning?.create({
     send:()=>{ if(ws && ws.readyState===1) ws.send(JSON.stringify({t:'stay'})); },
@@ -996,6 +1064,7 @@
     market.close(); resetDraft(); previousDeal = ''; submitting = false;
     modalKind = null; render.shownWin = null; ui.discard = E.emptyRes();
     extras.remote.length=0;
+    endCelebration?.();
     exitBuild();mode = null; V = null; localState = null; build = null;
     showCosts=false;
     store.del(prefix+'active');
@@ -1080,7 +1149,11 @@
       } else if (m.t === 'room') {
         roomPlayers = m.players; roomTv = !!m.tv; chat = m.chat || []; me = m.you;
         announce(m.view,m.players);
-        if(tv) return screenRoom(m);
+        if(tv){
+          const before=lastSoundView;
+          lastSoundView=m.view;
+          return screenRoom(m,before);
+        }
         if(phone) document.body.classList.toggle('hostReplay',!m.guestRematch);
         if (!m.view) {
           lastSoundView=null;
@@ -1110,6 +1183,7 @@
           const first = !V;
           if (V && m.view.seq<V.seq) extras.clearSpeech?.();
           V = m.view;
+          guard('metropolis',()=>celebrateMetro(lastSoundView));
           window.GameAudio.notify(lastSoundView,V);
           lastSoundView=V;
           offerUntil=m.offerMs!=null ? Date.now()+m.offerMs : 0;
@@ -1168,6 +1242,7 @@
     me = a;
     V = E.view(localState, a);
     announce(V);
+    guard('metropolis',()=>celebrateMetro(before));
     // The device still belongs to the acting seat until the handoff.
     if(before)window.GameAudio.notify(before,before.me===a?V:E.view(localState,before.me));
     if (localState.phase === 'over') { V = E.view(localState, a); $('pass').classList.add('hidden'); }
@@ -3432,12 +3507,13 @@
       {duration:Math.min(7500,3200+box.textContent.length*18),delay:roll?1350:0,fill:'both'});
     animation.onfinish=()=>box.remove();
   }
-  function screenRoom(m) {
+  function screenRoom(m,before) {
     const focused=document.activeElement;
     const focusSelector=focused?.dataset.drop!=null?'[data-drop="'+focused.dataset.drop+'"]':null;
     const oldId=focused?.id;
     const prev=V;
     V=m.view;
+    if(V)guard('metropolis',()=>celebrateMetro(before));
     if(!V || V.seq!==prev?.seq) tvTargets=null;
     show(V?'game':'waiting');
     const panel=$('tvPanel');

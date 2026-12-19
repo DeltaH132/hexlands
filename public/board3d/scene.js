@@ -1,3 +1,4 @@
+import {metropolisShot} from './metropolis.js';
 import {raiders} from './raiders.js';
 import {beaconLighting} from './districts.js';
 import {construction,homeDuration} from './settlement.js';
@@ -380,6 +381,21 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   const showers=precipitation(uniforms.board);
   let rain=0,season=0,weatherTime;
   let dirty=true,lastTime,elapsed=0;
+  let shot;
+  function home(id){
+    for(const [key,obj] of objects)if(key.startsWith('home')&&obj.userData.corner===id)return obj;
+  }
+  function metroShot(change,still){
+    if(tour||!active)return;
+    shot=metropolisShot(scene,camera,home,change,still);
+    svg.classList.toggle('metroFlight',!still);
+    dirty=true;draw();
+    return ()=>{
+      shot.stop();shot=null;
+      svg.classList.remove('metroFlight');
+      renderer.shadowMap.needsUpdate=dirty=true;draw();
+    };
+  }
   scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));
   let rebuilding=false,shadowDirty=true, island, finish, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
   // The rendered camera's right vector also works for tour and replay cameras.
@@ -423,7 +439,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         if(slow>=8){reduced=true;layout()}
       }
       // Keep the TV overlays in place while gently orbiting the whole island.
-      if(ambient&&level&&!motion.matches&&!focus&&!flyStart){
+      if(!shot&&ambient&&level&&!motion.matches&&!focus&&!flyStart){
         if(lastTime!=null)orbitTime+=Math.min(100,now-lastTime);
         yaw=-.16+.45*Math.sin(orbitTime*.00016);
         layout();
@@ -567,7 +583,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       });
       if(moves.length || shadowDirty)renderer.shadowMap.needsUpdate=true;
       shadowDirty=moves.length>0;
-      let eye=camera;
+      let eye=shot?shot.update(now):camera;
+      if(shot)dirty=renderer.shadowMap.needsUpdate=true;
       if(tour&&!tour.replay){
         eye=tour.update(Math.min(.12,(now-(lastTime??now))*.001),uniforms.night.value);
         uniforms.spot.value=tour.spectate&&level===3&&!motion.matches ? .42 : 0;
@@ -622,7 +639,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         }
       }
       if(plus)soundscape(eye,latest,uniforms.weather.value);
-      if((previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||sailing||focus||flyStart)draw();
+      if((shot&&!motion.matches)||(previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||sailing||focus||flyStart)draw();
       else if(!motion.matches&&(!level&&fleet?.active||wagon||beacons.active))
         idleTimer=setTimeout(draw,!level&&fleet?.active?80:125);
     }catch(error){
@@ -1016,7 +1033,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     }
     previewModels(v);
     if(town)optionalModel('village update',()=>town.sync(v,worldTime,!motion.matches&&!fresh&&!resetView));
-    if(style.camera&&!fresh&&v.phase==='over'&&!watching&&!motion.matches&&level){
+    if(!shot&&style.camera&&!fresh&&v.phase==='over'&&!watching&&!motion.matches&&level){
       focus=null;flyStart={time:performance.now(),yaw};
     }
     watching=v.phase==='over';
@@ -1032,6 +1049,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       moves=[];
       for(const [id,obj] of next){
         scene.add(obj);
+        if(id.startsWith('home')&&shot?.replaces(obj.userData.corner))continue;
         if(fresh||resetView||motion.matches||restyling||id.startsWith('junctions'))continue;
         // Existing ships may settle into a new berth after a nearby build.
         if(id.startsWith('ship')&&objects.has(id))continue;
@@ -1042,7 +1060,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
           const construct=['home','road','ship'].includes(kind);
           moves.push({obj,from,to,botMove,start,kind,construct,original:kind==='home'||(plus&&kind==='road')?obj.geometry.attributes.position.array.slice():null});
           if(construct)chime(kind==='ship');
-          if(style.camera && v.phase!=='setup' && !watching && zoom===1 && level && !v.pending && !v.trade &&
+          if(!shot && style.camera && v.phase!=='setup' && !watching && zoom===1 && level && !v.pending && !v.trade &&
             (kind==='home' || kind==='pirate' || kind==='ship' || kind==='bandit')){
             const span=Math.max(1,...bounds.map(b=>Math.hypot(b.x,b.y)));
             focus={start,x:(to.x*Math.cos(yaw)-to.z*Math.sin(yaw))/span,y:(to.x*Math.sin(yaw)+to.z*Math.cos(yaw))/span};
@@ -1094,7 +1112,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     dx=x+(dx-x)*next/zoom+panX;dy=y+(dy-y)*next/zoom+panY;
     zoom=next;queueLayout();
   }
-  return {pickPreview,pick,highlight,lightTile,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
+  return {metroShot,pickPreview,pick,highlight,lightTile,renderer,sync,layout,adjust,tour:startTour,restyle(){sun.position.set(-6,level===3?5.65:8,-4);lastPieces=null;restyling=true;focus=flyStart=null;reset()},reset(){focus=flyStart=null;reset();layout()},
     quality(value){
       if(tour?.replay)endTour();
       rebuilding=true;

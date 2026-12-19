@@ -49,3 +49,21 @@ function tableAnnouncements(channel) {
   return announce;
 }
 if(typeof module!=='undefined') module.exports=tableAnnouncements;
+
+// Local views share mutable buildings with the engine. Retain only public
+// ownership and location, and seed silently on each connection or new game.
+function metropolisChanges(){
+  let previous=new Map();
+  return (view,continuing)=>{
+    const next=new Map(),changes=[];
+    if(view.ck)for(const [id,b] of Object.entries(view.buildings)){
+      if(!b.metro)continue;
+      const city={owner:b.owner,id:+id},old=previous.get(b.metro);
+      next.set(b.metro,city);
+      if(continuing&&city.owner!==old?.owner)changes.push({...city,track:b.metro,old});
+    }
+    previous=next;
+    return changes;
+  };
+}
+if(typeof module!=='undefined')module.exports.metropolisChanges=metropolisChanges;

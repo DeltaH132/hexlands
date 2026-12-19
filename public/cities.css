@@ -458,3 +458,11 @@
 #buildConfirm:has([data-opening]){z-index:1000;padding:6px}
 #buildConfirm [data-opening],#buildConfirm [data-opening]+button{min-height:44px}
 .board-wrap:not(.modelBoard) #board[data-route-choice] .buildGhost:not(.routeChosen){animation:none;opacity:.32}
+
+.metroBanner{position:absolute;z-index:40;left:50%;transform:translateX(-50%);top:var(--head,12%);width:max-content;max-width:92%;padding:.65em 1.2em;background:linear-gradient(115deg,#182035,#342441 55%,#151e31);color:#ffe6a1;border:1px solid #f6c965;box-shadow:0 0 0 3px #231c32,0 8px 24px #10092388;border-radius:8px;font:bold clamp(16px,2vw,26px)/1.2 Georgia,serif;text-align:center;pointer-events:none;overflow-wrap:anywhere}
+.metroBanner b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;margin-right:.55em;border:1px solid #ffefbd;border-radius:50%;color:white;text-shadow:0 1px 3px #141125}
+#board.glowScience .metroHalo.Science,#board.glowTrade .metroHalo.Trade,#board.glowPolitics .metroHalo.Politics{stroke:#fff6a6;stroke-width:.13;fill-opacity:.7;animation:metroPulse .85s ease-in-out infinite alternate}
+@keyframes metroPulse{to{stroke-width:.035;fill-opacity:.15}}
+@media(prefers-reduced-motion:reduce){#board .metroHalo{animation:none!important}}
+#board.metroFlight{opacity:0!important}
+.metroShield{position:fixed;inset:0;z-index:2147483646;touch-action:none}
