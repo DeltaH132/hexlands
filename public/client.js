@@ -644,6 +644,8 @@
     watch.hidden=false;
     watch.classList.toggle('danger',c.ship>=5 && defense<c.attack);
     watch.style.setProperty('--ship',c.ship/7*100+'%');
+    if(!V.sea)watch.title=`Raider approach: ${c.ship} of 7 steps`;
+    else watch.removeAttribute('title');
     $('approach').textContent=(7-c.ship)+' to raid';
     $('strength').textContent=defense+' / '+c.attack+' defense';
     guard('improvements',()=>{

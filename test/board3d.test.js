@@ -17,7 +17,7 @@ async function loadScene(t){
   const {landing}=await import(pathToFileURL(path.join(dir,'dice.js')));
   const {plots}=await import(pathToFileURL(path.join(dir,'plots.js')));
   const {cascade,precipitation}=await import(pathToFileURL(path.join(dir,'weather.js')));
-  return {terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'settlement.js'))),...await import(pathToFileURL(path.join(dir,'activity.js'))),...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  return {...await import(pathToFileURL(path.join(dir,'raiders.js'))),terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'settlement.js'))),...await import(pathToFileURL(path.join(dir,'activity.js'))),...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('minimap rotation follows camera yaw independently of tilt',async t=>{
@@ -146,11 +146,11 @@ test('a harvest or raid animates once per event and leaves the original game unt
   v.harvest={turn:1,sources:[{p:0,h:0},{p:1,h:0}]};
   const before=JSON.stringify(v);
   world.sync(v,100);
-  assert.equal(count(),initial+4);
+  assert.equal(count(),initial+1);
   assert.equal(world.tick(400),true);
   world.sync(v,3400);
   world.tick(3800);
-  assert.equal(count(),initial+3);
+  assert.equal(count(),initial);
   assert.equal(world.tick(5000),false);
   world.sync(v,5500);
   assert.equal(count(),initial);
@@ -901,4 +901,23 @@ test('active watchtowers share a fixed nearest-light pool and settle under reduc
   assert.deepEqual(lamps(),pool);
   assert.ok(pool.every(o=>o.intensity===0));
   assert.ok(scene.children.every(o=>o.isLight||!o.visible));
+});
+
+test('raiders follow the track, resolve once and restore snapshots immediately',async t=>{
+  const {raiders,Scene}=await loadScene(t);
+  const root=new Scene(),fleet=raiders(root,{cx:0,rx:8,rz:7});
+  const sync=(ship,raids,time,instant=false)=>fleet.sync({ship,raids},time,instant,false);
+  sync(3,1,0,true);
+  assert.equal(root.children.length,3);
+  assert.ok(root.children.every(o=>o.material.opacity===1));
+  sync(4,1,100);
+  assert.equal(root.children[3].material.opacity,0);
+  sync(0,2,2000);
+  assert.equal(root.children.length,7);
+  sync(0,2,4500);
+  fleet.tick(7200,false);
+  assert.equal(root.children.length,0);
+  sync(0,3,8000,true);
+  assert.equal(root.children.length,0);
+  fleet.dispose();
 });

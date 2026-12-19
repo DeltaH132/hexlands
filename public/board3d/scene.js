@@ -1,3 +1,4 @@
+import {raiders} from './raiders.js';
 import {beaconLighting} from './districts.js';
 import {construction,homeDuration} from './settlement.js';
 import {offshoreModels} from './fog.js';
@@ -9,7 +10,7 @@ import {cinema} from './cinema.js';
 import {billow} from './models.js';
 import {air} from './air.js';
 import {clearings,merchantSpot,banditSpot} from './landscape.js';
-import {life} from './islands.js';
+import {life,shippingLane} from './islands.js';
 import {sea} from './water.js?v=duel1';
 import {labelAnchors,projectLabels} from './labels.js?v=round1';
 import * as G from './three.js';
@@ -253,7 +254,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     layout();
   }
   let works,building=false,atmosphere,focus,restyling=false;
-  let level=Math.min(3,quality),world,worldTime=0,previousTick=-Infinity,watching=false,flyStart=null;
+  let level=Math.min(3,quality),world,fleet,worldTime=0,previousTick=-Infinity,watching=false,flyStart=null;
   const rates=[0,8,16,24];
   // High resolves a multisampled board and shades the ocean at canvas size.
   // Keep the HUD and SVG at native resolution, even on a Retina display.
@@ -449,6 +450,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         if(result.changed){relight(latest);survey(latest)}
         dirty=shadowDirty=true;
       }
+      const sailing=fleet?.tick(now,motion.matches);
+      if(fleet&&(sailing||motion.matches||!level))dirty=true;
       const running=level>0&&!motion.matches;
       if(world&&running&&worldTime-previousTick>=1000/rates[level]){
         previousTick=worldTime;
@@ -619,8 +622,9 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         }
       }
       if(plus)soundscape(eye,latest,uniforms.weather.value);
-      if((previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||focus||flyStart)draw();
-      else if((wagon||beacons.active)&&!motion.matches)idleTimer=setTimeout(draw,125);
+      if((previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||sailing||focus||flyStart)draw();
+      else if(!motion.matches&&(!level&&fleet?.active||wagon||beacons.active))
+        idleTimer=setTimeout(draw,!level&&fleet?.active?80:125);
     }catch(error){
       if(renderer.getContext().isContextLost())return fail(error);
       console.error('3D skipped frame',error);
@@ -914,7 +918,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     active=true;
     const b=v.board, key=JSON.stringify([b.hexes.map(h=>[h.x,h.y,h.res]),b.ports]);
     const tabletop=style.surface!=='ocean';
-    const fresh=signature!==key||tabletop!==uniforms.tabletop.value;
+    const showRaiders=!!v.ck&&!v.sea;
+    const fresh=showRaiders!==!!fleet||signature!==key||tabletop!==uniforms.tabletop.value;
     if(finish!==style.surface){
       water.setFinish(style.surface);
       surface.position.copy(water.position);
@@ -947,13 +952,14 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         dispose(island);
       }
       water.setCoast(b.hexes,b.ports);
+      fleet?.dispose();
       world?.dispose();
       atmosphere?.dispose();
       atmosphere=level===3?air(scene,plus,tabletop):null;
       town?.dispose();
       town=plus?village(scene,b,tabletop,offshore):null;
       shadowAt=-Infinity;
-      world=life(scene,b,level,plus,tabletop,offshore);
+      world=life(scene,b,level,plus,tabletop,offshore,showRaiders);
       uniforms.skerries.value.set(level?world.shore.left:-100,world.shore.right);
       if(level===3)uniforms.convoy.value=world.convoy;
       island=terrain(b,level,tabletop);
@@ -995,6 +1001,15 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       scene.add(island);
       works=construction(island,world,town,level);
       bounds=[...b.vertices.map(p=>({...p,r:.14})),...b.ports.map(p=>({...p,r:.42}))];
+      fleet=null;
+      if(showRaiders){
+        const lane=shippingLane(b);
+        fleet=raiders(world.root,lane);
+        for(let i=0;i<32;i++){
+          const a=i*Math.PI/16;
+          bounds.push({x:lane.cx+lane.rx*Math.cos(a),y:lane.rz*Math.sin(a),r:.85});
+        }
+      }
       focus=flyStart=null;
       if(signature!==key)reset();
       signature=key;
@@ -1041,6 +1056,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       lastPieces=stamp;restyling=false;
     }
     preparePlacement();
+    fleet?.sync(v.ck,performance.now(),fresh||resetView,motion.matches);
     if(!motion.matches)world.sync(v,worldTime,works.ready,fresh||resetView);
     rebuilding=false;
     layout();
