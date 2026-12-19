@@ -304,9 +304,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     try{
       if(!motion.matches&&lastTime!=null)worldTime+=Math.min(500,now-lastTime);
       if(dots)dots.visible=!target&&!tour;
+      const routeChoice=svg.dataset.routeChoice;
       for(const m of previews){
         m.visible=!target&&!tour&&(!dots||m===hovered);
-        m.material.opacity=m===hovered ? .98 : motion.matches ? .72 : .7+.11*Math.sin(now*.003);
+        m.material.opacity=routeChoice ? (m.userData.spot===routeChoice ? 1 : .32) : m===hovered ? .98 : motion.matches ? .72 : .7+.11*Math.sin(now*.003);
         m.material.emissiveIntensity=m===focused ? 1.15 : dots ? .28 : m===hovered ? 1.5 : m.material.opacity;
       }
       // Drop once after sustained misses, never on a single popup or GC.
@@ -512,6 +513,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       else if(wagon&&!motion.matches)idleTimer=setTimeout(draw,125);
     }catch(error){fail(error)}
   }
+  // Reduced motion may leave the scene idle between setup taps.
+  new MutationObserver(draw).observe(svg,{attributeFilter:['data-route-choice']});
   function draw(){if(active&&!document.hidden&&!frame)frame=requestAnimationFrame(paint)}
   function resume(){
     cancelAnimationFrame(frame);

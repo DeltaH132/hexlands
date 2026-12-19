@@ -94,12 +94,29 @@ async function placeOpening(page,{shot,useList}={}){
   }
   await page.waitForSelector('#buildConfirm[open]');
   assert.match((await info(page)).active,/Confirm/);
+  assert.equal((await info(page)).kind,'setupSettlement');
+  assert.equal(await page.locator('.openingSpot.chosen').count(),1);
+  if(!useList){
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#buildConfirm[open]',{state:'hidden'});
+    assert.equal((await info(page)).kind,'setupSettlement');
+    assert.equal((await info(page)).dialog,null);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#tableMenu[open]');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#tableMenu[open]',{state:'hidden'});
+    await page.keyboard.press('g');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#buildConfirm[open] [data-opening]');
+  }
   await page.keyboard.press('Enter');
   await waitKind(page,'setupRoad');
   await page.waitForFunction(()=>/^Place road/.test(document.activeElement.getAttribute('aria-label')||''));
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('#buildConfirm[open]');
+  await page.waitForSelector('#buildConfirm[open] [data-opening]');
+  assert.equal((await info(page)).kind,'setupRoad');
+  assert.equal(await page.locator('.routeChosen').count(),1);
   await page.keyboard.press('Enter');
   await page.waitForFunction(()=>document.getElementById('board').dataset.kind!=='setupRoad');
 }
@@ -242,6 +259,32 @@ async function skipAhead(page,srv,hand){
       await page.context().close();
     });
   }
+  await check('Setup clicks select, replace and cancel without placing',async()=>{
+    const page=await pageFor();
+    await lobby(page,base,'2D');
+    await waitKind(page,'setupSettlement');
+    // Choose from top to bottom so the confirmation above a spot stays clear.
+    const spots=await page.locator('.openingSpot').evaluateAll(nodes=>nodes.map(el=>{
+      const r=el.getBoundingClientRect();
+      return {y:r.top,v:el.dataset.v};
+    }).sort((a,b)=>a.y-b.y));
+    const pick=async spot=>{
+      await page.locator(`.openingSpot[data-v="${spot.v}"] circle`).first().click();
+      await page.waitForSelector('#buildConfirm[open] [data-opening]');
+      assert.equal(await page.locator('.openingSpot.chosen').getAttribute('data-v'),spot.v);
+      assert.equal((await info(page)).kind,'setupSettlement');
+    };
+    const mid=Math.floor(spots.length/2);
+    await pick(spots[mid]);
+    await pick(spots[mid+5]);
+    await page.locator('#buildConfirm button',{hasText:'Cancel'}).click();
+    assert.equal(await page.locator('.openingSpot.chosen').count(),0);
+    await pick(spots[mid]);
+    const board=await page.locator('#board').boundingBox();
+    await page.mouse.click(board.x+5,board.y+board.height/2);
+    assert.equal(await page.locator('#buildConfirm[open]').count(),0);
+    await page.context().close();
+  });
   await check('iPad portrait: five settings tabs fit and the Controls list scrolls',async()=>{
     const ctx=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true});
     const page=await ctx.newPage();current=page;
