@@ -49,7 +49,7 @@ try{
 }catch{}
 quality.onchange=()=>{
   try{localStorage.setItem('hexlands-detail',quality.value)}catch{}
-  try{scene?.quality(+quality.value);sync(view)}catch(error){fail(error)}
+  try{scene?.quality(+quality.value);sync(view)}catch(error){updateError(error)}
 };
 const hint=document.createElement('small');
 hint.className='cameraHint';
@@ -104,6 +104,10 @@ function fail(error){
   toggle.title='3D needs WebGL 2 and the 3D files. Click to retry.';
   toggle.setAttribute('aria-label',toggle.title);
 }
+function updateError(error){
+  if(!scene||scene.renderer.getContext().isContextLost())return fail(error);
+  console.error('3D skipped board update',error);
+}
 export function sync(v,botMove=false){
   view=v;
   if(isTile(seat)||isTile(pendingSeat)||view?.board==null||svg.dataset.kind&&seat!==all)resetFocus();
@@ -125,7 +129,7 @@ export function sync(v,botMove=false){
     inspect.sync(view);
     scene.sync(view,botMove);
     districts?.(!!view.ck);
-  }catch(error){fail(error)}
+  }catch(error){updateError(error)}
 }
 toggle.onclick=()=>{
   wanted=!active;
