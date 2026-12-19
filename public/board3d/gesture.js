@@ -9,14 +9,15 @@ export function cameraGesture(wrap,scene){
   function down(e){
     if(e.isPrimary)points.clear();
     else if(!points.size||points.size>=2||e.pointerType!=='touch')return;
-    points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const right=e.pointerType==='mouse'&&e.button===2;
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY,right});
     moving=points.size===2;
     if(moving)for(const id of points.keys())capture(id);
     return moving;
   }
   function move(e){
     const point=points.get(e.pointerId);
-    if(!point||e.pointerType==='mouse'&&!(e.buttons&1))return;
+    if(!point||e.pointerType==='mouse'&&!(e.buttons&(point.right?2:1)))return;
     const x=e.clientX-point.x,y=e.clientY-point.y;
     if(!moving&&Math.hypot(x,y)<6)return;
     if(!moving)capture(e.pointerId);
@@ -29,7 +30,7 @@ export function cameraGesture(wrap,scene){
       const factor=before>8&&after>8?after/before:1;
       if(scene.pinch)scene.pinch(factor,(point.x+other.x)/2,(point.y+other.y)/2,x/2,y/2);
       else scene.adjust(factor);
-    }else scene.drag(x,y,e.pointerType==='touch'||e.shiftKey);
+    }else scene.drag(x,y,point.right||e.pointerType==='touch'||e.shiftKey);
     point.x=e.clientX;point.y=e.clientY;
     return true;
   }

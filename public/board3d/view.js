@@ -135,7 +135,7 @@ toggle.onclick=()=>{
 plus.onclick=()=>scene.adjust(1.25);
 minus.onclick=()=>scene.adjust(.8);
 home.onclick=()=>scene.reset();
-home.title='Reset view · Drag to rotate · Drag when zoomed to pan · Shift-drag to rotate';
+home.title='Reset view · Drag to rotate · Drag when zoomed to pan · Right-drag or Shift-drag to rotate';
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('Lost graphics context')});
 canvas.addEventListener('webglcontextrestored',()=>{toggle.title='Switch to 3D board'});
 const observer=new ResizeObserver(()=>{if(active)scene.layout()});
@@ -149,9 +149,11 @@ wrap.addEventListener('wheel',e=>{
     e.clientY-rect.top-parseFloat(getComputedStyle(svg.parentElement).paddingTop)-svg.clientHeight/2);
 },{passive:false});
 wrap.addEventListener('pointerdown',e=>{
-  if(e.button!==0)return;
+  const right=e.pointerType==='mouse'&&e.button===2;
+  if(e.button!==0&&!right)return;
   if(e.isPrimary)blocked=false;
   if(!active)return;
+  if(right)e.preventDefault();
   drag??=cameraGesture(wrap,scene);
   if(drag.down(e))blocked=true;
   else if(e.pointerType==='touch'&&svg.previews?.length&&svg.contains(e.target)){
@@ -168,7 +170,10 @@ document.addEventListener('pointermove',e=>{
 },true);
 for(const type of ['pointerup','pointercancel','lostpointercapture'])
   document.addEventListener(type,e=>drag?.end(e),true);
-wrap.addEventListener('contextmenu',e=>e.preventDefault());
+// The projected SVG and wrapper receive hits over the pointer-transparent canvas.
+wrap.addEventListener('contextmenu',e=>{
+  if(active&&(e.target===wrap||svg.contains(e.target)||surface.contains(e.target)))e.preventDefault();
+});
 wrap.addEventListener('click',e=>{
   if(blocked&&e.detail){e.stopPropagation();blocked=false}
 },true);
