@@ -133,3 +133,19 @@ test('a saved game with metropolises already placed restores and plays on',()=>{
   assert.equal(r.buildings[first].metro,'Trade');
   assert.match(r.log.at(-1).msg,/only free city/);
 });
+
+test('public metropolis changes distinguish gains and transfers without replay',()=>{
+  const detect=require('../public/announcements').metropolisChanges();
+  const buildings={0:{owner:0},3:{owner:1}},view={ck:{},buildings};
+  assert.deepEqual(detect(view,false),[]);
+  buildings[0].metro='Science';
+  assert.deepEqual(detect(view,true),[{owner:0,id:0,track:'Science',old:undefined}]);
+  assert.deepEqual(detect(view,true),[]);
+  delete buildings[0].metro;
+  buildings[3].metro='Science';
+  assert.deepEqual(detect(view,true),[{owner:1,id:3,track:'Science',old:{owner:0,id:0}}]);
+  buildings[0].metro='Trade';
+  assert.deepEqual(detect(view,false),[]);
+  assert.deepEqual(detect(view,true),[]);
+  assert.deepEqual(require('../public/announcements').metropolisChanges()(view,false),[]);
+});
