@@ -67,6 +67,7 @@ test('rooms are saved on SIGTERM and restored with tokens, board, hands, turn an
   const p1 = client(a.port); await p1.open;
   p1.send({ t: 'join', code: j0.code, name: 'Bo' });
   const j1 = await p1.wait((m) => m.t === 'joined');
+  for (const c of [p0,p1]) c.send({t:'ready',ready:true,revision:1});
   // first setup move so the state has something on the board
   const started = await p0.wait((m) => m.t === 'room' && m.view);
   const seat = started.view.current;
@@ -208,7 +209,7 @@ for(const key of ['classic','duel','cities','chase']) test(key+' bots have no re
   assert.equal(lobby.view,null);
   host.send({t:'removeBot',seat:1});
   host.send({t:'addBot',difficulty:'normal'});
-  host.send({t:'startBots'});
+  host.send({t:'ready',ready:true,revision:3});
   const {view} = await host.wait(m=>m.view);
   assert.ok(names.includes(view.players[1].name));
   const v = E.legalSettlements(view,0,true)[0];
@@ -309,7 +310,7 @@ test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject 
   await extra.wait(m=>m.t==='error'&&/rejoin/.test(m.msg));
   extra.send({t:'join',code});
   await extra.wait(m=>m.t==='error'&&/full/.test(m.msg));
-  host.send({t:'startBots'});
+  for (const c of [one,two]) c.send({t:'ready',ready:true,revision:waiting.revision});
   const room=await host.wait(m=>m.view?.spectator);
   assert.equal(room.view.players[0].color,E.COLORS[3]);
   assert.notEqual(room.view.players[1].color,E.COLORS[3]);
@@ -402,6 +403,8 @@ test('players share only their own validated cosmetic choices outside the game s
   a.send({t:'create',name:'Red',look});
   const {code}=await a.wait(m=>m.t==='joined');
   b.send({t:'join',code,name:'Blue',look:{buildings:'gothic',ships:'__proto__',roads:['rome'],seat:0}});
+  await b.wait(m=>m.t==='joined');
+  for (const c of [a,b]) c.send({t:'ready',ready:true,revision:1});
   for(const socket of [a,b]){
     const room=await socket.wait(m=>m.t==='room'&&m.view);
     assert.deepEqual(room.players.map(p=>p.look),[look,{buildings:'gothic',ships:'classic',roads:'classic'}]);
@@ -441,4 +444,63 @@ test('new rooms default to untimed offers and expose the host choice before join
       host.close();
     }
   }finally{await server.stop();}
+});
+
+test('ready votes follow the seat across reconnects and expire on roster changes', async t=>{
+  const server=startServer(tmpFile());
+  await server.ready;
+  const clients=Array.from({length:3},()=>client(server.port));
+  const [a,b,back]=clients;
+  t.after(async()=>{clients.forEach(c=>c.close());await server.stop();});
+  await Promise.all(clients.map(c=>c.open));
+  a.send({t:'create',capacity:4});
+  const {code,token}=await a.wait(m=>m.t==='joined');
+  a.send({t:'ready',ready:true,revision:0});
+  assert.equal((await a.wait(m=>m.players?.[0].ready)).view,null);
+  b.send({t:'join',code});
+  const lobby=await b.wait(m=>m.t==='room');
+  assert.deepEqual(lobby.players.map(p=>p.ready),[false,false]);
+  a.send({t:'ready',ready:true,seat:1,revision:lobby.revision});
+  await b.wait(m=>m.players?.[0].ready);
+  a.close();
+  await b.wait(m=>m.players && !m.players[0].online);
+  back.send({t:'join',code,token,rejoinOnly:true});
+  assert.deepEqual((await back.wait(m=>m.t==='room')).players.map(p=>p.ready),[true,false]);
+  b.send({t:'leaveLobby'});
+  const solo=await back.wait(m=>m.players?.length===1);
+  assert.equal(solo.players[0].ready,false);
+  back.send({t:'ready',ready:true,revision:solo.revision});
+  back.send({t:'addBot',difficulty:'easy'});
+  const bots=await back.wait(m=>m.players?.[1]?.bot);
+  assert.deepEqual(bots.players.map(p=>p.ready),[false,true]);
+  back.send({t:'startBots'});
+  back.send({t:'ready',ready:'true',revision:bots.revision});
+  back.send({t:'ready',ready:true,revision:solo.revision});
+  back.send({t:'removeBot',seat:1});
+  await back.wait(m=>m.revision>bots.revision && m.players.length===1 && !m.view);
+});
+
+test('TV configuration resets consent and a stale vote cannot start a game',async t=>{
+  const server=startServer(tmpFile());
+  await server.ready;
+  const host=client(server.port), phone=client(server.port,'/play/ws');
+  t.after(async()=>{host.close();phone.close();await server.stop();});
+  await Promise.all([host.open,phone.open]);
+  host.send({t:'create',tv:true});
+  const {code}=await host.wait(m=>m.t==='joined');
+  phone.send({t:'join',code});
+  const lobby=await phone.wait(m=>m.t==='room');
+  phone.send({t:'ready',ready:true,revision:lobby.revision});
+  await host.wait(m=>m.players?.[0]?.ready);
+  host.send({t:'tvConfig',options:{mode:'cities',capacity:4}});
+  const changed=await phone.wait(m=>m.mode==='cities');
+  assert.equal(changed.players[0].ready,false);
+  host.send({t:'addBot',difficulty:'easy'});
+  const bots=await phone.wait(m=>m.players?.[1]?.bot);
+  phone.send({t:'ready',ready:true,revision:changed.revision});
+  phone.send({t:'ping'});
+  await phone.wait(m=>m.t==='pong');
+  assert.ok(!phone.msgs.some(m=>m.view));
+  phone.send({t:'ready',ready:true,revision:bots.revision});
+  await host.wait(m=>m.view?.spectator);
 });

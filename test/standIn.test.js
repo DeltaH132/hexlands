@@ -79,6 +79,7 @@ async function twoPlayerRoom(port) {
   const bo = client(port); await bo.open;
   bo.send({ t: 'join', code: j0.code, name: 'Bo' });
   const j1 = await bo.wait((m) => m.t === 'joined');
+  for (const c of [ann,bo]) c.send({t:'ready',ready:true,revision:1});
   await ann.wait((m) => m.t === 'room' && m.view);
   return { ann, bo, code: j0.code, annToken: j0.token, boToken: j1.token };
 }
@@ -261,7 +262,7 @@ test('TV: the screen can replace an offline phone, phones cannot, and the phone 
   two.send({ t: 'join', code, name: 'Dos' });
   const { token } = await two.wait((m) => m.t === 'joined');
   await host.wait((m) => m.t === 'room' && m.players.length === 2);
-  host.send({ t: 'startBots' });
+  for (const c of [one,two]) c.send({t:'ready',ready:true,revision:2});
   await host.wait((m) => m.view?.spectator);
   let at = host.msgs.length;
   await two.close();

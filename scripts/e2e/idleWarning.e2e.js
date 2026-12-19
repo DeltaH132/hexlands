@@ -68,7 +68,7 @@ async function step(name, fn) {
   const axeReport = {};
 
   let code;
-  await step('TV host opens a room, a phone and a desktop seat join, the TV starts the game', async () => {
+  await step('TV host opens a room, a phone and a desktop seat join, both players ready up', async () => {
     await tv.goto(base + '/tv');
     await tv.click('#createBtn');
     await tv.waitForURL(/[?&]room=[A-Z0-9]{4}/, { timeout: 10000 });
@@ -81,8 +81,8 @@ async function step(name, fn) {
     await desk.fill('#nameInput', 'Dee');
     await desk.fill('#codeInput', code);
     await desk.click('#joinBtn');
-    await tv.locator('#startBots').waitFor({ state: 'visible', timeout: 10000 });
-    await tv.click('#startBots');
+    await phone.locator("#roster").getByText(/Dee/).waitFor();
+    for (const p of [phone, desk]) await p.click("#readyButton");
     for (const p of [tv, desk, phone]) await p.locator('#game:not(.hidden)').waitFor({ timeout: 15000 });
   });
 
