@@ -100,6 +100,11 @@ async function placeOpening(page,{shot,useList}={}){
     await page.keyboard.press('Escape');
     await page.waitForSelector('#buildConfirm[open]',{state:'hidden'});
     assert.equal((await info(page)).kind,'setupSettlement');
+    assert.equal((await info(page)).dialog,null);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#tableMenu[open]');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#tableMenu[open]',{state:'hidden'});
     await page.keyboard.press('g');
     await page.keyboard.press('Enter');
     await page.waitForSelector('#buildConfirm[open] [data-opening]');

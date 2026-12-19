@@ -1628,10 +1628,7 @@
   }
   document.addEventListener('keydown',ev=>{
     if(!openingChoice||document.querySelector('dialog:modal'))return;
-    if(ev.key==='Escape'){
-      ev.preventDefault();
-      cancelOpening();
-    }else if(ev.key==='Enter'&&ev.repeat)ev.preventDefault();
+    if(ev.key==='Enter'&&ev.repeat)ev.preventDefault();
   });
 
   const boardSurface=$('board').parentElement;
@@ -3259,6 +3256,7 @@
     if(e.key!=='Escape'||e.defaultPrevented||e.isComposing)return;
     if(e.repeat){e.preventDefault();return;}
     if(document.querySelector('dialog:modal'))return;
+    if(openingChoice){e.preventDefault();return cancelOpening();}
     const dock=document.querySelector('dialog[open]');
     if(dock){e.preventDefault();dismissPopup(dock);return;}
     if(modalKind){
