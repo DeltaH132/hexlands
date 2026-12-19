@@ -173,3 +173,18 @@ test('knight popover data: Activate targets that knight only after the roll and 
   assert.equal(E.view(s,0).players[0].idle,0);
   assert.equal(s.players[0].res.wheat,0);
 });
+
+test('discard validates the entire selection before moving any cards',()=>{
+  const s=game(), p=s.current, hand=s.players[p].res;
+  Object.assign(hand,E.emptyRes(),{wood:5,coin:2,cloth:1});
+  s.pending={type:'discard',need:{[p]:4}};
+  const before=structuredClone(s);
+  for(const res of [{wood:3},{wood:5},{wood:1,coin:3},{wood:4,ore:-1},{wood:4.5},{wood:4,fake:1}]) {
+    assert.equal(E.act(s,p,{type:'discard',res}).ok,false);
+    assert.deepEqual(s,before);
+  }
+  play(s,{type:'discard',res:{wood:1,coin:2,cloth:1}});
+  assert.deepEqual(hand,{...E.emptyRes(),wood:4});
+  assert.equal(s.bank.coin,before.bank.coin+2);
+  assert.equal(s.pending,null);
+});

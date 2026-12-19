@@ -63,7 +63,7 @@ body :is(#game .turn,#result:not(:empty),#players .pvp,#tvFeed>div,#tvTracks,#ga
 .tv #game #dock::before{display:none}
 body #game #dock #buildPanel button{color:var(--plum);background:var(--cream);border-radius:6px}
 body #game #dock #buildPanel button:hover:enabled{background:var(--berry);color:white}
-body :is(dialog,.modal-card) :is(.honors article,.winningMove,.track,.progress,.roster,.stepgrid,#privateScore,.logbox,#diceStats,.tvSeat){
+body :is(dialog,.modal-card) :is(.honors article,.winningMove,.track,.progress,.roster,#privateScore,.logbox,#diceStats,.tvSeat){
   background:var(--cream);color:var(--plum);border-radius:7px;box-shadow:none
 }
 body #pass{background:var(--jam)}

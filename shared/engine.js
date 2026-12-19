@@ -664,11 +664,21 @@
         need(s.pending && s.pending.type === 'discard', 'Nothing to discard');
         const amt = s.pending.need[p];
         need(amt, "You don't need to discard");
-        const r = cleanRes(a.res);
+        const r = a.res;
+        need(r && typeof r==='object' && !Array.isArray(r) && Object.entries(r).every(([k,n])=>
+          ALL.includes(k) && Number.isSafeInteger(n) && n>=0 && (s.ck || !n || RES.includes(k))), 'Invalid discard');
         need(sumRes(r) === amt, `Discard exactly ${amt} cards`);
         need(hasRes(pl.res, r), "You don't have those cards");
         addRes(pl.res, r, -1); addRes(s.bank, r);
         delete s.pending.need[p];
+        const play=s.pending.play;
+        if(play?.name==='Sabotage') {
+          const from=p, others=s.players.map((_,i)=>i).filter(i=>i!==p);
+          cities.announce(s,play,pl.name+' discarded '+amt+' cards',{from},others);
+          cities.announce(s,play,pl.name+' discarded '+fmtRes(r),{from,item:fmtRes(r)},[p]);
+          if(!Object.keys(s.pending.need).length) s.pending=null;
+          break;
+        }
         log(s, `${pl.name} discarded ${amt} cards.`);
         if (!Object.keys(s.pending.need).length) {
           s.pending = s.ck && !s.ck.raids || s.duel ? null : { type: 'robber' };
