@@ -197,9 +197,11 @@ async function checkPieceSymbols(page){
     assert.ok(states.length && states.every(state=>state===expected));
   };
   await visible(false);
-  await page.keyboard.down('f');
+  await page.keyboard.press('f');
+  assert.equal(await page.locator('#revealEye').getAttribute('aria-pressed'),'true');
   await visible(true);
-  await page.keyboard.up('f');
+  await page.keyboard.press('f');
+  assert.equal(await page.locator('#revealEye').getAttribute('aria-pressed'),'false');
   await visible(false);
   await page.locator('[data-popup="tableMenu"]').focus();
   await page.keyboard.press('Enter');

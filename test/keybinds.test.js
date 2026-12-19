@@ -102,6 +102,50 @@ test('Escape opens settings by default and remains reserved for cancellation aft
   assert.equal(K.match(saved,key('Escape')),'settings');
 });
 
+test('focus mode defaults to F and respects older custom bindings',()=>{
+  const store=memory();
+  const prefs=K.load(store);
+  assert.equal(K.match(prefs,key('f')),'focusMode');
+  delete prefs.map.focusMode;
+  K.assign(prefs,'trade','F');
+  K.save(store,prefs);
+  const loaded=K.load(store);
+  assert.deepEqual(loaded.map.focusMode,[]);
+  assert.equal(K.match(loaded,key('f')),'trade');
+});
+
+test('focus shortcut clicks the eye once per press and respects typing and dialogs',()=>{
+  const listeners=[],messages=[];
+  let dialog=null,pressed=false,notify;
+  const eye={
+    offsetParent:{},closest:()=>null,
+    addEventListener:(name,fn)=>{if(name==='focusmodechange')notify=fn;},
+    click(){pressed=!pressed;notify({detail:pressed});}
+  };
+  const elements={game:{classList:{contains:()=>false}},modal:{classList:{contains:()=>true}},
+    hand:{addEventListener(){}},revealEye:eye};
+  const document={
+    getElementById:id=>elements[id],
+    querySelector:sel=>sel==='#revealEye'?eye:sel==='dialog[open]'?dialog:null,
+    addEventListener:(name,fn)=>{if(name==='keydown')listeners.push(fn);}
+  };
+  const window={Keybinds:K,addEventListener(){}};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../public/access'),'utf8'),{window,document});
+  const api=window.HexAccess.init({store:memory(),say:m=>messages.push(m)});
+  const press=(props={})=>listeners.forEach(fn=>fn({key:'f',target:{},preventDefault(){},...props}));
+  press();
+  press({repeat:true});
+  dialog={};
+  press();
+  dialog=null;
+  K.assign(api.prefs(),'focusMode','Alt+K');
+  press();
+  press({key:'k',altKey:true,target:{tagName:'INPUT',type:'text'}});
+  assert.deepEqual(messages,['Focus mode on.']);
+  press({key:'k',altKey:true});
+  assert.deepEqual(messages,['Focus mode on.','Focus mode off.']);
+});
+
 test('Space follows the available action and can be cleared or reassigned independently',()=>{
   const store=memory();
   store.set(K.KEY,JSON.stringify({v:1,map:{roll:['R'],endTurn:['E'],trade:['X']}}));

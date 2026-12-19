@@ -256,6 +256,7 @@ function clearPress(){
 }
 function resetFocus(){
   markOwner(null);
+  if(held.has('toggle'))setPinned(false);
   held.clear();
   eye.classList.remove('revealing');
   clearPress();
@@ -308,7 +309,6 @@ document.addEventListener('pointerdown',e=>{
 for(const type of ['pointerup','pointercancel'])document.addEventListener(type,clearPress,true);
 const eye=document.getElementById('revealEye');
 eye.hidden=false;
-eye.reveal=on=>reveal('shortcut',on);
 const held=new Set();
 function reveal(input,on){
   if(on)held.add(input);
@@ -317,6 +317,17 @@ function reveal(input,on){
   if(held.size)select(all);
   else if(seat===all)select(null);
 }
+// A click or shortcut pins the same preview that hover and hold show temporarily.
+eye.setAttribute('aria-pressed','false');
+function setPinned(on){
+  eye.setAttribute('aria-pressed',String(on));
+  eye.dispatchEvent(new CustomEvent('focusmodechange',{detail:on}));
+}
+eye.addEventListener('click',()=>{
+  if(held.has('toggle'))return resetFocus();
+  reveal('toggle',true);
+  setPinned(true);
+});
 eye.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')reveal('hover',true)});
 eye.addEventListener('pointerleave',e=>reveal(e.pointerType==='mouse'?'hover':e.pointerId,false));
 eye.addEventListener('pointerdown',e=>{

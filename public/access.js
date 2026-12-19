@@ -55,6 +55,7 @@
     board:()=>hooks?.focusBoard(),
     describe:()=>describe(),
     minimap:()=>click('#mapToggle')||say('The minimap is not shown.'),
+    focusMode:()=>click('#revealEye'),
     view:()=>click('#boardCamera .switchView'),
     zoomIn:()=>click('#boardCamera [aria-label="Zoom in"]')||say('Zoom is available on the 3D board.'),
     zoomOut:()=>click('#boardCamera [aria-label="Zoom out"]')||say('Zoom is available on the 3D board.'),
@@ -83,6 +84,7 @@
     const next=K.combo(e)==='Space'?spaceAction(target):null;
     const id=K.match(prefs,e,typing(target),next);
     if(!id)return;
+    if(id==='focusMode'&&(e.repeat||typing(target)||document.querySelector('dialog[open]')||!$('modal').classList.contains('hidden')))return;
     // client.js consumes Escape for cancellable selections before this listener.
     // Leave native dialog dismissal and focus restoration to the browser.
     if(id==='settings'){
@@ -91,7 +93,7 @@
       return;
     }
     if($('game').classList.contains('hidden'))return;
-    if((id==='roll'||id==='endTurn')&&document.querySelector(
+    if((id==='roll'||id==='endTurn'||id==='focusMode')&&document.querySelector(
       'dialog[open],.modal:not(.hidden),#knightPop,#tableDrawer[data-panel]:not([data-panel=""]),[role=menu]:not([hidden])'
     ))return;
     // A modal dialog keeps its own keys, except shortcuts that act inside it.
@@ -101,18 +103,6 @@
     if($('game').inert&&!/^card/.test(id))return;
     if(/^card\d$/.test(id)){
       if(!card(+id.slice(4),e.shiftKey))return;
-    }else if(id==='reveal'){
-      if(e.repeat)return;
-      const eye=$('revealEye');
-      eye.reveal?.(true);
-      function release(up){
-        if(up.type==='keyup'&&up.code!==e.code)return;
-        eye.reveal?.(false);
-        window.removeEventListener('keyup',release);
-        window.removeEventListener('blur',release);
-      }
-      window.addEventListener('keyup',release);
-      window.addEventListener('blur',release);
     }else actions[id]?.();
     e.preventDefault();
   }
@@ -312,6 +302,7 @@
     // Capture first, so a rebind never also triggers the old action or closes the menu.
     window.addEventListener('keydown',captureKey,true);
     $('tableMenu')?.addEventListener('close',()=>{if(capture)endCapture();});
+    $('revealEye')?.addEventListener('focusmodechange',e=>say(e.detail?'Focus mode on.':'Focus mode off.'));
     document.addEventListener('keydown',onKey);
     document.addEventListener('keydown',arrows);
     $('hand').addEventListener('focusin',e=>{
