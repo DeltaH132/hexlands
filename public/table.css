@@ -52,7 +52,8 @@
 .card.zero{filter:saturate(.55) brightness(.88)}
 .card.stack{box-shadow:0 2px #beac88,0 5px #fff7dc,0 6px #beac88,0 12px 15px #00384466}
 @media(hover:hover){.card:hover{translate:0 -42%;rotate:0deg;z-index:1}}
-@keyframes deal{from{transform:translateY(150%) rotate(-18deg);opacity:0}}
+/* Keep labels opaque throughout both deal animations for text contrast. */
+@keyframes deal{from{transform:translateY(150%) rotate(-18deg)}}
 .toast{position:absolute;bottom:calc(var(--edge) + 62px);left:var(--edge);border-radius:16px;padding:10px 18px;color:#fff9e8;background:#072f3eed;max-width:min(22vw,300px);width:max-content;max-height:30dvh;overflow:hidden;overflow-wrap:anywhere;text-align:left;box-shadow:0 5px 20px #08394744;pointer-events:none;z-index:4}
 #throw:not([hidden]){position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:18px;background:#07253266;z-index:18;overflow:hidden;pointer-events:none}
 #throw .die{width:clamp(54px,10vmin,96px);height:auto;aspect-ratio:1;padding:clamp(8px,1.5vmin,14px);gap:4px;border-radius:20%;box-shadow:0 5px #d7c79e,0 14px 18px #04273188;background:var(--paper)}

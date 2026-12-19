@@ -246,7 +246,7 @@
   /* Deal into the fan without bringing the cards up through the castle. */
   @media(prefers-reduced-motion:no-preference){
     #game.expanded #hand .card{animation-name:castleDeal}
-    @keyframes castleDeal{from{transform:translateY(-10%) scale(.84);opacity:0}}
+    @keyframes castleDeal{from{transform:translateY(-10%) scale(.84)}}
   }
   #game #players .tk{font-size:9px;gap:1px}
   #game #players .tk span{gap:2px}

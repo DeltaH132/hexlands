@@ -18,7 +18,7 @@ const log=(...a)=>console.log(...a);
 let current=null;
 
 function server(port,rooms){
-  const child=spawn(process.execPath,['server.js'],{cwd:root,env:{...process.env,PORT:String(port),HEXLANDS_ROOMS_FILE:rooms},stdio:['ignore','pipe','pipe']});
+  const child=spawn(process.execPath,['scripts/a11y-server.js'],{cwd:root,env:{...process.env,PORT:String(port),HEXLANDS_ROOMS_FILE:rooms},stdio:['ignore','pipe','pipe']});
   return new Promise((resolve,reject)=>{
     child.stdout.on('data',d=>{if(/running on/.test(d))resolve(child);});
     child.stderr.on('data',d=>process.stderr.write(d));
@@ -306,8 +306,18 @@ async function skipAhead(page,srv,hand){
     await page.locator('#buildConfirm button',{hasText:'Cancel'}).click();
     assert.equal(await page.locator('.openingSpot.chosen').count(),0);
     await pick(spots[mid]);
-    const board=await page.locator('#board').boundingBox();
-    await page.mouse.click(board.x+5,board.y+board.height/2);
+    // The HUD can cover the board edge. Click exposed space between options.
+    const blank=await page.locator('#board').evaluate(board=>{
+      const r=board.getBoundingClientRect();
+      for(let y=r.top+r.height/2;y<r.bottom;y+=20){
+        for(let x=r.left+5;x<r.right;x+=20){
+          const hit=document.elementFromPoint(x,y);
+          if(board.contains(hit)&&!hit.closest('[data-v],[data-e],[data-h]'))return {x,y};
+        }
+      }
+    });
+    assert.ok(blank,'exposed board background');
+    await page.mouse.click(blank.x,blank.y);
     assert.equal(await page.locator('#buildConfirm[open]').count(),0);
     await page.context().close();
   });
@@ -399,7 +409,8 @@ async function skipAhead(page,srv,hand){
     await page.screenshot({path:path.join(out,'cheat-sheet.png')});
     await page.keyboard.press('Escape');
     // Skip ahead: finish the opening on the server, give this seat 9 cards and stack a seven.
-    srv=await skipAhead(page,srv,{wood:3,brick:2,sheep:2,wheat:1,ore:1});
+    // Keep a road affordable for the board tree even if the bot accepts one wood.
+    srv=await skipAhead(page,srv,{wood:4,brick:2,sheep:1,wheat:1,ore:1});
     await page.waitForFunction(()=>/roll the dice/.test(document.getElementById('status').textContent),null,{timeout:20000});
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('hx-keys')).map.roll[0]),'Q');
     await page.keyboard.press('q');
