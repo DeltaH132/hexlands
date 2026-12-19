@@ -118,3 +118,59 @@ test('level 3 abilities, draws and commodity rates come from the shared rules',(
   assert.equal(s.ck.event,'Science');
   assert.equal(s.players[q].dev.length+s.players[q].points.length,before+1);
 });
+
+const hoists=s=>E.view(s,s.current).ck.choices.filter(c=>c.card==='Crane');
+
+test('Hoist offers every first district for free with no commodities and is spent once',()=>{
+  const s=game(),pl=s.players[s.current];
+  s.rolled=true;
+  pl.dev=['Crane'];
+  for(const r of Object.values(R.tracks)) pl.res[r]=0;
+  const options=hoists(s);
+  assert.deepEqual(options.map(c=>c.label),R.book.map(t=>t.track+' · level 1'));
+  assert.ok(options.every(c=>c.detail==='Free'));
+  const bank={...s.bank};
+  play(s,{type:'cities',seq:s.seq,id:options[0].id});
+  assert.equal(pl.levels.Science,1);
+  assert.equal(pl.res.paper,0);
+  assert.deepEqual(s.bank,bank);
+  assert.deepEqual(pl.dev,[]);
+  assert.deepEqual(hoists(s),[]);
+});
+
+test('two Hoists cannot stack and level three costs two cloth with one Hoist',()=>{
+  const s=game(),pl=s.players[s.current];
+  s.rolled=true;
+  pl.dev=['Crane','Crane'];
+  pl.levels.Trade=2;
+  pl.res.cloth=1;
+  const trade=()=>hoists(s).find(c=>c.label==='Trade · level 3');
+  assert.equal(trade(),undefined);
+  pl.res.cloth=2;
+  assert.equal(trade().detail,'2 cloth');
+  play(s,{type:'cities',seq:s.seq,id:trade().id});
+  assert.equal(pl.levels.Trade,3);
+  assert.equal(pl.res.cloth,0);
+  assert.deepEqual(pl.dev,['Crane']);
+});
+
+test('Hoist respects the city requirement, level cap and vacant metropolis site',()=>{
+  const s=game(),pl=s.players[s.current],city=s.buildings[cityOf(s,s.current)];
+  s.rolled=true;
+  pl.dev=['Crane'];
+  city.type='settlement';
+  assert.deepEqual(hoists(s),[]);
+  city.type='city';
+  pl.levels.Science=pl.levels.Trade=R.MAX;
+  pl.res.paper=pl.res.cloth=5;
+  pl.levels.Politics=3;
+  pl.res.coin=3;
+  city.metro='Trade';
+  assert.deepEqual(hoists(s),[]);
+  delete city.metro;
+  const options=hoists(s);
+  assert.equal(options.length,1);
+  play(s,{type:'cities',seq:s.seq,id:options[0].id});
+  assert.equal(city.metro,'Politics');
+  assert.equal(pl.res.coin,0);
+});

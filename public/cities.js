@@ -288,13 +288,13 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
         if(!free) pay(s,p,{brick:2});s.buildings[v].wall=true;
       },v,'v',free?'Free':'+2 safe cards · 2 brick');
     }
-    function improve(free) {
+    function improve(crane) {
       if(!ownCities.length) return;
       for(const k of fields) {
-        const {n,r,old,vacant,gain,blocked}=nextLevel(s,p,k),cost=R.cost(n)-Number(free);
+        const {n,r,old,vacant,gain,blocked}=nextLevel(s,p,k),cost=R.cost(n,crane);
         if(blocked || own[r]<cost) continue;
         const from=old!=null?s.buildings[old].owner:null;
-        const detail=cost+' '+r+(!gain?'':vacant.length>1?' · then pick a city for the metropolis':' · metropolis goes on your only free city');
+        const detail=(cost?cost+' '+r:'Free')+(!gain?'':vacant.length>1?' · then pick a city for the metropolis':' · metropolis goes on your only free city');
         for(const v of gain?vacant:[null]) {
           add(k+' · level '+n,()=>{
             pay(s,p,{[r]:cost});pl.levels[k]=n;
@@ -573,7 +573,7 @@ createCities.rules=(()=>{
   const progressLimit=4;      // Progress cards a player may keep; extras go back at once (checked by tests).
   // Bank rates for paper, cloth and coin as tradeRatio and discount apply them (checked by tests).
   const commodityRates={bank:4,harbor:3,trade:2};
-  const cost=n=>n;            // Level n costs n of the track's commodity.
+  const cost=(n,crane=false)=>Math.max(0,n-(crane?1:0));
   const drawUpTo=n=>n?n+1:0;  // On a matching event gate, a red die at or below this draws a progress card.
   const perks={
     Science:{name:'Aqueduct',text:'When a production roll other than 7 gives you nothing, take 1 basic resource of your choice from the bank.'},
