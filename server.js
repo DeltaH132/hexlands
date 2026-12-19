@@ -90,6 +90,7 @@ function sendTo(ws, msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify
 
 const schedule = scheduler(rooms,broadcast);
 const {banter}=require('./shared/ai/banter');
+const createEmoteLimit = require('./public/emoteLimit');
 const idleRooms = require('./shared/idle');
 // ---------- TV rooms ----------
 // A TV room has a host screen that is not a seat: it gets the spectator view and the host
@@ -409,8 +410,7 @@ function handle(ws, m) {
     }
     case 'emote': {
       if(!room?.state||room.sockets[ws.seat]!==ws||!Object.hasOwn(reactions,m.key)||typeof m.key!=='string')return;
-      if(Date.now()-(ws.lastEmote||0)<1200)return;
-      ws.lastEmote=Date.now();
+      if(!ws.takeEmote())return;
       for(const socket of [...room.sockets, room.host])sendTo(socket,{t:'emote',seat:ws.seat,key:m.key});
       return;
     }
@@ -457,6 +457,7 @@ server.prependListener('upgrade', (req) => {
 wss.on('connection', (ws, req) => {
   ws.guest = !!req.guestDoor;
   ws.isAlive = true;
+  ws.takeEmote = createEmoteLimit();
   ws.on('pong', () => { ws.isAlive = true; });
   ws.on('message', (raw) => {
     let m;
