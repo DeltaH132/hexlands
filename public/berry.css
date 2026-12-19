@@ -353,3 +353,7 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #game #dock #actions:has([data-a=steal] + [data-a=steal]){flex-direction:column;max-width:19vw}
   #game #dock #actions [data-a=steal]{white-space:normal;overflow-wrap:anywhere}
 }
+
+#waiting .seatReady{display:inline-block;white-space:nowrap;margin:3px 6px;font-weight:700}
+#waiting #readyButton{min-height:48px;min-width:10rem;margin-top:12px}
+#waiting #readyButton[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-5px}

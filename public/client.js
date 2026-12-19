@@ -921,7 +921,22 @@
       () => { $('copyLink').textContent = 'Link copied!'; setTimeout(() => ($('copyLink').textContent = 'Copy invite link'), 1500); },
       () => prompt('Copy this link:', link));
   };
-  $('leaveWait').onclick = leave;
+  $('leaveWait').onclick = () => {
+    if (!tv && ws?.readyState===1) ws.send(JSON.stringify({t:'leaveLobby'}));
+    leave();
+  };
+
+  function readyStatus(p) {
+    return `<span class="seatReady"><span aria-hidden="true">${p.ready?'✓':'○'}</span> ${p.ready?'Ready':'Not ready'}</span>`;
+  }
+
+  function showReady(m, socket) {
+    const button=$('readyButton'), ready=m.players[m.you].ready;
+    button.hidden=false;
+    button.setAttribute('aria-pressed',String(ready));
+    button.textContent=ready?'✓ Ready':'Ready';
+    button.onclick=()=>socket.send(JSON.stringify({t:'ready',ready:!ready,revision:m.revision}));
+  }
   $('menuBtn').onclick = () => { if (confirm('Leave this game? (Online games can be rejoined with the code.)')) leave(); };
   if ($('kickedBack')) $('kickedBack').onclick = () => {
     $('kicked')?.classList.add('hidden');
@@ -1044,25 +1059,21 @@
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.friendlyRobber?' · Friendly robber':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = !m.tv && me===0, full = m.players.length===m.capacity;
-          const bots = m.players.some(p=>p.bot);
           $('botPicker').hidden=!host || full;
-          $('startBots').hidden=!host || !full || !bots;
-          $('waitHint').textContent=bots ? (host ? 'Start the game when all seats are filled.' : 'Waiting for the host to start.') :
-            'Keep this tab open. The game starts when everyone joins.';
-          if(m.tv) $('waitHint').textContent='Waiting for the TV host to start.';
+          showReady(m,ws);
+          $('waitHint').textContent='Play starts with at least two players when everyone is ready. Changes to seats or settings clear readiness.';
           const hints={...botHints};
           if(m.mode==='sea')hints.explorer='Island routes';
           if(m.mode==='cities'||(m.mode==='sea'&&E.maps[m.map]?.cities))hints.warlord='Knights';
           $('roster').innerHTML=m.players.map((p,i)=>p.bot ?
-            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${hints[p.bot.personality]}</small>
+            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${hints[p.bot.personality]}</small> ${readyStatus(p)}
             ${host?`<button class="tiny" data-remove="${i}">Remove</button>`:''}</div>` :
-            `<div><span style="color:${p.color||E.COLORS[i]}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'}</div>`).join('');
+            `<div><span style="color:${p.color||E.COLORS[i]}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'} ${readyStatus(p)}</div>`).join('');
           $('roster').onclick=e=>{
             if (e.target.dataset.remove!=null) ws.send(JSON.stringify({t:'removeBot',seat:Number(e.target.dataset.remove)}));
           };
           $('addBot').onclick=()=>ws.send(JSON.stringify({t:'addBot',
             difficulty:$('botDifficulty').value.toLowerCase()}));
-          $('startBots').onclick=()=>ws.send(JSON.stringify({t:'startBots'}));
           $('roomCode').textContent = m.code;
           show('waiting');
         } else {
@@ -3277,7 +3288,7 @@
         !p.online && V.phase!=='over' ? `<button data-stand-in="${i}" data-on="1">Replace with bot</button>` : '';
       return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>${stand}
         <img alt="" data-portrait="${i}" ${extras.remote[i]?'src="'+extras.remote[i]+'"':'hidden'}>
-        <b>${esc(p.name)}</b> ${p.open?'Open':p.bot?'Bot':p.standIn?'🤖 Bot · until they return':p.online?'':'Offline'}
+        <b>${esc(p.name)}</b> ${V?'':readyStatus(p)} ${p.open?'Open':p.bot?'Bot':p.standIn?'🤖 Bot · until they return':p.online?'':'Offline'}
         ${pl?`<br>${pl.vp} VP · ${pl.resCount} resources · ${pl.devCount} cards`:''}</div>`;
     }).join('');
     const controls=`<label><input type="checkbox" id="allowReplay" ${m.guestRematch?'checked':''}> Phones may start a rematch</label>`;
@@ -3286,10 +3297,10 @@
       $('roster').innerHTML=seats+controls;
       $('seatsFilled').textContent=m.players.length+' / '+m.capacity+' seated';
       $('botPicker').hidden=m.players.length>=m.capacity;
-      $('startBots').hidden=m.players.length<2;
+      $('startBots').hidden=m.players.length<2 || !m.players.every(p=>p.bot);
       $('addBot').onclick=()=>emitTV({t:'addBot',difficulty:$('botDifficulty').value.toLowerCase()});
       $('startBots').onclick=()=>emitTV({t:'startBots'});
-      $('waitHint').textContent='Start with two or more players.';
+      $('waitHint').textContent='Two or more players can play. Everyone must be ready.';
     } else {
       const prompts={discard:'Discard cards',robber:V.pending?.only==='pirate'?'Move the pirate':V.sea&&!V.pending?.only?'Move the bandit or pirate':'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
       const action=V.pending?prompts[V.pending.type]||V.pending.type:V.trade?'Trade':

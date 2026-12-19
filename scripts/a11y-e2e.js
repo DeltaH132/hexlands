@@ -69,8 +69,8 @@ async function lobby(page,base,view){
   await page.waitForSelector('#addBot:visible');
   await tabTo(page,()=>document.activeElement.id==='addBot');
   await page.keyboard.press('Enter');
-  await page.waitForSelector('#startBots:visible');
-  await tabTo(page,()=>document.activeElement.id==='startBots');
+  await page.waitForSelector('#roster .botSeat');
+  await tabTo(page,()=>document.activeElement.id==='readyButton');
   await page.keyboard.press('Enter');
   await page.waitForSelector('#game:not(.hidden)');
 }
