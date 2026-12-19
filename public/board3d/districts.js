@@ -352,3 +352,77 @@ export function districtViews(renderer){
     apply();
   };
 }
+
+// Keep the shader light count constant across activations and board rebuilds.
+export function beaconLighting(scene){
+  const lights=[];
+  let towers=[];
+  const plane=new G.PlaneGeometry(1.9,1.9).rotateX(-Math.PI/2);
+  function quality(level){
+    const count=[0,1,2,3,3][level];
+    while(lights.length>count)scene.remove(lights.pop());
+    while(lights.length<count){
+      const lamp=new G.PointLight(0xff701e,0,1.65);
+      scene.add(lamp);
+      lights.push(lamp);
+    }
+  }
+  // One draw for every pool of firelight, including distant towers on Low.
+  const glow=new G.Mesh(plane,new G.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:G.AdditiveBlending,
+    vertexShader:`attribute vec3 source;
+      varying vec2 p;
+      varying float power;
+      void main(){
+        p=uv*2.-1.;
+        power=source.z;
+        vec3 pos=position+vec3(source.x,.036,source.y);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+      }`,
+    fragmentShader:`varying vec2 p;
+      varying float power;
+      void main(){
+        float fade=max(0.,1.-length(p));
+        gl_FragColor=vec4(1.,.32,.045,power*fade*fade);
+      }`
+  }));
+  glow.frustumCulled=false;
+  glow.visible=false;
+  scene.add(glow);
+  let sources;
+  function sync(objects){
+    towers=Array.from(objects.values()).filter(o=>o.userData.beacon);
+    glow.visible=towers.length>0;
+    if(!glow.visible)return;
+    if(!sources||sources.count<towers.length){
+      glow.geometry.dispose();
+      const geometry=new G.InstancedBufferGeometry().copy(plane);
+      sources=new G.InstancedBufferAttribute(new Float32Array(3*Math.max(16,towers.length)),3);
+      geometry.setAttribute('source',sources);
+      glow.geometry=geometry;
+    }
+    glow.geometry.instanceCount=towers.length;
+  }
+  function update(eye,time,animate){
+    if(towers.length>lights.length&&lights.length){
+      const distance=o=>o.position.distanceToSquared(eye.position);
+      towers.sort((a,b)=>distance(a)-distance(b));
+    }
+    towers.forEach((o,i)=>{
+      const fire=o.userData.beacon,{x,z}=o.position;
+      const t=time*.012+x*5+z;
+      const pulse=animate ? .14*Math.sin(t)+.08*Math.sin(2.7*t) : 0;
+      fire.scale.y=1+pulse;
+      fire.rotation.z=animate ? .14*Math.sin(t*.71) : 0;
+      sources.setXYZ(i,x,z,.64*(1+pulse));
+      if(i<lights.length){
+        lights[i].position.copy(o.position);
+        lights[i].position.y+=fire.position.y+.11;
+        lights[i].intensity=1.45*(1+pulse);
+      }
+    });
+    if(towers.length)sources.needsUpdate=true;
+    for(let i=towers.length;i<lights.length;i++)lights[i].intensity=0;
+  }
+  return {quality,sync,update,get active(){return towers.length>0}};
+}
