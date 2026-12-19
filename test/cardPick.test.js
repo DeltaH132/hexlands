@@ -79,3 +79,20 @@ test('gold offers only basic resources to the active picker and follows remainin
   view.pending=null;
   assert.equal(CP.goldPick(view,p,E.RES),null);
 });
+
+test('progress picks use the play face and only confirm through a separate order button',()=>{
+  const face=require('../public/cardFace');
+  for(const [group,action] of [['hand','Return'],['event','Return'],['event','Take']]){
+    for(const card of face.CARDS.filter(c=>c.kind==='progress'&&!c.points)){
+      const label=group==='hand'?'Return '+card.key:card.key;
+      const html=CP.progressOption(face,{label,id:7},action,group);
+      assert.ok(html.includes(face.html(card.key,{size:'row'})));
+      assert.ok(html.includes(card.track));
+      assert.ok(html.includes(face.describe(card.key)));
+      assert.ok(html.includes('aria-labelledby="'+group+'-progress-7-face"'));
+      assert.equal(html.match(/data-order/g).length,1);
+      assert.ok(html.includes('data-order="7">'+action+' '+card.name));
+    }
+  }
+  assert.equal(CP.progressOption(face,{label:"Don't steal",id:8},'Take','event'),'');
+});

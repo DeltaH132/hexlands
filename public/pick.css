@@ -19,3 +19,15 @@
   #eventBox.dock h2{font-size:18px}
   #eventBox.dock .ck-actions button{padding:4px 2px}
 }
+
+/* Keep the effect visible before selection. The label covers only the face. */
+.progressOption{position:relative;flex:1 0 100%;min-width:0;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center}
+.progressOption input{width:18px;height:18px;margin:0;accent-color:#075b54}
+.progressOption label{position:absolute;inset:0;grid-area:1/1/2/3;cursor:pointer}
+.progressOption .cf-row{grid-template-columns:clamp(42px,13vw,72px) minmax(0,1fr);font-size:15px}
+.progressOption .cf-row .cfType{font-weight:700;color:var(--cf-ink);margin:0}
+.progressOption .cfText{font-size:14px;line-height:1.35}
+.progressOption:is(:hover,:focus-within,:has(:checked)) .cfText{background:#fffaf0;border-radius:4px;box-shadow:0 0 0 2px #fffaf0}
+.progressOption:focus-within .cf{outline:3px solid #154c65;outline-offset:2px}
+.progressOption button{display:none;grid-column:2;margin-top:7px;min-height:44px}
+.progressOption input:checked ~ button{display:block}
