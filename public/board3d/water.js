@@ -193,13 +193,14 @@ export function sea(){
       c*=mix(vec3(1.),vec3(1.1,.77,.62),sunset);
       float glow=smoothstep(.52,.86,c.r)*(1.-smoothstep(.06,.21,c.b))*smoothstep(.16,.33,c.g);
       c=mix(c,c*vec3(.41,.64,1.17)+vec3(.006,.014,.042),night);
-      c+=vec3(.41,.24,.03)*glow*night*(.94+.06*sin(phase*19.));
       c=mix(c,c*vec3(.4,.47,.67),storm*(1.-.4*tile.a));
       if(weather>0. || mist>0.){
         float veil=smoothstep(.16,.84,noise(world*.72+vec2(cos(shorePhase),sin(shorePhase))));
         c=mix(c,vec3(.56,.68,.74),exposure*(.06+.32*veil)*(mist+.26*weather));
         c*=mix(vec3(1.),vec3(.62,.76,.89),weather*(1.-.4*tile.a));
       }
+      // Preserve bright amber pixels through the storm and rain grade.
+      c+=vec3(.41,.24,.03)*glow*max(night,max(.8*storm,.6*weather))*(.94+.06*sin(phase*19.));
       if(detail>2.5){
         vec2 screen=gl_FragCoord.xy/vec2(textureSize(board,0));
         c*=.83+.26*smoothstep(.015,.46,max(c.r,c.g));

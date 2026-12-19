@@ -917,6 +917,12 @@ test('active watchtowers share a fixed nearest-light pool and settle under reduc
   const power=pool[0].intensity;
   rig.update(eye,800,false);
   assert.equal(pool[0].intensity,power);
+  const reach=pool[0].distance,flame=towers[1].userData.beacon.material.color;
+  const day=flame.g;
+  rig.update(eye,800,false,1);
+  assert.ok(pool[0].intensity>5*power);
+  assert.ok(pool[0].distance>reach);
+  assert.ok(flame.g>day);
   rig.sync([towers[0]]);
   rig.update(eye,900,true);
   assert.deepEqual(lamps(),pool);

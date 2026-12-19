@@ -361,7 +361,7 @@ export function beaconLighting(scene){
     const count=[0,0,3,4,10][level];
     while(lights.length>count)scene.remove(lights.pop());
     while(lights.length<count){
-      const lamp=new G.PointLight(0xff9745,0,1.8,2);
+      const lamp=new G.PointLight(0xff9238,0,1.5,2);
       scene.add(lamp);
       lights.push(lamp);
     }
@@ -370,17 +370,18 @@ export function beaconLighting(scene){
   // Low and Medium share one instanced draw for the faint ground tint.
   const plane=new G.PlaneGeometry(.84,.84);
   const glow=new G.Mesh(plane,new G.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:`attribute vec2 source;
+    uniforms:{darkness:{value:0}},transparent:true,depthWrite:false,
+    vertexShader:`uniform float darkness;attribute vec2 source;
       varying vec2 p;
       void main(){
         p=uv*2.-1.;
-        vec3 pos=vec3(source.x+position.x,.046,source.y-position.y);
+        vec2 offset=position.xy*(1.+1.6*darkness);
+        vec3 pos=vec3(source.x+offset.x,.046,source.y-offset.y);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
       }`,
-    fragmentShader:`varying vec2 p;
+    fragmentShader:`uniform float darkness;varying vec2 p;
       void main(){
-        gl_FragColor=vec4(1.,.55,.15,.24*(1.-smoothstep(.4,1.,length(p))));
+        gl_FragColor=vec4(1.,.55,.15,(.19+.47*darkness)*(1.-smoothstep(.05,1.,length(p))));
       }`
   }));
   glow.frustumCulled=false;
@@ -400,7 +401,11 @@ export function beaconLighting(scene){
     }
     glow.geometry.instanceCount=towers.length;
   }
-  function update(eye,time,animate){
+  function update(eye,time,animate,darkness=0){
+    glow.material.uniforms.darkness.value=darkness;
+    // Unlit flame vertices already peak at red=1 in the sRGB board target.
+    // Raise green and blue too so the core brightens toward yellow-white.
+    light.color.setScalar(1+2.5*darkness);
     if(towers.length>lights.length&&lights.length){
       const distance=o=>o.position.distanceToSquared(eye.position);
       towers.sort((a,b)=>distance(a)-distance(b));
@@ -418,7 +423,10 @@ export function beaconLighting(scene){
         lights[i].position.set(eye.position.x-x,0,eye.position.z-z)
           .setLength(.24).add(o.position);
         lights[i].position.y=y;
-        lights[i].intensity=1.05*(1+pulse);
+        // Inverse-square attenuation in hex-radius units. Leave room
+        // for the vertical drop from the brazier to the road.
+        lights[i].distance=1.5+.65*darkness;
+        lights[i].intensity=(.68+5.6*darkness)*(1+pulse);
       }
     });
     if(glow.visible)sources.needsUpdate=true;

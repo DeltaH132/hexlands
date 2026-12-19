@@ -75,7 +75,7 @@ for(const [mode,title] of [['walk','Explore'],['orbit','Spectate'],['replay','3D
 function showTours(on){
   tours.hidden=!on||!canSpectate(+quality.value);
   const note=document.querySelector('.harborPrefs small');
-  if(note)note.textContent=style.surface!=='ocean'?'Press H for roll odds. Weather is available on the ocean.':quality.value==='4'?'H for roll odds · Auto weather cycles through seasons. Enable sounds for spatial audio. Return with Esc.':'Press H for roll odds. Weather and lighting use Medium graphics or higher.';
+  if(note)note.textContent=style.surface!=='ocean'?'Press H for roll odds. Weather is available on the ocean.':quality.value==='4'?'H for roll odds · Auto weather cycles through seasons. Enable sounds for spatial audio. Return with Esc.':'Press H for roll odds. Automatic weather and the day–night cycle require Medium graphics or higher.';
   tours.lastElementChild.hidden=quality.value!=='4'||view?.phase!=='over'||!view.chronicle?.frames?.length;
 }
 function mode(on){

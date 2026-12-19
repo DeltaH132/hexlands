@@ -502,10 +502,10 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(!level)sun.color.set(0xffebc3);
       if(!running){uniforms.night.value=uniforms.sunset.value=uniforms.storm.value=0;sun.intensity=2.15}
       const weather=uniforms.tabletop.value?'clear':style.weather;
-      uniforms.weather.value=level===0?0:weather==='auto'?G.MathUtils.smoothstep(Math.sin(worldTime*.000067-1),.8,.99):Number(weather==='rain');
+      uniforms.weather.value=weather==='auto'&&level ? G.MathUtils.smoothstep(Math.sin(worldTime*.000067-1),.8,.99) : Number(weather==='rain');
       uniforms.mist.value=level&&weather==='mist'?1:0;
       uniforms.season.value=!level?0:weather==='snow'?1:weather==='autumn'?-1:0;
-      if(!running&&level){
+      if(!running){
         uniforms.night.value=style.sky==='night'?1:0;
         uniforms.sunset.value=style.sky==='dusk' ? .76 : 0;
       }
@@ -526,6 +526,8 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       uniforms.weather.value=rain;
       uniforms.season.value=season;
       weatherTime=now;
+      const darkness=Math.max(uniforms.night.value,uniforms.storm.value,
+        .85*rain,.72*G.MathUtils.smoothstep(uniforms.sunset.value,.32,.88));
       const lamps=lanterns.material.uniforms;
       if(world?.beam)world.beam.value=Math.max(uniforms.night.value,uniforms.sunset.value);
       lamps.fade.value=uniforms.night.value+.37*uniforms.sunset.value+(level===3 ? .36 : 0);
@@ -595,7 +597,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         lastTime=now;
         lanterns.visible=false;
         renderer.setRenderTarget(null);
-        beacons.update(eye,worldTime,!motion.matches);
+        beacons.update(eye,worldTime,!motion.matches,darkness);
         renderer.render(scene,eye);
         orientMap(eye);
         draw();return;
@@ -610,7 +612,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         board.setSize(canvas.width,canvas.height);
         renderer.setRenderTarget(board);
         renderer.setClearAlpha(0);
-        beacons.update(eye,worldTime,!motion.matches);
+        beacons.update(eye,worldTime,!motion.matches,darkness);
         renderer.render(scene,eye);
         if(tileGlow){
           try{paintTile(eye)}
