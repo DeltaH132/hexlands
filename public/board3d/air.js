@@ -1,7 +1,7 @@
 import * as G from './three.js';
 
 // One transparent draw for kiln smoke, chimney trails, pollen and waterfall mist.
-export function air(scene,plus,tabletop=false){
+export function air(scene,plus,tabletop=false,motion){
   const material=new G.ShaderMaterial({
     transparent:true,depthWrite:false,
     uniforms:{clock:{value:0},pixels:{value:1}},
@@ -12,7 +12,7 @@ export function air(scene,plus,tabletop=false){
       void main(){
         kind=plume.x;
         float seed=plume.y;
-        age=fract(seed+clock*(kind==2.?1.65:kind==1.?.19:.38));
+        age=fract(seed+clock*(kind==2.?1.65:kind==1.?.19:.27));
         vec3 p=position;
         float size;
         if(kind==2.){
@@ -26,10 +26,10 @@ export function air(scene,plus,tabletop=false){
           p.y+=.33*age;
           size=.027;
         }else{
-          p.y+=.53*age;
-          p.x+=age*(.27+.12*sin(clock+seed*3.));
-          p.z+=.074*age*sin(seed*167.);
-          size=.085+.291*age;
+          p.y+=1.04*age;
+          p.x+=age*(.14+.055*sin(clock+age*5.+position.x));
+          p.z+=.045*age*sin(clock*.7+age*4.+position.z);
+          size=.21+.105*age;
         }
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         gl_PointSize=max(1.,pixels*size);
@@ -37,10 +37,12 @@ export function air(scene,plus,tabletop=false){
     fragmentShader:`
       varying float kind,age;
       void main(){
-        float d=length(gl_PointCoord-.5);
+        vec2 p=gl_PointCoord-.5;
+        if(kind==0.)p.x*=3.6;
+        float d=length(p);
         float alpha=(1.-smoothstep(.045,.5,d))*sin(3.14159*age);
-        vec3 color=kind==0.?vec3(.74,.71,.67):kind==1.?vec3(1.,.79,.17):vec3(.7,.97,1.);
-        gl_FragColor=vec4(color,alpha*(kind==0.? .23:kind==2.? .43:.88));
+        vec3 color=kind==0.?vec3(.69,.70,.71):kind==1.?vec3(1.,.79,.17):vec3(.7,.97,1.);
+        gl_FragColor=vec4(color,alpha*(kind==0.? .115:kind==2.? .43:.88));
       }`
   });
   const mesh=new G.Points(new G.BufferGeometry(),material);
@@ -49,6 +51,7 @@ export function air(scene,plus,tabletop=false){
   function sync(v,left,right,ready){
     const points=[],params=[];
     function emit(x,y,z,kind,count){
+      if(kind===0&&motion?.matches)return;
       for(let j=0;j<count;j++){
         points.push(x,y,z);
         params.push(kind,j/count+Math.abs(Math.sin(x*13+z*7)));
@@ -56,8 +59,8 @@ export function air(scene,plus,tabletop=false){
     }
     for(const [i,{x,y:z,res}] of v.board.hexes.entries()){
       if(res==='brick'&&ready.has(i)){
-        if(i!==v.robber)emit(x-.43,.47,z+.26,0,12);
-        if(i!==v.ck?.merchant?.h)emit(x+.31,.41,z+.04,0,10);
+        if(i!==v.robber)emit(x-.43,.47,z+.26,0,5);
+        if(i!==v.ck?.merchant?.h)emit(x+.31,.41,z+.04,0,5);
       }
       // Ultra+ gets its warmth from stationary lantern pools, without pollen.
       if(!plus&&['wood','sheep','wheat'].includes(res))for(let i=0;i<12;i++)
@@ -65,9 +68,9 @@ export function air(scene,plus,tabletop=false){
     }
     for(const id of Object.keys(v.buildings)){
       const {x,y}=v.board.vertices[id];
-      emit(x+.125,.558,y-.016,0,9);
+      emit(x+.125,.558,y-.016,0,5);
     }
-    if(!tabletop)emit(right+.49,1,-.64,0,8);
+    if(!tabletop)emit(right+.49,1,-.64,0,5);
     if(!tabletop)for(let i=-7;i<=7;i++){
       emit(left+.043*i,.60,.975,2,7);
       emit(left+.047*i,-.126,1.33,2,8);
