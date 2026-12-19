@@ -17,7 +17,8 @@ async function loadScene(t){
   const {landing}=await import(pathToFileURL(path.join(dir,'dice.js')));
   const {plots}=await import(pathToFileURL(path.join(dir,'plots.js')));
   const {cascade,precipitation}=await import(pathToFileURL(path.join(dir,'weather.js')));
-  return {...await import(pathToFileURL(path.join(dir,'raiders.js'))),terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'settlement.js'))),...await import(pathToFileURL(path.join(dir,'activity.js'))),...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  const {air}=await import(pathToFileURL(path.join(dir,'air.js')));
+  return {air,...await import(pathToFileURL(path.join(dir,'raiders.js'))),terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'settlement.js'))),...await import(pathToFileURL(path.join(dir,'activity.js'))),...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
 
 test('minimap rotation follows camera yaw independently of tilt',async t=>{
@@ -870,6 +871,20 @@ test('merchant clears settled scenery and moving animals beside the bandit',asyn
   }
 });
 
+test('chimneys share a normal-alpha draw and omit smoke under reduced motion',async t=>{
+  const {Scene,air,NormalBlending}=await loadScene(t);
+  const motion={matches:false},trails=air(new Scene(),true,true,motion);
+  const view={board:{hexes:[],vertices:[{x:1,y:2},{x:2,y:1}]},
+    buildings:{0:{type:'city'},1:{type:'settlement'}}};
+  trails.sync(view,0,0,new Set());
+  assert.equal(trails.mesh.material.blending,NormalBlending);
+  assert.equal(trails.mesh.geometry.attributes.position.count,10);
+  motion.matches=true;
+  trails.sync(view,0,0,new Set());
+  assert.equal(trails.mesh.geometry.attributes.position.count,0);
+  trails.dispose();
+});
+
 test('active watchtowers share a fixed nearest-light pool and settle under reduced motion',async t=>{
   const {Scene,OrthographicCamera,outpost,beaconLighting}=await loadScene(t);
   const scene=new Scene(),eye=new OrthographicCamera(),rig=beaconLighting(scene);
@@ -884,7 +899,13 @@ test('active watchtowers share a fixed nearest-light pool and settle under reduc
   rig.update(eye,100,true);
   assert.equal(lamps().length,0);
   assert.equal(scene.children.find(o=>o.visible).geometry.instanceCount,4);
-  rig.quality(3);
+  const tint=scene.children.find(o=>o.visible);
+  assert.equal(tint.geometry.index.count,6);
+  rig.quality(1);
+  assert.equal(lamps().length,0);
+  assert.ok(tint.visible);
+  rig.quality(2);
+  assert.ok(!tint.visible);
   const pool=lamps();
   rig.update(eye,200,true);
   assert.deepEqual(pool.map(o=>Math.round(o.position.x)),[1,2,3]);
@@ -901,6 +922,19 @@ test('active watchtowers share a fixed nearest-light pool and settle under reduc
   assert.deepEqual(lamps(),pool);
   assert.ok(pool.every(o=>o.intensity===0));
   assert.ok(scene.children.every(o=>o.isLight||!o.visible));
+  rig.quality(3);
+  assert.equal(lamps().length,4);
+  rig.quality(4);
+  const ultra=lamps();
+  assert.equal(ultra.length,10);
+  rig.sync(towers);
+  rig.update(eye,1000,false);
+  assert.equal(ultra.filter(o=>o.intensity>0).length,4);
+  assert.ok(ultra.every(o=>o.decay===2&&!o.castShadow));
+  assert.deepEqual(lamps(),ultra);
+  rig.quality(0);
+  assert.ok(tint.visible);
+  assert.equal(tint.geometry.instanceCount,4);
 });
 
 test('raiders follow the track, resolve once and restore snapshots immediately',async t=>{

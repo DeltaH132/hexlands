@@ -311,7 +311,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         if(ambient){
           vec2 p=gl_PointCoord*2.-1.;
           float pool=max(0.,1.-dot(p,p));
-          gl_FragColor=vec4(vec3(1.,.55,.18),.34*fade*flame*pool*pool*pool);
+          gl_FragColor=vec4(vec3(1.,.55,.18),.18*fade*flame*pool*pool*pool);
           return;
         }
         float d=length(gl_PointCoord-.5);
@@ -681,7 +681,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     }
     const scale=zoom*Math.min(W/(right-left+.34),H/(bottom-top+.45));
     atmosphere?.resize(scale*renderer.getPixelRatio());
-    lanterns.material.uniforms.radius.value=scale*(level===3 ? .49 : .68)*renderer.getPixelRatio();
+    lanterns.material.uniforms.radius.value=scale*(level===3 ? .27 : .36)*renderer.getPixelRatio();
     const wrapStyle=getComputedStyle(svg.parentElement);
     const midX=parseFloat(wrapStyle.paddingLeft)+W/2, midY=parseFloat(wrapStyle.paddingTop)+H/2;
     // Allow the outermost focused piece and its outline to clear the rails.
@@ -972,7 +972,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       fleet?.dispose();
       world?.dispose();
       atmosphere?.dispose();
-      atmosphere=level===3?air(scene,plus,tabletop):null;
+      atmosphere=level===3?air(scene,plus,tabletop,motion):null;
       town?.dispose();
       town=plus?village(scene,b,tabletop,offshore):null;
       shadowAt=-Infinity;
