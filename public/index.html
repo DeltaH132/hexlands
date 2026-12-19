@@ -344,13 +344,17 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <nav id="menuTabs" class="segments" role="tablist" aria-label="Game settings">
     <button role="tab" id="gameTab" aria-controls="gamePanel">Table</button>
     <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Display</button>
+    <button role="tab" id="accessTab" aria-controls="accessPanel">Accessibility</button>
     <button role="tab" id="audioTab" aria-controls="audioPanel">Audio</button>
     <button role="tab" id="socialTab" aria-controls="socialPanel">Social</button>
     <button role="tab" id="controlsTab" aria-controls="controlsPanel">Controls</button>
   </nav>
   <div id="graphicsPanel" role="tabpanel" aria-labelledby="graphicsTab" tabindex="0" hidden>
     <p class="controllerNote">Choose the board for this phone. TV settings stay separate.</p>
-    <label class="sound"><input id="playerSymbols" type="checkbox" checked> Player symbols</label>
+  </div>
+  <div id="accessPanel" role="tabpanel" aria-labelledby="accessTab" tabindex="0" hidden>
+    <label class="sound"><input id="playerSymbols" type="checkbox" aria-describedby="symbolNote"> Player symbols on pieces</label>
+    <p class="note" id="symbolNote">Show symbols and road patterns all the time. Hold the eye button to show all symbols temporarily.</p>
     <label class="sound"><input id="detailDesc" type="checkbox" aria-describedby="detailNote"> Detailed descriptions</label>
     <p class="note" id="detailNote">Board spots and tiles describe roll odds, neighbours, harbours, pieces, cost and gain for screen readers.</p>
   </div>

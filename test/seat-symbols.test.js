@@ -21,7 +21,20 @@ test('each seat has a unique badge and pattern independent of chosen colour',()=
   }
 });
 
-test('board descriptions and visible pieces respect the symbol preference',()=>{
+test('piece symbols default off unless contrast is requested, with explicit overrides',()=>{
+  const w=client(),s=w.SeatSymbols;
+  assert.equal(s.piecesEnabled(null),false);
+  assert.equal(s.piecesEnabled('on'),true);
+  for(const feature of ['prefers-contrast: more','forced-colors: active']){
+    w.matchMedia=query=>({matches:query.includes(feature)});
+    assert.equal(s.piecesEnabled(null),true);
+    assert.equal(s.piecesEnabled('off'),false);
+  }
+  assert.match(s.mark(1,0,0,.12,true,'e3'),/data-mark="e3"/);
+  assert.doesNotMatch(s.mark(1,0,0,.12,true),/data-mark/);
+});
+
+test('board descriptions and player labels remain available with piece symbols off',()=>{
   const {SeatSymbols:s,LegalMoves:m}=client();
   const v=E.view(E.createGame(['Robin','Brook']),0);
   v.buildings[0]={owner:1,type:'settlement'};
@@ -29,7 +42,6 @@ test('board descriptions and visible pieces respect the symbol preference',()=>{
   assert.match(m.describe(v,0).lines.join(' '),/Blue \(ring\)/);
   assert.match(m.vertexLabel(v,0),/Blue \(ring\)/);
   assert.match(m.edgeLabel(v,0),/Red \(triangle\)/);
-  s.enabled=false;
-  assert.doesNotMatch(m.vertexLabel(v,0),/ring/);
-  assert.equal(s.prefix(1)+s.mark(1,0,0,.12)+s.dash(1).join(),'');
+  assert.equal(s.piecesEnabled('off'),false);
+  assert.equal(s.prefix(1),'○ ');
 });

@@ -101,6 +101,18 @@
     if($('game').inert&&!/^card/.test(id))return;
     if(/^card\d$/.test(id)){
       if(!card(+id.slice(4),e.shiftKey))return;
+    }else if(id==='reveal'){
+      if(e.repeat)return;
+      const eye=$('revealEye');
+      eye.reveal?.(true);
+      function release(up){
+        if(up.type==='keyup'&&up.code!==e.code)return;
+        eye.reveal?.(false);
+        window.removeEventListener('keyup',release);
+        window.removeEventListener('blur',release);
+      }
+      window.addEventListener('keyup',release);
+      window.addEventListener('blur',release);
     }else actions[id]?.();
     e.preventDefault();
   }

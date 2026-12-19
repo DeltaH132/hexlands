@@ -190,6 +190,29 @@ async function trade(page){
   const log=await page.evaluate(()=>document.getElementById('tableUpdates').textContent+' '+document.getElementById('log').textContent);
   assert.match(log,/accepted|declined/);
 }
+async function checkPieceSymbols(page){
+  const visible=async expected=>{
+    const states=await page.locator('#board > [data-mark]').evaluateAll(marks=>
+      marks.map(mark=>getComputedStyle(mark).display!=='none'));
+    assert.ok(states.length && states.every(state=>state===expected));
+  };
+  await visible(false);
+  await page.keyboard.down('f');
+  await visible(true);
+  await page.keyboard.up('f');
+  await visible(false);
+  await page.locator('[data-popup="tableMenu"]').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#accessTab').click();
+  const toggle=page.getByRole('checkbox',{name:'Player symbols on pieces'});
+  await toggle.check();
+  await visible(true);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('hx-symbols')),'on');
+  await toggle.uncheck();
+  await visible(false);
+  await page.keyboard.press('Escape');
+}
+
 async function openControls(page){
   await page.locator('[data-popup="tableMenu"]').focus();
   await page.keyboard.press('Enter');
@@ -252,6 +275,8 @@ async function skipAhead(page,srv,hand){
       await lobby(page,base,view);
       if(view==='3D')await page.waitForSelector('.board-wrap.modelBoard',{timeout:30000});
       await placeOpening(page,{shot:'focus-setup-'+view.toLowerCase()});
+      await waitKind(page,'setupSettlement');
+      await checkPieceSymbols(page);
       await placeOpening(page,{useList:true,shot:view==='2D'?'describe-board':null});
       const m=await mine(page);
       assert.equal(m.roads,2);

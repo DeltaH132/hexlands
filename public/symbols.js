@@ -11,22 +11,24 @@ window.SeatSymbols=(()=>{
   const patterns=[[],[6,4],[2,3],[8,3,2,3]];
   const ink='#211633',paper='#fffaf0';
   const api={
-    enabled:true,
+    piecesEnabled(saved){
+      if(saved==='on'||saved==='off')return saved==='on';
+      return !!window.matchMedia?.('(prefers-contrast: more), (forced-colors: active)').matches;
+    },
     label(players,i){
-      if(!api.enabled||!players[i])return '';
+      if(!players[i])return '';
       const colour=['Red','Blue','Gold','Green'][window.HexEngine.COLORS.indexOf(players[i].color)];
       return ' '+(colour||'Seat '+(i+1))+' ('+shapes[i]+')';
     },
-    prefix:i=>api.enabled&&glyphs[i]?glyphs[i]+' ':'',
-    dash:i=>api.enabled?patterns[i]:[],
-    mark(i,x,y,r,route=false){
-      if(!api.enabled)return '';
-      return `<g class="seatMark${route?' routeMark':''}" pointer-events="none" aria-hidden="true">
+    prefix:i=>glyphs[i]?glyphs[i]+' ':'',
+    dash:i=>patterns[i],
+    mark(i,x,y,r,route=false,spot){
+      const attrs=spot?`data-mark="${spot}" data-seat="${i}"`:'';
+      return `<g ${attrs} class="seatMark${route?' routeMark':''}" pointer-events="none" aria-hidden="true">
         <circle cx="${x}" cy="${y}" r="${r}" fill="${paper}" stroke="${ink}" stroke-width=".018"/>
         <path transform="translate(${x} ${y}) scale(${r/12})" d="${paths[i]}" fill="${ink}" stroke="none"/></g>`;
     },
     paint(c,i,x,y,r){
-      if(!api.enabled)return;
       c.save();c.translate(x,y);c.scale(r/12,r/12);
       c.beginPath();c.arc(0,0,12,0,2*Math.PI);
       c.fillStyle=paper;c.fill();c.strokeStyle=ink;c.lineWidth=1.6;c.stroke();

@@ -11,6 +11,7 @@
     {id:'status',label:'Read turn status',group:'Turn',keys:['I']},
     {id:'board',label:'Go to the board',group:'Board',keys:['G']},
     {id:'describe',label:'Describe board',group:'Board',keys:['Shift+D']},
+    {id:'reveal',label:'Hold to show all pieces and symbols',group:'View',keys:['F']},
     {id:'minimap',label:'Toggle minimap',group:'View',keys:['M']},
     {id:'view',label:'Switch 2D / 3D',group:'View',keys:['V']},
     {id:'zoomIn',label:'Zoom in',group:'View',keys:['+','=']},

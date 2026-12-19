@@ -103,3 +103,11 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #8a6a3
   #game #rollPrompt{padding:0;inset:var(--topRail) 0 var(--bottomRail);overflow:auto}
   #buildConfirm{max-height:calc(100dvh - 16px);overflow:auto}
 }
+
+#tableMenu #menuTabs.segments:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#menuTabs::before{display:none}
+#tableMenu #menuTabs.segments button[aria-selected=true]{background:var(--jam)}
+#accessPanel .note{margin:2px 0 8px;font-size:13px;opacity:.85}
+/* Both renderers share the projected board. The minimap stays independent. */
+#board:not(.showSymbols):not(.revealSymbols) > [data-mark]:not(.focusedMark,.hoverMark),
+#board:not(.showSymbols):not(.revealSymbols) .roadPattern{display:none}
