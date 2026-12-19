@@ -290,7 +290,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   // One additive draw for all lanterns. Projected radius follows board zoom.
   const lampGeo=new G.BufferGeometry();
   const lanterns=new G.Points(lampGeo,new G.ShaderMaterial({
-    transparent:true,depthTest:false,depthWrite:false,blending:G.AdditiveBlending,
+    transparent:true,depthTest:true,depthWrite:false,blending:G.AdditiveBlending,
     uniforms:{ambient:{value:plus},fade:{value:0},radius:{value:1},time:{value:0}},
     vertexShader:`
       uniform bool ambient;
