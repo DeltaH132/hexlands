@@ -68,10 +68,17 @@
   };
   function onKey(e){
     if(capture||e.defaultPrevented||e.isComposing)return;
-    if($('game').classList.contains('hidden'))return;
     const target=e.target;
     const id=K.match(prefs,e,typing(target));
     if(!id)return;
+    // client.js consumes Escape for cancellable selections before this listener.
+    // Leave native dialog dismissal and focus restoration to the browser.
+    if(id==='settings'){
+      if(e.repeat||document.querySelector('dialog[open]')||!$('modal').classList.contains('hidden'))return;
+      if(click('[data-popup="tableMenu"]'))e.preventDefault();
+      return;
+    }
+    if($('game').classList.contains('hidden'))return;
     // A modal dialog keeps its own keys, except shortcuts that act inside it.
     const modal=document.querySelector('dialog:modal');
     const inside=/^card\d$/.test(id)||id==='help'&&!modal;

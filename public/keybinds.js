@@ -17,6 +17,7 @@
     {id:'zoomOut',label:'Zoom out',group:'View',keys:['-']},
     {id:'resetCamera',label:'Reset camera',group:'View',keys:['0']},
     {id:'chat',label:'Chat & dice',group:'Table',keys:['C']},
+    {id:'settings',label:'Open settings',group:'Table',keys:['Escape']},
     {id:'help',label:'Keyboard shortcuts',group:'Table',keys:['?']},
     ...[1,2,3,4,5,6,7,8].map(n=>({id:'card'+n,label:'Hand card '+n+' (Shift: other side)',group:'Cards',keys:[String(n)]}))
   ];
@@ -57,13 +58,14 @@
   }
   function base(c){return /^Shift\+(\d)$/.exec(c)?.[1]??c;}
   function defaults(){return Object.fromEntries(ACTIONS.map(a=>[a.id,[...a.keys]]));}
+  const reserved=(id,k)=>RESERVED.has(k)&&!(id==='settings'&&k==='Escape');
   function load(store){
     let saved=null;
     try{saved=JSON.parse(store.get(KEY)||'null');}catch{}
     const map=defaults();
     if(saved&&typeof saved.map==='object')
       for(const [id,keys] of Object.entries(saved.map))
-        if(map[id]&&Array.isArray(keys))map[id]=keys.filter(k=>typeof k==='string'&&k&&!RESERVED.has(k));
+        if(map[id]&&Array.isArray(keys))map[id]=keys.filter(k=>typeof k==='string'&&k&&!reserved(id,k));
     return {map,single:saved?.single!==false};
   }
   function save(store,prefs){
@@ -73,7 +75,7 @@
   // already uses the key so the menu can offer to swap.
   function check(prefs,id,c){
     if(!c)return {ok:false,reason:'Press a key'};
-    if(RESERVED.has(c))return {ok:false,reason:c+' is kept for moving focus and dialogs'};
+    if(reserved(id,c))return {ok:false,reason:c+' is kept for moving focus and dialogs'};
     if(BROWSER.test(c))return {ok:false,reason:c+' belongs to the browser or screen reader'};
     const other=Object.entries(prefs.map).find(([k,keys])=>k!==id&&keys.includes(c));
     return {ok:true,conflict:other?other[0]:null};
@@ -95,7 +97,7 @@
     const c=combo(e);
     if(!c)return null;
     if(single(c)&&(typing||!prefs.single))return null;
-    for(const [id,keys] of Object.entries(prefs.map))if(keys.includes(c))return id;
+    for(const [id,keys] of Object.entries(prefs.map))if(keys.includes(c))return typing&&id==='settings'?null:id;
     // Shift+number reaches the same card slot with the other side.
     const b=base(c);
     if(b!==c)for(const [id,keys] of Object.entries(prefs.map))if(/^card\d$/.test(id)&&keys.includes(b))return id;

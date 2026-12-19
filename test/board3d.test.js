@@ -626,7 +626,7 @@ test('scenery waits for construction, survives upgrades and resets on catch-up',
   assert.equal(props.geometry.drawRange.count,0);
 });
 
-test('touch orbits at any zoom and two fingers translate the pinch center',async()=>{
+test('right mouse and touch orbit at any zoom and two fingers translate the pinch center',async()=>{
   const source=fs.readFileSync(path.join(__dirname,'../public/board3d/gesture.js'),'utf8');
   const {cameraGesture}=await import('data:text/javascript,'+encodeURIComponent(source));
   const moves=[],pinches=[];
@@ -644,7 +644,15 @@ test('touch orbits at any zoom and two fingers translate the pinch center',async
   g.end(point(20));
   g.down(point(0,1,'mouse'));
   g.move(point(12,1,'mouse'));
-  assert.deepEqual(moves,[[10,0,true],[12,0,false]]);
+  g.end(point(12,1,'mouse'));
+  const right=clientX=>({...point(clientX,1,'mouse'),button:-1,buttons:2});
+  g.down({...right(0),button:2});
+  g.move(right(3));
+  g.end(right(3));
+  g.down({...right(0),button:2});
+  g.move(right(12));
+  g.move({...right(24),buttons:1});
+  assert.deepEqual(moves,[[10,0,true],[12,0,false],[12,0,true]]);
   assert.deepEqual(pinches,[[1.5,60,80,20,0]]);
 });
 
