@@ -254,7 +254,7 @@
       else if (peekEl && !e.target.closest?.('.cfPeek')) hidePeek();
     });
     doc.addEventListener('focusin', e => { const t = e.target.closest?.('[data-card]'); if (t && t.matches(':focus-visible')) showPeek(t); });
-    doc.addEventListener('keydown', e => { if (e.key === 'Escape') hidePeek(); });
+    doc.addEventListener('keydown', e => { if (e.key === 'Escape' && peekEl) { e.preventDefault(); hidePeek(); } }, true);
     addEventListener('scroll', hidePeek, true);
     addEventListener('resize', hidePeek);
   }

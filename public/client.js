@@ -577,7 +577,6 @@
     }
     if(!pop.contains(e.target)&&!e.target.closest('[data-knight]')) closeKnight();
   },true);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&knightAt!=null) closeKnight();});
   document.addEventListener('click',e=>{
     const multi=e.target.closest('[data-orders]');
     if(multi && V?.ck) {
@@ -2197,6 +2196,7 @@
     if (V.pending?.type!=='robber') robberPick=null;
     if(V.ck && V.phase==='main' && myTurn() && V.rolled && !V.pending && !V.trade && !build && myPl().devCount>4)
       h='<button data-popup="cards">Reduce hand</button>';
+    if(V.pending?.type==='discard'&&V.pending.need[me])h=action('showDiscard','Discard cards');
     if(V.pending?.type==='gold'&&V.pending.player===me)h=action('gold','Choose resource');
     $('actions').innerHTML=h;
     const choice=routeChoice();
@@ -3191,6 +3191,7 @@
       case 'cancelTrade': send({ type: 'cancelTrade' }); break;
       case 'accept': send({ type: 'respondTrade', accept: true }); break;
       case 'decline': send({ type: 'respondTrade', accept: false }); break;
+      case 'showDiscard': renderDiscardModal(); break;
       case 'dstep': {
         const r = b.dataset.r, d = +b.dataset.d;
         ui.discard[r] = Math.max(0, Math.min(myPl().res[r], ui.discard[r] + d));
@@ -3225,15 +3226,30 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+    if(e.key!=='Escape'||e.defaultPrevented||e.isComposing)return;
+    if(e.repeat){e.preventDefault();return;}
+    if(document.querySelector('dialog:modal'))return;
+    const dock=document.querySelector('dialog[open]');
+    if(dock){e.preventDefault();dismissPopup(dock);return;}
+    if(modalKind){
+      e.preventDefault();
+      closeModal();modalKind=null;
+      return;
+    }
+    if(knightAt!=null){e.preventDefault();closeKnight();return;}
     if(shortTable.matches&&drawer.dataset.panel){
+      e.preventDefault();
       tabs.querySelector('[aria-expanded=true]')?.focus();
       openPanel('');
       return;
     }
-    if(!rollPrompt.hidden){dismissRollPrompt();return;}
-    if(building){exitBuild();render();return;}
-    if(build||selection){selection=null;build=null;render();}
+    if(!rollPrompt.hidden){e.preventDefault();dismissRollPrompt();return;}
+    if(build||selection){
+      e.preventDefault();
+      $('actions').querySelector('[data-a=cancelBuild]')?.click();
+      return;
+    }
+    if(building){e.preventDefault();exitBuild();render();}
   });
 
   // The controller uses the normal player controls. The screen renders only public HUD components.
