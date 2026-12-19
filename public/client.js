@@ -339,7 +339,7 @@
     let ready=false;
     const districts=box.querySelectorAll('.mt');
     st.levels.forEach((t,i)=>{
-      const nx=t.next,can=upgrades(t.track).length>0,d=districts[i];
+      const nx=t.next,orders=upgrades(t.track),can=orders.length>0,d=districts[i];
       ready=ready||can;
       const tag=nx.level==null?'All unlocked':
         ['held','tied'].includes(nx.metropolis)?'No metropolis yet':
@@ -348,10 +348,14 @@
       d.querySelectorAll('[data-stage]').forEach(g=>g.classList.toggle('built',t.level>=Number(g.dataset.stage)));
       d.querySelector('.diadem').classList.toggle('held',!!t.metropolis);
       d.querySelector('.mtLvl').textContent=t.level;
-      d.querySelector('.mtNext').innerHTML=(nx.level==null?'':`<span>${icon(t.good)}${nx.cost} ${t.good}</span>`)+esc(tag);
+      d.querySelector('.mtNext').innerHTML=(nx.level==null?'':`<span>${icon(t.good)}${upgradePrice(t,orders.some(o=>o.card==='Crane'))}</span>`)+esc(tag);
     });
     $('tracksHint').textContent='Open city improvements and rulebook. '+st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', metropolis':''}`).join('. ');
     box.classList.toggle('ready',ready);
+  }
+  function upgradePrice(t,crane) {
+    const cost=crane?CR.cost(t.next.level,true):t.next.cost;
+    return (cost?cost+' '+t.good:'Free')+(crane?' with '+cardName('Crane'):'');
   }
   let focusedDistrict=null;
   function districtHTML(t,i) {
@@ -368,9 +372,9 @@
       <h3>${t.track} <span>${t.level} / ${CR.MAX}</span></h3>
       <div class="wardBody">
         <small>${badges(t).join(' · ')||'Level '+t.level} · ${t.drawUpTo?'Red 1–'+t.drawUpTo:'No draws'} · ${V.ck.sizes[i]} in deck</small>
-        ${next?`<strong>${icon(t.good)} ${nx.cost} ${t.good} <small>have ${nx.have}</small></strong>`:''}
+        ${next?`<strong>${icon(t.good)} ${upgradePrice(t,crane)} <small>have ${nx.have}</small></strong>`:''}
         <p>${next?`<b>Level ${nx.level}</b> · `:''}${esc(benefit)}</p>
-        ${next?`<div class="buildWard">${paid?action(paid,'Upgrade'):crane?'':`<button disabled>${reason}</button>`}${crane?action(crane,'Use Crane'):''}</div>`:''}
+        ${next?`<div class="buildWard">${paid?action(paid,'Upgrade'):crane?'':`<button disabled>${reason}</button>`}${crane?action(crane,'Use '+cardName(crane.card)):''}</div>`:''}
       </div></section>`;
   }
   function statusHTML() {
