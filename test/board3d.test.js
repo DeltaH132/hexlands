@@ -828,10 +828,10 @@ test('active watchtowers share a fixed nearest-light pool and settle under reduc
   rig.quality(3);
   const pool=lamps();
   rig.update(eye,200,true);
-  assert.deepEqual(pool.map(o=>o.position.x),[1,2,3]);
+  assert.deepEqual(pool.map(o=>Math.round(o.position.x)),[1,2,3]);
   eye.position.x=6;
   rig.update(eye,300,false);
-  assert.deepEqual(pool.map(o=>o.position.x),[4,3,2]);
+  assert.deepEqual(pool.map(o=>Math.round(o.position.x)),[4,3,2]);
   assert.ok(pool.every(o=>o.intensity>0&&!o.castShadow));
   assert.equal(towers[1].userData.beacon.scale.y,1);
   const power=pool[0].intensity;

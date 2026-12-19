@@ -14,11 +14,11 @@ function flag(m,x,y,z,c,s){
 // A knight occupies a vertex. One, two or three studs mark strength.
 // Share the unlit beacon geometry across towers and board rebuilds.
 const fire=new Model();
-fire.ball(0xff5015,0,.083,0,.124,.103,.124);
-fire.drum(0xff5015,0,.192,0,.113,.252,.002,8);
-fire.ball(0xffdd40,0,.071,0,.129,.069,.129);
-fire.drum(0xffbd18,.065,.158,.045,.063,.19,.002,7);
-fire.drum(0xffbd18,-.069,.14,-.046,.062,.16,.002,7);
+fire.ball(0xff8410,0,.083,0,.124,.103,.124);
+fire.drum(0xff8410,0,.192,0,.113,.252,.002,8);
+fire.ball(0xfff387,0,.071,0,.129,.069,.129);
+fire.drum(0xffd43a,.065,.158,.045,.063,.19,.002,7);
+fire.drum(0xffd43a,-.069,.14,-.046,.062,.16,.002,7);
 const flame=fire.mesh().geometry,light=new G.MeshBasicMaterial({vertexColors:true});
 
 export function outpost(color,{rank,active}){
@@ -357,12 +357,19 @@ export function districtViews(renderer){
 export function beaconLighting(scene){
   const lights=[];
   let towers=[];
-  const plane=new G.PlaneGeometry(1.9,1.9).rotateX(-Math.PI/2);
+  // One horizontal pool and one camera-facing halo per instance.
+  // The third coordinate selects the billboard in the vertex shader.
+  const plane=new G.BufferGeometry();
+  plane.setAttribute('position',new G.Float32BufferAttribute([
+    -1,-1,0, 1,-1,0, 1,1,0, -1,1,0,
+    -1,-1,1, 1,-1,1, 1,1,1, -1,1,1
+  ],3));
+  plane.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
   function quality(level){
     const count=[0,1,2,3,3][level];
     while(lights.length>count)scene.remove(lights.pop());
     while(lights.length<count){
-      const lamp=new G.PointLight(0xff701e,0,1.65);
+      const lamp=new G.PointLight(0xff8028,0,1.85);
       scene.add(lamp);
       lights.push(lamp);
     }
@@ -370,20 +377,24 @@ export function beaconLighting(scene){
   // One draw for every pool of firelight, including distant towers on Low.
   const glow=new G.Mesh(plane,new G.ShaderMaterial({
     transparent:true,depthWrite:false,blending:G.AdditiveBlending,
-    vertexShader:`attribute vec3 source;
-      varying vec2 p;
+    vertexShader:`attribute vec4 source;
+      varying vec3 p;
       varying float power;
       void main(){
-        p=uv*2.-1.;
-        power=source.z;
-        vec3 pos=position+vec3(source.x,.036,source.y);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+        p=position;
+        power=source.w;
+        vec4 pos=modelViewMatrix*vec4(source.xyz,1.);
+        if(p.z>.5)pos.xyz+=vec3(.51*p.xy,.15);
+        else pos=modelViewMatrix*vec4(source.x+.68*p.x,.046,source.z-.68*p.y,1.);
+        gl_Position=projectionMatrix*pos;
       }`,
-    fragmentShader:`varying vec2 p;
+    fragmentShader:`varying vec3 p;
       varying float power;
       void main(){
-        float fade=max(0.,1.-length(p));
-        gl_FragColor=vec4(1.,.32,.045,power*fade*fade);
+        float r=length(p.xy);
+        float fade=p.z>.5 ? 1.-smoothstep(0.,1.,r) : 1.-smoothstep(.24,1.,r);
+        vec3 tint=p.z>.5 ? vec3(1.,.32,.045) : vec3(.86,.29,.022);
+        gl_FragColor=vec4(tint,power*fade);
       }`
   }));
   glow.frustumCulled=false;
@@ -397,7 +408,7 @@ export function beaconLighting(scene){
     if(!sources||sources.count<towers.length){
       glow.geometry.dispose();
       const geometry=new G.InstancedBufferGeometry().copy(plane);
-      sources=new G.InstancedBufferAttribute(new Float32Array(3*Math.max(16,towers.length)),3);
+      sources=new G.InstancedBufferAttribute(new Float32Array(4*Math.max(16,towers.length)),4);
       geometry.setAttribute('source',sources);
       glow.geometry=geometry;
     }
@@ -414,11 +425,14 @@ export function beaconLighting(scene){
       const pulse=animate ? .14*Math.sin(t)+.08*Math.sin(2.7*t) : 0;
       fire.scale.y=1+pulse;
       fire.rotation.z=animate ? .14*Math.sin(t*.71) : 0;
-      sources.setXYZ(i,x,z,.64*(1+pulse));
+      const y=o.position.y+fire.position.y+.11;
+      sources.setXYZW(i,x,y,z,.78+.55*pulse);
       if(i<lights.length){
-        lights[i].position.copy(o.position);
-        lights[i].position.y+=fire.position.y+.11;
-        lights[i].intensity=1.45*(1+pulse);
+        // Move slightly toward the viewer so the visible wall receives light.
+        lights[i].position.set(eye.position.x-x,0,eye.position.z-z)
+          .setLength(.32).add(o.position);
+        lights[i].position.y=y;
+        lights[i].intensity=2.2*(1+pulse);
       }
     });
     if(towers.length)sources.needsUpdate=true;
