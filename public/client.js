@@ -3265,7 +3265,7 @@
     if ((!prev?.trade && V.trade) || (!prev?.pending && V.pending) || (prev?.phase!==V.phase && V.phase==='over') || prev?.me!==me) closePopups();
     previousView=V;
     if (build && (!canBuildNow() || V.trade)) build = null;
-    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name+(V.stackLeft!=null?' · '+(V.stackLeft-18)+' left to reset':'');
+    $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name;
     if(mine && (phone||mobile.matches)) $('phase').textContent='Your move · '+(V.phase==='setup'?'Setup':'Turn '+V.turnNo);
     const active=V.phase==='over'?V.winner:V.current;
     const spokenPhase=$('phase').textContent+symbols.label(V.players,active);

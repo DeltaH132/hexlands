@@ -118,12 +118,12 @@ window.TableExtras=(()=>{
     const most=st.most||(rolls?pick(Math.max(...totals)):[]), least=st.least||(rolls?pick(Math.min(...totals)):[]);
     const sevens=st.sevens??totals[5], since=st.sinceSeven===undefined?(sevens?null:rolls):st.sinceSeven;
     const list=a=>a.length>3?a.slice(0,3).join(', ')+'…':a.join(', ');
-    const stack=view.stackLeft!=null, peak=Math.max(1,...totals,...expected);
+    const stack=view.stackLeft!=null, remaining=18-draws%18, peak=Math.max(1,...totals,...expected);
     const html=`<h3>Dice rolls <small class="legend"><em></em> expected</small><b>${rolls}</b></h3>
       <div class="histogram" aria-label="Rolls per total, with the expected count for fair dice">${totals.map((n,i)=>`<div title="${i+2}: rolled ${n} · expected ${expected[i]} (${ways[i]}/36 = ${Math.round(ways[i]*1000/36)/10}%)"><b>${i+2}</b><span><i style="width:${100*n/peak}%"></i><em style="left:${100*expected[i]/peak}%"></em></span>${n}<small>${ways[i]}/36</small></div>`).join('')}</div>
       <dl class="diceFacts"><div><dt>Most</dt><dd>${rolls?list(most)+' <small>×'+Math.max(...totals)+'</small>':'–'}</dd></div><div><dt>Least</dt><dd>${rolls?list(least)+' <small>×'+Math.min(...totals)+'</small>':'–'}</dd></div><div><dt>7s</dt><dd>${sevens} <small>of ~${expected[5]}</small></dd></div><div><dt>Since 7</dt><dd>${since==null?'?':since} <small>roll${since===1?'':'s'}</small></dd></div></dl>
       ${stack?`<div class="stackInfo"><b>Stack resets · ${resets}</b><progress value="${draws%18}" max="18"></progress>
-        <span>${18-draws%18} draws to reset</span>
+        <span>Dice deck reshuffles in ${remaining} draw${remaining===1?'':'s'}</span>
         <small>${lastReset?'Last reset on roll '+lastReset+'. <br>':''}All 36 pairs reshuffle after 18 draws.${view.ck?' Loaded Dice skips the stack.':''}</small></div>`:'<p class="diceNote">Random rolls · each roll is independent; past rolls never change the odds.</p>'}`;
     if($('diceStats').dataset.key!==html){
       $('diceStats').dataset.key=html;$('diceStats').innerHTML=html;
