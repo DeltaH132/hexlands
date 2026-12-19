@@ -1,10 +1,10 @@
 // Gameplay shortcuts: defaults, per-browser storage, conflicts and matching.
-// Arrow keys, Enter, Space, Escape and Tab stay fixed for focus and dialogs.
+// Arrow keys, Enter, Escape and Tab stay fixed for focus and dialogs.
 // Every printable shortcut can be switched off or remapped (WCAG 2.1.4).
 (function(root){
   const ACTIONS=[
-    {id:'roll',label:'Roll dice',group:'Turn',keys:['R']},
-    {id:'endTurn',label:'End turn',group:'Turn',keys:['E']},
+    {id:'roll',label:'Roll dice',group:'Turn',keys:['Space','R']},
+    {id:'endTurn',label:'End turn',group:'Turn',keys:['Space','E']},
     {id:'build',label:'Build menu',group:'Turn',keys:['B']},
     {id:'trade',label:'Trade',group:'Turn',keys:['T']},
     {id:'cards',label:'Development cards',group:'Turn',keys:['D']},
@@ -55,24 +55,29 @@
   // Letters, digits, punctuation and symbols with at most Shift count as
   // single-character shortcuts for WCAG 2.1.4.
   function single(c){
-    return /^(Shift\+)?[^+]$|^(Shift\+)?\+$/.test(c);
+    return c==='Space'||/^(Shift\+)?[^+]$|^(Shift\+)?\+$/.test(c);
   }
   function base(c){return /^Shift\+(\d)$/.exec(c)?.[1]??c;}
   function defaults(){return Object.fromEntries(ACTIONS.map(a=>[a.id,[...a.keys]]));}
-  const reserved=(id,k)=>RESERVED.has(k)&&!(id==='settings'&&k==='Escape');
+  const turn=id=>id==='roll'||id==='endTurn';
+  const reserved=(id,k)=>RESERVED.has(k)&&!(turn(id)&&k==='Space')&&!(id==='settings'&&k==='Escape');
   function load(store){
     let saved=null;
     try{saved=JSON.parse(store.get(KEY)||'null');}catch{}
     const map=defaults();
     if(saved&&typeof saved.map==='object')
       for(const [id,keys] of Object.entries(saved.map))
-        if(map[id]&&Array.isArray(keys))map[id]=keys.filter(k=>typeof k==='string'&&k&&!reserved(id,k));
+        if(map[id]&&Array.isArray(keys)){
+          // Earlier versions saved the entire map, including untouched R/E defaults.
+          if(saved.v===1&&turn(id)&&keys.length===1&&keys[0]===map[id][1])continue;
+          map[id]=keys.filter(k=>typeof k==='string'&&k&&!reserved(id,k));
+        }
     // Preserve an existing custom F binding from before focus mode.
     if(!saved?.map?.focusMode&&check({map},'focusMode','F').conflict)map.focusMode=[];
     return {map,single:saved?.single!==false};
   }
   function save(store,prefs){
-    try{store.set(KEY,JSON.stringify({v:1,map:prefs.map,single:prefs.single}));}catch{}
+    try{store.set(KEY,JSON.stringify({v:2,map:prefs.map,single:prefs.single}));}catch{}
   }
   // Refuse fixed navigation keys and browser commands; report the action that
   // already uses the key so the menu can offer to swap.
@@ -80,11 +85,11 @@
     if(!c)return {ok:false,reason:'Press a key'};
     if(reserved(id,c))return {ok:false,reason:c+' is kept for moving focus and dialogs'};
     if(BROWSER.test(c))return {ok:false,reason:c+' belongs to the browser or screen reader'};
+    if(c==='Space')return {ok:true,conflict:null}; // Shared only by the two turn actions.
     const other=Object.entries(prefs.map).find(([k,keys])=>k!==id&&keys.includes(c));
     return {ok:true,conflict:other?other[0]:null};
   }
-  // Assign one key. A conflict moves the old action to unbound so two actions
-  // never share a key.
+  // Move only the conflicting key, preserving other shortcuts.
   function assign(prefs,id,c){
     const result=check(prefs,id,c);
     if(!result.ok)return result;
@@ -96,11 +101,15 @@
   function reset(prefs){prefs.map=defaults();prefs.single=true;}
   // The action for a key press, or null. Single-character shortcuts are off
   // while typing and when switched off.
-  function match(prefs,e,typing){
+  function match(prefs,e,typing,nextTurnAction){
     const c=combo(e);
     if(!c)return null;
     if(single(c)&&(typing||!prefs.single))return null;
-    for(const [id,keys] of Object.entries(prefs.map))if(keys.includes(c))return typing&&id==='settings'?null:id;
+    if(c==='Space')return !e.repeat&&turn(nextTurnAction)&&prefs.map[nextTurnAction].includes(c)?nextTurnAction:null;
+    for(const [id,keys] of Object.entries(prefs.map))if(keys.includes(c)){
+      if(turn(id)&&(typing||e.repeat))return null;
+      return typing&&id==='settings'?null:id;
+    }
     // Shift+number reaches the same card slot with the other side.
     const b=base(c);
     if(b!==c)for(const [id,keys] of Object.entries(prefs.map))if(/^card\d$/.test(id)&&keys.includes(b))return id;

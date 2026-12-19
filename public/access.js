@@ -67,10 +67,22 @@
     },
     help:()=>showHelp()
   };
+  let spaceReadyAt=0;
+  function rolled(){spaceReadyAt=performance.now()+500;}
+  function spaceAction(target){
+    if(performance.now()<spaceReadyAt||target.closest(
+      'button,input,textarea,select,summary,a[href],audio,video,[tabindex],[role=button],[role=checkbox],[role=switch],[role=radio]'
+    ))return null;
+    if(usable(document.querySelector('#rollPrompt:not([hidden]) [data-a=roll]'))||
+       usable(document.querySelector('#actions [data-a=roll]')))return 'roll';
+    // Done during road building is not End turn.
+    return usable(document.querySelector('#actions [data-a=endTurn]'))?'endTurn':null;
+  }
   function onKey(e){
     if(capture||e.defaultPrevented||e.isComposing)return;
     const target=e.target;
-    const id=K.match(prefs,e,typing(target));
+    const next=K.combo(e)==='Space'?spaceAction(target):null;
+    const id=K.match(prefs,e,typing(target),next);
     if(!id)return;
     if(id==='focusMode'&&(e.repeat||typing(target)||document.querySelector('dialog[open]')||!$('modal').classList.contains('hidden')))return;
     // client.js consumes Escape for cancellable selections before this listener.
@@ -81,6 +93,9 @@
       return;
     }
     if($('game').classList.contains('hidden'))return;
+    if((id==='roll'||id==='endTurn'||id==='focusMode')&&document.querySelector(
+      'dialog[open],.modal:not(.hidden),#knightPop,#tableDrawer[data-panel]:not([data-panel=""]),[role=menu]:not([hidden])'
+    ))return;
     // A modal dialog keeps its own keys, except shortcuts that act inside it.
     const modal=document.querySelector('dialog:modal');
     const inside=/^card\d$/.test(id)||id==='help'&&!modal;
@@ -224,7 +239,7 @@
       groups.get(a.group).push(a);
     }
     panel.innerHTML=`<label class="sound"><input id="singleKeys" type="checkbox" ${prefs.single?'checked':''}> Single-key shortcuts</label>
-      <p class="note" id="singleNote">Letter, number and symbol shortcuts. Turn off if they clash with speech input or your screen reader. Keys with Ctrl or Alt still work.</p>
+      <p class="note" id="singleNote">Letter, number, symbol and Space shortcuts. Turn off if they clash with speech input or your screen reader. Keys with Ctrl or Alt still work.</p>
       <p id="bindStatus" role="status" class="note"></p>
       ${[...groups].map(([g,list])=>`<h3>${g}</h3><ul class="bindings">${list.map(a=>`<li><span id="bind-${a.id}">${esc(a.label)}</span>
         <button type="button" class="bindKey" data-bind="${a.id}" aria-describedby="bind-${a.id}" aria-label="${esc(a.label)}: ${esc(keyText(a.id))}. Change">${esc(keyText(a.id))}</button>
@@ -264,7 +279,7 @@
     if(!result.ok){status(result.reason+'. Try another key, or Escape to cancel.');return;}
     K.save(store,prefs);
     const moved=result.conflict&&K.ACTIONS.find(a=>a.id===result.conflict).label;
-    endCapture(label+' is now '+K.label(c)+'.'+(moved?' '+moved+' no longer has a key.':''));
+    endCapture(label+' is now '+K.label(c)+'.'+(moved?' '+moved+' is now '+keyText(result.conflict)+'.':''));
   }
 
   function init(h){
@@ -293,7 +308,7 @@
     $('hand').addEventListener('focusin',e=>{
       if(e.target.classList.contains('card'))rove([...$('hand').querySelectorAll('.card')],e.target);
     });
-    return {update:handCards,describe,showHelp,prefs:()=>prefs,keyText};
+    return {rolled,update:handCards,describe,showHelp,prefs:()=>prefs,keyText};
   }
   window.HexAccess={init};
 })();

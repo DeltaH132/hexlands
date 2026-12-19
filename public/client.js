@@ -920,7 +920,22 @@
       () => { $('copyLink').textContent = 'Link copied!'; setTimeout(() => ($('copyLink').textContent = 'Copy invite link'), 1500); },
       () => prompt('Copy this link:', link));
   };
-  $('leaveWait').onclick = leave;
+  $('leaveWait').onclick = () => {
+    if (!tv && ws?.readyState===1) ws.send(JSON.stringify({t:'leaveLobby'}));
+    leave();
+  };
+
+  function readyStatus(p) {
+    return `<span class="seatReady"><span aria-hidden="true">${p.ready?'✓':'○'}</span> ${p.ready?'Ready':'Not ready'}</span>`;
+  }
+
+  function showReady(m, socket) {
+    const button=$('readyButton'), ready=m.players[m.you].ready;
+    button.hidden=false;
+    button.setAttribute('aria-pressed',String(ready));
+    button.textContent=ready?'✓ Ready':'Ready';
+    button.onclick=()=>socket.send(JSON.stringify({t:'ready',ready:!ready,revision:m.revision}));
+  }
   $('menuBtn').onclick = () => { if (confirm('Leave this game? (Online games can be rejoined with the code.)')) leave(); };
   if ($('kickedBack')) $('kickedBack').onclick = () => {
     $('kicked')?.classList.add('hidden');
@@ -1043,25 +1058,21 @@
           $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.friendlyRobber?' · Friendly robber':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = !m.tv && me===0, full = m.players.length===m.capacity;
-          const bots = m.players.some(p=>p.bot);
           $('botPicker').hidden=!host || full;
-          $('startBots').hidden=!host || !full || !bots;
-          $('waitHint').textContent=bots ? (host ? 'Start the game when all seats are filled.' : 'Waiting for the host to start.') :
-            'Keep this tab open. The game starts when everyone joins.';
-          if(m.tv) $('waitHint').textContent='Waiting for the TV host to start.';
+          showReady(m,ws);
+          $('waitHint').textContent='Play starts with at least two players when everyone is ready. Changes to seats or settings clear readiness.';
           const hints={...botHints};
           if(m.mode==='sea')hints.explorer='Island routes';
           if(m.mode==='cities'||(m.mode==='sea'&&E.maps[m.map]?.cities))hints.warlord='Knights';
           $('roster').innerHTML=m.players.map((p,i)=>p.bot ?
-            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${hints[p.bot.personality]}</small>
+            `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${hints[p.bot.personality]}</small> ${readyStatus(p)}
             ${host?`<button class="tiny" data-remove="${i}">Remove</button>`:''}</div>` :
-            `<div><span style="color:${p.color||E.COLORS[i]}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'}</div>`).join('');
+            `<div><span style="color:${p.color||E.COLORS[i]}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'} ${readyStatus(p)}</div>`).join('');
           $('roster').onclick=e=>{
             if (e.target.dataset.remove!=null) ws.send(JSON.stringify({t:'removeBot',seat:Number(e.target.dataset.remove)}));
           };
           $('addBot').onclick=()=>ws.send(JSON.stringify({t:'addBot',
             difficulty:$('botDifficulty').value.toLowerCase()}));
-          $('startBots').onclick=()=>ws.send(JSON.stringify({t:'startBots'}));
           $('roomCode').textContent = m.code;
           show('waiting');
         } else {
@@ -1107,6 +1118,7 @@
     };
   }
   function send(action) {
+    if(action.type==='roll')window.HexAccessUI?.rolled();
     if (V?.trade) action.offerId = V.trade.id;
     if (mode === 'local') {
       const p = E.actor(localState);
@@ -2108,7 +2120,7 @@
   const shown=el=>{ if(!el||el.hidden) return null; const r=el.getBoundingClientRect(); return r.height&&getComputedStyle(el).visibility!=='hidden'?r:null; };
   function placeDock(el) {
     const parts=[...$('hand').querySelectorAll('.card'),$('safety')].map(shown).filter(Boolean);
-    const castle=shown($('myTracks')),sheet=el===$('modal')?$('modalCard'):el;
+    const castle=shown($('dockStack'))||shown($('myTracks')),sheet=el===$('modal')?$('modalCard'):el;
     const strip=castle && castle.left<sheet.getBoundingClientRect().right+6?castle:null;
     const top=window.CardPick.anchorTop(parts.map(r=>r.top),strip,shown($('dock'))?.top);
     el.style.setProperty('--dock-bottom',window.CardPick.dockBottom(top,innerHeight,10)+'px');
@@ -2390,6 +2402,11 @@
   }
   desktop.onchange=()=>{if(building){exitBuild();render();}};
   function positionPanel(){
+    const stack=$('dockStack');
+    if(stack.classList.contains('reference')&&innerWidth>820&&innerHeight>540){
+      const space=stack.getBoundingClientRect().bottom-$('navigation').getBoundingClientRect().bottom-10;
+      stack.style.setProperty('--stack-limit',Math.max(160,space)+'px');
+    }
     if(panel.hidden)return;
     const dock=$('dock').getBoundingClientRect();
     const bottom=Math.min(dock.top,shown($('myTracks'))?.top??Infinity,shown($('devBtn'))?.top??Infinity)-12;
@@ -2493,6 +2510,55 @@
     const top=(y==null?rect.top:Math.min(rect.top,y-22))-h-10;
     confirmBuild.style.top=(y==null&&top<8?Math.min(innerHeight-h-8,rect.bottom+10):Math.max(8,top))+'px';
   }
+  const tightDock=matchMedia('(max-width:820px), (max-height:600px)');
+  const dockChoices=new Map();
+  const stackedDock=matchMedia('(max-width:820px) and (min-height:541px)');
+  stackedDock.addEventListener('change',()=>$('game').style.removeProperty('--stack-height'));
+  // Keep the last portrait footprint through turn changes so the map and fan stay put.
+  new ResizeObserver(()=>{
+    const stack=$('dockStack');
+    if(stackedDock.matches&&stack.classList.contains('reference')){
+      $('game').style.setProperty('--stack-height',stack.offsetHeight+'px');
+    }
+  }).observe($('dockStack'));
+  function disclosure(button,visible) {
+    button.hidden=!visible;
+    if(!visible)return false;
+    const key=prefix+'dock-'+(roomCode||'local')+'-'+me+'-'+button.id;
+    const saved=dockChoices.get(key)??store.get(key);
+    const open=saved==null?!tightDock.matches:saved==='1';
+    button.setAttribute('aria-expanded',String(open));
+    button.onclick=()=>{
+      const value=open?'0':'1';
+      dockChoices.set(key,value);
+      store.set(key,value);
+      renderReference();
+    };
+    return open;
+  }
+  function renderReference() {
+    const show=V.phase==='main'&&!myTurn();
+    const stack=$('dockStack'), rows=$('costRows');
+    stack.classList.toggle('reference',show);
+    stack.classList.toggle('playing',V.phase==='main');
+    if(V.phase!=='main')$('game').style.removeProperty('--stack-height');
+    const costs=disclosure($('costToggle'),show);
+    const city=disclosure($('cityToggle'),show&&!!V.ck?.status?.[me]);
+    stack.classList.toggle('foldCity',show&&!city);
+    rows.hidden=!costs;
+    if(!costs){ rows.replaceChildren(); return; }
+    const hand=myPl().res;
+    rows.innerHTML=Object.values(buildRows()).flat().map(({label,cost})=>{
+      const items=Object.entries(cost||{}).filter(([,n])=>n);
+      const affordable=items.length&&items.every(([k,n])=>hand[k]>=n);
+      const price=items.map(([k,n])=>n+' '+k).join(', ');
+      const name=banditText(label);
+      const status=price?(affordable?'Affordable':'Insufficient resources'):'';
+      return `<button disabled aria-label="${esc([label,price,status,'Not your turn'].filter(Boolean).join('. '))}">
+        <span>${name}</span><span>${affordable?'✓ ':''}${costStr(cost||{})}</span></button>`;
+    }).join('');
+  }
+  tightDock.addEventListener('change',()=>{if(V&&!tv)renderReference();});
   function renderBuild() {
     const pl=myPl();
     const available=V.phase==='main' && myTurn() && !V.trade && !V.pending && !build;
@@ -2502,6 +2568,7 @@
     trigger.setAttribute('aria-disabled',String(trigger.disabled));
     trigger.title=trigger.disabled?'Roll first to build':'';
     trigger.innerHTML=dockIcon(trigger.disabled?'lock':'build')+(building?'Done building':'Build');
+    renderReference();
     positionPanel();
     if (building)return;
     if (!available) { $('workshop').close(); $('buildBox').replaceChildren(); return; }
@@ -2982,6 +3049,7 @@
     $('deckName').textContent=V.ck?'Progress cards':'Development';
     const newThrow=prev && prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
     if (newThrow) {
+      window.HexAccessUI?.rolled();
       const snapshot=V;
       // The timer also identifies this throw. Ignore late completions after
       // leaving a room or after the watchdog already released the controls.
@@ -3321,7 +3389,7 @@
         !p.online && V.phase!=='over' ? `<button data-stand-in="${i}" data-on="1">Replace with bot</button>` : '';
       return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>${stand}
         <img alt="" data-portrait="${i}" ${extras.remote[i]?'src="'+extras.remote[i]+'"':'hidden'}>
-        <b>${esc(p.name)}</b> ${p.open?'Open':p.bot?'Bot':p.standIn?'🤖 Bot · until they return':p.online?'':'Offline'}
+        <b>${esc(p.name)}</b> ${V?'':readyStatus(p)} ${p.open?'Open':p.bot?'Bot':p.standIn?'🤖 Bot · until they return':p.online?'':'Offline'}
         ${pl?`<br>${pl.vp} VP · ${pl.resCount} resources · ${pl.devCount} cards`:''}</div>`;
     }).join('');
     const controls=`<label><input type="checkbox" id="allowReplay" ${m.guestRematch?'checked':''}> Phones may start a rematch</label>`;
@@ -3330,10 +3398,10 @@
       $('roster').innerHTML=seats+controls;
       $('seatsFilled').textContent=m.players.length+' / '+m.capacity+' seated';
       $('botPicker').hidden=m.players.length>=m.capacity;
-      $('startBots').hidden=m.players.length<2;
+      $('startBots').hidden=m.players.length<2 || !m.players.every(p=>p.bot);
       $('addBot').onclick=()=>emitTV({t:'addBot',difficulty:$('botDifficulty').value.toLowerCase()});
       $('startBots').onclick=()=>emitTV({t:'startBots'});
-      $('waitHint').textContent='Start with two or more players.';
+      $('waitHint').textContent='Two or more players can play. Everyone must be ready.';
     } else {
       const prompts={discard:'Discard cards',robber:V.pending?.only==='pirate'?'Move the pirate':V.sea&&!V.pending?.only?'Move the bandit or pirate':'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
       const action=V.pending?prompts[V.pending.type]||V.pending.type:V.trade?'Trade':

@@ -5,11 +5,13 @@ const K=require('../public/keybinds');
 function memory(){const m=new Map();return {get:k=>m.get(k)??null,set:(k,v)=>m.set(k,v),m};}
 const key=(k,mods={})=>({key:k,code:mods.code,shiftKey:!!mods.shift,ctrlKey:!!mods.ctrl,altKey:!!mods.alt,metaKey:!!mods.meta});
 
-test('defaults cover the gameplay actions without duplicate keys',()=>{
+test('defaults cover the gameplay actions with only Space shared',()=>{
   const map=K.defaults();
   for(const id of ['roll','endTurn','build','trade','cards','chat','minimap','view','zoomIn','zoomOut','resetCamera','help','describe','card1'])
     assert.ok(map[id]?.length,id);
-  const all=Object.values(map).flat();
+  assert.deepEqual(map.roll,['Space','R']);
+  assert.deepEqual(map.endTurn,['Space','E']);
+  const all=Object.values(map).flat().filter(k=>k!=='Space');
   assert.equal(new Set(all).size,all.length);
   for(const [id,keys] of Object.entries(map))for(const k of keys)assert.ok(K.check({map},id,k).ok);
 });
@@ -35,7 +37,7 @@ test('matching ignores single keys while typing or when switched off, but not mo
   assert.equal(K.match(prefs,key('r')),null);
   K.assign(prefs,'roll','Alt+R');
   assert.equal(K.match(prefs,key('r',{alt:true})),'roll');
-  assert.equal(K.match(prefs,key('r',{alt:true}),true),'roll');
+  assert.equal(K.match(prefs,key('r',{alt:true}),true),null);
 });
 
 test('rebinding detects conflicts, unbinds the old action and refuses reserved keys',()=>{
@@ -44,7 +46,7 @@ test('rebinding detects conflicts, unbinds the old action and refuses reserved k
   assert.equal(r.ok,true);
   assert.equal(r.conflict,'endTurn');
   assert.deepEqual(prefs.map.roll,['E']);
-  assert.deepEqual(prefs.map.endTurn,[]);
+  assert.deepEqual(prefs.map.endTurn,['Space']);
   assert.equal(K.match(prefs,key('e')),'roll');
   for(const bad of ['Tab','Escape','ArrowLeft','Enter','Ctrl+W','Ctrl+T','F5','Insert','CapsLock','Meta+R']){
     const res=K.assign(prefs,'trade',bad);
@@ -142,4 +144,71 @@ test('focus shortcut clicks the eye once per press and respects typing and dialo
   assert.deepEqual(messages,['Focus mode on.']);
   press({key:'k',altKey:true});
   assert.deepEqual(messages,['Focus mode on.','Focus mode off.']);
+});
+
+test('Space follows the available action and can be cleared or reassigned independently',()=>{
+  const store=memory();
+  store.set(K.KEY,JSON.stringify({v:1,map:{roll:['R'],endTurn:['E'],trade:['X']}}));
+  const prefs=K.load(store);
+  const space=id=>K.match(prefs,key(' '),false,id);
+  assert.equal(space('roll'),'roll');
+  assert.equal(space('endTurn'),'endTurn');
+  assert.equal(space(null),null);
+  assert.deepEqual(prefs.map.trade,['X']);
+  assert.equal(K.assign(prefs,'trade','Space').ok,false);
+  K.clear(prefs,'roll');
+  assert.equal(space('roll'),null);
+  assert.equal(space('endTurn'),'endTurn');
+  assert.equal(K.assign(prefs,'roll','Space').conflict,null);
+  assert.equal(space('roll'),'roll');
+  assert.equal(space('endTurn'),'endTurn');
+  prefs.single=false;
+  assert.equal(space('roll'),null);
+  K.assign(prefs,'roll','R');
+  K.save(store,prefs);
+  assert.deepEqual(K.load(store).map.roll,['R']);
+});
+
+test('turn keydown dispatches once, respects focus and menus, and waits after rolling',()=>{
+  let now=0,overlay=false,action='roll',calls=[];
+  const handlers={},window={Keybinds:K,addEventListener(){}};
+  const game={classList:{contains:()=>false}};
+  const document={
+    getElementById:id=>({game,hand:{addEventListener(){}}})[id],
+    addEventListener:(name,fn)=>handlers[name]??=fn,
+    querySelector(sel){
+      if(sel.startsWith('dialog[open]'))return overlay;
+      if(sel!=='#actions [data-a='+action+']')return null;
+      return {offsetParent:game,closest:()=>null,click(){
+        calls.push(action);
+        if(action==='roll'){ui.rolled();action='endTurn';}
+      }};
+    }
+  };
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../public/access'),'utf8'),
+    {window,document,performance:{now:()=>now}});
+  const ui=window.HexAccess.init({store:memory()});
+  function press(k=' ',tagName='BODY',repeat=false){
+    let consumed=false;
+    handlers.keydown({key:k,repeat,target:{tagName,closest:sel=>sel.includes(tagName.toLowerCase())},
+      preventDefault(){consumed=true;}});
+    return consumed;
+  }
+  assert.equal(press(' ','BUTTON'),false);
+  assert.equal(press(' ','INPUT'),false);
+  assert.equal(press('r','TEXTAREA'),false);
+  overlay=true;
+  assert.equal(press(),false);
+  assert.equal(press('r'),false);
+  overlay=false;
+  assert.equal(press(),true);
+  now=499;
+  assert.equal(press(),false);
+  now=500;
+  assert.equal(press(' ','BODY',true),false);
+  assert.equal(press('e','BODY',true),false);
+  assert.equal(press(),true);
+  action='endRoadBuilding';
+  assert.equal(press(),false);
+  assert.deepEqual(calls,['roll','endTurn']);
 });

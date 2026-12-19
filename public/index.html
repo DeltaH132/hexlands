@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
+  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','emoteLimit.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -184,7 +184,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <section id="waiting" class="screen hidden">
   <div class="lobby-card">
     <h1 class="visuallyHidden" tabindex="-1"></h1>
-    <h2 id="seatsFilled">Waiting for players…</h2><div id="roster"></div>
+    <h2 id="seatsFilled">Waiting for players…</h2><div id="roster" aria-live="polite" aria-atomic="true"></div>
     <div id="botPicker" hidden>
       <div class="botOptions">
         <label>Difficulty<select id="botDifficulty">
@@ -193,12 +193,13 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
       </div>
       <button id="addBot"><img src="art/robot.svg" alt=""> Add computer player</button>
     </div>
+    <button class="primary" id="readyButton" aria-pressed="false" aria-describedby="waitHint" hidden>Ready</button>
     <button class="primary" id="startBots" hidden>Start game</button>
     <p><span id="waitingMode"></span> · Share this code</p>
     <div id="roomCode" class="bigcode">----</div>
     <button id="copyLink">Copy invite link</button>
     <button type="button" id="waitRulebook" class="rulebook" data-popup="tracks" hidden><svg class="meter" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="12" width="5" height="9" rx="1.5" fill="#26785b"/><rect x="9.5" y="7" width="5" height="14" rx="1.5" fill="#ae6427"/><rect x="16" y="3" width="5" height="18" rx="1.5" fill="#345f9d"/></svg> Improvement rulebook</button>
-    <p class="msg small" id="waitHint">Keep this tab open. The game starts when everyone joins.</p>
+    <p class="msg small" id="waitHint">Play starts when everyone is ready.</p>
     <button id="leaveWait" class="ghost">Back</button>
   </div>
 </section>
@@ -278,7 +279,12 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   </div>
   <div id="dock">
     <div id="buildPanel" hidden></div>
-    <button id="myTracks" data-popup="tracks" hidden aria-describedby="tracksHint"></button>
+    <div id="dockStack">
+      <button id="costToggle" aria-controls="costRows" hidden>Build costs</button>
+      <div id="costRows" role="region" tabindex="0" aria-label="Build costs · Check marks indicate affordable costs · Not your turn" hidden></div>
+      <button id="cityToggle" aria-controls="myTracks" hidden>City improvements</button>
+      <button id="myTracks" data-popup="tracks" hidden aria-describedby="tracksHint"></button>
+    </div>
     <button data-popup="cards" id="devBtn" aria-describedby="cardsHint" hidden>Cards</button>
     <button data-popup="workshop" id="buildBtn" hidden>Build</button>
     <div id="tradeBox"></div>
@@ -408,6 +414,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="dice.js?v=build1"></script>
 <script src="rollPrompt.js?v=build1"></script>
 <script src="pick.js?v=build1"></script>
+<script src="emoteLimit.js?v=build1"></script>
 <script src="tableExtras.js?v=build1"></script>
 <script src="swap.js?v=build1"></script>
 <script src="route.js?v=build1"></script>

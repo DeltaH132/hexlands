@@ -157,6 +157,8 @@ test('server: an idle game closes for everyone, frees its code and leaves the sa
   a.send({ t: 'create', name: 'Ann', capacity: 2 });
   const { code, token } = await a.wait((m) => m.t === 'joined');
   b.send({ t: 'join', code, name: 'Bo' });
+  await b.wait(m=>m.t==='joined');
+  for (const c of [a,b]) c.send({t:'ready',ready:true,revision:1});
   await b.wait((m) => m.t === 'room' && m.view);
   await Promise.all([a.wait(closedMsg), b.wait(closedMsg)]);
   assert.ok(await until(() => s.log().includes(`closed idle room(s) ${code}`)), s.log());

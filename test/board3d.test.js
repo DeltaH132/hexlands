@@ -292,6 +292,32 @@ test('garrisons preserve knight identity and distinguish rank and activation',as
   assert.equal(sizes.size,6);
 });
 
+test('focusing and replacing knight previews leaves the shared beacon intact',async t=>{
+  const {pieces,previewOutline}=await loadScene(t);
+  const s=engine.createGame(['A','B'],{mode:'cities'});
+  // Activate precedes Promote at a shared build spot, even after an idle promotion.
+  for(const rank of [1,2,3]){
+    s.ck.units[0]={owner:0,rank,active:true};
+    const [tower]=pieces(s,'classic',0,true).values();
+    const beacon=tower.userData.beacon;
+    let disposed=false;
+    const mark=()=>{disposed=true};
+    for(const resource of [beacon.geometry,beacon.material])resource.addEventListener('dispose',mark);
+    const outline=previewOutline(tower,4);
+    const rims=tower.children.filter(child=>child!==beacon);
+    assert.equal(rims.length,2);
+    outline.focus(true);
+    assert.ok(rims[0].scale.x>rims[1].scale.x&&rims[1].scale.x>1);
+    assert.equal(beacon.scale.x,1);
+    outline.focus(false);
+    assert.ok(rims.every(rim=>rim.scale.x===1));
+    outline.dispose();
+    assert.equal(disposed,false);
+    for(const resource of [beacon.geometry,beacon.material])resource.removeEventListener('dispose',mark);
+    tower.geometry.dispose();
+  }
+});
+
 test('pedestrians and horses skirt garrisons at bends and road ends',async t=>{
   const {streetPoint}=await loadScene(t);
   for(const sign of [-1,1])for(const cart of [false,true]){
