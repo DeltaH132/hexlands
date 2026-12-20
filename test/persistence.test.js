@@ -528,7 +528,7 @@ test('TV configuration resets consent and a stale vote cannot start a game',asyn
   await host.wait(m=>m.view?.spectator);
 });
 
-for(const seats of [3,4]) test(`a six-seat TV room starting with ${seats} keeps the original island and palette`,async t=>{
+for(const seats of [3,4]) test(`a six-seat TV room starting with ${seats} keeps the original island and chosen colours`,async t=>{
   const server=startServer(tmpFile());
   await server.ready;
   const host=client(server.port);
@@ -542,14 +542,14 @@ for(const seats of [3,4]) test(`a six-seat TV room starting with ${seats} keeps 
     await c.wait(m=>m.t==='joined');
   }
   const five=await host.wait(m=>m.players?.length===5);
-  assert.deepEqual(five.players.map(p=>p.color),E.GRAND_COLORS.slice(0,5));
+  assert.deepEqual(five.players.map(p=>p.color),[4,5,0,1,2].map(i=>E.GRAND_COLORS[i]));
   host.send({t:'kick',seat:1});
   let lineup=await host.wait(m=>m.players?.length===4&&m.revision>five.revision);
   if(seats===3){
     host.send({t:'kick',seat:3});
     lineup=await host.wait(m=>m.players?.length===3&&m.revision>lineup.revision);
   }
-  const palette=E.COLORS.slice(0,seats);
+  const palette=[4,0,5,1].slice(0,seats).map(i=>E.GRAND_COLORS[i]);
   assert.deepEqual(lineup.players.map(p=>p.color),palette);
   for(const i of [0,2,3,4].slice(0,seats)) phones[i].send({t:'ready',ready:true,revision:lineup.revision});
   const {view}=await host.wait(m=>m.view);
@@ -592,4 +592,13 @@ test('a partner can restart the idle timer just once, including after a move and
   again.send({t:'act',action:{type:'endTurn'}});
   const next=await again.wait(m=>m.view?.current===1);
   assert.equal(next.view.partnerExtended,undefined);
+});
+
+test('seat colours preserve earlier picks and exhaust the original defaults first',()=>{
+  const [red,blue,gold,green,orange,white]=E.GRAND_COLORS;
+  for(let size=2;size<=6;size++){
+    assert.deepEqual(E.seatColors(Array(size).fill(null)),E.GRAND_COLORS.slice(0,size));
+    const prefs=[white,orange,white,undefined,'invalid',orange].slice(0,size);
+    assert.deepEqual(E.seatColors(prefs),[white,orange,red,blue,gold,green].slice(0,size));
+  }
 });

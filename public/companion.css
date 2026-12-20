@@ -106,3 +106,4 @@ body.phone #game #hud #navigation:not(:has(button:not([hidden]))){display:none}
   .tv #tools>button[data-popup]>svg{width:max(20px,1.2vw);height:max(20px,1.2vw)}
   .tv #game #tools #boardCamera{bottom:calc(100% + 1vw)}
 }
+.tvSeat{box-shadow:inset 1px 0 #382638,0 0 0 1px #382638}

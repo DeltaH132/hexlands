@@ -182,16 +182,11 @@ function seat(ws, room, i, look) {
   room.players.forEach((pl,seat)=>{if(pl.photo)sendTo(ws,{t:'portrait',seat,data:pl.photo});});
 }
 
+const preferredColor=m=>E.GRAND_COLORS.includes(m.color)?m.color:null;
+
 // Allocate in arrival order so later joins never displace a chosen colour.
 function seatColors(room) {
-  // The first four seats always use the original palette, even after
-  // a removal shifts a player with an orange or ivory preference forward.
-  const free=E.COLORS.slice();
-  return room.players.map((p,seat)=>{
-    if(seat===E.COLORS.length) free.push(...E.GRAND_COLORS.slice(seat));
-    const i=free.indexOf(p.color);
-    return free.splice(i<0?0:i,1)[0];
-  });
+  return E.seatColors(room.players.map(p=>p.color));
 }
 
 // A vote applies only to the roster and settings the player saw.
@@ -243,7 +238,7 @@ function handle(ws, m) {
       const tv = m.tv === true;
       const r = {
         code, revision:0, ...roomOptions(m),
-        players:tv?[]:[{name:clean(m.name)||'Player 1',token}],
+        players:tv?[]:[{name:clean(m.name)||'Player 1',token,color:preferredColor(m)}],
         sockets:[],state:null,chat:[],games:0,touched:Date.now(),active:Date.now(),
         ...(tv && { tv: true, hostToken: token, host: null, guestRematch: false }),
       };
@@ -293,7 +288,7 @@ function handle(ws, m) {
       for (const p of r.players) {
         if (p.bot && p.name.toLowerCase()===name.toLowerCase()) p.name=botName(r.players);
       }
-      r.players.push({ name, token, color:(r.capacity>4?E.GRAND_COLORS:E.COLORS).includes(m.color)?m.color:null });
+      r.players.push({ name, token, color:preferredColor(m) });
       seat(ws, r, index, m.look);
       sendTo(ws, { t: 'joined', code, token, you: index, ...tag });
       resetReady(r);
@@ -365,7 +360,7 @@ function handle(ws, m) {
         const pool = unused.length ? unused : all;
         const personality = pool[crypto.randomInt(pool.length)];
         const name = botName(room.players);
-        room.players.push({name,bot:{personality,difficulty:m.difficulty}});
+        room.players.push({name,color:preferredColor(m),bot:{personality,difficulty:m.difficulty}});
         resetReady(room);
       } else if (m.t === 'removeBot') {
         if (!Number.isInteger(m.seat) || !room.players[m.seat]?.bot) return;

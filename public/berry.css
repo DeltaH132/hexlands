@@ -17,7 +17,7 @@ body {
 #lobby header,#lobby header .amp,#lobby .eyebrow{color:var(--plum)}
 #lobby header h1{color:var(--berry);text-shadow:0 2px var(--cream)}
 #lobby nav button{padding-inline:3px}
-body:not(.phone) #lobby:not(.joining) :is(.colorChoice,.join-row),
+body:not(.phone) #lobby:not(.joining) .join-row,
 #lobby.joining :is(.edition,#createBtn){display:none}
 #lobby .colorChoice{margin-top:12px}
 body :is(.lobby-card,dialog:not(#tracks,.hxCinema),.modal-card,#oops,#castleFrame,#buildPanel,#players .pcard,#awards .award){
@@ -464,8 +464,8 @@ body:has(#market[open]) #game #hud{visibility:hidden}
 }
 
 /* Keep ivory visible on the parchment roster and the turn initial legible. */
-#game.grand #players :is(.pdot,.avatar){outline:1px solid #382638}
-#game.grand #turnPic.ivory .tpFace b{color:#382638;text-shadow:none}
+#game #players :is(.pdot,.avatar){outline:1px solid #382638}
+#game #turnPic.ivory .tpFace b{color:#382638;text-shadow:none}
 #partnerWarning{max-width:min(90vw,24rem);padding:1.5rem;color:#382638;background:#fff9eb;border:2px solid #67243b;border-radius:16px}
 #partnerWarning::backdrop{background:#21163380}
 #partnerWarning button:focus-visible{outline:3px solid #174f80;outline-offset:4px}

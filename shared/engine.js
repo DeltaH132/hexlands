@@ -26,6 +26,12 @@
   const COLORS = ['#d9473b', '#2f6fd6', '#e8a317', '#3c9a4b'];
   const GRAND_COLORS = [...COLORS, '#a54100', '#fff9df'];
 
+  // Resolve conflicts in arrival order, using the original four defaults first.
+  function seatColors(preferences) {
+    const free = GRAND_COLORS.slice();
+    return preferences.map(color => free.splice(Math.max(0, free.indexOf(color)), 1)[0]);
+  }
+
   const pileSize = s => s.grand ? 24 : 19;
 
   class RuleError extends Error {}
@@ -1256,7 +1262,7 @@
     RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP, pirateStart
   });
   return {
-    RES, GOODS, ALL, COST, DEV_NAMES, COLORS, GRAND_COLORS, pileSize,
+    RES, GOODS, ALL, COST, DEV_NAMES, COLORS, GRAND_COLORS, seatColors, pileSize,
     createGame, act, view, spectate, actor, activeSeat, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,

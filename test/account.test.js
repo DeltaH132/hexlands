@@ -204,7 +204,7 @@ test('guest Join keeps the name and colour separate from host options', {skip}, 
     await wait();
   `});
   assert.deepEqual(out.join,[false,false,false,true,true,true,true]);
-  assert.deepEqual(out.host,[true,true,true,false,false,false]);
+  assert.deepEqual(out.host,[true,true,true,true,false,false]);
   assert.equal(out.timer,'off');
   assert.equal(out.sent[0].t,'join');
   assert.equal(out.sent[0].name,'Mira');

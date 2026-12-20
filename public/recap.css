@@ -40,3 +40,5 @@
 #recap #turnHistory tr:is(:hover,:focus-within,:has([aria-current]))>*{background:#ffe1d3}
 #recap #turnHistory button{white-space:nowrap;padding:7px;font-size:13px}
 #recap #turnHistory [aria-current],#recap #toggleTurns[aria-expanded=true]{background:#832347;color:white;text-decoration:underline}
+#recap i{outline:1px solid #382638}
+#recap path[stroke="#fff9df"]{filter:drop-shadow(0 0 1px #382638) drop-shadow(0 0 1px #382638)}

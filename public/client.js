@@ -998,9 +998,34 @@
       location.assign('/tv');
       return;
     }
-    connect({ t: 'create', tv, ...settings(), name: myName() });
+    connect({ t: 'create', tv, ...settings(), name: myName(), color:$('seatColor').value });
   };
-  $('seatColor').value=store.get('hx-color')||'';
+  const preferred=$('seatColor');
+  preferred.value=store.get('hx-color')||'';
+  if(!tv){
+    const profile=preferred.cloneNode(true);
+    profile.id='profileColor';
+    profile.value=preferred.value;
+    const label=document.createElement('label');
+    label.textContent='Preferred colour for new games';
+    label.append(profile);
+    $('socialPanel').prepend(label);
+    preferred.onchange=profile.onchange=e=>{
+      preferred.value=profile.value=e.target.value;
+      store.set('hx-color',preferred.value);
+    };
+  }
+  function addColorChoice(input,id,label){
+    const choice=preferred.cloneNode(true);
+    choice.id=id;
+    choice.value='';
+    const wrapper=document.createElement('label');
+    wrapper.textContent=label;
+    wrapper.append(choice);
+    input.parentElement.after(wrapper);
+  }
+  for(let i=2;i<=6;i++) addColorChoice($('p'+i+'Input'),'color'+i,'Player '+i+' colour');
+  addColorChoice($('botDifficulty'),'botColor','Computer colour');
   async function previewOfferLimit(){
     const input=$('codeInput'),hint=$('offerLimit');
     const code=input.value=input.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -1036,6 +1061,8 @@
     if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); ws = null; }
     mode = 'local';
     localState = E.createGame(names,settings());
+    const colors=E.seatColors(names.map((_,i)=>i?$('color'+(i+1)).value:preferred.value));
+    localState.players.forEach((p,i)=>p.color=colors[i]);
     lastLocalActor = null;
     $('codeTag').textContent = 'Pass & play';
     $('chatForm').classList.add('hidden');
@@ -1208,11 +1235,11 @@
           $('roster').innerHTML=m.players.map((p,i)=>p.bot ?
             `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${hints[p.bot.personality]}</small> ${readyStatus(p)}
             ${host?`<button class="tiny" data-remove="${i}">Remove</button>`:''}</div>` :
-            `<div><span style="color:${p.color||E.GRAND_COLORS[i]}${m.capacity>4?';-webkit-text-stroke:1px #382638':''}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'} ${readyStatus(p)}</div>`).join('');
+            `<div><span style="color:${p.color||E.GRAND_COLORS[i]}${p.color==='#fff9df'?';-webkit-text-stroke:1px #382638':''}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'} ${readyStatus(p)}</div>`).join('');
           $('roster').onclick=e=>{
             if (e.target.dataset.remove!=null) ws.send(JSON.stringify({t:'removeBot',seat:Number(e.target.dataset.remove)}));
           };
-          $('addBot').onclick=()=>ws.send(JSON.stringify({t:'addBot',
+          $('addBot').onclick=()=>ws.send(JSON.stringify({t:'addBot',color:$('botColor').value,
             difficulty:$('botDifficulty').value.toLowerCase()}));
           $('roomCode').textContent = m.code;
           show('waiting');
@@ -3253,7 +3280,7 @@
     feed.sort((a,b)=>(a.seq||0)-(b.seq||0));
     let turn;
     const lines=feed.map(e=>{
-      if(!e.system)return `<div class="chat"><b style="color:${V.grand?'#482338':V.players[e.seat]?.color||'#345'}">${esc(e.from||'Table')}${roomPlayers[e.seat]?.bot?' · BOT':''}</b> ${esc(e.msg)}</div>`;
+      if(!e.system)return `<div class="chat"><b style="color:${V.grand||V.players[e.seat]?.color==='#fff9df'?'#482338':V.players[e.seat]?.color||'#345'}">${esc(e.from||'Table')}${roomPlayers[e.seat]?.bot?' · BOT':''}</b> ${esc(e.msg)}</div>`;
       const header=e.turn!==turn?`<h5>${e.turn?'Turn '+e.turn:'Setup'}</h5>`:'';
       turn=e.turn;
       const track=e.gate?.track||e.drew?.track||e.play?.track;
@@ -3745,7 +3772,7 @@
       $('seatsFilled').textContent=m.players.length+' / '+m.capacity+' seated';
       $('botPicker').hidden=m.players.length>=m.capacity;
       $('startBots').hidden=m.players.length<2 || !m.players.every(p=>p.bot);
-      $('addBot').onclick=()=>emitTV({t:'addBot',difficulty:$('botDifficulty').value.toLowerCase()});
+      $('addBot').onclick=()=>emitTV({t:'addBot',color:$('botColor').value,difficulty:$('botDifficulty').value.toLowerCase()});
       $('startBots').onclick=()=>emitTV({t:'startBots'});
       $('waitHint').textContent=lobbyHint(m);
     } else {
