@@ -1,7 +1,7 @@
 import * as G from './three.js';
 
 // A temporary lens leaves the player's pan, orbit and zoom untouched.
-export function metropolisShot(scene,camera,home,{id,old},still){
+export function metropolisShot(scene,camera,home,{id,old},still,bannerInset){
   const start=performance.now(),lens=camera.clone();
   const source=!still&&old&&home(old.id);
   const falling=source&&new G.Mesh(source.geometry.clone(),source.material);
@@ -39,14 +39,16 @@ export function metropolisShot(scene,camera,home,{id,old},still){
       }
       const target=p.clone();
       if(falling)target.lerp(falling.position,1-ease(t,420,1120));
-      target.y=.32;
+      target.y+=.62;
       const f=ease(t,0,falling?380:870)*(1-ease(t,2230,3100));
       lens.copy(camera);
       lens.position.addScaledVector(target,f);
       const w=camera.right-camera.left,h=camera.top-camera.bottom;
-      const ratio=1.45/Math.min(w,h);
+      // Fit the pennant and base below the announcement.
+      const inset=bannerInset();
+      const ratio=Math.max(1.45/Math.min(w,h),1.2/(h*(1-inset)));
       for(const key of ['left','right','top','bottom']){
-        const edge={left:-w,right:w,top:h,bottom:-h}[key];
+        const edge={left:-w,right:w,top:h*(1+inset),bottom:h*(inset-1)}[key];
         lens[key]=G.MathUtils.lerp(camera[key],edge*ratio,f);
       }
       lens.updateProjectionMatrix();

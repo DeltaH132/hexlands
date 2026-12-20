@@ -18,8 +18,30 @@ async function loadScene(t){
   const {plots}=await import(pathToFileURL(path.join(dir,'plots.js')));
   const {cascade,precipitation}=await import(pathToFileURL(path.join(dir,'weather.js')));
   const {air}=await import(pathToFileURL(path.join(dir,'air.js')));
-  return {air,...await import(pathToFileURL(path.join(dir,'raiders.js'))),terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'settlement.js'))),...await import(pathToFileURL(path.join(dir,'activity.js'))),...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
+  const {metropolisShot}=await import(pathToFileURL(path.join(dir,'metropolis.js')));
+  return {air,metropolisShot,...await import(pathToFileURL(path.join(dir,'raiders.js'))),terrain,landing,plots,cascade,precipitation,...await import(pathToFileURL(path.join(dir,'settlement.js'))),...await import(pathToFileURL(path.join(dir,'activity.js'))),...await import(pathToFileURL(path.join(dir,'districts.js'))),...await import(pathToFileURL(path.join(dir,'village.js'))),...await import(pathToFileURL(path.join(dir,'cinema.js'))),...await import(pathToFileURL(path.join(dir,'models.js'))),...await import(pathToFileURL(path.join(dir,'landscape.js'))),...await import(pathToFileURL(path.join(dir,'islands.js'))),...await import(pathToFileURL(path.join(dir,'three.js'))),...await import(pathToFileURL(path.join(dir,'water.js'))),...await import(pathToFileURL(path.join(dir,'scene.js')))};
 }
+
+test('the metropolis including its pennant fits below the announcement at full zoom',async t=>{
+  const {metropolisShot,Scene,OrthographicCamera,building,Vector3}=await loadScene(t);
+  const city=building(0xaa4433,{type:'city',metro:'Politics',wall:true});
+  const points=city.geometry.attributes.position;
+  city.position.set(3,.018,-2);
+  for(const [w,h,banner] of [[1280,800,96],[375,812,82],[844,390,80],[1920,1080,110]]){
+    const camera=new OrthographicCamera(-w,w,h,-h,1,100);
+    camera.position.set(0,18,24);
+    camera.lookAt(0,0,0);
+    const shot=metropolisShot(new Scene(),camera,()=>city,{id:0},false,()=>banner/h);
+    const lens=shot.update(performance.now()+1800);
+    lens.updateMatrixWorld();
+    const p=new Vector3();
+    for(let i=0;i<points.count;i++){
+      p.fromBufferAttribute(points,i).add(city.position).project(lens);
+      assert.ok(Math.abs(p.x)<1 && p.y>-1 && p.y<1-2*banner/h);
+    }
+    shot.stop();
+  }
+});
 
 test('minimap rotation follows camera yaw independently of tilt',async t=>{
   const {mapHeading,OrthographicCamera}=await loadScene(t);

@@ -387,7 +387,11 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
   }
   function metroShot(change,still){
     if(tour||!active)return;
-    shot=metropolisShot(scene,camera,home,change,still);
+    shot=metropolisShot(scene,camera,home,change,still,()=>{
+      const screen=canvas.getBoundingClientRect();
+      const top=change.banner.getBoundingClientRect().bottom+12;
+      return screen.height ? G.MathUtils.clamp((top-screen.top)/screen.height,0,.9) : 0;
+    });
     svg.classList.toggle('metroFlight',!still);
     dirty=true;draw();
     return ()=>{

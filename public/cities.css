@@ -463,5 +463,8 @@
 #board.glowScience .metroHalo.Science,#board.glowTrade .metroHalo.Trade,#board.glowPolitics .metroHalo.Politics{stroke:#fff6a6;stroke-width:.13;fill-opacity:.7;animation:metroPulse .85s ease-in-out infinite alternate}
 @keyframes metroPulse{to{stroke-width:.035;fill-opacity:.15}}
 @media(prefers-reduced-motion:reduce){#board .metroHalo{animation:none!important}}
+#game:has(#board.metroFlight) .metroBanner{top:max(10px,env(safe-area-inset-top))}
+/* Keep the layout and keyboard focus intact while clearing the camera view. */
+#game:has(#board.metroFlight) :is(#tableDrawer > *,#tableTabs,#tvFeed,#tvTracks,#toast),
 #board.metroFlight{opacity:0!important}
 .metroShield{position:fixed;inset:0;z-index:2147483646;touch-action:none}
