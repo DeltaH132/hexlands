@@ -62,7 +62,7 @@
   #game #actions:has([data-a=steal]){display:flex;max-width:94vw}
   #game #actions [data-a=steal]{white-space:normal;overflow-wrap:anywhere;flex:1}
   #game #dock:has([data-a=steal]){left:4px;justify-content:center}
-  body #game:has([data-a=steal]) #tools{visibility:hidden}
+  body #game:has([data-a=steal]) #tools > button{visibility:hidden}
 }
 .tv #game #tools #boardCamera{bottom:calc(100% + 20px);translate:none}
 .tv #game #tools #boardCamera,.tv #boardCamera div:not([hidden]){flex-direction:row}

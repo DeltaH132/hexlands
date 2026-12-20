@@ -380,24 +380,10 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #game #dock:has(#devBtn:not([hidden])) #dockStack.reference{bottom:calc(100% + 68px)}
 }
 @media(max-width:820px) and (min-height:521px){
-  #game #dockStack.reference{width:min(calc(100vw - 16px),470px);max-height:none}
-  #costRows{max-height:clamp(60px,14dvh,112px)}
-  /* Reserve the same space on both turns, starting with the folded controls. */
   body #game:has(#dock #dockStack.playing){
-    --dock-space:var(--stack-height,40px);
-    --foot:calc(108px + min(24vw,16dvh) + var(--dock-space) + env(safe-area-inset-bottom))
-  }
-  body #game.expanded:has(#dock #dockStack.playing){--dock-space:var(--stack-height,76px)}
-  body #game:has(#dock #dockStack.playing) #hand{
-    bottom:calc(var(--edge) + 66px + env(safe-area-inset-bottom) + var(--dock-space))
+    --foot:calc(160px + min(24vw,16dvh) + env(safe-area-inset-bottom))
   }
 }
-@media(max-height:540px){
-  #game #tableDrawer #dockStack.reference{position:static;width:100%;max-height:none}
-  #costRows{max-height:21dvh}
-  #game #tableDrawer #dock:has(.reference) #devBtn{position:static}
-}
-
 /* Keep strength and active headcount together, even in the collapsed seat list. */
 #players .armyPortrait{display:grid;justify-items:center;align-items:center;flex:none}
 #players .armyPortrait .pdot{margin-block:5px}
@@ -425,9 +411,54 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #workshop #buildBox .buildGroup{gap:5px}
   #workshop #buildBox button{min-height:44px;padding:6px 8px;gap:3px}
   #workshop [data-close]{min-width:44px;min-height:44px}
-  #game #dock #dockStack :is(#costToggle,#cityToggle):not([hidden]){min-height:44px}
 }
 @media(min-width:640px) and (max-height:540px){
   body:has(#workshop[open]) #game #tableDrawer{width:48%;margin-left:1%}
   body #workshop[open]{width:48%;margin-right:1%}
+}
+
+@media(max-width:820px),(max-height:600px){
+  #market #priceButton{display:none}
+  /* The full castle skyline would occupy the camera row. Keep its dialog shortcut. */
+  #game #dock #dockStack:not(.foldCity) #myTracks:not([hidden]){
+    width:clamp(94px,calc(100vw - 220px),160px);min-height:44px;display:flex;align-items:center;justify-content:center
+  }
+  #game #myTracks .mtHead{position:static;font:700 13px system-ui;text-transform:none;letter-spacing:0}
+  #game #myTracks :is(.mt,.mtHead em){display:none}
+  #game #tableDrawer #hand{
+    left:50%;--card:min(calc((100vw - 104px)/5.3),9dvh,64px)
+  }
+  #game.expanded #tableDrawer #hand{--card:min(calc((100vw - 104px)/7.5),8dvh,46px)}
+  #game #hand :is(#priceButton,#revealEye){
+    width:44px;height:44px;min-height:44px;background:var(--cream);color:var(--plum);
+    border:var(--seam);box-shadow:var(--lift);bottom:calc(50% - 22px)
+  }
+  #game #hand #priceButton{position:absolute;pointer-events:auto;border-radius:50%;padding:0;left:auto;right:calc(100% + var(--card)*.27)}
+  #game #hand #revealEye.revealing,#game #hand:has(:popover-open) #priceButton{
+    background:var(--jam);color:var(--cream)
+  }
+  #game #prices{
+    position:fixed;inset:auto 0 var(--price-bottom,35%) 0;margin:0 auto;pointer-events:auto;
+    width:min(320px,94vw);max-height:min(45dvh,calc(100dvh - 16px - var(--price-bottom,0px)));
+    overflow:auto;overscroll-behavior:contain;padding:8px;border-radius:16px;
+    background:var(--cream);border:var(--seam);color:var(--plum);box-shadow:var(--lift);
+    font:700 14px/1.3 system-ui
+  }
+  #prices>div{display:flex;align-items:center;justify-content:space-between;padding:8px;background:white;border-radius:9px}
+  #prices>div+div{margin-top:4px}
+  #prices span:last-child{display:flex;color:#206143}
+  #prices .resource{width:22px;height:22px}
+}
+@media(max-height:540px){
+  body #game #tableDrawer #hand{
+    position:relative!important;left:auto;width:max-content;flex-wrap:nowrap;
+    --card:min(9dvh,calc((49vw - 126px)/5.3))
+  }
+  body #game.expanded #tableDrawer #hand{--card:min(8dvh,calc((49vw - 126px)/7.5))}
+  #game #tableDrawer #hand #safety{top:calc(100% + 14px);bottom:auto;left:50%;right:auto;translate:-50% 0}
+  #game #hand #stealNotice{top:calc(100% + 14px);bottom:auto;max-width:80vw}
+  #hand:has(#stealNotice:not(:empty)) #safety{visibility:hidden}
+  #game #tableDrawer #dock #myTracks:not([hidden]){position:static}
+  body:has(#prices:popover-open) #game #tableDrawer{width:49%;margin-left:0}
+  #game #prices{width:48%;margin-right:1%;max-height:calc(100dvh - 120px)}
 }

@@ -283,6 +283,12 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     </button>
   </div>
   <div id="hand" aria-label="Your hand"><div id="stealNotice" role="status"></div><div id="safety" role="status"></div>
+    <button id="priceButton" type="button" aria-label="Build costs" title="Build costs" popovertarget="prices" hidden>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M3 18 13 8l3 3L6 21a2.12 2.12 0 0 1-3-3ZM7 6Q12-1 18 5l4 4-4 4-5-6Q11 5 7 6Z"/>
+      </svg>
+    </button>
+    <section id="prices" popover="auto" tabindex="0" aria-label="Build costs"></section>
     <button id="revealEye" type="button" aria-label="Show all pieces and numbers" hidden>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/>
