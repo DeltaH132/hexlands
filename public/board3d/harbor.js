@@ -86,16 +86,7 @@ document.addEventListener('visibilitychange',awake);
 new MutationObserver(awake).observe(document.getElementById('game'),{attributes:true,attributeFilter:['class']});
 export function chime(kind){
   if(context?.state!=='running')return;
-  if(kind==='stack'||kind==='ignite'){
-    playOnce(kind,effects,1,0,kind==='ignite' ? .74 : 1);
-    return;
-  }
-  for(const [j,hz] of (kind==='ship'?[392,587]:[176,264,352]).entries()){
-    const t=context.currentTime+j*.105,osc=context.createOscillator(),g=context.createGain();
-    osc.type=kind==='ship'?'sine':'triangle';osc.frequency.value=hz;
-    g.gain.setValueAtTime(.44,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);
-    osc.connect(g).connect(effects);osc.start(t);osc.stop(t+.34);
-  }
+  playOnce(kind,effects,1,0,.74);
 }
 
 async function playOnce(name,bus,level,pan,rate=1){

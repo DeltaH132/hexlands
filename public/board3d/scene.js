@@ -963,8 +963,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     }
     // Live transitions also sound under reduced motion and during a metro shot.
     if(!fresh&&!resetView&&latest&&sequence!==v.seq){
-      if(Object.entries(v.buildings).some(([id,b])=>b.type==='city'&&
-        (latest.buildings[id]?.type!=='city'||b.metro&&latest.buildings[id]?.metro!==b.metro)))chime('stack');
       if(Object.entries(v.ck?.units||{}).some(([id,u])=>u.active&&latest.ck?.units[id]?.active===false))chime('ignite');
     }
     turn=v.turnNo;sequence=v.seq;latest=v;
@@ -1070,7 +1068,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
           const kind=id.match(/^[a-z]+/)[0];
           const construct=['home','road','ship'].includes(kind);
           moves.push({obj,from,to,botMove,start,kind,construct,original:kind==='home'||(plus&&kind==='road')?obj.geometry.attributes.position.array.slice():null});
-          if(construct&&!(kind==='home'&&v.buildings[obj.userData.corner]?.type==='city'))chime(kind);
           if(!shot && style.camera && v.phase!=='setup' && !watching && zoom===1 && level && !v.pending && !v.trade &&
             (kind==='home' || kind==='pirate' || kind==='ship' || kind==='bandit')){
             const span=Math.max(1,...bounds.map(b=>Math.hypot(b.x,b.y)));

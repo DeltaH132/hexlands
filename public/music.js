@@ -118,8 +118,53 @@
         .then(data=>ctx.decodeAudioData(data)).then(buffer=>{clips[name]=buffer}).catch(()=>{});
     }
   }
+  async function effect(name,level,dark=false){
+    const ctx=output.context,buffer=await sample(ctx,name);
+    if(!buffer||document.hidden||ctx.state!=='running')return;
+    const source=ctx.createBufferSource(),gain=ctx.createGain();
+    source.buffer=buffer;
+    gain.gain.value=level;
+    if(dark){
+      const filter=ctx.createBiquadFilter();
+      filter.type='lowpass';
+      filter.frequency.value=1100;
+      source.playbackRate.value=.76;
+      source.connect(filter).connect(gain);
+    }else source.connect(gain);
+    gain.connect(output);
+    source.start();
+  }
+
+  // Compare live board states independently of animations and graphics quality.
+  function boardEffects(before,view){
+    if(!before||view.seq<=before.seq||before.phase==='over')return;
+    for(const [id,b] of Object.entries(view.buildings)){
+      const old=before.buildings[id];
+      if(b.type==='city'&&old?.type!=='city')effect('stack',.15);
+      if(!old&&b.type==='settlement')effect('smash',.18);
+      if(b.wall&&!old?.wall)effect('hammer',.09);
+      if(b.metro&&old?.metro!==b.metro){
+        const lost=Object.values(before.buildings).some(home=>home.metro===b.metro&&home.owner===view.me);
+        effect('metro',.22,lost);
+      }
+    }
+    for(const [id,u] of Object.entries(view.ck?.units||{})){
+      const old=before.ck?.units[id];
+      if(old?.owner===u.owner&&u.rank>old.rank)effect('promote',.18);
+    }
+    // Moving a knight or ship changes its location without adding a piece.
+    const count=pieces=>Object.keys(pieces||{}).length;
+    if(count(view.ck?.units)>count(before.ck?.units))effect('hammer',.09);
+    if(count(view.sea?.ships)>count(before.sea?.ships))effect('splash',.035);
+    if(Object.keys(view.roads).some(id=>view.roads[id]!=null&&before.roads[id]==null&&view.sea?.ships[id]==null))
+      effect('hammer',.09);
+    if(before.phase==='main'&&before.turnNo===view.turnNo&&!before.rolled&&view.rolled&&view.dice)
+      effect('dice'+Math.floor(Math.random()*4),.26);
+  }
+
   function notify(before,view){
     if(document.hidden||output?.context.state!=='running')return;
+    boardEffects(before,view);
     const sound=cue(before,view);
     const buffer=clips[sound==='other'?'good':sound];
     if(!buffer)return;

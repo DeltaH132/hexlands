@@ -22,3 +22,10 @@ Each name in board/ covers both WebM (Opus) and MP3 editions. Waves are synthesi
 * stack — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Foley%20Sounds/Rocks/stoneHit1.ogg>
 * stack — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Foley%20Sounds/Rocks/stonesHit1.ogg>
 * bird — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202018%20-%20Game%20Audio%20Bundle/Ivo%20Vicic%20-%20Bora%20wind%20-%20European%20local%20wind/14%20Wind_dead%20leaves_whoosh_forest_birds.wav>
+* hammer — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202019%20-%20Game%20Audio%20Bundle/Airborne%20Sound%20-%20Tools/Work%2CHammer%2CWall%2CConcrete%20Block%2CSledgehammers%2CPair%2CHit%2CDebris%2CPatient%20-%20very%20faint%20background%20construction.wav>
+* smash — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202018%20-%20Game%20Audio%20Bundle/FLYSOUND%20%E2%80%93%20Ice%20Fury/IC0318%20KETTLEBELL%20SMASH%20DEBRIS%2002.wav>
+* splash — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202020%20-%20Game%20Audio%20Bundle/Bluezone%20-%20Splash/Bluezone_BC0256_water_splash_008.wav>
+* dice0–dice3 — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202021-2023%20-%20Game%20Audio%20Bundle/CB%20Sound%20Design%20-%20Board%20Games%20%E2%80%93%20Gamedesigners%20Audio%20Toolkit%2001/Plastic_Dice_on_wooden_board_2_Dice_16.wav>
+* dice0–dice3 — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Casino%20Audio/dieShuffle1.ogg>
+* promote — Original, Traders & Traitors team — `beast/horns good short.wav`
+* metro — Original, Traders & Traitors team — `beast/horns good.wav`
