@@ -29,3 +29,17 @@ Each name in board/ covers both WebM (Opus) and MP3 editions. Waves are synthesi
 * dice0–dice3 — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Casino%20Audio/dieShuffle1.ogg>
 * promote — Original, Traders & Traitors team — `beast/horns good short.wav`
 * metro — Original, Traders & Traitors team — `beast/horns good.wav`
+* turn — Original, Traders & Traitors team — `beast/bell one.wav`
+* win — Original, Traders & Traitors team — `beast/horns full full.wav`
+* card — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Casino%20Audio/cardSlide4.ogg>
+* robber — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202020%20-%20Game%20Audio%20Bundle/Articulated%20Sounds%20-%20Seashell%20Resonance/Seashell%20Pututo%20from%20Peru%2C%20Sounding%20Blow%2001.wav>
+* cannon — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202017%20-%20Game%20Audio%20Bundle/Double%20Trouble%20Audio%20-%20Tanks%20and%20Jet/TAJ%20-%20Tank%20Battle%20Cannon%20Fire%20%5BXY%20Stereo%5D-001.wav>
+* alarm — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202021-2023%20-%20Game%20Audio%20Bundle/Justsoundeffects%20-%20Urban%20Ambiences/AMBRlgn_Church%20Bells%20Ringing%20Village_JSE_UAG.wav>
+* end — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Casino%20Audio/dieGrab1.ogg>
+* hover — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/UI%20Audio/rollover1.ogg>
+* open — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/UI%20Audio/switch2.ogg>
+* close — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/UI%20Audio/switch1.ogg>
+* chat — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/UI%20Audio/click4.ogg>
+* join — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/UI%20Audio/rollover4.ogg>
+* leave — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/UI%20Audio/rollover3.ogg>
+* start — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/UI%20Audio/switch20.ogg>

@@ -1018,6 +1018,7 @@
     $('codeTag').textContent = 'Pass & play';
     $('chatForm').classList.add('hidden');
     show('game');
+    window.GameAudio.ui('start');
     refreshLocal();
   };
   $('copyLink').onclick = () => {
@@ -1119,7 +1120,7 @@
     if (tv && first.t==='join') first.host=true;
     if (ws) { ws.onclose = ws.onopen = ws.onmessage = null; ws.close(); }
     lobbyMsg('Connecting…');
-    let lastSoundView=null;
+    let lastSoundView=null, onlineCount;
     ws = new WebSocket(wsURL());
     connection++;
     ws.onopen = () => { ws.send(JSON.stringify({...first,look:window.wardrobe?.current})); };
@@ -1154,6 +1155,10 @@
         history.replaceState(null, '', `?room=${m.code}`);
         lobbyMsg('');
       } else if (m.t === 'room') {
+        const count=m.players.filter(p=>p.online||p.bot).length;
+        if(onlineCount!=null&&count!==onlineCount)window.GameAudio.ui(count>onlineCount?'join':'leave');
+        onlineCount=count;
+        if(m.view&&!lastSoundView&&m.view.phase==='setup')window.GameAudio.ui('start');
         roomPlayers = m.players; roomTv = !!m.tv; chat = m.chat || []; me = m.you;
         announce(m.view,m.players);
         if(tv){
@@ -1197,6 +1202,7 @@
           if (m.speech && m.speech.seat!==me) {
             const seat=m.speech.seat, bot=!!roomPlayers[seat]?.bot;
             if ((!bot || $('banterEnabled').checked) && !$('journal').open) {
+              window.GameAudio.ui('chat');
               $('historyBtn').classList.add('unread');
               queueMicrotask(()=>guard('speech',()=>extras.speak?.(m.speech,V.players[seat],bot)));
             }
@@ -1252,7 +1258,7 @@
     announce(V);
     guard('metropolis',()=>celebrateMetro(before));
     // The device still belongs to the acting seat until the handoff.
-    if(before)window.GameAudio.notify(before,before.me===a?V:E.view(localState,before.me));
+    if(before)window.GameAudio.notify(before,before.me===a?V:E.view(localState,before.me),a);
     if (localState.phase === 'over') { V = E.view(localState, a); $('pass').classList.add('hidden'); }
     else if (lastLocalActor !== null && a !== lastLocalActor) {
       market.close();
@@ -2796,15 +2802,7 @@
     else audio.resume().catch(()=>{});
   });
   function celebrate(){
-    if(audio&&$('sound').checked){
-      [392,493.88,587.33,783.99,987.77,1174.66].forEach((hz,i)=>{
-        const tone=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime+i*.105;
-        tone.type='sine';tone.frequency.value=hz;
-        vol.gain.setValueAtTime(.001,t);vol.gain.exponentialRampToValueAtTime(.085,t+.025);
-        vol.gain.exponentialRampToValueAtTime(.001,t+.8);
-        tone.connect(vol).connect(victoryGain);tone.start(t);tone.stop(t+.85);
-      });
-    }
+    if($('sound').checked)window.GameAudio.victory();
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
     for(let i=0;i<96;i++){
       const bit=document.createElement('i');
@@ -3468,6 +3466,7 @@
         const first = (localState.setup.order[0] + 1) % names.length;
         localState = E.createGame(names, { first, mode:V.sea?'sea':V.ck?'cities':'classic',map:V.duel?'duel':V.sea?.map,friendlyRobber:V.friendlyRobber,diceMode:V.stackLeft!=null?'stack':'random' });
         lastLocalActor = null; render.shownWin = null;
+        window.GameAudio.ui('start');
         refreshLocal();
         break;
       }
