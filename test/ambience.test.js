@@ -46,3 +46,13 @@ test('active forests, towers, homes, ship midpoints and ocean finish',async()=>{
   assert.deepEqual([...wanted.keys()],['leaves','crowd','sails']);
   assert.ok(Math.abs(wanted.get('sails').pan-.3)<1e-6);
 });
+
+test('open ocean beyond the mapped tiles follows zoom and surface',async()=>{
+  const {ambience}=await moduleReady;
+  const frame=board([['wood',5]]);
+  const close=ambience(frame,true).wanted.get('surf');
+  assert.equal(close.pan,0);
+  frame.zoom=1;
+  assert.ok(ambience(frame,true).wanted.get('surf').gain<close.gain*.01);
+  assert.ok(!ambience(frame,false).wanted.has('surf'));
+});

@@ -18,7 +18,19 @@ export function ambience({camera,view,zoom},sea){
       case 'sea':if(sea)add(h,'surf');break;
     }
   }
-  if(sea)for(const p of ports)add(p,'surf');
+  if(sea){
+    for(const p of ports)add(p,'surf');
+    // Beyond the mapped hexes the ocean has no tile centres. Intersect
+    // screen rays with the water plane, then rank them like normal tiles.
+    for(const x of [0,-.5,.5,-.9,.9])for(const y of [0,-.5,.5]){
+      const near=camera.position.clone().set(x,y,-1).unproject(camera);
+      const ray=camera.position.clone().set(x,y,1).unproject(camera).sub(near);
+      if(ray.y>=0)continue;
+      const point=near.addScaledVector(ray,-near.y/ray.y);
+      if(hexes.every(h=>(point.x-h.x)**2+(point.z-h.y)**2>1))
+        add({x:point.x,y:point.z},'surf');
+    }
+  }
   for(const id of Object.keys(view.buildings))add(vertices[id],'crowd');
   for(const [id,u] of Object.entries(view.ck?.units||{}))if(u.active)add(vertices[id],'fire');
   for(const [id,ship] of Object.entries(view.sea?.ships||{}))if(ship!=null){
