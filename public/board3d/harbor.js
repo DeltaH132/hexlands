@@ -5,11 +5,11 @@ export const style={surface:'ocean',dice:'classic',sky:'cycle',weather:'auto',ca
 let context,effects,master,surf,timer,frame;
 function stored(key){try{return localStorage.getItem('hx-harbor-'+key)}catch{}}
 function save(key,value){try{localStorage.setItem('hx-harbor-'+key,value)}catch{}}
-export function preferences(picker,refresh){
-  const box=document.createElement('div');
-  const looks=document.createElement('div');
-  looks.className='harborPrefs hxLooks';
-  looks.innerHTML=`<strong>Appearance</strong>
+export function preferences(refresh){
+  const box=document.getElementById('atmosphere');
+  const appearance=document.getElementById('appearance');
+  const looks=appearance.querySelector('.hxLooks');
+  looks.innerHTML=`
     <div class="hxSample" aria-hidden="true">
       <svg viewBox="0 0 72 64" width="64" height="56">
         <path fill="#593929" d="M36 3 68 19V47L36 63 4 47V19Z"/>
@@ -24,13 +24,12 @@ export function preferences(picker,refresh){
     <label>Surface<select name="surface"><option value="ocean">Ocean</option><option value="walnut">Walnut tabletop</option><option value="maple">Maple tabletop</option><option value="ebony">Ebony tabletop</option><option value="felt">Emerald felt</option></select></label>
     <label>Dice<select name="dice"><option value="classic">Classic</option><option value="onyx">Onyx & gold</option><option value="cobalt">Blue porcelain</option><option value="jade">Jade & ivory</option><option value="plum">Plum & pearl</option></select></label>
     <label>3D pieces<select name="trim"><option value="classic">Classic</option><option value="royal">Royal brass</option><option value="jade">Jade fleet</option><option value="amethyst">Amethyst</option><option value="copper">Copper</option></select></label>`;
-  box.className='harborPrefs';
   box.innerHTML=`<label>Light<select name="sky"><option value="cycle">Day & night</option><option value="day">Day</option><option value="dusk">Sunset</option><option value="night">Moonlight</option></select></label>
     <label>Weather<select name="weather"><option value="auto">Passing showers</option><option value="clear">Clear</option><option value="mist">Sea mist</option><option value="rain">Rain</option><option value="autumn">Autumn</option><option value="snow">Winter</option></select></label>
-    <small>Press H for roll odds. Weather and lighting use Medium graphics or higher.</small>
+    <small>Day and night cycles and automatic weather need Medium or higher. Weather requires Ocean.</small>
     <label><input type="checkbox" name="camera"> Cinematic camera</label>`;
   const trimLabel=looks.querySelector('[name=trim]').parentElement;
-  picker.after(looks,box);
+  appearance.hidden=false;
   function paint(){
     const body=document.body;
     box.querySelector('[name=weather]').parentElement.hidden=style.surface!=='ocean';

@@ -108,3 +108,10 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #8a6a3
 #menuTabs::before{display:none}
 #tableMenu #menuTabs.segments button[aria-selected=true]{background:var(--jam)}
 #accessPanel .note{margin:2px 0 8px;font-size:13px;opacity:.85}
+
+#graphicsPanel fieldset{margin:8px 0 14px;padding:8px 12px 12px;min-width:0;border:1px solid #996467;border-radius:12px}
+#graphicsPanel legend{padding:0 6px;font-size:16px;font-weight:800;color:var(--berry)}
+#graphicsPanel small{font-size:14px;line-height:1.4}
+#graphicsPanel .harborPrefs{margin:6px 0 0}
+#graphicsPanel label:not([hidden]){display:flex;align-items:center;gap:8px;min-height:40px;font-size:15px;margin:0}
+#tableMenu #graphicsPanel select{margin-left:auto;width:60%;min-width:0;min-height:40px;font-size:16px;padding:6px;border:1px solid #865369;border-radius:8px}

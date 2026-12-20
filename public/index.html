@@ -345,15 +345,37 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
   <div class="row"><h2 class="grow">Traders &amp; Traitors</h2><button data-close aria-label="Close game menu">✕</button></div>
   <nav id="menuTabs" class="segments" role="tablist" aria-label="Game settings">
     <button role="tab" id="gameTab" aria-controls="gamePanel">Table</button>
-    <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Display</button>
+    <button role="tab" id="graphicsTab" aria-controls="graphicsPanel">Graphics</button>
     <button role="tab" id="accessTab" aria-controls="accessPanel">Accessibility</button>
     <button role="tab" id="audioTab" aria-controls="audioPanel">Audio</button>
     <button role="tab" id="socialTab" aria-controls="socialPanel">Social</button>
     <button role="tab" id="controlsTab" aria-controls="controlsPanel">Controls</button>
   </nav>
   <div id="graphicsPanel" role="tabpanel" aria-labelledby="graphicsTab" tabindex="0" hidden>
-    <label class="sound"><input id="cutscenes" type="checkbox" checked> Cutscenes</label>
-    <p class="controllerNote">Choose the board for this phone. TV settings stay separate.</p>
+    <fieldset id="qualityGroup" hidden>
+      <legend>Quality</legend>
+      <label class="modelQuality">3D graphics
+        <select aria-describedby="qualityHint"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option><option value="4">Ultra+</option></select>
+      </label>
+      <small id="qualityHint">Low favors speed. High and above smooth jagged edges.</small>
+    </fieldset>
+    <fieldset id="boardGroup" hidden>
+      <legend>Board view</legend>
+      <p class="controllerNote">Choose the board for this phone. TV settings stay separate.</p>
+      <button type="button" class="wide" id="switchBoard"></button>
+      <small class="cameraHint">Drag to rotate · Pinch to zoom · Move two fingers to pan</small>
+      <div class="hxTours" hidden></div>
+      <small id="tourHint" hidden>Press H for roll odds. Esc exits a tour. Enable sound for spatial audio.</small>
+    </fieldset>
+    <fieldset>
+      <legend>Effects and atmosphere</legend>
+      <label class="sound"><input id="cutscenes" type="checkbox" checked> Cutscenes</label>
+      <div class="harborPrefs" id="atmosphere" hidden></div>
+    </fieldset>
+    <fieldset id="appearance" hidden>
+      <legend>Appearance</legend>
+      <div class="harborPrefs hxLooks"></div>
+    </fieldset>
   </div>
   <div id="accessPanel" role="tabpanel" aria-labelledby="accessTab" tabindex="0" hidden>
     <label class="sound"><input id="playerSymbols" type="checkbox" aria-describedby="symbolNote"> Player symbols</label>

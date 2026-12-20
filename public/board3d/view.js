@@ -33,15 +33,11 @@ const controller=document.body.classList.contains('phone');
 const preference=controller?'hx-controller-view':'hexlands-board-view';
 let districts,view,scene,loading,drag,blocked=false,wanted=!controller,active=false;
 try{const saved=localStorage.getItem(preference);if(saved)wanted=saved==='3D'}catch{}
-const picker=document.createElement('label');
-picker.className='modelQuality';
-picker.innerHTML='3D graphics <select><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Ultra</option><option value="4">Ultra+</option></select>';
-const switchBoard=document.createElement('button');
-switchBoard.type='button';
-switchBoard.className='wide';
+const qualityGroup=document.getElementById('qualityGroup');
+const quality=qualityGroup.querySelector('select');
+const switchBoard=document.getElementById('switchBoard');
 switchBoard.onclick=()=>toggle.click();
-document.getElementById('graphicsPanel').append(switchBoard,picker);
-const quality=picker.querySelector('select');
+document.getElementById('boardGroup').hidden=false;
 quality.value=location.pathname!=='/tv'&&matchMedia('(pointer: coarse)').matches?'1':'2';
 try{
   const saved=localStorage.getItem('hexlands-detail');
@@ -51,18 +47,13 @@ quality.onchange=()=>{
   try{localStorage.setItem('hexlands-detail',quality.value)}catch{}
   try{scene?.quality(+quality.value);sync(view)}catch(error){updateError(error)}
 };
-const hint=document.createElement('small');
-hint.className='cameraHint';
-hint.textContent='Drag to rotate · Pinch to zoom · Move two fingers to pan';
-picker.after(hint);
-const decorate=preferences(picker,key=>{
+const hint=document.querySelector('#boardGroup .cameraHint');
+const decorate=preferences(key=>{
   if(!active||key==='dice')return;
   if(key!=='surface')scene?.restyle();
   sync(view);
 });
-const tours=document.createElement('div');
-tours.className='hxTours';
-picker.after(tours);
+const tours=document.querySelector('#boardGroup .hxTours');
 for(const [mode,title] of [['walk','Explore'],['orbit','Spectate'],['replay','3D time-lapse']]){
   const el=document.createElement('button');el.type='button';el.textContent=title;
   el.onclick=()=>{
@@ -74,8 +65,7 @@ for(const [mode,title] of [['walk','Explore'],['orbit','Spectate'],['replay','3D
 }
 function showTours(on){
   tours.hidden=!on||!canSpectate(+quality.value);
-  const note=document.querySelector('.harborPrefs small');
-  if(note)note.textContent=style.surface!=='ocean'?'Press H for roll odds. Weather is available on the ocean.':quality.value==='4'?'H for roll odds · Auto weather cycles through seasons. Enable sounds for spatial audio. Return with Esc.':'Press H for roll odds. Automatic weather and the day–night cycle require Medium graphics or higher.';
+  document.getElementById("tourHint").hidden=tours.hidden;
   tours.lastElementChild.hidden=quality.value!=='4'||view?.phase!=='over'||!view.chronicle?.frames?.length;
 }
 function mode(on){
@@ -83,7 +73,7 @@ function mode(on){
   showTours(on);
   decorate(view,on);
   if(active!==on)svg.resetFocusFrame?.();
-  picker.hidden=hint.hidden=!on;
+  qualityGroup.hidden=hint.hidden=!on;
   active=on;
   canvas.hidden=controls.hidden=!on;
   if(controller&&on){
