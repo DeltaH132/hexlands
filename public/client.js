@@ -829,9 +829,9 @@
     });
   }
   function initSegments(row){
-    const buttons=[...row.children];
-    row.style.setProperty('--count',buttons.length);
+    row.style.setProperty('--count',row.children.length);
     row.addEventListener('keydown',e=>{
+      const buttons=[...row.children].filter(button=>!button.hidden);
       const i=buttons.indexOf(e.target),n=buttons.length;
       const keys={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1};
       if(row.getAttribute('role')==='radiogroup'){
@@ -2234,6 +2234,17 @@
   }
 
   const menu=$('tableMenu'),menuTabs=[...$('menuTabs').children];
+  // Reuse the settings dialog without exposing game actions before a match.
+  $('homeSettings').onclick=()=>{
+    $('gameTab').hidden=true;
+    if($('gameTab').getAttribute('aria-selected')==='true') selectSegment($('accessTab'));
+    openPopup(menu);
+  };
+  menu.addEventListener('close',()=>{
+    if(!$('gameTab').hidden)return;
+    $('gameTab').hidden=false;
+    selectSegment(menuTabs.find(tab=>tab.id===store.get('hx-menu-tab'))||menuTabs[0]);
+  });
   let menuResize;
   menu.addEventListener('close',()=>menuResize?.cancel());
   selectSegment(menuTabs.find(tab=>tab.id===store.get('hx-menu-tab'))||menuTabs[0]);
