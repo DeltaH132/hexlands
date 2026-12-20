@@ -1,14 +1,16 @@
 // Shape follows seat order even when a player chooses a different colour.
 window.SeatSymbols=(()=>{
-  const shapes=['triangle','ring','square','plus'];
-  const glyphs=['▲','○','■','✚'];
+  const shapes=['triangle','ring','square','plus','diamond','star'];
+  const glyphs=['▲','○','■','✚','◆','★'];
   const paths=[
     'M0 -10L10 8H-10Z',
     'M-9 0A9 9 0 1 0 9 0A9 9 0 1 0 -9 0M-4 0A4 4 0 1 1 4 0A4 4 0 1 1 -4 0',
     'M-8 -8H8V8H-8Z',
-    'M-3 -10H3V-3H10V3H3V10H-3V3H-10V-3H-3Z'
+    'M-3 -10H3V-3H10V3H3V10H-3V3H-10V-3H-3Z',
+    'M0 -11L9 0 0 11 -9 0Z',
+    'M0 -11L3 -4 11 -3 5 2 7 10 0 6 -7 10 -5 2 -11 -3 -3 -4Z'
   ];
-  const patterns=[[],[6,4],[2,3],[8,3,2,3]];
+  const patterns=[[],[6,4],[2,3],[8,3,2,3],[9,3],[2,2,2,4]];
   const ink='#211633',paper='#fffaf0';
   let enabled=false;
   const api={
@@ -16,7 +18,7 @@ window.SeatSymbols=(()=>{
     setEnabled(value){enabled=value===true},
     label(players,i){
       if(!players[i])return '';
-      const colour=['Red','Blue','Gold','Green'][window.HexEngine.COLORS.indexOf(players[i].color)];
+      const colour=['Red','Blue','Gold','Green','Burnt orange','Ivory'][window.HexEngine.GRAND_COLORS.indexOf(players[i].color)];
       return ' '+(colour||'Seat '+(i+1))+(enabled?' ('+shapes[i]+')':'');
     },
     prefix:i=>enabled&&glyphs[i]?glyphs[i]+' ':'',

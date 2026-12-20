@@ -65,7 +65,18 @@
   let build = null;         // 'road' | 'settlement' | 'city'
   const ui = { offer: { give: E.emptyRes(), get: E.emptyRes() }, bank: { give: {}, get: {} } };
 
-  let offerUntil=0, offerClock;
+  let offerUntil=0, offerClock, partnerAlarm;
+  const warning=$('partnerWarning');
+  $('extendPartner').onclick=()=>send({type:'extendPartner',seq:V.seq});
+  function partnerClock(ms) {
+    clearTimeout(partnerAlarm);
+    if(warning.open && ms!=null && ms<=20000 && V.current===me) return;
+    if(warning.open) warning.close();
+    if(ms==null || V.current!==me || !V.partner) return;
+    partnerAlarm=setTimeout(()=>{
+      if(!warning.open) warning.showModal();
+    },Math.max(0,ms-20000));
+  }
   for (const key of ['speechEnabled','banterEnabled']) {
     const input=$(key);
     if (!input) continue;
@@ -138,10 +149,15 @@
     <li>Gold produces your choice of resource. Earn ${m.bonus} bonus VP on your first settlement on each new island. Reach ${m.target} VP to win.</li>`;
   $('capacity').onchange=$('diceMode').onchange=()=>{
     const duel=selectedMap().map==='duel';
-    $('capacity').disabled=duel;
-    if(duel) $('capacity').value='2';
+    const large=selectedMap().mode==='classic' && !duel;
+    const capacity=$('capacity');
+    if(!large) capacity.options.length=3;
+    if(large && capacity.options.length===3)
+      for(const n of [5,6]) capacity.add(new Option(n+' players',n));
+    capacity.disabled=duel;
+    if(duel) capacity.value='2';
     const sea=settings().mode==='sea', m=E.maps[settings().map];
-    for(const i of [3,4]) {
+    for(const i of [3,4,5,6]) {
       const input=$('p'+i+'Input');
       (input.closest('.profileRow')||input.parentElement).hidden=i>settings().capacity;
     }
@@ -152,7 +168,9 @@
     for(const el of [$('friendlyRobber'),document.querySelector('label[for="friendlyRobber"]')]) if(el) el.hidden=duel;
     if ($('rulebookBtn')) $('rulebookBtn').hidden=!cityMode();
     guard('card guide',lobbyCards);
-    $('editionHint').textContent=selectedMap().hint+(duel?'':' · '+points+' VP');
+    const grand=settings().capacity>4;
+    $('chart').querySelector('option[value="classic"]').textContent=grand?'Grand Isle':E.lobbyMaps.classic.name;
+    $('editionHint').textContent=(grand?'The player three seats left takes a Partner turn after you. Build, use development cards or trade with the bank and harbors.':selectedMap().hint)+(duel?'':' · '+points+' VP');
   };
   $('chart').onchange=()=>{
     $('friendlyRobber').value='off';
@@ -1073,7 +1091,7 @@
     modalKind = null; render.shownWin = null;
     extras.remote.length=0;
     endCelebration?.();
-    exitBuild();mode = null; V = null; localState = null; build = null;
+    partnerClock(null);exitBuild();mode = null; V = null; localState = null; build = null;
     store.del(prefix+'active');
     history.replaceState(null, '', location.pathname);
     $('pass').classList.add('hidden'); closeModal();
@@ -1165,7 +1183,7 @@
           lastSoundView=null;
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
-          $('waitingMode').textContent=(m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.friendlyRobber?' · Friendly robber':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
+          $('waitingMode').textContent=(m.capacity>4?'Grand Isle':m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.friendlyRobber?' · Friendly robber':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = !m.tv && me===0, full = m.players.length===m.capacity;
           $('botPicker').hidden=!host || full;
@@ -1177,7 +1195,7 @@
           $('roster').innerHTML=m.players.map((p,i)=>p.bot ?
             `<div class="botSeat"><img src="art/robot.svg" alt="">${esc(p.name)} <small>${esc(p.bot.difficulty)} · ${hints[p.bot.personality]}</small> ${readyStatus(p)}
             ${host?`<button class="tiny" data-remove="${i}">Remove</button>`:''}</div>` :
-            `<div><span style="color:${p.color||E.COLORS[i]}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'} ${readyStatus(p)}</div>`).join('');
+            `<div><span style="color:${p.color||E.GRAND_COLORS[i]}${m.capacity>4?';-webkit-text-stroke:1px #382638':''}">●</span> ${esc(p.name)}${i===me?' (you)':''}${p.online?'':' (offline)'} ${readyStatus(p)}</div>`).join('');
           $('roster').onclick=e=>{
             if (e.target.dataset.remove!=null) ws.send(JSON.stringify({t:'removeBot',seat:Number(e.target.dataset.remove)}));
           };
@@ -1192,6 +1210,7 @@
           guard('metropolis',()=>celebrateMetro(lastSoundView));
           window.GameAudio.notify(lastSoundView,V);
           lastSoundView=V;
+          partnerClock(m.partnerMs);
           offerUntil=m.offerMs!=null ? Date.now()+m.offerMs : 0;
           if (m.speech && m.speech.seat!==me) {
             const seat=m.speech.seat, bot=!!roomPlayers[seat]?.bot;
@@ -1552,7 +1571,7 @@
     svg.biomeColour=biomeColour;
     const B = V.board, T = tv ? {v:[],e:[],h:[]} : targets();
     const botMove=!!(prev && V.seq>prev.seq && isBot(tv?prev.actor:E.actor(prev)));
-    svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):V.duel?'-4.4 -5 8.8 10':'-5.3 -5.0 10.6 10.0');
+    svg.setAttribute('viewBox',V.grand?'-6.4 -6.6 12.8 13.2':V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):V.duel?'-4.4 -5 8.8 10':'-5.3 -5.0 10.6 10.0');
     // Include the enlarged signs and their strokes at either end of each axis.
     if(compactBoard.matches){
       const box=svg.viewBox.baseVal;
@@ -2178,6 +2197,7 @@
     if (mine) {
       if (!V.rolled) return ['Your turn — roll the dice', true];
       if (build) return [`Click where to build a ${build}`, true];
+      if(V.partner) return ['Build, play a card or trade with the bank',true];
       return ['Build, trade, or end your turn', true];
     }
     return [`${cur}'s turn`, false];
@@ -2205,6 +2225,7 @@
   }
 
   function renderPlayers() {
+    $('game').classList.toggle('grand',!!V.grand);
     $('game').classList.toggle('placing',V.phase==='setup');
     const thinking=tv?V.actor:thinkingSeat();
     $('players').innerHTML = V.players.map((p, i) => {
@@ -3014,7 +3035,7 @@
       choosingRequest = countering = false;
       if (!V.trade) {
         recipient=null;
-        tab = 'player';
+        tab = V.partner?'bank':'player';
       }
       // Keep the mounted stacks inside the native focus trap while trading.
       if (!handAnchor.isConnected) $('hand').before(handAnchor);
@@ -3095,7 +3116,7 @@
     const focus = document.activeElement?.dataset.key;
     const scroll = $('offers').scrollTop;
     const pl = myPl(), t = countering ? null : V.trade, mine = t?.from === me;
-    const bank = !t && tab === 'bank';
+    const bank = !t && (V.partner || tab === 'bank');
     const seats=V.players.map((_,i)=>i).filter(i=>i!==me);
     const target=countering?V.trade.from:recipient;
     const other=V.players[target??(seats.length===1?seats[0]:-1)]||
@@ -3117,10 +3138,10 @@
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
       <option value="">Everyone</option>
       ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${symbols.prefix(i)}${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select>`;
-    const status=t ? esc(offerStatus(t))+(t.declined.length?' · Declined by '+esc(seatNames(t.declined)):'') :
+    const status=t ? 'One offer at a time · '+esc(offerStatus(t))+(t.declined.length?' · Declined by '+esc(seatNames(t.declined)):'') :
       countering?'Counter to '+symbols.prefix(target)+esc(other.name):'';
     const modes=$('tradeModes');
-    modes.hidden=!!(t||countering);
+    modes.hidden=!!(V.partner||t||countering);
     if(!modes.hidden) selectSegment(modes.children[bank?1:0]);
     $('dealStatus').innerHTML=status?status+' <small id="offerClock"></small>':'';
     $('tradeActions').innerHTML=t
@@ -3172,14 +3193,14 @@
         if(!t){
           const step=bank&&side==='give'?rate:1;
           edit(selected,side,1,'plus'+side+k,'Add '+step+' '+k+' to '+side,
-            side==='give'?paid+step>pl.res[k]:bank?remaining<=0||received>=V.bank[k]:received>=19);
+            side==='give'?paid+step>pl.res[k]:bank?remaining<=0||received>=V.bank[k]:received>=E.pileSize(V));
           edit(selected,side,-1,'minus'+side+k,'Remove '+(bank&&side==='give'?rate:1)+' '+k+' from '+side);
         }
         $(side+'Cards').append(selected);
       }
       if(!t){
         const choice=face(bank?V.bank[k]:'');
-        edit(choice,'get',1,'get'+k,'Request '+k+(bank?', bank stock '+V.bank[k]:''),!!paid||(bank?remaining<=0||received>=V.bank[k]:received>=19));
+        edit(choice,'get',1,'get'+k,'Request '+k+(bank?', bank stock '+V.bank[k]:''),!!paid||(bank?remaining<=0||received>=V.bank[k]:received>=E.pileSize(V)));
         $('copies').append(choice);
         edit(card,'give',1,'give'+k,'Give '+(bank?rate:1)+' '+k+', held '+pl.res[k]+', rate '+rate+' to 1',
           !!received||(bank?pl.res[k]<paid+rate:paid>=pl.res[k]));
@@ -3219,7 +3240,7 @@
     feed.sort((a,b)=>(a.seq||0)-(b.seq||0));
     let turn;
     const lines=feed.map(e=>{
-      if(!e.system)return `<div class="chat"><b style="color:${V.players[e.seat]?.color||'#345'}">${esc(e.from||'Table')}${roomPlayers[e.seat]?.bot?' · BOT':''}</b> ${esc(e.msg)}</div>`;
+      if(!e.system)return `<div class="chat"><b style="color:${V.grand?'#482338':V.players[e.seat]?.color||'#345'}">${esc(e.from||'Table')}${roomPlayers[e.seat]?.bot?' · BOT':''}</b> ${esc(e.msg)}</div>`;
       const header=e.turn!==turn?`<h5>${e.turn?'Turn '+e.turn:'Setup'}</h5>`:'';
       turn=e.turn;
       const track=e.gate?.track||e.drew?.track||e.play?.track;
@@ -3442,6 +3463,7 @@
     $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name;
     if(mine && (phone||mobile.matches)) $('phase').textContent='Your move · '+(V.phase==='setup'?'Setup':'Turn '+V.turnNo);
     const active=V.phase==='over'?V.winner:V.current;
+    if(V.partner) $('phase').textContent='Partner turn · '+V.players[V.current].name;
     const spokenPhase=$('phase').textContent+symbols.label(V.players,active);
     $('phase').prepend(symbols.prefix(active));
     if(prev?.me!==me||prev?.turnNo!==V.turnNo)exitBuild();
@@ -3573,7 +3595,7 @@
       case 'step': {
         const s = b.dataset.side, r = b.dataset.r, d = +b.dataset.d;
         choosingRequest=false;
-        const max = s === 'give' ? myPl().res[r] : 19;
+        const max = s === 'give' ? myPl().res[r] : E.pileSize(V);
         ui.offer[s][r] = Math.max(0, Math.min(max, ui.offer[s][r] + d));
         const other = s === 'give' ? 'get' : 'give';
         if (ui.offer[s][r] > 0) ui.offer[other][r] = 0;
@@ -3698,7 +3720,7 @@
       const pl=V?.players[i];
       const stand=!V || p.bot || p.open ? '' : p.standIn ? `<button data-stand-in="${i}" data-on="">Return seat</button>` :
         !p.online && V.phase!=='over' ? `<button data-stand-in="${i}" data-on="1">Replace with bot</button>` : '';
-      return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.COLORS[i]}">${V?'':'<button data-drop="'+i+'">Kick</button>'}${stand}
+      return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.GRAND_COLORS[i]}">${V?'':'<button data-drop="'+i+'">Kick</button>'}${stand}
         <img alt="" data-portrait="${i}" ${extras.remote[i]?'src="'+extras.remote[i]+'"':'hidden'}>
         <b>${esc(p.name)}</b> ${V?'':readyStatus(p)} ${p.open?'Open':p.bot?'Bot':p.standIn?'🤖 Bot · until they return':p.online?'':'Offline'}
         ${pl?`<br>${pl.vp} VP · ${pl.resCount} resources · ${pl.devCount} cards`:''}</div>`;
@@ -3717,7 +3739,7 @@
       if(!prev) $('roster').replaceChildren();
       const prompts={discard:'Discard cards',robber:V.pending?.only==='pirate'?'Move the pirate':V.sea&&!V.pending?.only?'Move the bandit or pirate':'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
       const action=V.pending?prompts[V.pending.type]||V.pending.type:V.trade?'Trade':
-        V.phase==='setup'?'Place '+V.setup.need:'Turn '+V.turnNo+(V.rolled?'':' · Roll dice');
+        V.phase==='setup'?'Place '+V.setup.need:V.partner?'Partner turn':'Turn '+V.turnNo+(V.rolled?'':' · Roll dice');
       const turn=V.phase==='over'?V.players[V.winner].name+' wins!':V.players[V.actor].name+' · '+action;
       panel.innerHTML=invite(m.code)+seats+controls+
         (m.report?'<button id="tvReport">Match report</button>':'')+

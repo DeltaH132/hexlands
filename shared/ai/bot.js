@@ -78,7 +78,7 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
       if (card==='roadBuilding' && routes.length) cards.push({...play,score:w.road+w.expand});
       if (card==='monopoly') {
         // Public bank balance gives aggregate holdings. Mistakes blur this estimate.
-        const estimate = r=>19-s.bank[r]-me.res[r];
+        const estimate = r=>E.pileSize(s)-s.bank[r]-me.res[r];
         const r = best(E.RES,k=>estimate(k)+(goal?.missing.includes(k)?1:0),12*mind.m,random);
         if (estimate(r)>0) cards.push({...play,r,score:estimate(r)});
       }
@@ -99,7 +99,7 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
     const move=reposition(s,nav);
     if(move)return move;
   }
-  const offer = propose(s,plans,production,mind,random);
+  const offer = !s.partner && propose(s,plans,production,mind,random);
   if (offer) return offer;
   return best(plans.filter(x=>x.score>=0),x=>x.score,noise,random)?.next || {type:'endTurn'};
 }

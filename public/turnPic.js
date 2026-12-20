@@ -26,6 +26,7 @@
     el.hidden = false;
     el.style.setProperty('--tp', f.color);
     el.classList.toggle('initial', !f.html.startsWith('<img'));
+    el.classList.toggle('ivory', f.color==='#fff9df');
     if (el.dataset.key !== f.key) { el.querySelector('.tpFace').innerHTML = f.html; el.dataset.key = f.key; }
     el.dataset.seat = String(seat);
     if (turned && !reduce && el.animate) {
