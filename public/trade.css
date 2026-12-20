@@ -64,7 +64,6 @@ body:has(#market[open]) #game .board-wrap{padding:62px 0 var(--trade-space,36dvh
 }
 #tradeCosts summary{cursor:pointer;padding:7px 10px;color:inherit;font-weight:750}
 #tradePrices{overflow:auto;overscroll-behavior:contain;max-height:18dvh;padding:0 10px 5px}
-#tradePrices small{display:block;color:#206143;font-size:13px;padding-bottom:5px}
 #tradePrices>div{
   display:flex;align-items:center;justify-content:space-between;
   gap:4px;padding:4px 0;border-top:1px solid #52203926

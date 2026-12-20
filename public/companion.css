@@ -19,9 +19,8 @@
 #pocket{position:absolute;inset:23% 5% 30%;overflow:auto;color:#173945;background:#fff9eb;border-radius:18px;padding:16px;box-shadow:0 8px 22px #01324340;font:600 14px/1.35 system-ui}
 #pocket h2{display:flex;justify-content:space-between;font-size:19px;margin:0 0 10px}
 #pocket h2 span{color:#14765b}
-#pocket>div{display:grid;grid-template-columns:1fr 42% 15%;align-items:center;border-bottom:1px solid #dfdacb;min-height:35px}
+#pocket>div{display:grid;grid-template-columns:1fr auto;align-items:center;border-bottom:1px solid #dfdacb;min-height:35px}
 #pocket .resource{width:23px;height:23px;vertical-align:middle}
-#pocket b{color:#15765d}
 #pocket p{margin:7px 0;font-weight:450}
 #pocket p:first-child{font-weight:700}
 .phone.hostReplay [data-a=rematch]{display:none!important}
