@@ -123,7 +123,7 @@ body .cfRevealTitle,body .cfRevealOk,body .playLayer .playReveal button:not(.pri
   margin-top:6px;padding-top:7px;border-top:var(--seam)
 }
 .roomRules strong{grid-column:1/-1;font:bold 16px Georgia,serif;color:var(--berry)}
-#game #dock #myTracks :is(.mtHead,.mt b,.mt small){color:var(--cream)}
+#game #dock #myTracks :is(.mtHead,.mtTop,.mt small){color:var(--cream)}
 #game #dock #myTracks .mtHead em{background:var(--peach);color:var(--plum);border-radius:5px}
 #game.expanded #dock #devBtn{font-size:13px}
 #game.expanded #devBtn::before{content:none}
@@ -410,9 +410,7 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   font:800 11px/15px Arial,sans-serif;box-shadow:0 0 0 1px #75344647
 }
 #players .knightBadge b{background:var(--plum);color:var(--cream);padding-inline:3px;border-radius:10px}
-/* A narrow rail (e.g. beside the open minimap) needs a full row for the fans. */
-#players:has(.armyPortrait){container-type:inline-size}
-@container (max-width:182px){
-  #game #hud #players .pcard:has(.armyPortrait){flex-wrap:wrap;justify-content:space-between}
-  #players .armyPortrait ~ .pinfo{order:1;flex-basis:100%!important}
-}
+/* Give the name and fans a full row so the crown and track meters cannot squeeze them out. */
+#game #hud #players .pcard:has(.armyPortrait) .pname{flex-wrap:wrap}
+#game #hud #players .pcard:has(.armyPortrait){flex-wrap:wrap;justify-content:space-between;row-gap:2px}
+#players .armyPortrait ~ .pinfo{order:1;flex-basis:100%!important}

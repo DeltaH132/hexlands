@@ -886,6 +886,11 @@
     announce.say(messages.join(' '));
     if(!cutscenes.checked||document.hidden)return;
     endCelebration?.();
+    // Skip the return flight so the modal backdrop is gone on the first frame.
+    if($('tracks').open){
+      flight?.();
+      $('tracks').close();
+    }
     const board=$('board'),banner=document.createElement('div');
     banner.className='metroBanner';
     banner.setAttribute('aria-hidden','true');
@@ -905,7 +910,7 @@
     $('game').append(banner);
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let stop;
-    guard('metropolis camera',()=>{stop=board.metroShot?.(changes[0],still)});
+    guard('metropolis camera',()=>{stop=board.metroShot?.({...changes[0],banner},still)});
     if(!stop)for(const {track} of changes)board.classList.add('glow'+track);
     const listeners=new AbortController(),tones=[];
     const timer=setTimeout(finish,still?1750:3150);
