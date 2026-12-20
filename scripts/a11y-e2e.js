@@ -187,6 +187,18 @@ async function trade(page){
   assert.match(receipt,/^Give 1 \w+ → Get 1 \w+$/);
   await page.screenshot({path:path.join(out,'trade-keys.png')});
   await axe(page,'trade');
+  const prices=page.locator('#tradePrices');
+  assert.ok(await prices.isVisible());
+  assert.match(await prices.ariaSnapshot(),/Road.+1 wood, 1 brick.+after trade/);
+  const originalSize=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForSelector('#tradeCosts:not([open])');
+  await page.locator('#tradeCosts summary').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  assert.ok(await prices.evaluate(el=>document.activeElement===el));
+  await page.screenshot({path:path.join(out,'trade-phone.png')});
+  await page.setViewportSize(originalSize);
   await tabTo(page,()=>document.activeElement.dataset.a==='offer');
   await page.keyboard.press('Enter');
   // The bot answers; either way the offer resolves and the market closes.
