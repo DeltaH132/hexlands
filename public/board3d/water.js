@@ -190,14 +190,14 @@ export function sea(){
         float dust=smoothstep(.04,.45,c.g+noise(world*7.)*.22-c.r*.33);
         c=mix(c,vec3(.73,.87,.98),season*dust*.29);
       }
-      c*=mix(vec3(1.),vec3(1.1,.77,.62),sunset);
+      c*=mix(vec3(1.),vec3(1.1,.77,.62),sunset*(1.-night*tile.a));
       float glow=smoothstep(.52,.86,c.r)*(1.-smoothstep(.06,.21,c.b))*smoothstep(.16,.33,c.g);
-      c=mix(c,c*vec3(.41,.64,1.17)+vec3(.006,.014,.042),night);
-      c=mix(c,c*vec3(.4,.47,.67),storm*(1.-.4*tile.a));
+      c=mix(c,c*mix(vec3(.41,.64,1.17),vec3(.57,.72,.94),tile.a)+vec3(.006,.014,.042)*(1.-.8*tile.a),night);
+      c=mix(c,c*vec3(.4,.47,.67),storm*(1.-.64*tile.a));
       if(weather>0. || mist>0.){
         float veil=smoothstep(.16,.84,noise(world*.72+vec2(cos(shorePhase),sin(shorePhase))));
         c=mix(c,vec3(.56,.68,.74),exposure*(.06+.32*veil)*(mist+.26*weather));
-        c*=mix(vec3(1.),vec3(.62,.76,.89),weather*(1.-.4*tile.a));
+        c*=mix(vec3(1.),vec3(.62,.76,.89),weather*(1.-.64*tile.a));
       }
       // Preserve bright amber pixels through the storm and rain grade.
       c+=vec3(.41,.24,.03)*glow*max(night,max(.8*storm,.6*weather))*(.94+.06*sin(phase*19.));

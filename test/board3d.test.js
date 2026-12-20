@@ -992,3 +992,38 @@ test('raiders follow the track, resolve once and restore snapshots immediately',
   assert.equal(root.children.length,0);
   fleet.dispose();
 });
+
+test('classic homes borrow idle beacons and overflow to a single pool draw above Low',async t=>{
+  const {Scene,OrthographicCamera,beaconLighting,pieces,outpost}=await loadScene(t);
+  const scene=new Scene(),eye=new OrthographicCamera(),rig=beaconLighting(scene);
+  const game=engine.createGame(['A','B']);
+  for(let i=0;i<5;i++)game.buildings[i]={owner:0,type:i?'settlement':'city'};
+  const homes=[...pieces(game).values()].filter(o=>o.userData.home);
+  assert.equal(homes.length,5);
+  homes.forEach((o,i)=>o.position.set(i,0,0));
+  rig.sync(homes);
+  rig.quality(2);
+  const lamps=scene.children.filter(o=>o.isPointLight);
+  const pools=scene.children.find(o=>!o.isLight);
+  rig.update(eye,0,false,1);
+  assert.equal(lamps.length,3);
+  assert.ok(lamps[0].intensity>lamps[1].intensity);
+  assert.equal(pools.geometry.instanceCount,2);
+  rig.update(eye,0,false,0);
+  assert.ok(lamps.every(o=>!o.intensity));
+  assert.ok(!pools.visible);
+  const tower=outpost(0xff0000,{rank:1,active:true});
+  tower.position.x=10;
+  rig.sync([...homes,tower]);
+  rig.update(eye,0,false,1);
+  assert.ok(lamps[0].position.x>9);
+  assert.equal(pools.geometry.instanceCount,3);
+  rig.sync(homes);
+  rig.quality(1);
+  rig.update(eye,0,false,1);
+  assert.equal(pools.geometry.instanceCount,5);
+  rig.quality(0);
+  rig.update(eye,0,false,1);
+  assert.ok(!pools.visible);
+  assert.ok(!scene.children.some(o=>o.isPointLight));
+});
