@@ -35,10 +35,10 @@ body :is(#lobby,#waiting,dialog,.modal-card) nav{background:#fffbef80;border-rad
 body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge){
   border-radius:7px;box-shadow:none;text-shadow:none
 }
-body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge,.segments button,.primary,[aria-selected=true],[aria-pressed=true]){
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge,.buildCancel,.segments button,.primary,[aria-selected=true],[aria-pressed=true]){
   background:var(--peach);color:var(--plum);border:var(--seam)
 }
-body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:is(.primary,[aria-pressed=true]),
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:is(.primary,[aria-pressed=true]):where(:not(.buildCheck)),
 #game #dock #buildPanel button[aria-pressed=true],body #game #dock .exchange{
   background:var(--berry);color:var(--cream);border:1px solid #ffdabd66;box-shadow:none
 }

@@ -1730,7 +1730,8 @@
     const type=openingBoard.dataset.kind, settlement=type==='setupSettlement';
     const e=+el.dataset.e, ship=!settlement&&(lastRoute?lastRoute.isShip(e,seaShip):seaShip);
     const action=settlement?{type,v:+el.dataset.v}:{type,e,ship};
-    const label=settlement?'Settlement':ship?'Ship':'Road';
+    const city=settlement&&floatingBuild()&&openingBoard.previews.some(p=>p.id===targetId(el)&&p.key==='city');
+    const label=city?'City':settlement?'Settlement':ship?'Ship':'Road';
     openingChoice={type,seq:V.seq};
     if(settlement)previewOpening(el);
     else {
@@ -1748,9 +1749,12 @@
       if(valid&&button.hasAttribute('data-opening'))send(action);
     };
     // Keep the board interactive so another tap can replace the selection.
-    const rect=el.getBoundingClientRect();
-    showConfirm(rect,rect.left+rect.width/2,null,true);
-    confirmBuild.querySelector('.primary').focus({preventScroll:true});
+    if(floatingBuild())floatConfirmation(el,[label]);
+    else {
+      const rect=el.getBoundingClientRect();
+      showConfirm(rect,rect.left+rect.width/2,null,true);
+      confirmBuild.querySelector('.primary').focus({preventScroll:true});
+    }
     announce.say(label+' spot selected, press Enter to confirm.');
   }
   document.addEventListener('keydown',ev=>{
@@ -1793,7 +1797,7 @@
     if(kind==='preview'){
       if(near){
         chooseSpot(near.id,{clientX:near.x,clientY:near.y,touch:true});
-        if(confirmBuild.open)markPlacement(near);
+        if(confirmBuild.open&&!floatingBuild())markPlacement(near);
         return;
       }
       const pick=svg.pickPreview;
@@ -1808,6 +1812,8 @@
     if (!el) return cancelOpening();
     if(kind==='moveRobber'&&el.matches('.moveOption'))return confirmMove(el);
     if(kind==='setupSettlement'||kind==='setupRoad')return confirmOpening(el);
+    if(floatingBuild()&&!keyActivation&&(/^(buildRoad|buildSettlement|buildCity)$/.test(kind)||
+      (kind==='cities'&&selection.kind==='v')||(kind==='moveShip'&&origin!=null)))return activateTarget(el);
     const freePick=kind==='buildRoad'&&!build;
     if(phone && !keyActivation && !(near&&freePick) && !confirm('Confirm this location?')) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
@@ -2086,6 +2092,10 @@
       confirmBuild.close();
       if(b.hasAttribute('data-key-go')&&V?.seq===seq) keyClick(el);
     };
+    if(floatingBuild()&&id[0]!=='h'){
+      const preview=boardSvg.previews.find(p=>p.id===id);
+      return floatConfirmation(el,[selection?.label||preview?.key||o?.verb||kind]);
+    }
     const r=el.getBoundingClientRect();
     showConfirm(r,r.left+r.width/2);
     focusPrimary();
@@ -2610,7 +2620,7 @@
   function chooseSpot(id,ev){
     const options=spots.get(id);
     if(!options)return;
-    const rect=$('board').querySelector('[data-spot="'+id+'"]').getBoundingClientRect();
+    const target=boardSvg.querySelector('[data-spot="'+id+'"]');
     confirmBuild.innerHTML=`<div>${esc(boardOptions.find(o=>o.id===id)?.label||id)}</div>`+options.map((r,i)=>`<div><strong>${banditText(r.label)}</strong> ${costStr(r.cost)} <button class="primary" data-choice="${i}">Build</button></div>`).join('')+'<button>Cancel</button>';
     confirmBuild.onclick=e=>{
       const b=e.target.closest('button');
@@ -2619,8 +2629,67 @@
       const choice=options[b.dataset.choice];
       if(choice)send(choice.action);
     };
+    if(floatingBuild())return floatConfirmation(target,options.map(r=>r.label));
     if(ev.touch)showConfirm({top:ev.clientY-24,bottom:ev.clientY+24},ev.clientX);
-    else showConfirm(rect,ev.clientX,ev.clientY);
+    else showConfirm(target.getBoundingClientRect(),ev.clientX,ev.clientY);
+  }
+  const floatingBuild=()=>desktop.matches&&!phone&&!tv;
+  let placementFrame;
+  function floatConfirmation(target,labels){
+    const dialog=confirmBuild, id=targetId(target), kind=boardSvg.dataset.kind, seq=V.seq;
+    const yes=dialog.querySelector('.primary'), no=dialog.querySelector('button:not(.primary)');
+    const description=dialog.querySelector('div');
+    dialog.removeAttribute('aria-describedby');
+    if(description){
+      description.id='choiceLocation';
+      description.className='visuallyHidden';
+      dialog.setAttribute('aria-describedby',description.id);
+    }
+    // Keep the existing action attributes and click handlers, including shared
+    // coastal edges where the player can choose either a road or a ship.
+    dialog.replaceChildren(yes,no);
+    if(description)dialog.prepend(description);
+    yes.innerHTML='<span aria-hidden="true">✓</span>';
+    no.innerHTML='<span aria-hidden="true">✕</span>';
+    yes.classList.add('buildCheck');
+    no.classList.add('buildCancel');
+    function nameButtons(index){
+      if(yes.hasAttribute('data-choice'))yes.dataset.choice=index;
+      yes.setAttribute('aria-label','Confirm build: '+labels[index]);
+      no.setAttribute('aria-label','Cancel build: '+labels[index]);
+    }
+    nameButtons(0);
+    if(labels.length>1){
+      const select=document.createElement('select');
+      select.setAttribute('aria-label','What to build');
+      labels.forEach(label=>select.add(new Option(label)));
+      select.onchange=()=>nameButtons(select.selectedIndex);
+      dialog.append(select);
+    }
+    dialog.show();
+    yes.focus({preventScroll:true});
+    // The 3D camera projects the SVG hit areas every frame. Read those same
+    // bounds in CSS pixels so this also works on the flat board and at any DPR.
+    cancelAnimationFrame(placementFrame);
+    const clamp=(n,max)=>Math.max(8,Math.min(n,max-8));
+    function follow(){
+      if(!dialog.open||!yes.isConnected)return;
+      if(!target.isConnected)target=boardTargets().find(t=>targetId(t)===id);
+      if(!target||V?.seq!==seq||boardSvg.dataset.kind!==kind||!floatingBuild()){
+        if(openingChoice)cancelOpening();
+        else dialog.close();
+        return;
+      }
+      const r=target.getBoundingClientRect(), w=dialog.offsetWidth, h=dialog.offsetHeight;
+      // Leave room for the height of the model above its flat footprint.
+      const scale=boardSvg.getScreenCTM();
+      const gap=10+(scale&&boardSurface.classList.contains('modelBoard')?Math.hypot(scale.a,scale.c)*.4:0);
+      const above=r.top-gap-h;
+      dialog.style.left=clamp(r.left+(r.width-w)/2,innerWidth-w)+'px';
+      dialog.style.top=clamp(above<8?r.bottom+10:above,innerHeight-h)+'px';
+      placementFrame=requestAnimationFrame(follow);
+    }
+    follow();
   }
   function showConfirm(rect,x,y,nonmodal=false){
     const location=confirmBuild.querySelector('div');
@@ -3486,6 +3555,7 @@
     if(e.repeat){e.preventDefault();return;}
     if(document.querySelector('dialog:modal'))return;
     if(openingChoice){e.preventDefault();return cancelOpening();}
+    if(confirmBuild.open&&confirmBuild.querySelector('.buildCheck')){e.preventDefault();return confirmBuild.close();}
     const dock=document.querySelector('dialog[open]');
     if(dock){e.preventDefault();dismissPopup(dock);return;}
     if(modalKind){
