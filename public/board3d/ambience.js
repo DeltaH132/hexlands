@@ -1,7 +1,9 @@
 // Pure camera-space selection. No Web Audio objects are needed to rank tiles.
 export function ambience({camera,view,zoom},sea){
   const {hexes,vertices,edges,ports}=view.board;
-  const depth=.004+.996*Math.min(1,Math.max(0,(zoom-1)/2))**1.6;
+  const depth=.18+.82*Math.min(1,Math.max(0,(zoom-1)/2))**1.6;
+  // Fade the wider board mix away as the listener approaches a tile.
+  const wide=Math.min(1,Math.max(0,2-zoom));
   const places=[];
   function add(p,name,call){
     const q=camera.position.clone().set(p.x,.2,p.y).project(camera);
@@ -37,14 +39,14 @@ export function ambience({camera,view,zoom},sea){
     const [a,b]=edges[id].v.map(i=>vertices[i]);
     add({x:(a.x+b.x)/2,y:(a.y+b.y)/2},'sails');
   }
-  // Keep the nearest instance of each recording, reserving one slot for calls.
+  // Keep the nearest visible instance of each recording.
   places.sort((a,b)=>b.gain-a.gain);
   const wanted=new Map();
   for(const {name,pan,gain} of places){
     if(!name||wanted.has(name))continue;
-    wanted.set(name,{pan,gain});
-    if(wanted.size===3)break;
+    wanted.set(name,{pan,gain:wanted.size<3?gain:gain*wide});
+    if(!wide&&wanted.size===3)break;
   }
-  const calls=depth<.04?[]:places.slice(0,4).filter(p=>p.call);
+  const calls=(wide?places:places.slice(0,4)).filter(p=>p.call);
   return {wanted,calls};
 }
