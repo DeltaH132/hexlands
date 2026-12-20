@@ -16,8 +16,13 @@
 .phone.hostReplay [data-a=rematch]{display:none!important}
 .tv #waiting #roster{font-size:clamp(18px,1.4vw,26px)}
 .tv #waiting #roster label{display:block;font-size:16px}
-.tv #waiting .tvSeat{min-height:2.9em}
-.tv #waiting .tvSeat button{margin:0}
+.tv #waiting .tvSeat{display:flex;align-items:center;gap:.35em;min-height:2.9em;padding:.35em .5em}
+.tv #waiting .tvSeat img,.tv #waiting .tvSeat:has(img[hidden])::before{
+  flex:none;width:2em;height:2em;object-fit:cover;border-radius:50%;margin:0
+}
+.tv #waiting .tvSeat:has(img[hidden])::before{content:"";background:currentColor;opacity:.15}
+.tv #waiting .tvSeat .seatReady{min-width:5.5em;font-size:.85em;margin:0 0 0 auto}
+.tv #waiting .tvSeat button{order:1;flex:none;margin:0}
 .tv #tvPanel :focus-visible,.tv #waiting :focus-visible{outline:4px solid #ec9823;outline-offset:3px}
 
 #lobby.tvSetup :is(.profileRow,.join-row,.divider),#lobby.tvSetup .lobby-card>label{display:none}
