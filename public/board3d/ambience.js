@@ -1,7 +1,7 @@
 // Pure camera-space selection. No Web Audio objects are needed to rank tiles.
 export function ambience({camera,view,zoom},sea){
   const {hexes,vertices,edges,ports}=view.board;
-  const depth=.006+.994*Math.min(1,Math.max(0,(zoom-1)/2))**1.6;
+  const depth=.004+.996*Math.min(1,Math.max(0,(zoom-1)/2))**1.6;
   const places=[];
   function add(p,name,call){
     const q=camera.position.clone().set(p.x,.2,p.y).project(camera);

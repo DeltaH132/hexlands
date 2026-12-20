@@ -68,7 +68,17 @@ function syncAudio(active){
   if(/^\/play\/?$/.test(location.pathname)||!window.AudioContext)return;
   if(!context){
     context=new AudioContext();
-    master=window.GameAudio.route(context,'Ambience',.15);
+    const out=window.GameAudio.route(context,'Ambience',.225);
+    if(context.createDynamicsCompressor){
+      const comp=context.createDynamicsCompressor();
+      comp.threshold.value=-14;
+      comp.knee.value=12;
+      comp.ratio.value=4;
+      comp.attack.value=.005;
+      comp.release.value=.15;
+      comp.connect(out);
+      master=comp;
+    }else master=out;
     effects=window.GameAudio.route(context,'Effects',.15);
     surf=context.createBuffer(2,context.sampleRate*6,context.sampleRate);
     for(let i=0;i<2;i++){
@@ -102,7 +112,7 @@ async function playOnce(name,bus,level,pan,rate=1){
 }
 
 const loops=new Map();
-let nextCall=0;
+let nextCall=0,nextSheep=0;
 export function soundscape(camera,view,rain,zoom=1,night=0){
   frame={camera,view,rain,zoom,night};
 }
@@ -146,9 +156,16 @@ function mix(){
     voice.gain?.gain.setTargetAtTime(levels[name]*gain,now,.12);
     voice.side?.pan.setTargetAtTime(pan,now,.09);
   }
-  if(now<nextCall||!calls.length)return;
+  const sheepCalls=calls.filter(p=>p.call==='sheep');
+  const otherCalls=calls.filter(p=>p.call!=='sheep');
+  if(now>=nextSheep&&sheepCalls.length){
+    nextSheep=now+2+Math.random()*3;
+    const {pan,gain}=sheepCalls[Math.floor(Math.random()*sheepCalls.length)];
+    playOnce('sheep',master,gain*.5,pan,.94+Math.random()*.12);
+  }
+  if(now<nextCall||!otherCalls.length)return;
   nextCall=now+4+Math.random()*6;
-  const {call,pan,gain}=calls[Math.floor(Math.random()*calls.length)];
+  const {call,pan,gain}=otherCalls[Math.floor(Math.random()*otherCalls.length)];
   const thunder=frame.rain>.6&&Math.random()<.3;
   if(!thunder){
     if(call==="bird"){
