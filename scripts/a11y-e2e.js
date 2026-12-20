@@ -189,7 +189,9 @@ async function trade(page){
   await axe(page,'trade');
   const prices=page.locator('#tradePrices');
   assert.ok(await prices.isVisible());
-  assert.match(await prices.ariaSnapshot(),/Road.+1 wood, 1 brick.+after trade/);
+  const pricesSnap=await prices.ariaSnapshot();
+  assert.match(pricesSnap,/Road\. 1 wood, 1 brick/);
+  assert.doesNotMatch(pricesSnap,/✓|Affordable|Insufficient|after trade/);
   const originalSize=page.viewportSize();
   await page.setViewportSize({width:390,height:844});
   await page.waitForSelector('#tradeCosts:not([open])');

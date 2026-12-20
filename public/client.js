@@ -2747,15 +2747,12 @@
     stack.classList.toggle('foldCity',show&&!city);
     rows.hidden=!costs;
     if(!costs){ rows.replaceChildren(); return; }
-    const hand=myPl().res;
     rows.innerHTML=Object.values(buildRows()).flat().map(({label,cost})=>{
       const items=Object.entries(cost||{}).filter(([,n])=>n);
-      const affordable=items.length&&items.every(([k,n])=>hand[k]>=n);
       const price=items.map(([k,n])=>n+' '+k).join(', ');
       const name=banditText(label);
-      const status=price?(affordable?'Affordable':'Insufficient resources'):'';
-      return `<button disabled aria-label="${esc([label,price,status,'Not your turn'].filter(Boolean).join('. '))}">
-        <span>${name}</span><span>${affordable?'✓ ':''}${costStr(cost||{})}</span></button>`;
+      return `<button disabled aria-label="${esc([label,price,'Not your turn'].filter(Boolean).join('. '))}">
+        <span>${name}</span><span>${costStr(cost||{})}</span></button>`;
     }).join('');
   }
   tightDock.addEventListener('change',()=>{if(V&&!tv)renderReference();});
@@ -3024,19 +3021,15 @@
   wideMarket.addEventListener('change',sizeTradeCosts);
   sizeTradeCosts();
 
-  function drawTradeCosts(hand,give,get,project){
+  function drawTradeCosts(){
     const rows=Object.values(buildRows()).flat().filter(r=>r.cost&&Object.keys(r.cost).length);
     for(const {track,good,next} of V.ck?.status?.[me]?.levels||[]){
       if(next?.level)rows.push({label:track+' level '+next.level,cost:{[good]:next.cost}});
     }
-    const when=project?'after trade':'now';
-    $('tradePrices').innerHTML='<small>✓ Affordable '+when+'</small>'+rows.map(({label,cost})=>{
-      const items=Object.entries(cost);
-      const fits=items.every(([k,n])=>hand[k]+(project?(get[k]||0)-(give[k]||0):0)>=n);
-      const price=items.map(([k,n])=>n+' '+k).join(', ');
-      const status=fits?'Affordable':'Insufficient resources';
-      return `<div role="img" aria-label="${esc(label+'. '+price+'. '+status+' '+when)}">
-        <span>${esc(label)}</span><span>${fits?'✓ ':''}${costStr(cost)}</span></div>`;
+    $('tradePrices').innerHTML=rows.map(({label,cost})=>{
+      const price=Object.entries(cost).map(([k,n])=>n+' '+k).join(', ');
+      return `<div role="img" aria-label="${esc(label+'. '+price)}">
+        <span>${esc(label)}</span><span>${costStr(cost)}</span></div>`;
     }).join('');
   }
   function drawMarket() {
@@ -3060,7 +3053,7 @@
     const excessive=!bank && !t && E.sumRes(get)>other.resCount;
     const ready=bank ? picks>0 && remaining===0 && !short && !missing :
       E.sumRes(give) && E.sumRes(get) && !missing && !excessive;
-    drawTradeCosts(pl.res,give,get,ready&&!spectator);
+    drawTradeCosts();
     const btn=(action,label,off=false,cls='')=>`<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
       <option value="">Everyone</option>
@@ -3734,7 +3727,7 @@
     const pl=myPl();
     const rows=Object.values(buildRows()).flat().filter(row=>row.cost && Object.keys(row.cost).length);
     $('pocket').innerHTML=`<h2>${myTurn()?'Your turn':esc(V.players[E.actor(V)].name)+'’s turn'} <span>${pl.totalVP} / ${V.vpTarget} VP</span></h2>
-      ${rows.map(({cost,label})=>'<div>'+label+'<span>'+Object.entries(cost).map(([k,n])=>icon(k).repeat(n)).join('')+'</span><b>'+(E.hasRes(pl.res,cost)?'✓':'')+'</b></div>').join('')}
+      ${rows.map(({cost,label})=>'<div>'+label+'<span>'+Object.entries(cost).map(([k,n])=>icon(k).repeat(n)).join('')+'</span></div>').join('')}
       <section>${V.events.slice(-3).reverse().map(e=>'<p>'+banditText(e.msg,e)+'</p>').join('')}</section>`;
   }
   let previousPhoneView;
