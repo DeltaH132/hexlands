@@ -1,4 +1,4 @@
-import {ambience} from './ambience.js';
+import {ambience,chopGroup,pickSheep,sheepClips} from './ambience.js';
 import {finishCanvas} from './finishes.js';
 // Local presentation preferences only. No game actions or network messages.
 export const style={surface:'ocean',dice:'classic',sky:'cycle',weather:'auto',camera:true,trim:'classic'};
@@ -111,8 +111,23 @@ async function playOnce(name,bus,level,pan,rate=1){
   source.start();
 }
 
+async function playChops(level,pan,chops){
+  const buffer=await window.GameAudio.sample(context,'chop');
+  if(!buffer||context.state!=='running'||document.hidden||!timer)return;
+  const start=context.currentTime;
+  for(const {offset,rate} of chops){
+    const source=context.createBufferSource(),gain=context.createGain(),side=context.createStereoPanner();
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    gain.gain.value=level;
+    side.pan.value=pan;
+    source.connect(gain).connect(side).connect(master);
+    source.start(start+offset);
+  }
+}
+
 const loops=new Map();
-let nextCall=0,nextSheep=0;
+let nextCall=0,nextSheep=0,nextChop=0,lastSheep=-1;
 export function soundscape(camera,view,rain,zoom=1,night=0){
   frame={camera,view,rain,zoom,night};
 }
@@ -157,11 +172,19 @@ function mix(){
     voice.side?.pan.setTargetAtTime(pan,now,.09);
   }
   const sheepCalls=calls.filter(p=>p.call==='sheep');
-  const otherCalls=calls.filter(p=>p.call!=='sheep');
+  const chopCalls=calls.filter(p=>p.call==='chop');
+  const otherCalls=calls.filter(p=>p.call!=='sheep'&&p.call!=='chop');
   if(now>=nextSheep&&sheepCalls.length){
-    nextSheep=now+2+Math.random()*3;
+    nextSheep=now+3+Math.random()*4;
     const {pan,gain}=sheepCalls[Math.floor(Math.random()*sheepCalls.length)];
-    playOnce('sheep',master,gain*.5,pan,.94+Math.random()*.12);
+    lastSheep=pickSheep(lastSheep,sheepClips.length);
+    playOnce(sheepClips[lastSheep],master,gain*.5,pan,.94+Math.random()*.12);
+  }
+  if(now>=nextChop&&chopCalls.length){
+    const {pan,gain}=chopCalls[Math.floor(Math.random()*chopCalls.length)];
+    const {chops,nextDelay}=chopGroup();
+    nextChop=now+nextDelay;
+    playChops(gain*.5,pan,chops);
   }
   if(now<nextCall||!otherCalls.length)return;
   nextCall=now+4+Math.random()*6;
@@ -172,7 +195,7 @@ function mix(){
       playOnce(call,master,gain*.38*(1-.8*frame.night),pan,.95+Math.random()*.1);
       return;
     }
-    playOnce(call,master,gain*(call==='strike' ? .23 : .5),pan,call==='chop' ? .8 : .94+Math.random()*.12);
+    playOnce(call,master,gain*(call==='strike' ? .23 : .5),pan,.94+Math.random()*.12);
     return;
   }
   const osc=context.createOscillator(),g=context.createGain(),side=context.createStereoPanner();
