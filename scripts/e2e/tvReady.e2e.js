@@ -34,6 +34,11 @@ async function run(base) {
       for (const page of [tv, ...phones]) {
         await page.waitForSelector('#game:not(.hidden)', { timeout: 15000 });
         if (page === tv) {
+          const digits = page.locator('.modelBoard #board .tokenFace text');
+          await digits.first().waitFor();
+          assert.ok(await digits.evaluateAll(nodes => nodes.length > 0 &&
+            nodes.every(node => getComputedStyle(node).textRendering === 'geometricPrecision')),
+            'TV token digits should use continuous font metrics during camera rotation');
           assert.equal(await page.locator('#board :is(.buildGhost,.v-target,.e-target,.hex-target), #tvPanel [data-drop]').count(), 0);
         } else if (!landscape) {
           await page.waitForSelector('#mapToggle');
