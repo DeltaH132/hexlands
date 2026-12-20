@@ -643,7 +643,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
           console.error('3D skipped piece highlight',error);
         }
       }
-      soundscape(eye,latest,uniforms.weather.value,tour&&!tour.spectate?3.5:zoom);
+      soundscape(eye,latest,uniforms.weather.value,tour&&!tour.spectate?3.5:zoom,uniforms.night.value);
       if((shot&&!motion.matches)||(previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||sailing||focus||flyStart)draw();
       else if(!motion.matches&&(!level&&fleet?.active||wagon||beacons.active))
         idleTimer=setTimeout(draw,!level&&fleet?.active?80:125);

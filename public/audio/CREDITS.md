@@ -21,3 +21,4 @@ Each name in board/ covers both WebM (Opus) and MP3 editions. Waves are synthesi
 * stack — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Foley%20Sounds/Rocks/rockHit1.ogg>
 * stack — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Foley%20Sounds/Rocks/stoneHit1.ogg>
 * stack — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Foley%20Sounds/Rocks/stonesHit1.ogg>
+* bird — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202018%20-%20Game%20Audio%20Bundle/Ivo%20Vicic%20-%20Bora%20wind%20-%20European%20local%20wind/14%20Wind_dead%20leaves_whoosh_forest_birds.wav>
