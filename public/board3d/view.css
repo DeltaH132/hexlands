@@ -117,7 +117,7 @@ dialog.hxCinema[open]{position:fixed;inset:0;width:100vw;height:100dvh;max-width
   width:40px;height:40px;padding:0;border-radius:50%;pointer-events:auto;
   touch-action:none;user-select:none;-webkit-touch-callout:none
 }
-#revealEye svg{display:block;margin:auto}
+:is(#revealEye,#priceButton) svg{display:block;margin:auto}
 #game #revealEye.revealing{background:#0c504d;border-color:#7be0c5;color:white}
 #market #revealEye{display:none}
 @media(max-width:820px) and (min-height:521px){
@@ -218,13 +218,13 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
 }
 .cameraHint{display:none}
 @media(max-width:759px) and (min-height:521px){
-  /* Put camera controls inline on the bottom row to the right of Settings and Log. */
+  /* Keep camera controls above Tools even when the action dock empties. */
   body:not(.tv) #game #tools{gap:4px}
   body:not(.tv) #game #tools > button{width:44px;height:44px;min-height:44px;padding:0}
   body:not(.tv) #game #tools #boardCamera{
-    position:static;translate:none;order:-1;
+    position:absolute;left:0;bottom:calc(100% + 10px);translate:none;
     display:flex;flex-direction:row;align-items:center;gap:4px;
-    padding:0;background:none;border:0;box-shadow:none
+    padding:3px;background:var(--jam);border:0;border-radius:9px;box-shadow:var(--lift)
   }
   body:not(.tv) #game #tools #boardCamera div:not([hidden]){display:flex;flex-direction:row;gap:4px}
   body:not(.tv) #game #tools #boardCamera button{
@@ -233,19 +233,8 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
   }
   body:not(.tv) #game #tools #boardCamera .switchView{font-size:13px}
   body:not(.tv) #game #tools #boardCamera button:is(:hover,:active){filter:brightness(.94)}
-  /* When the right action dock is active, wrap camera controls directly above Settings/Log. */
-  body:not(.tv) #game:has(#dock > :is(#devBtn,#buildBtn):not([hidden]), #dock #tradeBox button, #dock #actions button) #tools #boardCamera{
-    position:absolute;left:0;bottom:calc(100% + 10px);
-    padding:3px;background:var(--jam);border:0;border-radius:9px;box-shadow:var(--lift)
-  }
-  body:not(.tv) #game:has(#dock > :is(#devBtn,#buildBtn):not([hidden]), #dock #tradeBox button, #dock #actions button) #tools #boardCamera button{
-    width:40px;height:40px;min-height:40px
-  }
-  body:not(.tv) #game:has(#dock > :is(#devBtn,#buildBtn):not([hidden]), #dock #tradeBox button, #dock #actions button) #hand{
-    bottom:calc(var(--edge) + 120px + env(safe-area-inset-bottom))
-  }
-  body:not(.tv) #game:has(#dock #dockStack.playing) #hand{
-    bottom:calc(var(--edge) + 78px + env(safe-area-inset-bottom) + var(--dock-space))
+  body:not(.tv) #game #hand{
+    bottom:calc(var(--edge) + 128px + env(safe-area-inset-bottom))
   }
   body:not(.tv) #game .board-wrap.modelBoard{padding-bottom:var(--foot)}
 }

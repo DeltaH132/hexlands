@@ -1859,6 +1859,7 @@
   // ---------- keyboard and screen-reader board ----------
   // Legal targets stay the SVG elements every renderer already hits. In 3D the
   // SVG is projected onto the camera, so screen rectangles match the models.
+  const prices=$('prices'), priceButton=$('priceButton');
   const shortTable=matchMedia('(max-height:540px)');
   const drawer=$('tableDrawer'), tabs=$('tableTabs');
   let fullBoardBox;
@@ -1872,6 +1873,7 @@
   syncTableHeight();
   function openPanel(name){
     if(name&&!shortTable.matches) return;
+    if(name!=='actions')prices.hidePopover();
     drawer.dataset.panel=name;
     for(const button of tabs.querySelectorAll('[data-panel]'))
       button.setAttribute('aria-expanded',String(button.dataset.panel===name));
@@ -2281,7 +2283,7 @@
   });
 
   const popups = ['scoreDetail','journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
-  function closePopups() { popups.forEach(dialog=>dialog.close()); }
+  function closePopups() { prices.hidePopover(); popups.forEach(dialog=>dialog.close()); }
   // A pick clears the tilted fan and its hand-limit badge. A castle off to
   // the side shouldn't push the pick up into the middle of the board.
   const shown=el=>{ if(!el||el.hidden) return null; const r=el.getBoundingClientRect(); return r.height&&getComputedStyle(el).visibility!=='hidden'?r:null; };
@@ -2573,6 +2575,7 @@
   }
   desktop.onchange=()=>{if(building){exitBuild();render();}};
   function positionPanel(){
+    positionPrices();
     const stack=$('dockStack');
     if(stack.classList.contains('reference')&&innerWidth>820&&innerHeight>540){
       const space=stack.getBoundingClientRect().bottom-$('navigation').getBoundingClientRect().bottom-10;
@@ -2583,8 +2586,7 @@
       const header=shortTable.matches?[]:[$('result'),$('awards')];
       header.push(document.querySelector('#hud .turn'));
       const top=Math.max(...header.map(el=>shown(el)?.bottom||0));
-      const footer=shortTable.matches?[tabs]:[$('hand'),$('safety'),$('dock'),$('tools')];
-      const bottom=Math.min(...footer.map(el=>shown(el)?.top??innerHeight));
+      const bottom=sheetBottom();
       workshop.style.setProperty('--build-top',top+8+'px');
       workshop.style.setProperty('--build-bottom',innerHeight-bottom+8+'px');
     }
@@ -2595,7 +2597,7 @@
     panel.style.maxHeight=Math.max(80,bottom-$('navigation').getBoundingClientRect().bottom-12)+'px';
   }
   const panelObserver=new ResizeObserver(positionPanel);
-  ['navigation','dock','myTracks','devBtn','hand','result','awards','safety'].forEach(id=>panelObserver.observe($(id)));
+  ['navigation','dock','myTracks','devBtn','hand','result','awards','safety','stealNotice'].forEach(id=>panelObserver.observe($(id)));
   addEventListener('resize',positionPanel);
   function prepareBuild(){
     if(!building)return;
@@ -2753,15 +2755,27 @@
   }
   const tightDock=matchMedia('(max-width:820px), (max-height:600px)');
   const dockChoices=new Map();
-  const stackedDock=matchMedia('(max-width:820px) and (min-height:541px)');
-  stackedDock.addEventListener('change',()=>$('game').style.removeProperty('--stack-height'));
-  // Keep the last portrait footprint through turn changes so the map and fan stay put.
-  new ResizeObserver(()=>{
-    const stack=$('dockStack');
-    if(stackedDock.matches&&stack.classList.contains('reference')){
-      $('game').style.setProperty('--stack-height',stack.offsetHeight+'px');
+  // Both mobile sheets clear the tilted cards and the temporary theft message.
+  function sheetBottom(){
+    const footer=shortTable.matches?[tabs]:[
+      $('hand'),...cards(),$('safety'),$('stealNotice'),$('dock'),$('tools'),$('boardCamera')
+    ];
+    return Math.min(...footer.map(el=>shown(el)?.top??innerHeight));
+  }
+  function positionPrices(){
+    if(!prices.matches(':popover-open'))return;
+    prices.style.setProperty('--price-bottom',innerHeight-sheetBottom()+10+'px');
+  }
+  prices.addEventListener('beforetoggle',e=>{
+    if(e.newState==='open'){
+      drawCosts(prices);
+      requestAnimationFrame(positionPrices);
     }
-  }).observe($('dockStack'));
+  });
+  prices.addEventListener('toggle',positionPrices);
+  prices.addEventListener('focusout',e=>{
+    if(e.relatedTarget&&e.relatedTarget!==priceButton)prices.hidePopover();
+  });
   function disclosure(button,visible) {
     button.hidden=!visible;
     if(!visible)return false;
@@ -2780,12 +2794,16 @@
   function renderReference() {
     const show=V.phase==='main'&&!myTurn();
     const stack=$('dockStack'), rows=$('costRows');
-    stack.classList.toggle('reference',show);
+    const compact=tightDock.matches;
+    const cityVisible=show&&!compact&&!!V.ck?.status?.[me];
+    priceButton.hidden=!compact||V.phase!=='main'||!!V.pending||!!V.trade||!!build;
+    if(priceButton.hidden)prices.hidePopover();
+    else if(prices.matches(':popover-open'))drawCosts(prices);
+    stack.classList.toggle('reference',show&&!compact);
     stack.classList.toggle('playing',V.phase==='main');
-    if(V.phase!=='main')$('game').style.removeProperty('--stack-height');
-    const costs=disclosure($('costToggle'),show);
-    const city=disclosure($('cityToggle'),show&&!!V.ck?.status?.[me]);
-    stack.classList.toggle('foldCity',show&&!city);
+    const costs=disclosure($('costToggle'),show&&!compact);
+    const city=disclosure($('cityToggle'),cityVisible);
+    stack.classList.toggle('foldCity',compact?!!V.pending:show&&!city);
     rows.hidden=!costs;
     if(!costs){ rows.replaceChildren(); return; }
     rows.innerHTML=Object.values(buildRows()).flat().map(({label,cost})=>{
@@ -3062,12 +3080,12 @@
   wideMarket.addEventListener('change',sizeTradeCosts);
   sizeTradeCosts();
 
-  function drawTradeCosts(){
+  function drawCosts(container){
     const rows=Object.values(buildRows()).flat().filter(r=>r.cost&&Object.keys(r.cost).length);
     for(const {track,good,next} of V.ck?.status?.[me]?.levels||[]){
       if(next?.level)rows.push({label:track+' level '+next.level,cost:{[good]:next.cost}});
     }
-    $('tradePrices').innerHTML=rows.map(({label,cost})=>{
+    container.innerHTML=rows.map(({label,cost})=>{
       const price=Object.entries(cost).map(([k,n])=>n+' '+k).join(', ');
       return `<div role="img" aria-label="${esc(label+'. '+price)}">
         <span>${esc(label)}</span><span>${costStr(cost)}</span></div>`;
@@ -3094,7 +3112,7 @@
     const excessive=!bank && !t && E.sumRes(get)>other.resCount;
     const ready=bank ? picks>0 && remaining===0 && !short && !missing :
       E.sumRes(give) && E.sumRes(get) && !missing && !excessive;
-    drawTradeCosts();
+    drawCosts($('tradePrices'));
     const btn=(action,label,off=false,cls='')=>`<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
       <option value="">Everyone</option>
@@ -3608,6 +3626,12 @@
 
   document.addEventListener('keydown', (e) => {
     if(e.key!=='Escape'||e.defaultPrevented||e.isComposing)return;
+    if(prices.matches(':popover-open')){
+      e.preventDefault();
+      prices.hidePopover();
+      priceButton.focus();
+      return;
+    }
     if(e.repeat){e.preventDefault();return;}
     if(document.querySelector('dialog:modal'))return;
     if(openingChoice){e.preventDefault();return cancelOpening();}
@@ -3620,12 +3644,6 @@
       return;
     }
     if(knightAt!=null){e.preventDefault();closeKnight();return;}
-    if(tightDock.matches&&!$('costRows').hidden&&$('dockStack').contains(document.activeElement)){
-      e.preventDefault();
-      $('costToggle').click();
-      $('costToggle').focus();
-      return;
-    }
     if(shortTable.matches&&drawer.dataset.panel){
       e.preventDefault();
       tabs.querySelector('[aria-expanded=true]')?.focus();

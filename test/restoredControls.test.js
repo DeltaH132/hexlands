@@ -49,6 +49,17 @@ test('a restored city game keeps the dock and hand through optional startup and 
             const rows=document.getElementById('costRows');
             const waiting=${JSON.stringify(waiting)};
             room(waiting);
+            if(innerWidth<=820){
+              const button=document.getElementById('priceButton');
+              const prices=document.getElementById('prices');
+              button.click();
+              const open=toggle.hidden && rows.hidden && prices.matches(':popover-open') &&
+                prices.querySelectorAll('[role=img]').length>=4 && !prices.querySelector('button');
+              room({...waiting,pending:{type:'robber'},seq:waiting.seq+1});
+              if(open && button.hidden && !prices.matches(':popover-open'))
+                document.body.dataset.mobileReference='yes';
+              return;
+            }
             if(rows.hidden)toggle.click();
             const buttons=[...rows.querySelectorAll('button')];
             const safe=buttons.length>=4 && buttons.every(b=>b.disabled &&
@@ -75,9 +86,11 @@ test('a restored city game keeps the dock and hand through optional startup and 
       };
     </script>`;
     fs.writeFileSync(file,fs.readFileSync(file,'utf8').replace('<script src="client.js',fixture+'<script src="client.js'));
-    const dom=execFileSync(chrome,['--headless','--disable-background-networking','--no-first-run',
+    const capture=size=>execFileSync(chrome,['--headless','--window-size='+size,'--disable-background-networking','--no-first-run',
       '--user-data-dir='+path.join(dir,'profile'),'--dump-dom',pathToFileURL(file).href],
       {encoding:'utf8',timeout:20000,maxBuffer:4*1024*1024,stdio:['ignore','pipe','pipe']});
+    const dom=capture('1280,900');
+    assert.ok(capture('390,844').includes('data-mobile-reference="yes"'),'Mobile recipes close for the bandit');
     assert.ok(dom.includes('data-reference="yes"'),'Off-turn costs are read-only and fold independently');
     assert.ok(dom.includes('data-recovered="yes"'),dom.match(/id="oopsText">([^<]*)/)?.[1]);
   });
