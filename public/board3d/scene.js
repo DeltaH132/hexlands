@@ -643,7 +643,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
           console.error('3D skipped piece highlight',error);
         }
       }
-      soundscape(eye,latest,uniforms.weather.value,tour&&!tour.spectate?3.5:zoom);
+      soundscape(eye,latest,uniforms.weather.value,tour&&!tour.spectate?3.5:zoom,uniforms.night.value);
       if((shot&&!motion.matches)||(previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||sailing||focus||flyStart)draw();
       else if(!motion.matches&&(!level&&fleet?.active||wagon||beacons.active))
         idleTimer=setTimeout(draw,!level&&fleet?.active?80:125);
@@ -963,8 +963,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
     }
     // Live transitions also sound under reduced motion and during a metro shot.
     if(!fresh&&!resetView&&latest&&sequence!==v.seq){
-      if(Object.entries(v.buildings).some(([id,b])=>b.type==='city'&&
-        (latest.buildings[id]?.type!=='city'||b.metro&&latest.buildings[id]?.metro!==b.metro)))chime('stack');
       if(Object.entries(v.ck?.units||{}).some(([id,u])=>u.active&&latest.ck?.units[id]?.active===false))chime('ignite');
     }
     turn=v.turnNo;sequence=v.seq;latest=v;
@@ -1070,7 +1068,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
           const kind=id.match(/^[a-z]+/)[0];
           const construct=['home','road','ship'].includes(kind);
           moves.push({obj,from,to,botMove,start,kind,construct,original:kind==='home'||(plus&&kind==='road')?obj.geometry.attributes.position.array.slice():null});
-          if(construct&&!(kind==='home'&&v.buildings[obj.userData.corner]?.type==='city'))chime(kind);
           if(!shot && style.camera && v.phase!=='setup' && !watching && zoom===1 && level && !v.pending && !v.trade &&
             (kind==='home' || kind==='pirate' || kind==='ship' || kind==='bandit')){
             const span=Math.max(1,...bounds.map(b=>Math.hypot(b.x,b.y)));

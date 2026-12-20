@@ -86,16 +86,7 @@ document.addEventListener('visibilitychange',awake);
 new MutationObserver(awake).observe(document.getElementById('game'),{attributes:true,attributeFilter:['class']});
 export function chime(kind){
   if(context?.state!=='running')return;
-  if(kind==='stack'||kind==='ignite'){
-    playOnce(kind,effects,1,0,kind==='ignite' ? .74 : 1);
-    return;
-  }
-  for(const [j,hz] of (kind==='ship'?[392,587]:[176,264,352]).entries()){
-    const t=context.currentTime+j*.105,osc=context.createOscillator(),g=context.createGain();
-    osc.type=kind==='ship'?'sine':'triangle';osc.frequency.value=hz;
-    g.gain.setValueAtTime(.44,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);
-    osc.connect(g).connect(effects);osc.start(t);osc.stop(t+.34);
-  }
+  playOnce(kind,effects,1,0,.74);
 }
 
 async function playOnce(name,bus,level,pan,rate=1){
@@ -112,8 +103,8 @@ async function playOnce(name,bus,level,pan,rate=1){
 
 const loops=new Map();
 let nextCall=0;
-export function soundscape(camera,view,rain,zoom=1){
-  frame={camera,view,rain,zoom};
+export function soundscape(camera,view,rain,zoom=1,night=0){
+  frame={camera,view,rain,zoom,night};
 }
 
 async function startLoop(name){
@@ -159,17 +150,21 @@ function mix(){
   nextCall=now+4+Math.random()*6;
   const {call,pan,gain}=calls[Math.floor(Math.random()*calls.length)];
   const thunder=frame.rain>.6&&Math.random()<.3;
-  if(!thunder&&call!=='bird'){
+  if(!thunder){
+    if(call==="bird"){
+      playOnce(call,master,gain*.38*(1-.8*frame.night),pan,.95+Math.random()*.1);
+      return;
+    }
     playOnce(call,master,gain*(call==='strike' ? .23 : .5),pan,call==='chop' ? .8 : .94+Math.random()*.12);
     return;
   }
   const osc=context.createOscillator(),g=context.createGain(),side=context.createStereoPanner();
-  const hz=thunder?55+Math.random()*48:1910+Math.random()*780,span=thunder?1.61:.23;
+  const hz=55+Math.random()*48,span=1.61;
   osc.frequency.setValueAtTime(hz,now);
-  osc.frequency.exponentialRampToValueAtTime(hz*(thunder ? .41 : 1.38),now+span);
+  osc.frequency.exponentialRampToValueAtTime(hz*.41,now+span);
   side.pan.value=pan;
   g.gain.setValueAtTime(.0001,now);
-  g.gain.exponentialRampToValueAtTime((thunder ? .18 : .053)*gain,now+.036);
+  g.gain.exponentialRampToValueAtTime(.18*gain,now+.036);
   g.gain.exponentialRampToValueAtTime(.0001,now+span);
   osc.connect(g).connect(side).connect(master);osc.start();osc.stop(now+span+.02);
 }

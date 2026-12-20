@@ -4,7 +4,7 @@ const vm=require('node:vm');
 const fs=require('node:fs');
 const script=fs.readFileSync(require.resolve('../public/music.js'),'utf8');
 
-function mixer(localStorage){
+function mixer(localStorage,fetch){
   const rows=[];
   const document={
     addEventListener(){},
@@ -16,9 +16,9 @@ function mixer(localStorage){
     }
   };
   const window={};
-  vm.runInNewContext(script,{document,window,localStorage});
+  vm.runInNewContext(script,{document,window,localStorage,fetch});
   const context={createGain:()=>({context,connect(){},gain:{setTargetAtTime(v){this.value=v}}})};
-  return {rows,cue:window.GameAudio.cue,gain:(name,scale)=>window.GameAudio.route(context,name,scale).gain};
+  return {audio:window.GameAudio,rows,cue:window.GameAudio.cue,gain:(name,scale)=>window.GameAudio.route(context,name,scale).gain};
 }
 
 test('volume changes reach the correct buses and remember mute separately',()=>{
@@ -118,4 +118,41 @@ test('TV combines all seats into one full-volume cue and setbacks take priority'
   b.events=[];
   b.pending={type:'discard',need:{1:2}};
   assert.equal(cue(a,b),'bad');
+});
+
+test('live board effects distinguish builds, moves, promotions, lost metros and rolls',async()=>{
+  const {audio}=mixer(null,async url=>({ok:true,arrayBuffer:()=>url}));
+  const played=[];
+  const ctx={
+    state:'running',decodeAudioData:url=>url,
+    createGain:()=>({gain:{},connect(){}}),
+    createBiquadFilter:()=>({frequency:{},connect(){}}),
+    createBufferSource:()=>({playbackRate:{value:1},connect:n=>n,start(){
+      played.push([this.buffer.split('/').pop().split('.')[0],this.playbackRate.value]);
+    }})
+  };
+  audio.prepare(ctx,{context:ctx});
+  const old={seq:1,phase:'main',buildings:{},roads:{},ck:{units:{}},sea:{ships:{}}};
+  const next={...old,seq:2};
+  audio.notify(null,next);
+  audio.notify(next,next);
+  audio.notify(old,{...next,buildings:{1:{type:'settlement'}}});
+  audio.notify(old,{...next,roads:{1:0}});
+  audio.notify(old,{...next,roads:{1:0},sea:{ships:{1:0}}});
+  const unit={owner:0,rank:1};
+  const knight={...old,ck:{units:{1:unit}}};
+  audio.notify(old,{...knight,seq:2});
+  audio.notify(knight,{...next,ck:{units:{2:unit}}});
+  audio.notify(knight,{...next,ck:{units:{1:{...unit,rank:2}}}});
+  const city={type:'city',owner:0},metro={...city,metro:'Science'};
+  audio.notify(old,{...next,buildings:{1:city}});
+  audio.notify({...old,buildings:{1:city}},{...next,buildings:{1:{...city,wall:true}}});
+  audio.notify({...old,me:0,players:[{}],buildings:{1:metro,2:city}},
+    {...next,me:0,players:[{}],buildings:{1:city,2:{...metro,owner:1}},events:[]});
+  audio.notify(old,{...next,rolled:true,dice:[1,2]});
+  await new Promise(resolve=>setImmediate(resolve));
+  const names=played.map(([name])=>name).sort();
+  assert.match(names.shift(),/^dice[0-3]$/);
+  assert.deepEqual(names,['hammer','hammer','hammer','metro','promote','smash','splash','stack']);
+  assert.equal(played.find(([name])=>name==='metro')[1],.76);
 });

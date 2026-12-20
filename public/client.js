@@ -2790,18 +2790,11 @@
     }catch{}
   }
   for(const event of ['pointerdown','touchend','click','keydown'])document.addEventListener(event,unlock);
-  function diceSound(){
-    if(audio?.state!=='running')return;
-    for(const [i,hz] of [570,420,500,320,385].entries()){
-      const tone=audio.createOscillator(),vol=audio.createGain(),t=audio.currentTime+i*.115;
-      tone.type='triangle';
-      tone.frequency.setValueAtTime(hz,t);
-      tone.frequency.exponentialRampToValueAtTime(100,t+.06);
-      vol.gain.setValueAtTime(.12,t);
-      vol.gain.exponentialRampToValueAtTime(.001,t+.07);
-      tone.connect(vol).connect(victoryGain);tone.start(t);tone.stop(t+.08);
-    }
-  }
+  document.addEventListener('visibilitychange',()=>{
+    if(!audio)return;
+    if(document.hidden)audio.suspend().catch(()=>{});
+    else audio.resume().catch(()=>{});
+  });
   function celebrate(){
     if(audio&&$('sound').checked){
       [392,493.88,587.33,783.99,987.77,1174.66].forEach((hz,i)=>{
@@ -3609,7 +3602,6 @@
           if(gain>0)lines.push(p.name+' +'+gain+' VP');
         });
         const roll=prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
-        if(roll) diceSound();
         if(roll) TableDice.roll($('throw'),V.dice,V.ck?.event,null,null,V.players[V.current].name)
           .catch(error=>reportError('dice',error));
         if(V.harvest?.turn===V.turnNo && prev.harvest?.turn!==V.turnNo){
