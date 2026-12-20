@@ -22,7 +22,7 @@ function propose(s,plans,production,mind,random) {
     .sort((a,b)=>b.value-a.value)[0];
   if (!plan) return;
   const want=plan.missing[0];
-  if (s.bank[want]+me.res[want]>=(E.GOODS.includes(want)?12:19)) return;
+  if (s.bank[want]+me.res[want]>=(E.GOODS.includes(want)?12:E.pileSize(s))) return;
   const reserved={...plan.cost};
   for(const {good,next} of s.ck?.status[s.me].levels||[]){
     if(!next.blocked)reserved[good]=next.cost;

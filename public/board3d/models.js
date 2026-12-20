@@ -73,7 +73,8 @@ const stripes={jade:0x6ed2b6,royal:0xffcf63,amethyst:0xcb9af5,copper:0xf19862};
 
 export function building(c,b,growth=0,trim='classic',ultra=false,style=null){
   const m=new Model(), city=b.type==='city', castle=b.metro, r=castle ? .34 : city ? .29 : .238;
-  m.drum(ink,0,.047,0,r,.094,r,8,Math.PI/8);
+  const rim=c==='#fff9df'?r+.025:r;
+  m.drum(ink,0,.047,0,rim,.094,rim,8,Math.PI/8);
   m.drum(c,0,.107,0,r,.054,r*.94,8,Math.PI/8,'top');
   function house(x,z,w,h){
     if(style)return style.house(m,x,z,w,h);

@@ -83,8 +83,8 @@
 <script>
 if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 </script>
-<title>Traders &amp; Traitors — 2–4 Player Island Game</title>
-<meta name="description" content="Traders &amp; Traitors: a 2–4 player hex island game. Settle the coast, trade and build your island.">
+<title>Traders &amp; Traitors — 2–6 Player Island Game</title>
+<meta name="description" content="Traders &amp; Traitors: a 2–6 player hex island game. Settle the coast, trade and build your island.">
 <meta name="application-name" content="Traders &amp; Traitors">
 <meta name="apple-mobile-web-app-title" content="T&amp;T">
 <meta property="og:title" content="Traders &amp; Traitors">
@@ -134,7 +134,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
       <small id="editionHint" aria-live="polite"></small>
       <p id="lockNote" class="lockNote" hidden role="status"></p>
       <label for="capacity">Players</label>
-      <select id="capacity"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select>
+      <select id="capacity"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option><option value="5">5 players</option><option value="6">6 players</option></select>
       <div class="roomRules" role="group" aria-label="Rules">
         <strong>Rules</strong>
         <label for="diceMode">Dice</label><select id="diceMode"><option value="random">Random rolls</option><option value="stack">Stack · 18 rolls</option></select>
@@ -146,7 +146,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <div id="onlinePane">
       <button id="createBtn" class="primary wide">Create room &nbsp; →</button>
       <label class="colorChoice">Preferred colour
-        <select id="seatColor"><option value="">Any available</option><option value="#d9473b">Red</option><option value="#2f6fd6">Blue</option><option value="#e8a317">Gold</option><option value="#3c9a4b">Green</option></select>
+        <select id="seatColor"><option value="">Any available</option><option value="#d9473b">Red</option><option value="#2f6fd6">Blue</option><option value="#e8a317">Gold</option><option value="#3c9a4b">Green</option><option value="#a54100">Burnt orange (seats 5–6)</option><option value="#fff9df">Ivory (seats 5–6)</option></select>
       </label>
       <div class="join-row">
         <input id="codeInput" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="4" aria-label="Room code" placeholder="Code" autocomplete="off">
@@ -158,6 +158,8 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
       <label>Second player<input id="p2Input" maxlength="20" placeholder="Player 2"></label>
       <label>Third player<input id="p3Input" maxlength="20" placeholder="Player 3"></label>
       <label>Fourth player<input id="p4Input" maxlength="20" placeholder="Player 4"></label>
+      <label>Fifth player<input id="p5Input" maxlength="20" placeholder="Player 5"></label>
+      <label>Sixth player<input id="p6Input" maxlength="20" placeholder="Player 6"></label>
       <button id="localBtn" class="primary wide">Play on this device &nbsp; →</button>
     </div>
     <p id="lobbyMsg" role="status" class="msg"></p>
@@ -452,6 +454,12 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <div id="modal" class="modal hidden"><div class="modal-card" id="modalCard"></div></div>
 <div id="kicked" class="modal hidden" role="alertdialog" aria-labelledby="kickedTitle"><div class="modal-card"><h2 id="kickedTitle">Playing somewhere else</h2><p>This seat was opened in another tab or on another device, so this tab stopped getting updates.</p><div class="row"><button id="kickedLeave">Leave</button><div class="grow"></div><button id="kickedBack" class="primary">Reconnect</button></div></div></div>
 <div id="oops" class="hidden" role="alert"><p><b>Something went wrong.</b> <span id="oopsText"></span></p><div class="row"><button id="oopsCopy">Copy</button><button id="oopsReload" class="primary">Reload</button><button id="oopsClose" aria-label="Dismiss">✕</button></div></div>
+<dialog id="partnerWarning" aria-labelledby="partnerTitle">
+  <h2 id="partnerTitle">Partner turn ending soon</h2>
+  <p>Your turn ends after 45 seconds of inactivity.</p>
+  <button type="button" class="primary" id="extendPartner" autofocus>Restart timer once</button>
+  <form method="dialog"><button>Resume play</button></form>
+</dialog>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 
 <script src="wardrobe.js?v=build1"></script>

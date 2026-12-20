@@ -24,6 +24,9 @@
     monopoly: 'Market Corner',
   };
   const COLORS = ['#d9473b', '#2f6fd6', '#e8a317', '#3c9a4b'];
+  const GRAND_COLORS = [...COLORS, '#a54100', '#fff9df'];
+
+  const pileSize = s => s.grand ? 24 : 19;
 
   class RuleError extends Error {}
   const need = (cond, msg) => { if (!cond) throw new RuleError(msg); };
@@ -163,10 +166,16 @@
     s.pending=p!=null&&RES.some(r=>s.bank[r])?{type:'gold',player:p}:null;
     if(!s.pending) s.sea.gold.fill(0);
   }
-  function buildBoard(rng = Math.random,map,duel) {
+  function buildBoard(rng = Math.random,map,duel,grand) {
     const S3 = Math.sqrt(3);
     const coords = [];
-    for (let q = -2; q <= 2; q++)
+    if(grand) {
+      // Grand Isle narrows to three tiles at both tips.
+      for(let r=-3;r<=3;r++) {
+        const width=6-Math.abs(r);
+        for(let i=0;i<width;i++) coords.push([i-(width-1+r)/2,r]);
+      }
+    } else for (let q = -2; q <= 2; q++)
       for (let r = Math.max(-2, -q - 2); r <= Math.min(2, -q + 2); r++) {
         // At the eastern cutoff keep the middle of three tied hexes.
         if(duel && 2*q+r>=2 && !(q===1 && r===0)) continue;
@@ -211,13 +220,16 @@
       if (e.hexes.length === 2) { hadj[e.hexes[0]].add(e.hexes[1]); hadj[e.hexes[1]].add(e.hexes[0]); }
     });
 
-    const tiles = shuffle(duel ? [...RES,...RES,'wood','sheep','wheat','desert'] : [
+    const tiles = shuffle(grand ? [
+      ...RES,...RES,...RES,...RES,...RES,'wood','wheat','sheep','desert','desert',
+    ] : duel ? [...RES,...RES,'wood','sheep','wheat','desert'] : [
       ...Array(4).fill('wood'), ...Array(3).fill('brick'), ...Array(4).fill('sheep'),
       ...Array(4).fill('wheat'), ...Array(3).fill('ore'), 'desert',
     ], rng);
     tiles.forEach((t, i) => { hexes[i].res = t; });
 
     const nums = duel ? [2,3,4,5,5,6,8,9,9,10,10,11,12] : [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+    if(grand) nums.push(2,3,4,5,6,8,9,10,11,12);
     const hot = (n) => n === 6 || n === 8;
     for (let tries = 0; tries < 5000; tries++) {
       shuffle(nums, rng);
@@ -225,6 +237,14 @@
       hexes.forEach((h) => { h.num = !h.res || h.res === 'desert' ? null : nums[k++]; });
       const bad = hexes.some((h, i) => hot(h.num) && [...hadj[i]].some((j) => hot(hexes[j].num)));
       if (!bad) break;
+      if(grand && tries===4999) {
+        // Even a constant RNG must produce a fair board. One colour of
+        // the triangular grid contains at least ten independent sites.
+        const group=h=>((2*h.q-2*h.r)%3+3)%3;
+        const sites=[0,1,2].map(c=>hexes.filter(h=>h.num && group(h)===c)).find(g=>g.length>=6);
+        const reds=nums.filter(hot), others=nums.filter(n=>!hot(n));
+        hexes.filter(h=>h.res!=='desert').forEach(h=>h.num=sites.includes(h)&&reds.length?reds.pop():others.pop());
+      }
       if(duel) {
         // The single 8 can always swap with a numbered tile away from the 6.
         const six=hexes.findIndex(h=>h.num===6), eight=hexes.find(h=>h.num===8);
@@ -252,15 +272,18 @@
       });
     }
     // ports on coastal edges, evenly spaced around the island
-    const coast = edges.map((_, i) => i).filter((i) => edges[i].hexes.filter(h=>h<19).length === 1);
+    const coast = edges.map((_, i) => i).filter((i) => edges[i].hexes.filter(h=>grand||h<19).length === 1);
     const mid = (i) => {
       const [a, b] = edges[i].v;
       return [(vertices[a].x + vertices[b].x) / 2, (vertices[a].y + vertices[b].y) / 2];
     };
     coast.sort((a, b) => { const ma = mid(a), mb = mid(b); return Math.atan2(ma[1], ma[0]) - Math.atan2(mb[1], mb[0]); });
     const shift = Math.floor(rng() * 3);
-    const picks = (duel ? Array.from({length:7},(_,i)=>Math.floor(i*coast.length/7)) : [0, 3, 6, 10, 13, 16, 20, 23, 26]).map((i) => (i + shift) % coast.length);
-    const types = shuffle(duel ? ['any','any',...RES] : ['any', 'any', 'any', 'any', 'wood', 'brick', 'sheep', 'wheat', 'ore'], rng);
+    const portCount=grand?11:duel?7:9;
+    const spacing=grand||duel ? Array.from({length:portCount},(_,i)=>Math.floor(i*coast.length/portCount))
+      : [0, 3, 6, 10, 13, 16, 20, 23, 26];
+    const picks=spacing.map(i=>(i+shift)%coast.length);
+    const types = shuffle([...Array(portCount-RES.length).fill('any'),...RES], rng);
     const ports = picks.map((ci, k) => {
       const eid = coast[ci], type = types[k], ratio = type === 'any' ? 3 : 2;
       edges[eid].v.forEach((v) => { vertices[v].port = { type, ratio }; });
@@ -278,13 +301,16 @@
     const map=opts.mode==='sea'?(Object.hasOwn(maps,opts.map)?opts.map:'horizon'):null;
     const duel=(opts.mode||'classic')==='classic' && opts.map==='duel';
     if(duel) need(names.length===2,'Duel Isle requires two players');
-    const board = buildBoard(rng,map && maps[map],duel);
+
     const n = names.length;
-    need(n>=2&&n<=4,'Choose two to four players');
+    const grand=n>4 && (opts.mode||'classic')==='classic' && !duel;
+    need(n>=2&&n<=(grand?6:4),grand?'Choose up to six players':'Choose two to four players');
+    const board = buildBoard(rng,map && maps[map],duel,grand);
     const first = (opts.first || 0) % n;
     const fwd = []; for (let i = 0; i < n; i++) fwd.push((first + i) % n);
     const order = [...fwd, ...fwd.slice().reverse()];
     const devDeck = shuffle([
+      ...(grand ? [...Array(6).fill('knight'),'roadBuilding','yearOfPlenty','monopoly'] : []),
       ...Array(14).fill('knight'), ...Array(5).fill('vp'),
       ...Array(2).fill('roadBuilding'), ...Array(2).fill('yearOfPlenty'), ...Array(2).fill('monopoly'),
     ], rng);
@@ -295,11 +321,12 @@
       robber: duel ? -1 : board.hexes.findIndex((h) => h.res === 'desert'),
       buildings: {}, roads: {},
       players: names.map((name, i) => ({
-        name: String(name || `Player ${i + 1}`).slice(0, 20), color: COLORS[i],
+        name: String(name || `Player ${i + 1}`).slice(0, 20), color: GRAND_COLORS[i],
         res: emptyRes(), dev: [], newDev: [], knights: 0,
         pieces: { road: 15, settlement: 5, city: 4 }, roadLen: 0,
       })),
-      bank: { wood: 19, brick: 19, sheep: 19, wheat: 19, ore: 19 },
+      ...(grand && {grand:true,partner:false}),
+      bank: grand ? Object.fromEntries(RES.map(r=>[r,24])) : { wood: 19, brick: 19, sheep: 19, wheat: 19, ore: 19 },
       devDeck,
       phase: 'setup',
       setup: { order, step: 0, need: 'settlement', lastV: null },
@@ -878,6 +905,7 @@
       }
       case 'counterTrade':
       case 'offerTrade': {
+        need(!s.partner,'Partner turn allows bank and harbor trades only');
         const counter = a.type === 'counterTrade';
         if (counter) need(s.trade?.pending.includes(p), 'No incoming offer');
         else freeToBuild();
@@ -922,6 +950,20 @@
         freeToBuild();
         if (s.ck) s.ck.fleet=[];
         pl.dev.push(...pl.newDev); pl.newDev = [];
+        // Keep the roll and turn number through the partner part. The
+        // current seat alone owns permissions and can win in either part.
+        if(s.grand && !s.partner) {
+          s.partner=true;
+          s.current=(p+3)%s.players.length;
+          s.devPlayed=false;
+          log(s, '— Partner turn · '+s.players[s.current].name+' —');
+          break;
+        }
+        if(s.partner) {
+          s.current=activeSeat(s);
+          s.partner=false;
+          delete s.partnerExtended;
+        }
         s.current = (s.current + 1) % s.players.length;
         s.rolled = false; s.devPlayed = false; s.trade = null; s.turnNo++;
         log(s, `— ${s.players[s.current].name}'s turn —`);
@@ -1027,6 +1069,11 @@
       return {ok:true};
     }
     catch (e) { if (e instanceof RuleError) return { ok: false, error: e.message }; throw e; }
+  }
+
+  // The partner is three seats ahead of the player who rolled.
+  function activeSeat(s) {
+    return s.partner ? (s.current+s.players.length-3)%s.players.length : s.current;
   }
 
   // Who must act right now (used for pass-and-play on one device).
@@ -1192,6 +1239,7 @@
     const recent=events.slice(-100);
     return JSON.parse(JSON.stringify({
       vpTarget:s.vpTarget,rolled:s.rolled,longestRoad:s.longestRoad,largestArmy:s.largestArmy,stats:statsView(s),stackLeft:s.stack?.length,
+      ...(s.grand && {grand:true,partner:s.partner}),
       spectator:true, me:-1, actor:actor(s), players,
       board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,
       setup:{need:s.setup.need},
@@ -1208,8 +1256,8 @@
     RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP, pirateStart
   });
   return {
-    RES, GOODS, ALL, COST, DEV_NAMES, COLORS,
-    createGame, act, view, spectate, actor, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
+    RES, GOODS, ALL, COST, DEV_NAMES, COLORS, GRAND_COLORS, pileSize,
+    createGame, act, view, spectate, actor, activeSeat, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

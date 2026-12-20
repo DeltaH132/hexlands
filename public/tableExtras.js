@@ -4,7 +4,7 @@ window.TableExtras=(()=>{
   const valid=data=>typeof data==='string'&&data.length<=12000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(data);
   const remote=[],local=[];
   function init(store,onEmote){
-    ['nameInput','p2Input','p3Input','p4Input'].forEach((id,i)=>{
+    ['nameInput','p2Input','p3Input','p4Input','p5Input','p6Input'].forEach((id,i)=>{
       const key='hx-portrait-'+i;
       const row=document.createElement('div');
       row.className='profileRow';

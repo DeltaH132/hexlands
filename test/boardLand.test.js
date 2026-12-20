@@ -62,3 +62,18 @@ test('landmarks occur once per terrain and neighbours differ across maps and rel
     }
   }
 });
+
+test('Grand Isle resolves every terrain reference including crowded clusters',()=>{
+  const ids=new Set([...land.defs.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]));
+  for(let seed=1;seed<=500;seed++){
+    let n=seed;
+    const rng=()=>((n=n*16807%2147483647)/2147483647);
+    const {board:{hexes}}=E.createGame(Array(5+seed%2).fill('Player'),{rng});
+    const variants=land.variants(hexes);
+    for(const h of hexes){
+      const tile=land.tile(h,variants.get(h));
+      for(const [,id] of tile.matchAll(/href="#([^"]+)"/g))
+        assert.ok(ids.has(id),'seed '+seed+' has unresolved art '+id);
+    }
+  }
+});

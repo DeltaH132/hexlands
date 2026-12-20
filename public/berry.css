@@ -462,3 +462,30 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   body:has(#prices:popover-open) #game #tableDrawer{width:49%;margin-left:0}
   #game #prices{width:48%;margin-right:1%;max-height:calc(100dvh - 120px)}
 }
+
+/* Keep ivory visible on the parchment roster and the turn initial legible. */
+#game.grand #players :is(.pdot,.avatar){outline:1px solid #382638}
+#game.grand #turnPic.ivory .tpFace b{color:#382638;text-shadow:none}
+#partnerWarning{max-width:min(90vw,24rem);padding:1.5rem;color:#382638;background:#fff9eb;border:2px solid #67243b;border-radius:16px}
+#partnerWarning::backdrop{background:#21163380}
+#partnerWarning button:focus-visible{outline:3px solid #174f80;outline-offset:4px}
+@media(max-height:600px){
+  #game.grand #seatToggle[aria-expanded=true]+#players{max-height:36vh;overflow-y:auto;pointer-events:auto}
+}
+@media(min-width:360px) and (max-width:759px) and (min-height:601px){
+  /* Keep the island in view while all six scores are open. */
+  #game.grand #seats:has(#seatToggle[aria-expanded=true]){grid-column:1/-1;gap:6px}
+  #game.grand #seatToggle[aria-expanded=true]{width:76px}
+  #game.grand #seatToggle[aria-expanded=true]+#players{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%
+  }
+  #game.grand #hud:has(#seatToggle[aria-expanded=true]) #navigation{
+    grid-area:auto;position:absolute;left:0;right:auto;top:50px;width:76px;grid-template-columns:minmax(0,1fr)
+  }
+  #game.grand #hud:has(#seatToggle[aria-expanded=true]) #navigation:has([aria-expanded=true]){
+    width:176px;z-index:2
+  }
+  #game.grand #hud:has(#seatToggle[aria-expanded=true]) #navigation #mapToggle{
+    min-width:0;padding-inline:4px;font-size:11px
+  }
+}

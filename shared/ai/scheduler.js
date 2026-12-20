@@ -18,6 +18,7 @@ function nextBot({state:s,players}) {
 function delayFor(room, lastAction) {
   if (room.players.every(p=>p.bot)) return 0;
   const s = room.state;
+  if (s.partner) return 70;
   if (s.phase === 'setup') return delays.setup;
   // A moveRobber with one victim steals immediately. With several victims
   // the steal happens in a separate action. Only pause for an actual card.
@@ -47,6 +48,22 @@ function scheduler(rooms, broadcast, clock=globalThis) {
         room.expiry=null;
         if (E.act(room.state,t.from,{type:'cancelTrade',offerId:t.id}).ok)
           broadcast(room,'cancelTrade',{actor:t.from});
+      },ms)};
+    }
+    // A human has 45 seconds between partner actions. Never end a
+    // mandatory choice, and never reset the clock on chat or reconnect.
+    const s=room.state;
+    const timedPartner=s?.partner && s.phase==='main' && !s.pending && !brain(room.players[s.current]);
+    if(room.partnerClock && (!timedPartner || room.partnerClock.seq!==s.seq)) {
+      clock.clearTimeout(room.partnerClock.timer);
+      delete room.partnerClock;
+    }
+    if(timedPartner && !room.partnerClock) {
+      const seq=s.seq, ms=45000;
+      room.partnerClock={seq,until:Date.now()+ms,timer:clock.setTimeout(()=>{
+        if(rooms.get(room.code)!==room || room.state!==s || seq!==s.seq || !room.partnerClock) return;
+        const actor=s.current;
+        if(E.act(s,actor,{type:'endTurn'}).ok) broadcast(room,'endTurn',{actor});
       },ms)};
     }
     const actor = nextBot(room);

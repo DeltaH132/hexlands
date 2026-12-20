@@ -1,4 +1,4 @@
-// Hexlands server: serves the web client and runs 2–4 player online rooms over WebSockets.
+// Hexlands server: serves the web client and runs 2–6 player online rooms over WebSockets.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -107,7 +107,7 @@ function roomOptions(m) {
   return {
     // Duel Isle has no bandit, so Friendly robber is always off there.
     mode, timedOffers:m.timedOffers===true, friendlyRobber:!duel && m.friendlyRobber===true,
-    capacity:!duel && [3,4].includes(m.capacity)?m.capacity:2,
+    capacity:!duel && (mode==='classic'?[3,4,5,6]:[3,4]).includes(m.capacity)?m.capacity:2,
     map:duel?'duel':Object.hasOwn(E.maps,m.map)?m.map:'horizon',
     diceMode:m.diceMode==='stack'?'stack':'random',
   };
@@ -131,6 +131,7 @@ function unseat(room, i, msg) {
 function closeRoom(room, msg) {
   for (const socket of [...room.sockets, room.host]) if (socket) { sendTo(socket, { t: 'error', msg, fatal: true }); socket.room = null; }
   if (room.timer) clearTimeout(room.timer);
+  if (room.partnerClock) clearTimeout(room.partnerClock.timer);
   if (room.expiry) clearTimeout(room.expiry.timer);
   rooms.delete(room.code);
   dirty = true;
@@ -155,7 +156,7 @@ function broadcast(room, lastAction, {actor,previous,accepted,message}={}) {
     players,
     // The host screen is no player: it gets the view that holds nobody's cards.
     view: room.state ? (i < 0 ? E.spectate(room.state) : E.view(room.state, i)) : null,
-    chat: room.chat.slice(-40), speech, offerMs:room.expiry ? Math.max(0,room.expiry.until-Date.now()) : undefined,
+    chat: room.chat.slice(-40), speech, partnerMs:room.partnerClock && Math.max(0,room.partnerClock.until-Date.now()), offerMs:room.expiry ? Math.max(0,room.expiry.until-Date.now()) : undefined,
   });
   room.sockets.forEach((ws, i) => sendTo(ws, roomFor(i)));
   if (room.host) {
@@ -183,8 +184,11 @@ function seat(ws, room, i, look) {
 
 // Allocate in arrival order so later joins never displace a chosen colour.
 function seatColors(room) {
+  // The first four seats always use the original palette, even after
+  // a removal shifts a player with an orange or ivory preference forward.
   const free=E.COLORS.slice();
-  return room.players.map(p=>{
+  return room.players.map((p,seat)=>{
+    if(seat===E.COLORS.length) free.push(...E.GRAND_COLORS.slice(seat));
     const i=free.indexOf(p.color);
     return free.splice(i<0?0:i,1)[0];
   });
@@ -289,7 +293,7 @@ function handle(ws, m) {
       for (const p of r.players) {
         if (p.bot && p.name.toLowerCase()===name.toLowerCase()) p.name=botName(r.players);
       }
-      r.players.push({ name, token, color:E.COLORS.includes(m.color)?m.color:null });
+      r.players.push({ name, token, color:(r.capacity>4?E.GRAND_COLORS:E.COLORS).includes(m.color)?m.color:null });
       seat(ws, r, index, m.look);
       sendTo(ws, { t: 'joined', code, token, you: index, ...tag });
       resetReady(r);
@@ -392,6 +396,17 @@ function handle(ws, m) {
       if (!room || !room.state) return sendTo(ws, { t: 'error', msg: 'Game has not started yet.' });
       if (room.tv && isHost(room, ws)) return sendTo(ws, { t: 'error', msg: 'The TV is display only.' });
       if (!seated(room, ws)) return;
+      if(m.action?.type==='extendPartner') {
+        if(room.partnerClock && room.state.current===ws.seat && m.action.seq===room.state.seq) {
+          if(room.state.partnerExtended)
+            return sendTo(ws,{t:'error',msg:'This partner turn was already extended.'});
+          room.state.partnerExtended=true;
+          clearTimeout(room.partnerClock.timer);
+          delete room.partnerClock;
+          broadcast(room);
+        }
+        return;
+      }
       const previous=room.state.trade;
       const res = E.act(room.state, ws.seat, m.action || {});
       if (!res.ok) return sendTo(ws, { t: 'error', msg: res.error });
@@ -518,7 +533,7 @@ function restoreRoom(r, savedAt) {
   // the seat waits for its player as usual.
   for (const p of r.players) if (p.standIn !== undefined && (p.bot || !r.state || !validBot(p.standIn))) delete p.standIn;
   const duel=r.mode==='classic' && r.map==='duel';
-  const capacity = duel ? 2 : [2, 3, 4].includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
+  const capacity = duel ? 2 : (r.mode==='classic'?[2,3,4,5,6]:[2,3,4]).includes(r.capacity) ? r.capacity : Math.max(2, r.players.length);
   return {
     code: r.code, revision:r.revision ?? 0, capacity,
     mode: ['cities', 'sea'].includes(r.mode) ? r.mode : 'classic',

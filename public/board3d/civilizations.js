@@ -15,7 +15,7 @@ function classicRoad(color,level){
     const hot=.156+.053*(1-k*k/16);
     m.box(color,k*.095,hot-.036,0,.093,.083,.152);
     for(const s of [-1,1]){
-      m.box(k%2?0xf6dba3:0xbe9357,k*.095,hot-.012,s*.087,.09,.087,.038);
+      m.box(color==='#fff9df'?0x39283d:k%2?0xf6dba3:0xbe9357,k*.095,hot-.012,s*.087,.09,.087,.038);
     }
   }
   for(const t of [-1,1]){
