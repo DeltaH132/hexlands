@@ -81,3 +81,29 @@ body dialog#market #tradeCosts :focus-visible{outline-offset:-3px;box-shadow:non
   }
   body #tradeCosts[open] #tradePrices{max-height:none}
 }
+
+@media(max-width:939px),(max-height:600px){
+  #tradeCosts summary{min-height:44px;padding-block:13px}
+  #market #tradeBar button{min-width:44px;min-height:44px}
+  #market .tradeActions :is(button,select){min-height:44px}
+  #offers{min-height:min(132px,25dvh)}
+}
+/* On short screens share the right column between prices and the hand. */
+@media(min-width:640px) and (max-height:600px){
+  body dialog#market[open]{
+    width:98vw;display:grid;gap:6px;padding:7px;
+    grid-template-columns:minmax(0,1fr) 43%;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    grid-template-areas:"bar costs" "offers costs" "offers hand";
+    height:94dvh;max-height:94dvh
+  }
+  #market #tradeBar{grid-area:bar}
+  #market #tradeBar h2{font-size:20px}
+  #market #tradeBar button{padding:4px}
+  #market #tradeModes{flex:1}
+  #market #offers{grid-area:offers}
+  #market #hand{grid-area:hand;gap:4px;padding-inline:6px}
+  #market #tradeCosts{grid-area:costs;overflow:auto}
+  #market #tradeCosts:not([open]){align-self:start}
+  #market #tradePrices{max-height:none}
+}

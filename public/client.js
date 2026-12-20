@@ -2333,6 +2333,7 @@
       }
       if(dialog===$('cardGuide')&&CF) $('cardGuideBody').innerHTML=CF.gallery(cardMode());
       openPopup(dialog);
+      if(dialog===$('workshop'))positionPanel();
       if(dialog===$('tracks')){
         $('castleFrame').scrollTop=0;
         if(focusedDistrict) focusWard(focusedDistrict);
@@ -2577,6 +2578,16 @@
       const space=stack.getBoundingClientRect().bottom-$('navigation').getBoundingClientRect().bottom-10;
       stack.style.setProperty('--stack-limit',Math.max(160,space)+'px');
     }
+    const workshop=$('workshop');
+    if(workshop.open&&tightDock.matches){
+      const header=shortTable.matches?[]:[$('result'),$('awards')];
+      header.push(document.querySelector('#hud .turn'));
+      const top=Math.max(...header.map(el=>shown(el)?.bottom||0));
+      const footer=shortTable.matches?[tabs]:[$('hand'),$('safety'),$('dock'),$('tools')];
+      const bottom=Math.min(...footer.map(el=>shown(el)?.top??innerHeight));
+      workshop.style.setProperty('--build-top',top+8+'px');
+      workshop.style.setProperty('--build-bottom',innerHeight-bottom+8+'px');
+    }
     if(panel.hidden)return;
     const dock=$('dock').getBoundingClientRect();
     const bottom=Math.min(dock.top,shown($('myTracks'))?.top??Infinity,shown($('devBtn'))?.top??Infinity)-12;
@@ -2584,7 +2595,7 @@
     panel.style.maxHeight=Math.max(80,bottom-$('navigation').getBoundingClientRect().bottom-12)+'px';
   }
   const panelObserver=new ResizeObserver(positionPanel);
-  ['navigation','dock','myTracks','devBtn'].forEach(id=>panelObserver.observe($(id)));
+  ['navigation','dock','myTracks','devBtn','hand','result','awards','safety'].forEach(id=>panelObserver.observe($(id)));
   addEventListener('resize',positionPanel);
   function prepareBuild(){
     if(!building)return;
@@ -3609,6 +3620,12 @@
       return;
     }
     if(knightAt!=null){e.preventDefault();closeKnight();return;}
+    if(tightDock.matches&&!$('costRows').hidden&&$('dockStack').contains(document.activeElement)){
+      e.preventDefault();
+      $('costToggle').click();
+      $('costToggle').focus();
+      return;
+    }
     if(shortTable.matches&&drawer.dataset.panel){
       e.preventDefault();
       tabs.querySelector('[aria-expanded=true]')?.focus();
