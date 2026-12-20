@@ -14,6 +14,7 @@ function client(){
 
 test('each seat has a unique badge and pattern independent of chosen colour',()=>{
   const {SeatSymbols:s}=client();
+  s.setEnabled(true);
   const players=E.COLORS.slice().reverse().map(color=>({color}));
   assert.equal(s.label(players,0).trim(),'Green (triangle)');
   for(const key of [i=>s.prefix(i),i=>s.dash(i).join(),i=>s.mark(i,0,0,.12)]){
@@ -21,27 +22,35 @@ test('each seat has a unique badge and pattern independent of chosen colour',()=
   }
 });
 
-test('piece symbols default off unless contrast is requested, with explicit overrides',()=>{
-  const w=client(),s=w.SeatSymbols;
-  assert.equal(s.piecesEnabled(null),false);
-  assert.equal(s.piecesEnabled('on'),true);
-  for(const feature of ['prefers-contrast: more','forced-colors: active']){
-    w.matchMedia=query=>({matches:query.includes(feature)});
-    assert.equal(s.piecesEnabled(null),true);
-    assert.equal(s.piecesEnabled('off'),false);
+test('symbols are opt-in and switching off suppresses every drawing format',()=>{
+  const {SeatSymbols:s}=client();
+  function checkOff(){
+    assert.equal(s.enabled,false);
+    for(let i=0;i<E.COLORS.length;i++){
+      assert.equal(s.prefix(i),'');
+      assert.equal(s.dash(i).length,0);
+      assert.equal(s.mark(i,0,0,.12),'');
+      assert.equal(s.mark(i,0,0,.12,true,'e3'),'');
+      s.paint(null,i,0,0,.12); // No canvas operations when disabled.
+    }
   }
+  checkOff();
+  s.setEnabled(true);
   assert.match(s.mark(1,0,0,.12,true,'e3'),/data-mark="e3"/);
   assert.doesNotMatch(s.mark(1,0,0,.12,true),/data-mark/);
+  s.setEnabled(false);
+  checkOff();
 });
 
-test('board descriptions and player labels remain available with piece symbols off',()=>{
+test('board descriptions keep colour but only include shapes when enabled',()=>{
   const {SeatSymbols:s,LegalMoves:m}=client();
   const v=E.view(E.createGame(['Robin','Brook']),0);
   v.buildings[0]={owner:1,type:'settlement'};
   v.roads[0]=0;
-  assert.match(m.describe(v,0).lines.join(' '),/Blue \(ring\)/);
+  assert.doesNotMatch(m.describe(v,0).lines.join(' '),/triangle|ring/);
+  assert.match(m.vertexLabel(v,0),/Brook Blue’s/);
+  assert.match(m.edgeLabel(v,0),/Robin Red’s road/);
+  s.setEnabled(true);
   assert.match(m.vertexLabel(v,0),/Blue \(ring\)/);
   assert.match(m.edgeLabel(v,0),/Red \(triangle\)/);
-  assert.equal(s.piecesEnabled('off'),false);
-  assert.equal(s.prefix(1),'○ ');
 });
