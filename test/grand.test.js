@@ -15,10 +15,12 @@ for(const n of [5,6]) {
     assert.deepEqual(s.setup.order,[...order,...order.reverse()]);
     for(let i=0;i<n;i++){
       assert.equal(s.current,i);
+      assert.equal(E.activeSeat(E.spectate(s)),i);
       s.rolled=true;
       play(s,'endTurn');
       assert.equal(s.current,(i+3)%n);
       assert.equal(E.spectate(s).partner,true);
+      assert.equal(E.activeSeat(E.spectate(s)),i);
       assert.equal(s.turnNo,i+1);
       assert.equal(s.rolled,true);
       play(s,'endTurn');

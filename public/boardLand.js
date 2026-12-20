@@ -127,7 +127,8 @@
         if(pick===undefined){
           // A crowded cluster can exhaust all three choices. Axial stripes
           // give a proper three-colouring for the entire cluster in one pass.
-          for(const h of group)result.set(h,names[((h.q-h.r+start)%3+3)%3]);
+          // Grand Isle offsets every q by half a tile to centre the island.
+          for(const h of group)result.set(h,names[((Math.floor(h.q)-h.r+start)%3+3)%3]);
           break;
         }
         placed.set([q,r].join(),pick);
@@ -143,7 +144,7 @@
       `<g id="land-${key}-${name}">${hill+art}</g>`).join('')).join('')+
       `<g id="land-bevel" transform="scale(.01)">${bevel}</g>`,
     tile:({res,x,y,q,r},variant)=>{
-      const mirror=(q-r)%2 ? ' scale(-1 1)' : '';
+      const mirror=(Math.floor(q)-r)%2 ? ' scale(-1 1)' : '';
       return `<g transform="translate(${x} ${y})" pointer-events="none"><use href="#land-${res}-${variant}" transform="scale(.01)${mirror}"/><use href="#land-bevel"/></g>`;
     }
   };

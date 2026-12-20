@@ -146,7 +146,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <div id="onlinePane">
       <button id="createBtn" class="primary wide">Create room &nbsp; →</button>
       <label class="colorChoice">Preferred colour
-        <select id="seatColor"><option value="">Any available</option><option value="#d9473b">Red</option><option value="#2f6fd6">Blue</option><option value="#e8a317">Gold</option><option value="#3c9a4b">Green</option><option value="#a54100">Burnt orange</option><option value="#fff9df">Ivory</option></select>
+        <select id="seatColor"><option value="">Any available</option><option value="#d9473b">Red</option><option value="#2f6fd6">Blue</option><option value="#e8a317">Gold</option><option value="#3c9a4b">Green</option><option value="#a54100">Burnt orange (seats 5–6)</option><option value="#fff9df">Ivory (seats 5–6)</option></select>
       </label>
       <div class="join-row">
         <input id="codeInput" autocapitalize="characters" spellcheck="false" enterkeyhint="go" maxlength="4" aria-label="Room code" placeholder="Code" autocomplete="off">
@@ -457,7 +457,8 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <dialog id="partnerWarning" aria-labelledby="partnerTitle">
   <h2 id="partnerTitle">Partner turn ending soon</h2>
   <p>Your turn ends after 45 seconds of inactivity.</p>
-  <button type="button" class="primary" id="extendPartner" autofocus>Restart 45-second timer</button>
+  <button type="button" class="primary" id="extendPartner" autofocus>Restart timer once</button>
+  <form method="dialog"><button>Resume play</button></form>
 </dialog>
 <div id="pass" class="modal pass hidden"><div class="modal-card"><h2 id="passTitle"></h2><p>Hand the device over, then tap to continue.</p><button id="passBtn" class="primary">I'm ready</button></div></div>
 

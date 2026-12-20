@@ -527,3 +527,69 @@ test('TV configuration resets consent and a stale vote cannot start a game',asyn
   phone.send({t:'ready',ready:true,revision:bots.revision});
   await host.wait(m=>m.view?.spectator);
 });
+
+for(const seats of [3,4]) test(`a six-seat TV room starting with ${seats} keeps the original island and palette`,async t=>{
+  const server=startServer(tmpFile());
+  await server.ready;
+  const host=client(server.port);
+  const phones=Array.from({length:5},()=>client(server.port,'/play/ws'));
+  t.after(async()=>{for(const c of [host,...phones]) c.close();await server.stop();});
+  await Promise.all([host,...phones].map(c=>c.open));
+  host.send({t:'create',tv:true,capacity:6});
+  const {code}=await host.wait(m=>m.t==='joined');
+  for(const [i,c] of phones.entries()){
+    c.send({t:'join',code,name:'Phone '+i,color:E.GRAND_COLORS[4+i%2]});
+    await c.wait(m=>m.t==='joined');
+  }
+  const five=await host.wait(m=>m.players?.length===5);
+  assert.deepEqual(five.players.map(p=>p.color),E.GRAND_COLORS.slice(0,5));
+  host.send({t:'kick',seat:1});
+  let lineup=await host.wait(m=>m.players?.length===4&&m.revision>five.revision);
+  if(seats===3){
+    host.send({t:'kick',seat:3});
+    lineup=await host.wait(m=>m.players?.length===3&&m.revision>lineup.revision);
+  }
+  const palette=E.COLORS.slice(0,seats);
+  assert.deepEqual(lineup.players.map(p=>p.color),palette);
+  for(const i of [0,2,3,4].slice(0,seats)) phones[i].send({t:'ready',ready:true,revision:lineup.revision});
+  const {view}=await host.wait(m=>m.view);
+  assert.equal(view.board.hexes.length,19);
+  assert.equal(view.partner,undefined);
+  assert.deepEqual(view.players.map(p=>p.color),palette);
+  assert.equal(view.grand,undefined);
+});
+
+test('a partner can restart the idle timer just once, including after a move and reconnect',async t=>{
+  const file=tmpFile(),code='GRND';
+  const players=Array.from({length:5},(_,i)=>({token:'token'+i,name:'Player '+i}));
+  const state=E.createGame(players.map(p=>p.name));
+  Object.assign(state,{phase:'main',rolled:true,turnNo:1});
+  state.players[3].res.wood=4;
+  state.bank.wood-=4;
+  assert.ok(E.act(state,0,{type:'endTurn'}).ok);
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,JSON.stringify({saved:Date.now(),rooms:[
+    {code,tv:true,hostToken:'host',mode:'classic',capacity:5,players,state}
+  ]}));
+  const server=startServer(file);
+  await server.ready;
+  const first=client(server.port,'/play/ws'),again=client(server.port,'/play/ws');
+  t.after(async()=>{first.close();again.close();await server.stop();});
+  await Promise.all([first.open,again.open]);
+  const join={t:'join',code,token:players[3].token,rejoinOnly:true};
+  first.send(join);
+  await first.wait(m=>m.partnerMs>0);
+  first.send({t:'act',action:{type:'extendPartner',seq:state.seq}});
+  await first.wait(m=>m.view?.partnerExtended);
+  first.send({t:'act',action:{type:'bankTrade',give:'wood',get:'ore'}});
+  await first.wait(m=>m.view?.seq===state.seq+1);
+  first.close();
+  again.send(join);
+  const {view}=await again.wait(m=>m.view);
+  assert.equal(view.partnerExtended,true);
+  again.send({t:'act',action:{type:'extendPartner',seq:view.seq}});
+  await again.wait(m=>m.t==='error'&&/already extended/.test(m.msg));
+  again.send({t:'act',action:{type:'endTurn'}});
+  const next=await again.wait(m=>m.view?.current===1);
+  assert.equal(next.view.partnerExtended,undefined);
+});

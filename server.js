@@ -184,8 +184,11 @@ function seat(ws, room, i, look) {
 
 // Allocate in arrival order so later joins never displace a chosen colour.
 function seatColors(room) {
-  const free=(room.capacity>4?E.GRAND_COLORS:E.COLORS).slice();
-  return room.players.map(p=>{
+  // The first four seats always use the original palette, even after
+  // a removal shifts a player with an orange or ivory preference forward.
+  const free=E.COLORS.slice();
+  return room.players.map((p,seat)=>{
+    if(seat===E.COLORS.length) free.push(...E.GRAND_COLORS.slice(seat));
     const i=free.indexOf(p.color);
     return free.splice(i<0?0:i,1)[0];
   });
@@ -395,6 +398,9 @@ function handle(ws, m) {
       if (!seated(room, ws)) return;
       if(m.action?.type==='extendPartner') {
         if(room.partnerClock && room.state.current===ws.seat && m.action.seq===room.state.seq) {
+          if(room.state.partnerExtended)
+            return sendTo(ws,{t:'error',msg:'This partner turn was already extended.'});
+          room.state.partnerExtended=true;
           clearTimeout(room.partnerClock.timer);
           delete room.partnerClock;
           broadcast(room);

@@ -74,6 +74,7 @@
     if(warning.open) warning.close();
     if(ms==null || V.current!==me || !V.partner) return;
     partnerAlarm=setTimeout(()=>{
+      $('extendPartner').hidden=!!V.partnerExtended;
       if(!warning.open) warning.showModal();
     },Math.max(0,ms-20000));
   }
@@ -151,7 +152,10 @@
     const duel=selectedMap().map==='duel';
     const large=selectedMap().mode==='classic' && !duel;
     const capacity=$('capacity');
-    if(!large) capacity.options.length=3;
+    if(!large) {
+      if(+capacity.value>4) capacity.value='4';
+      capacity.options.length=3;
+    }
     if(large && capacity.options.length===3)
       for(const n of [5,6]) capacity.add(new Option(n+' players',n));
     capacity.disabled=duel;
@@ -170,7 +174,7 @@
     guard('card guide',lobbyCards);
     const grand=settings().capacity>4;
     $('chart').querySelector('option[value="classic"]').textContent=grand?'Grand Isle':E.lobbyMaps.classic.name;
-    $('editionHint').textContent=(grand?'The player three seats left takes a Partner turn after you. Build, use development cards or trade with the bank and harbors.':selectedMap().hint)+(duel?'':' · '+points+' VP');
+    $('editionHint').textContent=(grand?'With 5–6 seated, play Grand Isle. The player three seats left takes a Partner turn after you. Build, use development cards or trade with the bank and harbors.':selectedMap().hint)+(duel?'':' · '+points+' VP');
   };
   $('chart').onchange=()=>{
     $('friendlyRobber').value='off';
@@ -1050,6 +1054,15 @@
     leave();
   };
 
+  function lobbyHint(m) {
+    if(m.capacity>4) {
+      const map=m.players.length>4?'Grand Isle with partner turns':'Founders’ Shore with standard turns';
+      return 'When everyone is ready, 2–4 play Founders’ Shore and 5–6 play Grand Isle. '+
+        (m.players.length<2?'Waiting for at least two players.':'Current lineup · '+map+'.');
+    }
+    return tv?'Two or more players can play. Everyone must be ready.':
+      'Play starts with at least two players when everyone is ready. Changes to seats or settings clear readiness.';
+  }
   function readyStatus(p) {
     return `<span class="seatReady"><span aria-hidden="true">${p.ready?'✓':'○'}</span> ${p.ready?'Ready':'Not ready'}</span>`;
   }
@@ -1183,12 +1196,12 @@
           lastSoundView=null;
           waitingMap=m.mode==='sea'?m.map:null;
           if ($('waitRulebook')) $('waitRulebook').hidden=m.mode!=='cities'&&!(m.mode==='sea'&&E.maps[m.map]?.cities);
-          $('waitingMode').textContent=(m.capacity>4?'Grand Isle':m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.friendlyRobber?' · Friendly robber':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
+          $('waitingMode').textContent=(m.players.length>4?'Grand Isle':m.mode==='sea'?E.maps[m.map].name:E.lobbyMaps[m.map==='duel'?'duel':m.mode].name)+(m.diceMode==='stack'?' · Card stack':'')+(m.friendlyRobber?' · Friendly robber':'')+(m.timedOffers===false?' · Untimed offers':' · 25 s for TV and bot offers');
           $('seatsFilled').textContent=m.players.length+' of '+m.capacity+' seated';
           const host = !m.tv && me===0, full = m.players.length===m.capacity;
           $('botPicker').hidden=!host || full;
           showReady(m,ws);
-          $('waitHint').textContent='Play starts with at least two players when everyone is ready. Changes to seats or settings clear readiness.';
+          $('waitHint').textContent=lobbyHint(m);
           const hints={...botHints};
           if(m.mode==='sea')hints.explorer='Island routes';
           if(m.mode==='cities'||(m.mode==='sea'&&E.maps[m.map]?.cities))hints.warlord='Knights';
@@ -3734,7 +3747,7 @@
       $('startBots').hidden=m.players.length<2 || !m.players.every(p=>p.bot);
       $('addBot').onclick=()=>emitTV({t:'addBot',difficulty:$('botDifficulty').value.toLowerCase()});
       $('startBots').onclick=()=>emitTV({t:'startBots'});
-      $('waitHint').textContent='Two or more players can play. Everyone must be ready.';
+      $('waitHint').textContent=lobbyHint(m);
     } else {
       if(!prev) $('roster').replaceChildren();
       const prompts={discard:'Discard cards',robber:V.pending?.only==='pirate'?'Move the pirate':V.sea&&!V.pending?.only?'Move the bandit or pirate':'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
@@ -3751,7 +3764,9 @@
       $('game').classList.toggle('expanded',!!V.ck);
       $('codeTag').textContent='Room '+m.code;
       $('goal').textContent='First to '+V.vpTarget+' points';
-      $('phase').textContent='Room '+m.code+' · '+(V.ck?'Castles & Raiders':V.sea?'Tides & Sails':'Classic');
+      $('phase').textContent=V.partner && V.phase==='main'
+        ? 'Active · '+V.players[E.activeSeat(V)].name+(V.pending?' · Partner turn':'')
+        : 'Room '+m.code+' · '+(V.ck?'Castles & Raiders':V.sea?'Tides & Sails':'Classic');
       $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+`<span id="tvSymbol">${symbols.prefix(V.phase==='over'?V.winner:V.actor)}</span>`+esc(turn);
       window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
       renderDice();

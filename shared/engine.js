@@ -960,8 +960,9 @@
           break;
         }
         if(s.partner) {
-          s.current=(p+s.players.length-3)%s.players.length;
+          s.current=activeSeat(s);
           s.partner=false;
+          delete s.partnerExtended;
         }
         s.current = (s.current + 1) % s.players.length;
         s.rolled = false; s.devPlayed = false; s.trade = null; s.turnNo++;
@@ -1068,6 +1069,11 @@
       return {ok:true};
     }
     catch (e) { if (e instanceof RuleError) return { ok: false, error: e.message }; throw e; }
+  }
+
+  // The partner is three seats ahead of the player who rolled.
+  function activeSeat(s) {
+    return s.partner ? (s.current+s.players.length-3)%s.players.length : s.current;
   }
 
   // Who must act right now (used for pass-and-play on one device).
@@ -1251,7 +1257,7 @@
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS, GRAND_COLORS, pileSize,
-    createGame, act, view, spectate, actor, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
+    createGame, act, view, spectate, actor, activeSeat, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };
