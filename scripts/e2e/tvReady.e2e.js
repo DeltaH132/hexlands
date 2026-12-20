@@ -1,5 +1,6 @@
 // Run with Playwright on NODE_PATH and a test gateway URL as the first argument.
 // A direct game server skips the guest message policy that caused this regression.
+const assert = require('node:assert/strict');
 const { chromium, devices } = require('playwright');
 
 async function run(base) {
@@ -29,8 +30,19 @@ async function run(base) {
       // Joining resets votes. Wait until the first phone has the new revision.
       await phones[0].locator('#roster').getByText(/Pixel/).waitFor();
       for (const phone of phones) await phone.tap('#readyButton');
+      await phones[0].waitForSelector('#board .openingSpot');
       for (const page of [tv, ...phones]) {
         await page.waitForSelector('#game:not(.hidden)', { timeout: 15000 });
+        if (page === tv) {
+          assert.equal(await page.locator('#board :is(.buildGhost,.v-target,.e-target,.hex-target), #tvPanel [data-drop]').count(), 0);
+        } else if (!landscape) {
+          await page.waitForSelector('#mapToggle');
+          await page.waitForSelector('#boardCamera .switchView');
+          await page.waitForFunction(() => {
+            const board = document.querySelector('#game .board-wrap').getBoundingClientRect();
+            return board.left === 0 && board.top === 0 && board.width === innerWidth && board.height === innerHeight;
+          });
+        }
         await page.context().close();
       }
       console.log('TV and both phones started', landscape ? 'landscape' : 'portrait');

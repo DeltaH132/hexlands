@@ -187,10 +187,10 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
 @media(max-width:520px){.hxCinema section b{display:none}}
 
 /* Touch tablets have space for labelled tools and an open overview.
-   Keep the companion's dedicated pocket and TV layouts independent. */
+   Keep the TV display independent of the player layout. */
 @media (any-pointer:coarse) and (min-width:760px) and (min-height:620px){
-  body:not(.phone,.tv) #game #tools button{min-height:44px;min-width:44px;width:auto;padding-inline:10px;font-size:14px}
-  body:not(.phone,.tv) #tools [data-popup=tableMenu] span:after{content:" Menu"}
+  body:not(.tv) #game #tools button{min-height:44px;min-width:44px;width:auto;padding-inline:10px;font-size:14px}
+  body:not(.tv) #tools [data-popup=tableMenu] span:after{content:" Menu"}
   #game #tools #boardCamera button{width:44px;height:44px;padding:0;font-size:20px}
   #game #tools #boardCamera .switchView{font-size:14px}
   #game #navigation #mapToggle{min-height:44px}
@@ -198,14 +198,14 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
   #game #mapArt{height:min(13vw,17dvh)}
 }
 @media (any-pointer:coarse) and (min-width:760px) and (orientation:portrait){
-  body:not(.phone,.tv) #game{
+  body:not(.tv) #game{
     --card:clamp(52px,6.8vw,78px);
     --foot:clamp(208px,19dvh,260px);
   }
   #game #boardCamera,#boardCamera div:not([hidden]){flex-direction:row}
-  body:not(.phone,.tv) #game #tools #boardCamera{bottom:calc(100% + 18px);translate:none}
-  :where(body:not(.phone,.tv)) #game .board-wrap.modelBoard{padding-inline:3vw;padding-bottom:var(--foot)}
-  body:not(.phone,.tv) #game:not(.expanded) #hand{bottom:68px;--card:inherit;left:calc(50% - 18px)}
+  body:not(.tv) #game #tools #boardCamera{bottom:calc(100% + 18px);translate:none}
+  :where(body:not(.tv)) #game .board-wrap.modelBoard{padding-inline:3vw;padding-bottom:var(--foot)}
+  body:not(.tv) #game:not(.expanded) #hand{bottom:68px;--card:inherit;left:calc(50% - 18px)}
 }
 @media (any-pointer:coarse) and (min-width:760px) and (max-width:820px) and (min-height:620px){
   #game #turnPic{--size:34px;margin-block:0}
@@ -226,9 +226,3 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
   width:36px;height:36px;border-radius:50%;border:3px solid #fff6ac;
   box-shadow:0 0 0 2px #163838,inset 0 0 0 2px #163838,0 0 12px #ffe880
 }
-.phone #game.showMap .board-wrap.modelBoard{overflow:hidden;padding:0}
-.phone #game:not(.showMap) #boardCamera,.phone #game:has(.modelBoard) #magnify{display:none}
-.phone #game #tools #boardCamera{
-  bottom:calc(100% + 4px);left:50%;translate:-50% 0;flex-direction:row
-}
-.phone #boardCamera div:not([hidden]){flex-direction:row}

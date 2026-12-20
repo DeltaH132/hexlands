@@ -72,12 +72,12 @@ body:has(#market[open]) #game .board-wrap{padding:62px 0 var(--trade-space,36dvh
 #tradePrices .resource{width:19px;height:19px}
 body dialog#market #tradeCosts :focus-visible{outline-offset:-3px;box-shadow:none!important}
 @media(min-width:940px) and (min-height:601px){
-  body:not(.phone) dialog#market[open]:has(#tradeCosts[open]){
+  body dialog#market[open]:has(#tradeCosts[open]){
     width:910px;padding-right:284px
   }
-  body:not(.phone) #tradeCosts[open]{
+  body #tradeCosts[open]{
     position:absolute;right:14px;top:14px;bottom:14px;width:256px;
     display:flex;flex-direction:column;overflow:auto
   }
-  body:not(.phone) #tradeCosts[open] #tradePrices{max-height:none}
+  body #tradeCosts[open] #tradePrices{max-height:none}
 }

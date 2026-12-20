@@ -9,7 +9,7 @@ body {
   --seam:1px solid #75344647;
   --lift:0 8px 22px #43132630;
 }
-:is(#lobby,#waiting,dialog,.modal,#oops,#players,#dock,#tools,#pocket){
+:is(#lobby,#waiting,dialog,.modal,#oops,#players,#dock,#tools){
   --ink:var(--plum);--paper:var(--cream);--paper2:var(--peach);
   --accent:var(--berry);--muted:#70404c;--line:#bd887b;
   color:var(--ink);accent-color:var(--berry)
@@ -20,14 +20,14 @@ body {
 body:not(.phone) #lobby:not(.joining) :is(.colorChoice,.join-row),
 #lobby.joining :is(.edition,#createBtn){display:none}
 #lobby .colorChoice{margin-top:12px}
-body :is(.lobby-card,dialog:not(#tracks,.hxCinema),.modal-card,#oops,#castleFrame,#pocket,#buildPanel,#players .pcard,#awards .award){
+body :is(.lobby-card,dialog:not(#tracks,.hxCinema),.modal-card,#oops,#castleFrame,#buildPanel,#players .pcard,#awards .award){
   background:var(--sheet);border:var(--seam);border-radius:9px;color:var(--plum);box-shadow:var(--lift)
 }
-body :is(.lobby-card,dialog,.modal-card,#pocket) :is(h2,h3),body #roomCode{
+body :is(.lobby-card,dialog,.modal-card) :is(h2,h3),body #roomCode{
   font-family:Georgia,serif;color:var(--berry);text-shadow:none
 }
 body :is(.lobby-card,dialog,.modal-card) :is(a,summary,.msg,.note,.legal a),
-#recap :is(p,small),#awards .award span,#game #pocket :is(b,h2 span){color:#71243d}
+#recap :is(p,small),#awards .award span{color:#71243d}
 body :is(#lobby,#waiting,dialog,.modal-card) :is(input:not([type=range]),select){
   color:var(--plum);background:var(--cream);border:var(--seam);border-radius:7px
 }
@@ -143,7 +143,7 @@ body #game #navigation #mapToggle{border-radius:0;min-height:34px;transform:none
 @media(any-pointer:coarse){body #game #navigation #mapToggle{min-height:44px}}
 body #game #navigation #mapToggle:focus-visible{outline-color:var(--cream)!important;outline-offset:-4px}
 @media(max-width:759px) and (min-height:601px){
-  body:not(.phone,.tv) #game #navigation #minimap:not([hidden]){
+  body:not(.tv) #game #navigation #minimap:not([hidden]){
     display:block;width:110px
   }
   #game #navigation #minimap:has([aria-expanded=true]){min-width:min(44vw,180px)}
@@ -226,7 +226,7 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #game #hud #awards{flex-direction:column}
   #game #hud #awards .award{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:11px}
   #hud #awards .award span{margin:0}
-  body:not(.phone) #game .board-wrap{padding-top:calc(var(--edge) + var(--hud-height,180px))}
+  body #game .board-wrap{padding-top:calc(var(--edge) + var(--hud-height,180px))}
 }
 @media(max-width:759px),(max-height:600px){
   #hud{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
@@ -247,15 +247,11 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #game #hud #result:not(:empty){position:static;margin:5px auto 0}
   #game #hud #status{font-size:14px}
   #game #toast{top:calc(var(--edge) + var(--hud-height) + 6px);bottom:auto}
-  body:not(.phone) #game .board-wrap,#game #rollPrompt{padding-top:calc(var(--edge) + var(--hud-height) + 8px)}
-  .phone #game #hud #awards,.phone #game #hud button#watch:not([hidden]){display:none}
-  .phone #game #hud #navigation{display:none}
-  .phone #game #pocket,.phone #game.showMap .board-wrap{top:calc(var(--edge) + var(--hud-height) + 8px)}
-  .phone #game:has(#toast:not(.hidden)) #pocket{top:calc(var(--edge) + var(--hud-height) + 64px)}
+  body #game .board-wrap,#game #rollPrompt{padding-top:calc(var(--edge) + var(--hud-height) + 8px)}
 }
 
 @media(min-width:1100px) and (min-height:601px){
-  body:not(.phone) #game .board-wrap{padding-top:max(var(--head),calc(var(--edge) + var(--banner-height) + 16px))}
+  body #game .board-wrap{padding-top:max(var(--head),calc(var(--edge) + var(--banner-height) + 16px))}
 }
 
 /* Center the portrait and text as a unit. Paint the bar only from the
@@ -289,7 +285,7 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #game #hud .turn:has(#result:not(:empty)){max-width:calc(100% - 2 * var(--rail) - 300px)}
 }
 @media(max-width:759px) and (min-height:601px){
-  body:not(.phone) #game:not(:has(.modelBoard)) #tools #boardCamera{bottom:calc(var(--foot) - 10px)}
+  body #game:not(:has(.modelBoard)) #tools #boardCamera{bottom:calc(var(--foot) - 10px)}
 }
 
 /* Turn controls share one baseline. Keep the floating build panel and city tracks independent. */

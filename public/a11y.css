@@ -41,7 +41,7 @@ kbd{display:inline-block;min-width:1.6em;padding:1px 6px;border:1px solid #8a6a3
 #tableDrawer{display:contents}
 @media(max-height:540px){
   #game{--topRail:36px;--bottomRail:48px}
-  body #game .board-wrap,body #game #pocket{
+  body #game .board-wrap{
     inset:var(--topRail) 0 var(--bottomRail)!important;
     padding:0!important;min-height:120px
   }

@@ -1074,7 +1074,6 @@
     extras.remote.length=0;
     endCelebration?.();
     exitBuild();mode = null; V = null; localState = null; build = null;
-    showCosts=false;
     store.del(prefix+'active');
     history.replaceState(null, '', location.pathname);
     $('pass').classList.add('hidden'); closeModal();
@@ -1127,11 +1126,6 @@
     ws.onmessage = (ev) => {
       clearTimeout(probe);
       const m = JSON.parse(ev.data);
-      if(tv && m.t==='tvPick' && V && V.seq===m.seq && V.actor===m.seat) {
-        tvTargets=m;
-        drawBoard();
-        return;
-      }
       if(m.t==='portrait'){
         extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
         if(tv){
@@ -1237,6 +1231,7 @@
     };
   }
   function send(action) {
+    if(tv)return;
     if(action.type==='roll')window.HexAccessUI?.rolled();
     if (V?.trade) action.offerId = V.trade.id;
     if (mode === 'local') {
@@ -1387,7 +1382,7 @@
 
   // Keep geometry in board coordinates. Camera movement only rotates the finished layer.
   const mini=$('minimap'),mapToggle=$('mapToggle'),mapArt=$('mapArt');
-  if(!phone){
+  {
     let folded=matchMedia('(max-width:759px),(max-height:540px)').matches;
     try{
       const saved=localStorage.getItem('hx-map-folded');
@@ -1412,7 +1407,7 @@
   }
 
   function drawMap(){
-    if(phone||(mapped===V && mapSeq===V.seq))return;
+    if(mapped===V && mapSeq===V.seq)return;
     const B=V.board,ink='#092634',cream='#fff3cb';
     const radius=Math.max(...B.vertices.map(p=>Math.hypot(p.x,p.y)))+.4;
     const colour=i=>V.players[i].color;
@@ -1513,8 +1508,7 @@
     guard('minimap',drawMap);
     const svg = $('board');
     svg.biomeColour=biomeColour;
-    const B = V.board, T = tv ? (tvTargets||{v:[],e:[],h:[]}) : targets();
-    if(phone) guard('phone',()=>phoneTable(T));
+    const B = V.board, T = tv ? {v:[],e:[],h:[]} : targets();
     const botMove=!!(prev && V.seq>prev.seq && isBot(tv?prev.actor:E.actor(prev)));
     svg.setAttribute('viewBox',V.sea?(V.sea.map==='horizon'?'-8 -6 16 12':'-8 -7.6 16 15.2'):V.duel?'-4.4 -5 8.8 10':'-5.3 -5.0 10.6 10.0');
     // Include the enlarged signs and their strokes at either end of each axis.
@@ -1821,7 +1815,6 @@
     if(floatingBuild()&&!keyActivation&&(/^(buildRoad|buildSettlement|buildCity)$/.test(kind)||
       (kind==='cities'&&selection.kind==='v')||(kind==='moveShip'&&origin!=null)))return activateTarget(el);
     const freePick=kind==='buildRoad'&&!build;
-    if(phone && !keyActivation && !(near&&freePick) && !confirm('Confirm this location?')) return;
     if(kind==='cities') {placeOrder(+el.dataset[selection.kind]);return;}
     if(kind==='moveShip'){
       if(origin==null){origin=+el.dataset.e;render();return;}
@@ -1992,7 +1985,7 @@
       openPanel('');
       const wrap=boardSvg.parentElement;
       if(wrap.classList.contains('modelBoard'))boardSvg.panFocus?.(el);
-      else if(shortTable.matches&&fullBoardBox&&!$('game').classList.contains('zoomMap')){
+      else if(shortTable.matches&&fullBoardBox){
         const [,,w,h]=fullBoardBox.split(' ').map(Number);
         const zoom=Math.min(3,Math.max(1,42/Math.min(boardSvg.clientWidth/w,boardSvg.clientHeight/h)));
         const {x,y}=centre(el);
@@ -2295,7 +2288,7 @@
   document.addEventListener('click', e=>{
     const trigger=e.target.closest('[data-popup]');
     if (trigger && !trigger.disabled) {
-      if(trigger.id==='buildBtn'&&desktop.matches&&!phone&&!tv){
+      if(trigger.id==='buildBtn'&&desktop.matches&&!tv){
         closePopups();
         if(building)exitBuild();else building=true;
         render();
@@ -2415,7 +2408,7 @@
   const ROLL_WATCHDOG_MS=window.RollPrompt?.ROLL_WATCHDOG_MS||9000;
   let promptOptions;
   function renderRollPrompt() {
-    const show=!phone && !!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,dismissed:rollDismissed,passOpen:!$('pass').classList.contains('hidden')});
+    const show=!!window.RollPrompt?.shouldShow?.({view:V,me,build,rolling,rollAsked,dismissed:rollDismissed,passOpen:!$('pass').classList.contains('hidden')});
     // The dock keeps its Roll as a fallback; it becomes secondary while the prompt shows.
     const dockRoll=$('actions').querySelector('[data-a=roll]');
     if (dockRoll) dockRoll.classList.toggle('primary',!show);
@@ -2594,8 +2587,9 @@
   function ghosts(svg,B,T){
     svg.previews=[];
     let h='';
-    const owner=tv?T.seat:me;
-    const picks=building?spots:window.RoutePick.pickSpots(V,T,tv?T.ships:shipTargets(T));
+    if(tv)return h;
+    const owner=me;
+    const picks=building?spots:window.RoutePick.pickSpots(V,T,shipTargets(T));
     for(const [id,options] of picks){
       // On a shared coast, show the ship and put its action first for Enter.
       if(options[1]?.key==='ship')options.reverse();
@@ -2650,7 +2644,7 @@
     if(ev.touch)showConfirm({top:ev.clientY-24,bottom:ev.clientY+24},ev.clientX);
     else showConfirm(target.getBoundingClientRect(),ev.clientX,ev.clientY);
   }
-  const floatingBuild=()=>desktop.matches&&!phone&&!tv;
+  const floatingBuild=()=>desktop.matches&&!tv;
   let placementFrame;
   function floatConfirmation(target,labels){
     const dialog=confirmBuild, id=targetId(target), kind=boardSvg.dataset.kind, seq=V.seq;
@@ -3027,7 +3021,7 @@
   }
   const wideMarket=matchMedia('(min-width:940px) and (min-height:601px)');
   function sizeTradeCosts(){
-    $('tradeCosts').open=wideMarket.matches&&!phone&&!tv;
+    $('tradeCosts').open=wideMarket.matches&&!tv;
   }
   wideMarket.addEventListener('change',sizeTradeCosts);
   sizeTradeCosts();
@@ -3606,7 +3600,6 @@
   });
 
   // The controller uses the normal player controls. The screen renders only public HUD components.
-  let tvTargets, showCosts=false, lastPick='';
   const emitTV = data => ws?.readyState===1 && ws.send(JSON.stringify(data));
   let inviteCode, inviteMarkup;
   function invite(code) {
@@ -3633,19 +3626,19 @@
   }
   function screenRoom(m,before) {
     const focused=document.activeElement;
-    const focusSelector=focused?.dataset.drop!=null?'[data-drop="'+focused.dataset.drop+'"]':null;
+    const focusSelector=focused?.dataset.standIn!=null?'[data-stand-in="'+focused.dataset.standIn+'"]':
+      focused?.dataset.drop!=null?'[data-drop="'+focused.dataset.drop+'"]':null;
     const oldId=focused?.id;
     const prev=V;
     V=m.view;
     if(V)guard('metropolis',()=>celebrateMetro(before));
-    if(!V || V.seq!==prev?.seq) tvTargets=null;
     show(V?'game':'waiting');
     const panel=$('tvPanel');
     const seats=m.players.map((p,i)=> {
       const pl=V?.players[i];
       const stand=!V || p.bot || p.open ? '' : p.standIn ? `<button data-stand-in="${i}" data-on="">Return seat</button>` :
         !p.online && V.phase!=='over' ? `<button data-stand-in="${i}" data-on="1">Replace with bot</button>` : '';
-      return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.COLORS[i]}"><button data-drop="${i}">Kick</button>${stand}
+      return `<div class="tvSeat" style="border-color:${pl?.color||p.color||E.COLORS[i]}">${V?'':'<button data-drop="'+i+'">Kick</button>'}${stand}
         <img alt="" data-portrait="${i}" ${extras.remote[i]?'src="'+extras.remote[i]+'"':'hidden'}>
         <b>${esc(p.name)}</b> ${V?'':readyStatus(p)} ${p.open?'Open':p.bot?'Bot':p.standIn?'🤖 Bot · until they return':p.online?'':'Offline'}
         ${pl?`<br>${pl.vp} VP · ${pl.resCount} resources · ${pl.devCount} cards`:''}</div>`;
@@ -3661,6 +3654,7 @@
       $('startBots').onclick=()=>emitTV({t:'startBots'});
       $('waitHint').textContent='Two or more players can play. Everyone must be ready.';
     } else {
+      if(!prev) $('roster').replaceChildren();
       const prompts={discard:'Discard cards',robber:V.pending?.only==='pirate'?'Move the pirate':V.sea&&!V.pending?.only?'Move the bandit or pirate':'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
       const action=V.pending?prompts[V.pending.type]||V.pending.type:V.trade?'Trade':
         V.phase==='setup'?'Place '+V.setup.need:'Turn '+V.turnNo+(V.rolled?'':' · Roll dice');
@@ -3714,34 +3708,9 @@
     $('allowReplay').onchange=e=>emitTV({t:'tvConfig',guestRematch:e.target.checked});
     document.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{
       const seat=+b.dataset.drop;
-      if(confirm('Remove '+m.players[seat].name+'?')) emitTV({t:'kick',seat,bot:V&&confirm('Replace with a bot? Cancel leaves the seat open.')?'normal':null});
+      if(confirm('Remove '+m.players[seat].name+'?')) emitTV({t:'kick',seat});
     });
   }
-  function phoneTable(T) {
-    const required=!!T.kind;
-    const msg=JSON.stringify({t:'tvPick',seq:V.seq,...T,ships:shipTargets(T),route:undefined});
-    if(msg!==lastPick || V!==previousPhoneView){
-      if(required || lastPick) emitTV(JSON.parse(msg));
-      lastPick=required?msg:'';
-      previousPhoneView=V;
-    }
-    // A placement borrows the board without changing the controller’s selected view.
-    const showMap=required||!showCosts;
-    if(!showMap){
-      $('game').classList.remove('zoomMap');
-      $('magnify').textContent='2×';
-    }
-    $('game').classList.toggle('showMap',showMap);
-    $('phoneMap').hidden=required;
-    $('phoneMap').textContent=showCosts?'Board':'Costs';
-    if (showMap) return;
-    const pl=myPl();
-    const rows=Object.values(buildRows()).flat().filter(row=>row.cost && Object.keys(row.cost).length);
-    $('pocket').innerHTML=`<h2>${myTurn()?'Your turn':esc(V.players[E.actor(V)].name)+'’s turn'} <span>${pl.totalVP} / ${V.vpTarget} VP</span></h2>
-      ${rows.map(({cost,label})=>'<div>'+label+'<span>'+Object.entries(cost).map(([k,n])=>icon(k).repeat(n)).join('')+'</span></div>').join('')}
-      <section>${V.events.slice(-3).reverse().map(e=>'<p>'+banditText(e.msg,e)+'</p>').join('')}</section>`;
-  }
-  let previousPhoneView;
   if(tv || phone){
     document.body.classList.add(tv?'tv':'phone');
     document.querySelector('#lobby h2').textContent=tv?'Host on TV':'Join the TV game';
@@ -3753,11 +3722,6 @@
     } else {
       document.querySelector('#lobby .eyebrow').textContent='TV controller';
       $('joinBtn').textContent='Join game';
-      $('game').insertAdjacentHTML('beforeend','<aside id="pocket"></aside>');
-      $('tools').insertAdjacentHTML('beforeend','<button id="phoneMap">Costs</button><button id="magnify">2×</button>');
-      $('phoneMap').onclick=()=>{showCosts=!showCosts;phoneTable(targets());};
-      $('magnify').onclick=()=>{$('magnify').textContent=$('game').classList.toggle('zoomMap')?'1×':'2×';};
-      $('historyBtn').querySelector('span').textContent='Chat & log';
     }
   }
 

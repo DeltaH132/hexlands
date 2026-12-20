@@ -9,7 +9,7 @@
 }
 .idleWarn[hidden]{display:none}
 .idleWarn .idleWarnText{flex:1;min-width:0}
-/* Ids keep dialog and Berry heading rules (body :is(dialog,#pocket) h2) off it inside a modal. */
+/* Ids keep dialog and Berry heading rules (body :is(dialog,.modal-card) h2) off it inside a modal. */
 #idleWarn #idleWarnTitle{margin:0 0 2px;font:bold 18px Georgia,serif;color:var(--cream,#fff6e2);text-shadow:none}
 #idleWarn p{margin:0;color:var(--cream,#fff6e2)}
 #idleWarn .idleWarnHint{margin-top:4px;font-size:13px;color:var(--peach,#ffdbbd)}

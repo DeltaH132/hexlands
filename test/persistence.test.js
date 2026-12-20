@@ -284,7 +284,7 @@ test('server assigns distinct personalities even when legacy clients request the
   host.close();
 });
 
-test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject phones',async t=>{
+test('TV is display only, phones keep their seats and cannot join ordinary rooms',async t=>{
   const a=startServer(tmpFile());
   await a.ready;
   const host=client(a.port), ordinary=client(a.port);
@@ -334,14 +334,30 @@ test('TV host sees no seat, phone reclaims its own token, ordinary rooms reject 
   assert.ok(seat.view.players[0].res);
   assert.equal(seat.view.players[1].res,null);
   const v=E.legalSettlements(seat.view,0,true)[0];
+  const attempts=['setupSettlement','setupRoad','roll','buildRoad','offer','playKnight'];
+  for (const type of attempts) host.send({t:'act',seat:0,action:{type,v}});
+  // A settings update on the same socket marks the end of the attempted actions.
+  host.send({t:'tvConfig',guestRematch:true});
+  const unchanged=await host.wait(m=>m.guestRematch);
+  assert.equal(unchanged.view.seq,room.view.seq);
+  assert.equal(host.msgs.filter(m=>m.t==='error' && /display only/.test(m.msg)).length,attempts.length);
+  restore.send({t:'tvPick',kind:'setupSettlement',seq:seat.view.seq,v:[v]});
   two.send({t:'act',seat:0,action:{type:'setupSettlement',v}});
   await two.wait(m=>m.t==='error');
   restore.send({t:'act',action:{type:'setupSettlement',v}});
   await host.wait(m=>m.view?.seq===1);
+  assert.ok(!host.msgs.some(m=>m.t==='tvPick'));
   host.send({t:'kick',seat:0});
-  await restore.wait(m=>m.fatal);
+  host.send({t:'tvConfig',guestRematch:false});
+  const kept=await host.wait(m=>m.view?.seq===1 && !m.guestRematch);
+  assert.equal(kept.players[0].online,true);
+  assert.equal(kept.players[0].name,'First');
+  restore.close();
+  await host.wait(m=>m.view?.seq===1 && !m.players[0].online);
+  host.send({t:'standIn',seat:0,on:true});
+  await host.wait(m=>m.players?.[0]?.standIn);
   extra.send({t:'join',code,token,rejoinOnly:true});
-  await extra.wait(m=>m.t==='error'&&/rejoin/.test(m.msg));
+  await extra.wait(m=>m.you===0 && m.view && !m.players[0].standIn);
 });
 
 test('TV room closes while connected when idle',async t=>{
