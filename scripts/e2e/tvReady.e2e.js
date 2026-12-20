@@ -37,7 +37,7 @@ async function run(base) {
           const digits = page.locator('.modelBoard #board .tokenFace text');
           await digits.first().waitFor();
           assert.ok(await digits.evaluateAll(nodes => nodes.length > 0 &&
-            nodes.every(node => getComputedStyle(node).textRendering === 'geometricPrecision')),
+            nodes.every(node => getComputedStyle(node).textRendering.toLowerCase() === 'geometricprecision')),
             'TV token digits should use continuous font metrics during camera rotation');
           assert.equal(await page.locator('#board :is(.buildGhost,.v-target,.e-target,.hex-target), #tvPanel [data-drop]').count(), 0);
         } else if (!landscape) {
