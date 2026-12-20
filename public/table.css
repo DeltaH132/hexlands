@@ -217,8 +217,8 @@
   pointer-events:none
 }
 @media(min-width:821px) and (min-height:521px){
-  body:not(.phone,.tv) #tools #historyBtn{display:flex;align-items:center;justify-content:center;gap:8px}
-  body:not(.phone,.tv) #tools #historyBtn > span{visibility:inherit}
-  body:not(.phone,.tv) #tools #historyBtn > svg{position:static;margin:0}
+  body:not(.tv) #tools #historyBtn{display:flex;align-items:center;justify-content:center;gap:8px}
+  body:not(.tv) #tools #historyBtn > span{visibility:inherit}
+  body:not(.tv) #tools #historyBtn > svg{position:static;margin:0}
   #historyBtn.unread:after{position:absolute;top:4px;right:4px}
 }

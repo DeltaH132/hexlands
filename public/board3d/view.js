@@ -31,7 +31,7 @@ const [toggle,plus,minus,home]=bar.querySelectorAll('button');
 const controls=bar.lastElementChild;
 const controller=document.body.classList.contains('phone');
 const preference=controller?'hx-controller-view':'hexlands-board-view';
-let districts,view,scene,loading,drag,blocked=false,wanted=!controller,active=false;
+let districts,view,scene,loading,drag,blocked=false,wanted=true,active=false;
 try{const saved=localStorage.getItem(preference);if(saved)wanted=saved==='3D'}catch{}
 const qualityGroup=document.getElementById('qualityGroup');
 const quality=qualityGroup.querySelector('select');
@@ -76,11 +76,6 @@ function mode(on){
   qualityGroup.hidden=hint.hidden=!on;
   active=on;
   canvas.hidden=controls.hidden=!on;
-  if(controller&&on){
-    document.getElementById('game').classList.remove('zoomMap');
-    document.getElementById('magnify').textContent='2×';
-    wrap.scrollTo(0,0);
-  }
   wrap.classList.toggle('modelBoard',on);
   toggle.textContent=on?'2D':'3D';
   switchBoard.textContent=toggle.title='Switch to '+toggle.textContent+' board';

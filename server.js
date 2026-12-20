@@ -99,7 +99,6 @@ const idleRooms = require('./shared/idle');
 // the screen's socket, room.hostToken lets the screen come back after a reload.
 // What a connection through the phone door (/play/ws) may send. Everything else is refused.
 const GUEST_TYPES = new Set(['ready', 'leaveLobby', 'join', 'act', 'chat', 'ping', 'rematch', 'tvPick', 'portrait', 'emote', 'stay']);
-const PICK_KINDS = new Set(['setupSettlement','setupRoad','moveRobber','buildRoad','buildSettlement','buildCity','moveShip','cities']);
 const isHost = (room, ws) => room.tv ? room.host === ws : room.sockets[0] === ws;
 const seated = (room, ws) => ws.seat >= 0 && room.sockets[ws.seat] === ws;
 function roomOptions(m) {
@@ -325,21 +324,11 @@ function handle(ws, m) {
       room.guestRematch = replay;
       return broadcast(room);
     }
-    // TV host: take a seat away. Before the game the seat is removed. During a game a bot takes
-    // over (m.bot is its difficulty), or the seat opens for the next phone that joins by code.
+    // Kicking is lobby-only. In play a disconnected seat keeps its owner's token.
     case 'kick': {
-      if (!room?.tv || !isHost(room, ws) || !Number.isInteger(m.seat) || !room.players[m.seat]) return;
-      const old = room.players[m.seat];
+      if (!room?.tv || room.state || !isHost(room, ws) || !Number.isInteger(m.seat) || !room.players[m.seat]) return;
       unseat(room, m.seat, 'The host removed you from this game.');
-      if (!room.state) {
-        removeLobbySeat(room, m.seat);
-      } else {
-        if (typeof m.bot === 'string' && Object.hasOwn(difficulty,m.bot)) {
-          const all = Object.keys(personalities);
-          room.players[m.seat] = { name: old.name, bot: { personality: all[crypto.randomInt(all.length)], difficulty: m.bot } };
-        } else room.players[m.seat] = { name: old.name, token: crypto.randomBytes(12).toString('hex'), open: true };
-        for (const socket of [...room.sockets, room.host]) sendTo(socket, { t: 'portrait', seat: m.seat, data: '' });
-      }
+      removeLobbySeat(room, m.seat);
       return broadcast(room);
     }
     // The host lets a bot play for a disconnected player (m.on) or gives the seat back to wait
@@ -359,23 +348,6 @@ function handle(ws, m) {
       } else return;
       if (room.chat.length > 100) room.chat.shift();
       return broadcast(room);
-    }
-    // A phone tells the TV which spots it is choosing between, so the big board can light them.
-    case 'tvPick': {
-      if (!room?.tv || !room.state || !seated(room, ws) || !room.host || E.actor(room.state)!==ws.seat || m.seq!==room.state.seq) return;
-      const now = Date.now();
-      if (now - (ws.pickFrom || 0) > 1000) { ws.pickFrom = now; ws.picks = 0; }
-      if (++ws.picks > 20) return;
-      const B = room.state.board, out = { t: 'tvPick', seat: ws.seat, seq: room.state.seq, kind: PICK_KINDS.has(m.kind) ? m.kind : '' };
-      for (const [key, limit] of [['v', B.vertices.length], ['e', B.edges.length], ['h', B.hexes.length]]) {
-        const list = Array.isArray(m[key]) ? m[key].slice(0, 200) : [];
-        out[key] = [...new Set(list.filter((n) => Number.isInteger(n) && n >= 0 && n < limit))];
-      }
-      if(Array.isArray(m.ships)){
-        const ships=new Set(m.ships.slice(0,200));
-        out.ships=out.e.filter(e=>ships.has(e));
-      }
-      return sendTo(room.host, out);
     }
     case 'addBot':
     case 'removeBot':
@@ -415,8 +387,10 @@ function handle(ws, m) {
       for(const socket of [...room.sockets, room.host])sendTo(socket,{t:'emote',seat:ws.seat,key:m.key});
       return;
     }
+    case 'tvPick': return; // Older controllers may still send placement previews.
     case 'act': {
       if (!room || !room.state) return sendTo(ws, { t: 'error', msg: 'Game has not started yet.' });
+      if (room.tv && isHost(room, ws)) return sendTo(ws, { t: 'error', msg: 'The TV is display only.' });
       if (!seated(room, ws)) return;
       const previous=room.state.trade;
       const res = E.act(room.state, ws.seat, m.action || {});
