@@ -73,6 +73,7 @@ export function pieces(v,trim='classic',level=0,preview=false,context=v){
       const simple=preview&&b.type==='settlement';
       const model=preview&&b.wall ? wallPreview(b.metro) :
         houseModel(look(b.owner).buildings,color(b.owner),b,simple?0:links,simple?'classic':trim,!simple&&level===3);
+      model.userData.home=b.type;
       model.geometry.scale(1.23,1.24,1.23);
       put(b.owner,'home'+i+JSON.stringify(b),vertices[i],model,-.32).userData.corner=+i;
     });
@@ -400,7 +401,27 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       renderer.shadowMap.needsUpdate=dirty=true;draw();
     };
   }
-  scene.add(surface,sun,new G.HemisphereLight(0xe2eeff,0xd3a586,1.37));
+  const moon=new G.Color().setRGB(.77,.87,1);
+  const fill=new G.HemisphereLight(0xe2eeff,0xd3a586,1.37);
+  scene.add(surface,sun,fill);
+  // Share one material across homes. Pick out amber panes in linear vertex
+  // colours so the windows still shine in shadow, even without point lights.
+  const windowLight={value:0};
+  let homes;
+  function litHome(material){
+    if(homes)return homes;
+    homes=material.clone();
+    homes.onBeforeCompile=shader=>{
+      shader.uniforms.windowLight=windowLight;
+      shader.fragmentShader='uniform float windowLight;\n'+shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        if(vColor.r>.99 && vColor.g>.39 && vColor.g<.58 && vColor.b<.1)
+          totalEmissiveRadiance+=vec3(1.6,.72,.09)*windowLight;
+      `);
+    };
+    return homes;
+  }
   let rebuilding=false,shadowDirty=true, island, finish, signature, bounds, lastPieces, objects=new Map(), moves=[], frame;
   // The rendered camera's right vector also works for tour and replay cameras.
   const mapArt=document.getElementById('mapArt');
@@ -492,19 +513,15 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
         }
         uniforms.storm.value=storm?1:0;
         const cycle=({night:1,day:0,dusk:.74})[style.sky]??(.5-.5*Math.cos(worldTime*Math.PI/85000));
-        if(level===3)sun.color.setRGB(1,.826-.19*cycle,.58-.2*cycle);
-        else sun.color.setRGB(1,1-.28*cycle,.93-.42*cycle);
         uniforms.night.value=G.MathUtils.smoothstep(cycle,.77,1);
         if(island.material.userData.wind)island.material.userData.wind.value=worldTime*.001;
         uniforms.sunset.value=cycle;
-        sun.intensity=level===3?3.54-cycle*.56:2.75-cycle*.41;
         for(const [id,o] of objects){
           if(id.startsWith('ship')||id==='pirate')o.rotation.z=.045*Math.sin(worldTime*.002+o.position.x);
         }
         dirty=true;
       }
-      if(!level)sun.color.set(0xffebc3);
-      if(!running){uniforms.night.value=uniforms.sunset.value=uniforms.storm.value=0;sun.intensity=2.15}
+      if(!running){uniforms.night.value=uniforms.sunset.value=uniforms.storm.value=0}
       const weather=uniforms.tabletop.value?'clear':style.weather;
       uniforms.weather.value=weather==='auto'&&level ? G.MathUtils.smoothstep(Math.sin(worldTime*.000067-1),.8,.99) : Number(weather==='rain');
       uniforms.mist.value=level&&weather==='mist'?1:0;
@@ -532,9 +549,19 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       weatherTime=now;
       const darkness=Math.max(uniforms.night.value,uniforms.storm.value,
         .85*rain,.72*G.MathUtils.smoothstep(uniforms.sunset.value,.32,.88));
+      // Keep the daylight rig intact. At dusk trade diffuse fill for a
+      // stronger key, cooling it as the moon takes over from the sunset.
+      const cycle=uniforms.sunset.value,night=uniforms.night.value;
+      if(!running)sun.color.set(0xffebc3);
+      else if(level===3)sun.color.setRGB(1,.826-.19*cycle,.58-.2*cycle);
+      else sun.color.setRGB(1,1-.28*cycle,.93-.42*cycle);
+      sun.color.lerp(moon,night);
+      sun.intensity=(!running?2.15:level===3?3.54-cycle*.56:2.75-cycle*.41)+1.75*darkness;
+      fill.intensity=1.37-.75*darkness;
+      windowLight.value=darkness;
       const lamps=lanterns.material.uniforms;
       if(world?.beam)world.beam.value=Math.max(uniforms.night.value,uniforms.sunset.value);
-      lamps.fade.value=uniforms.night.value+.37*uniforms.sunset.value+(level===3 ? .36 : 0);
+      lamps.fade.value=Math.max(darkness,.37*cycle)+(level===3 ? .36 : 0);
       lamps.time.value=worldTime*.001;
       lanterns.visible=lamps.fade.value>.04;
       const wagon=objects.get('bandit');
@@ -1057,6 +1084,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       const next=pieces(v,style.trim,level);
       moves=[];
       for(const [id,obj] of next){
+        if(obj.userData.home)obj.material=litHome(obj.material);
         scene.add(obj);
         if(id.startsWith('home')&&shot?.replaces(obj.userData.corner))continue;
         if(fresh||resetView||motion.matches||restyling||id.startsWith('junctions'))continue;

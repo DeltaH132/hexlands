@@ -356,7 +356,7 @@ export function districtViews(renderer){
 // Keep the shader light count constant across activations and board rebuilds.
 export function beaconLighting(scene){
   const lights=[];
-  let towers=[];
+  let towers=[],homes=[],tier=0;
   function quality(level){
     const count=[0,0,3,4,10][level];
     while(lights.length>count)scene.remove(lights.pop());
@@ -365,23 +365,26 @@ export function beaconLighting(scene){
       scene.add(lamp);
       lights.push(lamp);
     }
-    sync(towers);
+    tier=level;
+    preparePools();
   }
-  // Low and Medium share one instanced draw for the faint ground tint.
+  // One draw for tower tints and homes beyond the point-light budget.
   const plane=new G.PlaneGeometry(.84,.84);
   const glow=new G.Mesh(plane,new G.ShaderMaterial({
     uniforms:{darkness:{value:0}},transparent:true,depthWrite:false,
-    vertexShader:`uniform float darkness;attribute vec2 source;
-      varying vec2 p;
+    vertexShader:`uniform float darkness;attribute vec3 source;
+      varying vec2 p;varying float strength;
       void main(){
         p=uv*2.-1.;
-        vec2 offset=position.xy*(1.+1.6*darkness);
+        bool home=source.z>0.;
+        strength=home ? darkness*source.z : .19+.47*darkness;
+        vec2 offset=position.xy*(home ? 1.+source.z : 1.+1.6*darkness);
         vec3 pos=vec3(source.x+offset.x,.046,source.y-offset.y);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
       }`,
-    fragmentShader:`uniform float darkness;varying vec2 p;
+    fragmentShader:`uniform float darkness;varying vec2 p;varying float strength;
       void main(){
-        gl_FragColor=vec4(1.,.55,.15,(.19+.47*darkness)*(1.-smoothstep(.05,1.,length(p))));
+        gl_FragColor=vec4(1.,.55,.15,strength*(1.-smoothstep(.05,1.,length(p))));
       }`
   }));
   glow.frustumCulled=false;
@@ -389,25 +392,31 @@ export function beaconLighting(scene){
   scene.add(glow);
   let sources;
   function sync(objects){
-    towers=Array.from(objects.values()).filter(o=>o.userData.beacon);
+    const pieces=Array.from(objects.values());
+    towers=pieces.filter(o=>o.userData.beacon);
+    homes=pieces.filter(o=>o.userData.home);
+    preparePools();
+  }
+  function preparePools(){
+    const count=(!lights.length?towers.length:0)+(tier?homes.length:0);
     glow.visible=!lights.length&&towers.length>0;
-    if(!glow.visible)return;
-    if(!sources||sources.count<towers.length){
+    if(!count)return;
+    if(!sources||sources.count<count){
       glow.geometry.dispose();
       const geometry=new G.InstancedBufferGeometry().copy(plane);
-      sources=new G.InstancedBufferAttribute(new Float32Array(2*Math.max(16,towers.length)),2);
+      sources=new G.InstancedBufferAttribute(new Float32Array(3*Math.max(16,count)),3);
       geometry.setAttribute('source',sources);
       glow.geometry=geometry;
     }
-    glow.geometry.instanceCount=towers.length;
+    glow.geometry.instanceCount=lights.length?0:towers.length;
   }
   function update(eye,time,animate,darkness=0){
     glow.material.uniforms.darkness.value=darkness;
     // Unlit flame vertices already peak at red=1 in the sRGB board target.
     // Raise green and blue too so the core brightens toward yellow-white.
     light.color.setScalar(1+2.5*darkness);
+    const distance=o=>o.position.distanceToSquared(eye.position);
     if(towers.length>lights.length&&lights.length){
-      const distance=o=>o.position.distanceToSquared(eye.position);
       towers.sort((a,b)=>distance(a)-distance(b));
     }
     towers.forEach((o,i)=>{
@@ -417,7 +426,7 @@ export function beaconLighting(scene){
       fire.scale.y=1+pulse;
       fire.rotation.z=animate ? .14*Math.sin(t*.71) : 0;
       const y=o.position.y+fire.position.y+.11;
-      if(glow.visible)sources.setXY(i,x,z);
+      if(!lights.length)sources.setXYZ(i,x,z,0);
       if(i<lights.length){
         // Move slightly toward the viewer so the visible wall receives light.
         lights[i].position.set(eye.position.x-x,0,eye.position.z-z)
@@ -429,8 +438,28 @@ export function beaconLighting(scene){
         lights[i].intensity=(.68+5.6*darkness)*(1+pulse);
       }
     });
-    if(glow.visible)sources.needsUpdate=true;
-    for(let i=towers.length;i<lights.length;i++)lights[i].intensity=0;
+    // Towers keep priority. Reuse idle slots for warm light just outside
+    // the front door, leaving the shader light count fixed across turns.
+    let used=towers.length,pools=lights.length?0:towers.length;
+    if(tier&&darkness>0){
+      if(used<lights.length&&used+homes.length>lights.length)
+        homes.sort((a,b)=>distance(a)-distance(b));
+      for(const o of homes){
+        const city=o.userData.home==='city',{x,y,z}=o.position;
+        if(used<lights.length){
+          const lamp=lights[used++];
+          lamp.position.set(x-.11,y+.36,z+.42);
+          lamp.distance=city?1.34:1.12;
+          lamp.intensity=(city?1.55:1.08)*darkness;
+        }else sources.setXYZ(pools++,x-.08,z+.23,city ? .55 : .4);
+      }
+    }
+    glow.visible=pools>0;
+    if(pools){
+      glow.geometry.instanceCount=pools;
+      sources.needsUpdate=true;
+    }
+    for(let i=used;i<lights.length;i++)lights[i].intensity=0;
   }
   return {quality,sync,update,get active(){return towers.length>0}};
 }
