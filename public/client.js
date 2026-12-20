@@ -2950,6 +2950,28 @@
     if (!market.open || !el || !offerUntil) return clearInterval(offerClock);
     el.textContent='Offer expires in '+Math.max(0,Math.ceil((offerUntil-Date.now())/1000))+'s';
   }
+  const wideMarket=matchMedia('(min-width:940px) and (min-height:601px)');
+  function sizeTradeCosts(){
+    $('tradeCosts').open=wideMarket.matches&&!phone&&!tv;
+  }
+  wideMarket.addEventListener('change',sizeTradeCosts);
+  sizeTradeCosts();
+
+  function drawTradeCosts(hand,give,get,project){
+    const rows=Object.values(buildRows()).flat().filter(r=>r.cost&&Object.keys(r.cost).length);
+    for(const {track,good,next} of V.ck?.status?.[me]?.levels||[]){
+      if(next?.level)rows.push({label:track+' level '+next.level,cost:{[good]:next.cost}});
+    }
+    const when=project?'after trade':'now';
+    $('tradePrices').innerHTML='<small>✓ Affordable '+when+'</small>'+rows.map(({label,cost})=>{
+      const items=Object.entries(cost);
+      const fits=items.every(([k,n])=>hand[k]+(project?(get[k]||0)-(give[k]||0):0)>=n);
+      const price=items.map(([k,n])=>n+' '+k).join(', ');
+      const status=fits?'Affordable':'Insufficient resources';
+      return `<div role="img" aria-label="${esc(label+'. '+price+'. '+status+' '+when)}">
+        <span>${esc(label)}</span><span>${fits?'✓ ':''}${costStr(cost)}</span></div>`;
+    }).join('');
+  }
   function drawMarket() {
     const focus = document.activeElement?.dataset.key;
     const scroll = $('offers').scrollTop;
@@ -2971,6 +2993,7 @@
     const excessive=!bank && !t && E.sumRes(get)>other.resCount;
     const ready=bank ? picks>0 && remaining===0 && !short && !missing :
       E.sumRes(give) && E.sumRes(get) && !missing && !excessive;
+    drawTradeCosts(pl.res,give,get,ready&&!spectator);
     const btn=(action,label,off=false,cls='')=>`<button data-key="${action}" data-a="${action}" class="${cls}" ${off?'disabled':''}>${label}</button>`;
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
       <option value="">Everyone</option>

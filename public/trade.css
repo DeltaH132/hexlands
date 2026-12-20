@@ -57,3 +57,28 @@ body:has(#market[open]) #game .board-wrap{padding:62px 0 var(--trade-space,36dvh
 @media(max-width:600px){
   body:has(#market[open]) #game .board-wrap{padding-top:8px}
 }
+
+#tradeCosts{
+  flex:none;background:#fff5df;color:#522039;border-radius:8px;
+  font:600 14px/1.3 system-ui;text-align:left
+}
+#tradeCosts summary{cursor:pointer;padding:7px 10px;color:inherit;font-weight:750}
+#tradePrices{overflow:auto;overscroll-behavior:contain;max-height:18dvh;padding:0 10px 5px}
+#tradePrices small{display:block;color:#206143;font-size:13px;padding-bottom:5px}
+#tradePrices>div{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:4px;padding:4px 0;border-top:1px solid #52203926
+}
+#tradePrices span:last-child{display:flex;align-items:center;color:#206143;flex:none}
+#tradePrices .resource{width:19px;height:19px}
+body dialog#market #tradeCosts :focus-visible{outline-offset:-3px;box-shadow:none!important}
+@media(min-width:940px) and (min-height:601px){
+  body:not(.phone) dialog#market[open]:has(#tradeCosts[open]){
+    width:910px;padding-right:284px
+  }
+  body:not(.phone) #tradeCosts[open]{
+    position:absolute;right:14px;top:14px;bottom:14px;width:256px;
+    display:flex;flex-direction:column;overflow:auto
+  }
+  body:not(.phone) #tradeCosts[open] #tradePrices{max-height:none}
+}
