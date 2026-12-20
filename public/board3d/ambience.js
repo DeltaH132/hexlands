@@ -1,0 +1,38 @@
+// Pure camera-space selection. No Web Audio objects are needed to rank tiles.
+export function ambience({camera,view,zoom},sea){
+  const {hexes,vertices,edges,ports}=view.board;
+  const depth=.006+.994*Math.min(1,Math.max(0,(zoom-1)/2))**1.6;
+  const places=[];
+  function add(p,name,call){
+    const q=camera.position.clone().set(p.x,.2,p.y).project(camera);
+    if(!(Math.abs(q.x)<=1&&Math.abs(q.y)<=1&&Math.abs(q.z)<=1))return;
+    const d=camera.isOrthographicCamera?Math.hypot(q.x,q.y):camera.position.distanceTo({x:p.x,y:0,z:p.y})/3;
+    places.push({name,call,pan:q.x,gain:depth/(1+3*d*d)});
+  }
+  for(const h of hexes){
+    switch(h.res){
+      case 'wood':add(h,'leaves',h.verts.some(i=>view.buildings[i])?'chop':'bird');break;
+      case 'ore':case 'gold':add(h,'mine','strike');break;
+      case 'sheep':add(h,null,'sheep');break;
+      case 'brick':add(h,'kiln');break;
+      case 'sea':if(sea)add(h,'surf');break;
+    }
+  }
+  if(sea)for(const p of ports)add(p,'surf');
+  for(const id of Object.keys(view.buildings))add(vertices[id],'crowd');
+  for(const [id,u] of Object.entries(view.ck?.units||{}))if(u.active)add(vertices[id],'fire');
+  for(const [id,ship] of Object.entries(view.sea?.ships||{}))if(ship!=null){
+    const [a,b]=edges[id].v.map(i=>vertices[i]);
+    add({x:(a.x+b.x)/2,y:(a.y+b.y)/2},'sails');
+  }
+  // Keep the nearest instance of each recording, reserving one slot for calls.
+  places.sort((a,b)=>b.gain-a.gain);
+  const wanted=new Map();
+  for(const {name,pan,gain} of places){
+    if(!name||wanted.has(name))continue;
+    wanted.set(name,{pan,gain});
+    if(wanted.size===3)break;
+  }
+  const calls=depth<.04?[]:places.slice(0,4).filter(p=>p.call);
+  return {wanted,calls};
+}

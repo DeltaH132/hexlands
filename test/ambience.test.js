@@ -1,0 +1,48 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {OrthographicCamera}=require('three');
+const src=fs.readFileSync(require.resolve('../public/board3d/ambience.js'),'utf8');
+const moduleReady=import('data:text/javascript,'+encodeURIComponent(src));
+
+function board(resources){
+  const camera=new OrthographicCamera(-1,1,1,-1,.1,20);
+  camera.position.set(0,10,0);
+  camera.up.set(0,0,-1);
+  camera.lookAt(0,0,0);
+  camera.updateMatrixWorld();
+  const hexes=resources.map(([res,x])=>({res,x,y:0,verts:[0]}));
+  const vertices=[{x:.2,y:0},{x:.4,y:0}];
+  const view={board:{hexes,vertices,edges:[{v:[0,1]}],ports:[]},buildings:{}};
+  return {camera,view,zoom:3};
+}
+
+test('closest visible sources win, ore and gold share one slot, and zoom controls calls',async()=>{
+  const {ambience}=await moduleReady;
+  const frame=board([['ore',.6],['gold',-.1],['sea',.9],['wood',.2],['brick',.3],['sheep',1.2]]);
+  const {wanted,calls}=ambience(frame,true);
+  assert.deepEqual([...wanted.keys()],['mine','leaves','kiln']);
+  assert.equal(wanted.get('mine').pan,-.1);
+  assert.deepEqual(calls.map(p=>p.call),['strike','bird','strike']);
+  frame.zoom=1;
+  const far=ambience(frame,true);
+  assert.ok(far.wanted.get('mine').gain<wanted.get('mine').gain*.01);
+  assert.equal(far.calls.length,0);
+});
+
+test('active forests, towers, homes, ship midpoints and ocean finish',async()=>{
+  const {ambience}=await moduleReady;
+  const frame=board([['wood',0],['sea',.8]]);
+  const {view}=frame;
+  view.buildings[0]={type:'settlement'};
+  assert.equal(ambience(frame,true).calls[0].call,'chop');
+  assert.ok(ambience(frame,true).wanted.has('surf'));
+  assert.ok(!ambience(frame,false).wanted.has('surf'));
+  view.ck={units:{1:{active:true}}};
+  assert.ok(ambience(frame,true).wanted.has('fire'));
+  view.ck.units[1].active=false;
+  view.sea={ships:{0:0}};
+  const {wanted}=ambience(frame,true);
+  assert.deepEqual([...wanted.keys()],['leaves','crowd','sails']);
+  assert.ok(Math.abs(wanted.get('sails').pan-.3)<1e-6);
+});
