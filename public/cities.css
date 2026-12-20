@@ -468,3 +468,19 @@
 #game:has(#board.metroFlight) :is(#tableDrawer > *,#tableTabs,#tvFeed,#tvTracks,#toast),
 #board.metroFlight{opacity:0!important}
 .metroShield{position:fixed;inset:0;z-index:2147483646;touch-action:none}
+
+/* Desktop placement controls sit over the board, above the projected piece. */
+#buildConfirm[open]:has(.buildCheck){
+  display:flex;align-items:center;gap:7px;padding:6px;z-index:1000;
+  animation:none;border:2px solid #eac482;border-radius:16px;
+  background:linear-gradient(#58331f,#30190f);box-shadow:0 2px 8px #180900aa;
+}
+#buildConfirm button:is(.buildCheck,.buildCancel){
+  width:44px;height:44px;padding:0;border:2px solid #ffe2aa;border-radius:11px;
+  color:white;font:bold 26px/1 system-ui;text-shadow:none;
+  background:linear-gradient(#157346,#08462d);
+}
+#buildConfirm button.buildCancel{background:linear-gradient(#ac332d,#711c1b)}
+#buildConfirm button:is(.buildCheck,.buildCancel):hover{border-color:white;box-shadow:inset 0 0 0 1px white}
+#buildConfirm:has(.buildCheck) :focus-visible{outline:3px solid white;outline-offset:2px;box-shadow:0 0 0 5px #241005}
+#buildConfirm:has(.buildCheck) select{max-width:32vw;background:#ffebc6;color:#321a0e;min-height:40px}

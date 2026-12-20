@@ -97,6 +97,11 @@ async function placeOpening(page,{shot,useList}={}){
   assert.equal((await info(page)).kind,'setupSettlement');
   assert.equal(await page.locator('.openingSpot.chosen').count(),1);
   if(!useList){
+    assert.equal((await info(page)).active,'Confirm build: Settlement');
+    await page.keyboard.press('Tab');
+    assert.equal((await info(page)).active,'Cancel build: Settlement');
+    await page.keyboard.press('Shift+Tab');
+    await page.screenshot({path:path.join(out,shot+'-confirmation.png')});
     await page.keyboard.press('Escape');
     await page.waitForSelector('#buildConfirm[open]',{state:'hidden'});
     assert.equal((await info(page)).kind,'setupSettlement');
@@ -289,6 +294,43 @@ async function skipAhead(page,srv,hand){
       await page.context().close();
     });
   }
+  for(const detail of ['2','0'])await check('3D placement follows zoom at detail '+detail,async()=>{
+    const page=await pageFor();
+    await page.addInitScript(d=>localStorage.setItem('hexlands-detail',d),detail);
+    await lobby(page,base,'3D');
+    await page.waitForSelector('.board-wrap.modelBoard');
+    await waitKind(page,'setupSettlement');
+    await press(page,'g');
+    await press(page,'ArrowRight',2);
+    await press(page,'Enter');
+    const panel=page.locator('#buildConfirm[open]');
+    assert.equal(await page.locator('.modelQuality select').inputValue(),detail);
+    const follows=async gesture=>{
+      const before=await panel.boundingBox();
+      await gesture();
+      await page.waitForFunction(old=>{
+        const r=document.querySelector('#buildConfirm').getBoundingClientRect();
+        const piece=document.querySelector('.openingSpot.chosen').getBoundingClientRect();
+        return (Math.abs(r.x-old.x)>1||Math.abs(r.y-old.y)>1)&&
+          r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&
+          (r.bottom<piece.top||r.top>piece.bottom)&&
+          Math.abs(r.left+r.width/2-piece.left-piece.width/2)<2;
+      },before);
+    };
+    await page.mouse.move(640,450);
+    await follows(()=>page.mouse.wheel(0,-240));
+    for(const button of ['right','left']){
+      await page.mouse.move(640,450);
+      await follows(async()=>{
+        await page.mouse.down({button});
+        await page.mouse.move(685,480);
+        await page.mouse.up({button});
+      });
+    }
+    assert.ok(await page.locator('.board-wrap.modelBoard').isVisible());
+    await page.screenshot({path:path.join(out,'placement-detail-'+detail+'.png')});
+    await page.context().close();
+  });
   await check('Setup clicks select, replace and cancel without placing',async()=>{
     const page=await pageFor();
     await lobby(page,base,'2D');
@@ -307,7 +349,7 @@ async function skipAhead(page,srv,hand){
     const mid=Math.floor(spots.length/2);
     await pick(spots[mid]);
     await pick(spots[mid+5]);
-    await page.locator('#buildConfirm button',{hasText:'Cancel'}).click();
+    await page.getByRole('button',{name:'Cancel build: Settlement'}).click();
     assert.equal(await page.locator('.openingSpot.chosen').count(),0);
     await pick(spots[mid]);
     // The HUD can cover the board edge. Click exposed space between options.
@@ -330,6 +372,11 @@ async function skipAhead(page,srv,hand){
     const page=await ctx.newPage();current=page;
     await lobby(page,base,'2D');
     await waitKind(page,'setupSettlement');
+    await press(page,'g');
+    await press(page,'Enter');
+    assert.equal(await page.locator('#buildConfirm [data-opening]').textContent(),'Confirm');
+    assert.equal(await page.locator('#buildConfirm .buildCheck').count(),0);
+    await press(page,'Escape');
     await openControls(page);
     const fit=await page.evaluate(()=>[...document.querySelectorAll('#menuTabs button')].every(b=>b.scrollWidth<=b.clientWidth+1));
     assert.ok(fit,'tab labels fit');
