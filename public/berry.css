@@ -394,7 +394,7 @@ body:has(#market[open]) #game #hud{visibility:hidden}
 }
 @media(max-height:540px){
   #game #tableDrawer #dockStack.reference{position:static;width:100%;max-height:none}
-  #costRows{max-height:32dvh}
+  #costRows{max-height:21dvh}
   #game #tableDrawer #dock:has(.reference) #devBtn{position:static}
 }
 
@@ -411,3 +411,23 @@ body:has(#market[open]) #game #hud{visibility:hidden}
 #game #hud #players .pcard:has(.armyPortrait) .pname{flex-wrap:wrap}
 #game #hud #players .pcard:has(.armyPortrait){flex-wrap:wrap;justify-content:space-between;row-gap:2px}
 #players .armyPortrait ~ .pinfo{order:1;flex-basis:100%!important}
+
+/* Keep the mobile workshop header fixed while long recipes scroll. */
+@media(max-width:820px),(max-height:600px){
+  #workshop[open]{
+    display:flex;flex-direction:column;padding:9px 12px;
+    inset:var(--build-top,8px) 0 var(--build-bottom,8px);margin:auto;
+    max-height:max(160px,calc(100dvh - var(--build-top,8px) - var(--build-bottom,8px)))
+  }
+  #workshop::backdrop{background:#03253355;backdrop-filter:none}
+  #workshop[open] #builder{margin:4px 0 8px}
+  #workshop #buildBox{overflow:auto;overscroll-behavior:contain;padding:3px;gap:5px}
+  #workshop #buildBox .buildGroup{gap:5px}
+  #workshop #buildBox button{min-height:44px;padding:6px 8px;gap:3px}
+  #workshop [data-close]{min-width:44px;min-height:44px}
+  #game #dock #dockStack :is(#costToggle,#cityToggle):not([hidden]){min-height:44px}
+}
+@media(min-width:640px) and (max-height:540px){
+  body:has(#workshop[open]) #game #tableDrawer{width:48%;margin-left:1%}
+  body #workshop[open]{width:48%;margin-right:1%}
+}

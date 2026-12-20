@@ -329,7 +329,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <dialog id="buildConfirm" aria-label="Confirm your choice"></dialog>
 <dialog id="workshop" aria-labelledby="buildTitle">
   <div class="row"><h2 id="buildTitle" class="grow">Build</h2><button data-close aria-label="Close build menu">✕</button></div>
-  <p id="builder"></p><div id="buildBox"></div>
+  <p id="builder"></p><div id="buildBox" tabindex="0" role="region" aria-labelledby="buildTitle"></div>
 </dialog>
 <dialog id="cards" aria-label="Development cards">
   <div class="row"><h2 class="grow" id="deckName">Development</h2><button data-close aria-label="Close cards">✕</button></div>
