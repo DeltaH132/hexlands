@@ -1,7 +1,8 @@
+import {ambience} from './ambience.js';
 import {finishCanvas} from './finishes.js';
 // Local presentation preferences only. No game actions or network messages.
 export const style={surface:'ocean',dice:'classic',sky:'cycle',weather:'auto',camera:true,trim:'classic'};
-let context,effects,master,surfGain;
+let context,effects,master,surf,timer,frame;
 function stored(key){try{return localStorage.getItem('hx-harbor-'+key)}catch{}}
 function save(key,value){try{localStorage.setItem('hx-harbor-'+key,value)}catch{}}
 export function preferences(picker,refresh){
@@ -59,71 +60,116 @@ export function preferences(picker,refresh){
 }
 function syncAudio(active){
   const playing=active&&window.GameAudio.unlocked&&!document.hidden;
-  if(!playing){if(context?.state==='running')context.suspend().catch(()=>{});return}
+  if(!playing){
+    clearInterval(timer);timer=null;
+    context?.suspend().catch(()=>{});
+    return;
+  }
   if(/^\/play\/?$/.test(location.pathname)||!window.AudioContext)return;
   if(!context){
     context=new AudioContext();
     master=window.GameAudio.route(context,'Ambience',.15);
     effects=window.GameAudio.route(context,'Effects',.15);
-    const surf=context.createBuffer(2,context.sampleRate*6,context.sampleRate);
+    surf=context.createBuffer(2,context.sampleRate*6,context.sampleRate);
     for(let i=0;i<2;i++){
       const a=surf.getChannelData(i);
       for(let j=0;j<a.length;j++)a[j]=(2*Math.random()-1)*(.16+.39*Math.sin(j*Math.PI*2/a.length)**2);
     }
-    const source=context.createBufferSource(),filter=context.createBiquadFilter();
-    source.buffer=surf;source.loop=true;filter.frequency.value=680;
-    surfGain=context.createGain();
-    source.connect(filter).connect(surfGain).connect(master);source.start();
   }
-  surfGain.gain.value=style.surface==='ocean'?1:0;
+  // Low detail and reduced motion can stop drawing entirely between inputs.
+  timer??=setInterval(mix,160);
   context.resume().catch(()=>{});
 }
 const awake=()=>syncAudio(!!document.querySelector('#game:not(.hidden) .modelBoard'));
 for(const event of ['pointerdown','keydown','click','touchend'])document.addEventListener(event,awake);
 document.addEventListener('visibilitychange',awake);
 new MutationObserver(awake).observe(document.getElementById('game'),{attributes:true,attributeFilter:['class']});
-export function chime(ship){
+export function chime(kind){
   if(context?.state!=='running')return;
-  for(const [j,hz] of (ship?[392,587]:[176,264,352]).entries()){
+  if(kind==='stack'||kind==='ignite'){
+    playOnce(kind,effects,1,0,kind==='ignite' ? .74 : 1);
+    return;
+  }
+  for(const [j,hz] of (kind==='ship'?[392,587]:[176,264,352]).entries()){
     const t=context.currentTime+j*.105,osc=context.createOscillator(),g=context.createGain();
-    osc.type=ship?'sine':'triangle';osc.frequency.value=hz;
+    osc.type=kind==='ship'?'sine':'triangle';osc.frequency.value=hz;
     g.gain.setValueAtTime(.44,t);g.gain.exponentialRampToValueAtTime(.001,t+.32);
     osc.connect(g).connect(effects);osc.start(t);osc.stop(t+.34);
   }
 }
 
-// Short procedural calls with screen-relative stereo and distance rolloff.
+async function playOnce(name,bus,level,pan,rate=1){
+  const buffer=await window.GameAudio.sample(context,name);
+  if(!buffer||context.state!=='running'||document.hidden||!timer)return;
+  const source=context.createBufferSource(),gain=context.createGain(),side=context.createStereoPanner();
+  source.buffer=buffer;
+  source.playbackRate.value=rate;
+  gain.gain.value=level;
+  side.pan.value=pan;
+  source.connect(gain).connect(side).connect(bus);
+  source.start();
+}
+
+const loops=new Map();
 let nextCall=0;
-export function soundscape(camera,view,rain){
-  if(context?.state!=='running'||!context.createStereoPanner)return;
+export function soundscape(camera,view,rain,zoom=1){
+  frame={camera,view,rain,zoom};
+}
+
+async function startLoop(name){
+  const voice={};
+  loops.set(name,voice);
+  const buffer=name==='surf'?surf:await window.GameAudio.sample(context,name);
+  if(!buffer||loops.get(name)!==voice)return;
+  const source=context.createBufferSource(),gain=context.createGain(),side=context.createStereoPanner();
+  source.buffer=buffer;
+  source.loop=true;
+  gain.gain.value=0;
+  if(name==='surf'){
+    const filter=context.createBiquadFilter();
+    filter.frequency.value=680;
+    source.connect(filter).connect(gain);
+  }else source.connect(gain);
+  gain.connect(side).connect(master);
+  source.start(0,Math.random()*buffer.duration);
+  Object.assign(voice,{source,gain,side});
+}
+
+const levels={leaves:.56,mine:.38,kiln:.15,fire:.64,surf:1,crowd:.44,sails:.48};
+function mix(){
+  if(!frame||context.state!=='running'||!context.createStereoPanner)return;
+  const {wanted,calls}=ambience(frame,style.surface==='ocean');
   const now=context.currentTime;
-  if(now<nextCall)return;
-  nextCall=now+1.15+Math.random()*1.95;
-  const places=[];
-  function source(p,kind){
-    const q=camera.position.clone().set(p.x,.2,p.y).project(camera);
-    if(q.z< -1||q.z>1||Math.abs(q.x)>1.15||Math.abs(q.y)>1.15)return;
-    const distance=camera.isOrthographicCamera?(camera.right-camera.left)*(.21+Math.hypot(q.x,q.y)):camera.position.distanceTo({x:p.x,y:0,z:p.y});
-    places.push({kind,pan:Math.max(-1,Math.min(1,q.x)),gain:Math.min(1.2,2.7/(.75+distance))});
+  // Let outgoing loops finish their short fades before reusing their slots.
+  let retiring=0;
+  for(const [name,voice] of loops)if(!wanted.has(name)){
+    voice.gain?.gain.setTargetAtTime(0,now,.025);
+    voice.source?.stop(now+.13);
+    loops.delete(name);
+    retiring++;
   }
-  for(const h of view.board.hexes)if(h.res==='wood')source(h,'bird');
-  for(const p of view.board.ports)source(p,'pier');
-  for(const k of Object.keys(view.buildings))source(view.board.vertices[k],'market');
-  if(!places.length)return;
-  places.sort((a,b)=>b.gain-a.gain);
-  const {kind,pan,gain}=places[Math.floor(Math.random()*Math.min(places.length,3))];
-  const thunder=rain>.6&&Math.random()<.3;
-  for(let j=0;j<(thunder?5:kind==='market'?8:3);j++){
-    const osc=context.createOscillator(),g=context.createGain(),side=context.createStereoPanner();
-    const t=now+j*.117,span=thunder?1.61:kind==='pier'? .66:.13+Math.random()*.12;
-    const hz=thunder?55+Math.random()*48:kind==='bird'?1910+Math.random()*780:kind==='pier'?362:125+Math.random()*135;
-    osc.type=kind==='market'?'triangle':'sine';
-    osc.frequency.setValueAtTime(hz,t);
-    osc.frequency.exponentialRampToValueAtTime(hz*(thunder? .41:kind==='bird'?1.38:kind==='pier'? .73:.92),t+span);
-    side.pan.value=pan;
-    g.gain.setValueAtTime(.0001,t);
-    g.gain.exponentialRampToValueAtTime((thunder? .18:kind==='bird'? .053:.085)*gain,t+.036);
-    g.gain.exponentialRampToValueAtTime(.0001,t+span);
-    osc.connect(g).connect(side).connect(master);osc.start(t);osc.stop(t+span+.02);
+  for(const [name,{pan,gain}] of wanted){
+    if(!loops.has(name)&&loops.size+retiring>=3)continue;
+    if(!loops.has(name))startLoop(name);
+    const voice=loops.get(name);
+    voice.gain?.gain.setTargetAtTime(levels[name]*gain,now,.12);
+    voice.side?.pan.setTargetAtTime(pan,now,.09);
   }
+  if(now<nextCall||!calls.length)return;
+  nextCall=now+4+Math.random()*6;
+  const {call,pan,gain}=calls[Math.floor(Math.random()*calls.length)];
+  const thunder=frame.rain>.6&&Math.random()<.3;
+  if(!thunder&&call!=='bird'){
+    playOnce(call,master,gain*(call==='strike' ? .23 : .5),pan,call==='chop' ? .8 : .94+Math.random()*.12);
+    return;
+  }
+  const osc=context.createOscillator(),g=context.createGain(),side=context.createStereoPanner();
+  const hz=thunder?55+Math.random()*48:1910+Math.random()*780,span=thunder?1.61:.23;
+  osc.frequency.setValueAtTime(hz,now);
+  osc.frequency.exponentialRampToValueAtTime(hz*(thunder ? .41 : 1.38),now+span);
+  side.pan.value=pan;
+  g.gain.setValueAtTime(.0001,now);
+  g.gain.exponentialRampToValueAtTime((thunder ? .18 : .053)*gain,now+.036);
+  g.gain.exponentialRampToValueAtTime(.0001,now+span);
+  osc.connect(g).connect(side).connect(master);osc.start();osc.stop(now+span+.02);
 }

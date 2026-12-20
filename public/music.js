@@ -36,6 +36,41 @@
     update(false);
   }
 
+  // Share decoded mono samples across the board and the UI. Safari may
+  // support WebM playback but reject its bytes in decodeAudioData.
+  const samples=new Map();
+  function sample(ctx,name){
+    if(!samples.has(name))samples.set(name,(async()=>{
+      for(const ext of ['webm','mp3']){
+        try{
+          const response=await fetch('audio/board/'+name+'.'+ext);
+          if(response.ok)return await ctx.decodeAudioData(await response.arrayBuffer());
+        }catch{}
+      }
+    })());
+    return samples.get(name);
+  }
+
+  const toggle=document.createElement('label');
+  toggle.innerHTML='<input type="checkbox"> UI sounds';
+  document.getElementById('volumes').append(toggle);
+  const enabled=toggle.querySelector('input');
+  enabled.checked=read('hx-ui-sounds')!=='false';
+  enabled.onchange=()=>{
+    try{localStorage.setItem('hx-ui-sounds',String(enabled.checked))}catch{}
+  };
+  let clicks;
+  document.addEventListener('click',async event=>{
+    if(!active||!context||document.hidden||!enabled.checked||!event.target.closest?.('button,[role="button"]'))return;
+    const buffer=await sample(context,'click');
+    if(!buffer||!active||document.hidden||!enabled.checked)return;
+    clicks??=route(context,'Effects',.13);
+    const node=context.createBufferSource();
+    node.buffer=buffer;
+    node.connect(clicks);
+    node.start();
+  },true);
+
   // Only compare consecutive live snapshots. A new socket starts with no baseline.
   function cue(before,view){
     if(view.spectator && before?.spectator){
@@ -99,6 +134,8 @@
   function sync(){
     const on=active&&!document.hidden;
     if(!context)return;
+    if(on&&enabled.checked)sample(context,'click');
+    if(document.hidden)context.suspend().catch(()=>{});
     if(on&&context.state!=='running')context.resume().catch(()=>{});
     if(!source||on===playing)return;
     playing=on;
@@ -164,5 +201,5 @@
   for(const event of ['pointerdown','touchend','click','keydown'])
     document.addEventListener(event,unlock,true);
   document.addEventListener('visibilitychange',sync);
-  window.GameAudio={route,cue,notify,prepare,get unlocked(){return !!context},play(on){active=on;sync()}};
+  window.GameAudio={sample,route,cue,notify,prepare,get unlocked(){return !!context},play(on){active=on;sync()}};
 })();

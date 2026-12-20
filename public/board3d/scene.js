@@ -594,7 +594,6 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       if(tour&&!tour.replay){
         eye=tour.update(Math.min(.12,(now-(lastTime??now))*.001),uniforms.night.value);
         uniforms.spot.value=tour.spectate&&level===3&&!motion.matches ? .42 : 0;
-        if(!tour.spectate)soundscape(eye,latest,uniforms.weather.value);
         dirty=true;
       }else if(tour){
         const eye=tour.update(Math.min(.12,(now-(lastTime??now))*.001),uniforms.night.value);
@@ -644,7 +643,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
           console.error('3D skipped piece highlight',error);
         }
       }
-      if(plus)soundscape(eye,latest,uniforms.weather.value);
+      soundscape(eye,latest,uniforms.weather.value,tour&&!tour.spectate?3.5:zoom);
       if((shot&&!motion.matches)||(previews.length&&!dots&&!motion.matches)||tour||building||moves.length||running||sailing||focus||flyStart)draw();
       else if(!motion.matches&&(!level&&fleet?.active||wagon||beacons.active))
         idleTimer=setTimeout(draw,!level&&fleet?.active?80:125);
@@ -962,6 +961,12 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
       heat.push(...activity(latest,v,now));
       while(heat.length>48||heat[0]?.time<now-18000)heat.shift();
     }
+    // Live transitions also sound under reduced motion and during a metro shot.
+    if(!fresh&&!resetView&&latest&&sequence!==v.seq){
+      if(Object.entries(v.buildings).some(([id,b])=>b.type==='city'&&
+        (latest.buildings[id]?.type!=='city'||b.metro&&latest.buildings[id]?.metro!==b.metro)))chime('stack');
+      if(Object.entries(v.ck?.units||{}).some(([id,u])=>u.active&&latest.ck?.units[id]?.active===false))chime('ignite');
+    }
     turn=v.turnNo;sequence=v.seq;latest=v;
     if(fresh){
       sun.position.set(-6,level===3?5.65:8,-4);
@@ -1065,7 +1070,7 @@ export function create(canvas,svg,fail,quality,style={},chime=()=>{},soundscape=
           const kind=id.match(/^[a-z]+/)[0];
           const construct=['home','road','ship'].includes(kind);
           moves.push({obj,from,to,botMove,start,kind,construct,original:kind==='home'||(plus&&kind==='road')?obj.geometry.attributes.position.array.slice():null});
-          if(construct)chime(kind==='ship');
+          if(construct&&!(kind==='home'&&v.buildings[obj.userData.corner]?.type==='city'))chime(kind);
           if(!shot && style.camera && v.phase!=='setup' && !watching && zoom===1 && level && !v.pending && !v.trade &&
             (kind==='home' || kind==='pirate' || kind==='ship' || kind==='bandit')){
             const span=Math.max(1,...bounds.map(b=>Math.hypot(b.x,b.y)));

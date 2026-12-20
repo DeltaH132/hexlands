@@ -316,3 +316,5 @@ body:not(.phone) .controllerNote{display:none}
   .discardPiles{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
   #discardPicker button[data-r]{height:62px;width:48px}
 }
+#volumes > label { display:flex; align-items:center; gap:8px; min-height:40px }
+#volumes > label input { width:20px; height:20px }

@@ -21,6 +21,7 @@ const PUBLIC = path.join(__dirname, built ? 'dist-client' : 'public');
 const audioTypes={'.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
 const MIME = {
   ...audioTypes,
+  '.webm':'audio/webm',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.ico': 'image/x-icon', '.json': 'application/json',
