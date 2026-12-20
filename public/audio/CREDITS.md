@@ -13,7 +13,7 @@ Each name in board/ covers both WebM (Opus) and MP3 editions. Waves are synthesi
 * fire — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202021-2023%20-%20Game%20Audio%20Bundle/Stefano%20Cremona%20-%20Pure%20Nature%20Ambiences/Campfire.wav>
 * crowd — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202021-2023%20-%20Game%20Audio%20Bundle/344%20Audio%20-%20UK%20Big%20City%20Exteriors/AMBRest_EXT%20Manchester%20Pub%20Beer%20Garden%2C%20Crowd%2C%20British%20Accent%20_344%20Audio_UK%20Big%20City%20Exteriors.wav>
 * sails — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202018%20-%20Game%20Audio%20Bundle/toneglowlibraries%20-%20Town%20Winds/Wind%2C%20Truck%20Tarpaulin%2C%20Choppy%2C%20Fluttering%2C%20Construction%20Site.wav>
-* sheep — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202021-2023%20-%20Game%20Audio%20Bundle/344%20Audio-%20UK%20Canals%2C%20Parks%20%26%20Forests/Sheeps%20%26%20Lamps.wav>
+* sheep0–sheep5 — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202021-2023%20-%20Game%20Audio%20Bundle/344%20Audio-%20UK%20Canals%2C%20Parks%20%26%20Forests/Sheeps%20%26%20Lamps.wav>
 * strike — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/Impact%20Sounds/impactMining_000.ogg>
 * chop — Kenney — <https://gamesounds.xyz/Kenney%27s%20Sound%20Pack/RPG%20Audio/chop.ogg>
 * ignite — Sonniss — <https://gamesounds.xyz/Sonniss.com%20-%20GDC%202015%20-%20Game%20Audio%20Bundle/Coll%20Anderson%20-%20Sliding%20Whoosh%20By/EFX%20SD%20Sliding%20Whoosh%20By%2034.wav>

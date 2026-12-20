@@ -57,3 +57,48 @@ test('open ocean beyond the mapped tiles follows zoom and surface',async()=>{
   assert.ok(Math.abs(ambience(frame,true).wanted.get('surf').gain/close.gain-.18)<1e-6);
   assert.ok(!ambience(frame,false).wanted.has('surf'));
 });
+
+test('chop groups swing 3-4 times with spacing, pitch variation and long gap',async()=>{
+  const {chopGroup}=await moduleReady;
+  let totalChops=0,totalPeriod=0;
+  for(let s=0;s<200;s++){
+    const {chops,nextDelay}=chopGroup();
+    assert.ok(chops.length===3||chops.length===4);
+    assert.equal(chops[0].offset,0);
+    for(let i=0;i<chops.length;i++){
+      assert.ok(chops[i].rate>=.8*.94-1e-9&&chops[i].rate<=.8*1.06+1e-9);
+      if(i>0){
+        const dt=chops[i].offset-chops[i-1].offset;
+        assert.ok(dt>=.5-1e-9&&dt<=.8+1e-9);
+      }
+    }
+    const last=chops[chops.length-1].offset;
+    assert.ok(nextDelay-last>=16-1e-9&&nextDelay-last<=30+1e-9);
+    totalChops+=chops.length;
+    totalPeriod+=nextDelay;
+  }
+  const avgRate=totalChops/totalPeriod;
+  // Old solo chop cadence averaged 1 / 7s (~0.143/s) when chopping is active.
+  assert.ok(avgRate>.11&&avgRate<.18);
+});
+
+test('sheep alternates exist on disk and never repeat twice in a row',async()=>{
+  const {pickSheep,sheepClips}=await moduleReady;
+  const path=require('node:path');
+  const dir=path.join(__dirname,'../public/audio/board');
+  assert.ok(sheepClips.length>=4&&sheepClips.length<=6);
+  for(const clip of sheepClips){
+    assert.ok(fs.existsSync(path.join(dir,clip+'.mp3')),clip+'.mp3 missing');
+    assert.ok(fs.existsSync(path.join(dir,clip+'.webm')),clip+'.webm missing');
+  }
+  let last=-1;
+  const seen=new Set();
+  for(let i=0;i<200;i++){
+    const next=pickSheep(last,sheepClips.length);
+    assert.ok(next>=0&&next<sheepClips.length);
+    assert.notEqual(next,last);
+    last=next;
+    seen.add(next);
+  }
+  assert.equal(seen.size,sheepClips.length);
+});

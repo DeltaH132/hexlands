@@ -50,3 +50,22 @@ export function ambience({camera,view,zoom},sea){
   const calls=(wide?places:places.slice(0,4)).filter(p=>p.call);
   return {wanted,calls};
 }
+
+export const sheepClips=['sheep0','sheep1','sheep2','sheep3','sheep4','sheep5'];
+export function pickSheep(last=-1,count=sheepClips.length,rng=Math.random){
+  if(count<=1)return 0;
+  const pick=Math.floor(rng()*(last>=0&&last<count?count-1:count));
+  return last>=0&&last<count&&pick>=last?pick+1:pick;
+}
+
+export function chopGroup(rng=Math.random){
+  const count=3+Math.floor(rng()*2);
+  const chops=[];
+  let offset=0;
+  for(let i=0;i<count;i++){
+    if(i>0)offset+=.5+rng()*.3;
+    chops.push({offset,rate:.8*(.94+rng()*.12)});
+  }
+  const gap=16+rng()*14;
+  return {chops,nextDelay:offset+gap};
+}
