@@ -45,9 +45,7 @@
 .modelBoard #board :is(.harbour,.swapTag,.swapPreview,.swapWas){
   transform-box:view-box;transform-origin:0 0;transform:var(--label-face);scale:none
 }
-/* At axis-aligned camera angles Chromium can snap the counter-rotated
-   digits to hinted font metrics while the disc keeps moving continuously. */
-.modelBoard #board [data-token] text{font-size:.354px;text-rendering:geometricPrecision}
+.modelBoard #board [data-token] text{font-size:.354px}
 .modelBoard #board .buildGhost{opacity:0!important;animation:none;filter:none}
 .modelBoard #board .hex-target{pointer-events:all}
 .modelBoard #board .harbour text{font-size:.224px}

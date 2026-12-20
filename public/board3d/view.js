@@ -18,7 +18,7 @@ surface.append(canvas);
 wrap.prepend(surface);
 const css=document.createElement('link');
 css.rel='stylesheet';
-css.href=new URL('./view.css?v=digits1',import.meta.url);
+css.href=new URL('./view.css?v=touch2',import.meta.url);
 const styled=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject});
 styled.catch(()=>{});
 document.head.append(css);
