@@ -1607,7 +1607,9 @@
         const hot = hx.num === 6 || hx.num === 8;
         const dim = i === V.robber ? ' opacity=".45"' : '';
         h += `<polygon data-yield="${i}" points="${hexPoints(hx.x,hx.y,.98)}" fill="#fffbd4" opacity="0" pointer-events="none"/><g data-token="${i}"${dim}><g class="tokenFace"><circle cx="${hx.x}" cy="${hx.y + .08}" r=".36" fill="url(#tok)" stroke="#b9a172" stroke-width=".025" filter="url(#sh)"/>`;
-        h += `<text x="${hx.x}" y="${hx.y + .17}" font-size="${hot ? .34 : .3}" font-weight="800" text-anchor="middle" fill="${hot ? '#c0392b' : '#2a2118'}" font-family="Georgia,serif">${hx.num}</text>`;
+        // WebKit rounds subpixel SVG fonts to zero with geometricPrecision.
+        // Lay out at 100x and scale back around the number's baseline.
+        h += `<text transform="translate(${hx.x} ${hx.y + .17}) scale(.01)" font-size="${hot ? 34 : 30}" font-weight="800" text-anchor="middle" fill="${hot ? '#c0392b' : '#2a2118'}" font-family="Georgia,serif">${hx.num}</text>`;
         const n = PIPS[hx.num];
         for (let k = 0; k < n; k++) h += `<circle cx="${hx.x + (k - (n - 1) / 2) * .075}" cy="${hx.y + .3}" r=".026" fill="${hot ? '#c0392b' : '#2a2118'}"/>`;
         h += `</g></g>`;

@@ -1,10 +1,10 @@
 // Run with Playwright on NODE_PATH and a test gateway URL as the first argument.
 // A direct game server skips the guest message policy that caused this regression.
 const assert = require('node:assert/strict');
-const { chromium, devices } = require('playwright');
+const { chromium, webkit, devices } = require('playwright');
 
 async function run(base) {
-  const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+  const browser = process.env.BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
   try {
     for (const landscape of [false, true]) {
       const tv = await browser.newPage();
@@ -33,10 +33,16 @@ async function run(base) {
       await phones[0].waitForSelector('#board .openingSpot');
       for (const page of [tv, ...phones]) {
         await page.waitForSelector('#game:not(.hidden)', { timeout: 15000 });
+        const digits = page.locator('.modelBoard #board .tokenFace text');
+        await digits.first().waitFor();
+        assert.ok(await digits.evaluateAll(nodes => nodes.length > 0 &&
+          nodes.every(node => node.getComputedTextLength() > 0 &&
+            getComputedStyle(node).textRendering.toLowerCase() === 'geometricprecision')),
+          'Token digits should have nonzero width and use continuous metrics during rotation');
         if (page === tv) {
           assert.equal(await page.locator('#board :is(.buildGhost,.v-target,.e-target,.hex-target), #tvPanel [data-drop]').count(), 0);
         } else if (!landscape) {
-          await page.waitForSelector('#mapToggle');
+          assert.equal(await page.locator('#mapToggle').isVisible(), false);
           await page.waitForSelector('#boardCamera .switchView');
           await page.waitForFunction(() => {
             const board = document.querySelector('#game .board-wrap').getBoundingClientRect();
