@@ -20,3 +20,28 @@ test('minimap labels producing tiles and keeps the robber above its number',()=>
     assert.ok(mapArt.innerHTML.includes(`>${h.num}</text><g transform="translate(0 -`));
   }
 });
+
+test('2D roads share an outline beneath uninterrupted branches on both maps',()=>{
+  const client=fs.readFileSync(require.resolve('../public/client.js'),'utf8');
+  const render=client.slice(client.indexOf('function roadArt('),client.indexOf('function drawMap('));
+  const board={
+    vertices:[{x:0,y:0,edges:[0,1,2]},{x:1,y:0,edges:[0]},
+      {x:-.5,y:.866,edges:[1]},{x:-.5,y:-.866,edges:[2]}],
+    edges:[{v:[0,1]},{v:[0,2]},{v:[0,3]}]
+  };
+  const V={board,roads:[0,0,0],players:[{color:'red'},{color:'blue'}],buildings:{}};
+  const symbols={mark:()=>'',enabled:true,dash:()=>[2,3]};
+  const draw=vm.runInNewContext(render+'\nroadArt',{V,symbols,window:{ShipArt:{heading:()=>0}}});
+  for(const small of [false,true]){
+    V.roads[2]=0;
+    const art=draw(small);
+    assert.doesNotMatch(art,/<circle/);
+    assert.match(art,/d="M0 0L1 0M0 0L-0.5 0.866M0 0L-0.5 -0.866"/);
+    assert.equal((art.match(/stroke="red" stroke-linecap="round"/g)||[]).length,3);
+    if(!small)assert.equal((art.match(/class="roadPattern"/g)||[]).length,3);
+    V.roads[2]=1;
+    const mixed=draw(small);
+    assert.match(mixed,/M0 0L1 0M0 0L-0.5 0.866M-/);
+    assert.match(mixed,/stroke="blue"/);
+  }
+});

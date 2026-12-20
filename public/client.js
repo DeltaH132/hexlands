@@ -1406,6 +1406,54 @@
     </g>`;
   }
 
+  // Paint all outlines first so the round colour strokes overlap without
+  // seams, including at three-way junctions. Keep each edge selectable.
+  function roadArt(small){
+    const B=V.board;
+    let outline='',colour='',details='';
+    function end(i,j,owner){
+      const a=B.vertices[i],b=B.vertices[j];
+      // At a shared corner, pull back a lone rival end while allowing a
+      // through route to join. Buildings and knights cover the full ends.
+      if(!V.buildings[i]&&!V.ck?.units[i]){
+        let same=0,rival=false;
+        for(const e of a.edges){
+          if(V.roads[e]==null||(!small&&V.sea?.ships[e]!=null))continue;
+          if(V.roads[e]===owner)same++;
+          else rival=true;
+        }
+        if(rival&&same===1){
+          const inset=small ? .15 : .11;
+          return (a.x+(b.x-a.x)*inset)+' '+(a.y+(b.y-a.y)*inset);
+        }
+      }
+      return a.x+' '+a.y;
+    }
+    for(const k in V.roads){
+      const [i,j]=B.edges[k].v,a=B.vertices[i],b=B.vertices[j];
+      const owner=V.roads[k],fill=V.players[owner].color,x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+      const ship=V.sea?.ships[k]!=null;
+      if(ship&&!small){
+        details+=window.ShipArt.ship(fill,a,b,'ship'+k,owner);
+      }else{
+        const d='M'+end(i,j,owner)+'L'+end(j,i,owner);
+        outline+=d;
+        const line=`<path d="${d}" stroke="${fill}" stroke-linecap="round" stroke-width="${small ? .15 : .109}"/>`;
+        if(small){
+          colour+=line;
+          if(ship)details+=`<path transform="translate(${x} ${y})" d="M0 -.3L.26 .18H-.26Z" fill="${fill}"/>`;
+        }else{
+          const pattern=symbols.enabled?`<path class="roadPattern" transform="translate(${x} ${y}) rotate(${window.ShipArt.heading(a,b)})" d="M-.34 0H.34" stroke="#fffaf0" stroke-width=".044" stroke-dasharray="${symbols.dash(owner).map(n=>n*.02).join(' ')||'none'}"/>`:'';
+          colour+=`<g data-seat="${owner}" data-border="${k}" data-piece="e${k}">${line}${pattern}</g>`;
+        }
+      }
+      details+=small?symbols.mark(owner,x,y,.15,true):symbols.mark(owner,x,y,.108,true,'e'+k);
+    }
+    // Match the old .148-wide pieces with a centred .039 outline.
+    if(!outline)return details;
+    return `<path d="${outline}" fill="none" stroke="${small?'#092634':'#241b19'}" stroke-linecap="round" stroke-width="${small ? .27 : .187}" pointer-events="none"/>`+colour+details;
+  }
+
   function drawMap(){
     if(mapped===V && mapSeq===V.seq)return;
     const B=V.board,ink='#092634',cream='#fff3cb';
@@ -1420,13 +1468,7 @@
       art+=`<polygon points="${hexPoints(h.x,h.y,.98)}" fill="${fill}" stroke="none"/>`;
     }
     for(const p of B.ports)art+=dot(mid(...ends(p.edge)),.14,cream);
-    for(const [i,owner] of Object.entries(V.roads)){
-      const [a,b]=ends(i),m=mid(a,b);
-      const line=`<path d="M${a.x} ${a.y}L${b.x} ${b.y}"`;
-      art+=line+' stroke-width=".27"/>'+line+` stroke="${colour(owner)}" stroke-width=".15"/>`;
-      if(V.sea?.ships[i]!=null)art+=`<path transform="translate(${m.x} ${m.y})" d="M0 -.3L.26 .18H-.26Z" fill="${colour(owner)}"/>`;
-      art+=symbols.mark(owner,m.x,m.y,.15,true);
-    }
+    art+=roadArt(true);
     for(const [i,b] of Object.entries(V.buildings)){
       const p=B.vertices[i];
       art+=b.type==='city'?`<rect x="${p.x-.26}" y="${p.y-.26}" width=".52" height=".52" fill="${colour(b.owner)}"/>`:dot(p,.2,colour(b.owner));
@@ -1594,26 +1636,7 @@
     });
     if(previewMove)h+=moveHints(B,T);
     T.h.forEach((i) => { const hx = B.hexes[i]; h += `<polygon class="hex-target${previewMove?' moveOption':''}" data-h="${i}" points="${hexPoints(hx.x,hx.y,previewMove ? .91 : .95)}"/>`; });
-    // roads
-    for (const k in V.roads) {
-      const e = B.edges[k], a = B.vertices[e.v[0]], b = B.vertices[e.v[1]];
-      const owner=V.roads[k], x=(a.x+b.x)/2, y=(a.y+b.y)/2;
-      const mark=symbols.mark(owner,x,y,.108,true,'e'+k);
-      if(V.sea?.ships[k]!=null){
-        h+=window.ShipArt.ship(V.players[V.roads[k]].color,a,b,'ship'+k,V.roads[k])+mark;continue;
-      }
-      h += `<g data-seat="${V.roads[k]}" data-border="${k}" data-piece="e${k}" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})">
-        <rect x="-.37" y="-.074" width=".74" height=".148" fill="${V.players[V.roads[k]].color}" stroke="#241b19" stroke-width=".039"/>
-        ${symbols.enabled?`<path class="roadPattern" d="M-.34 0H.34" stroke="#fffaf0" stroke-width=".044" stroke-dasharray="${symbols.dash(owner).map(n=>n*.02).join(' ')||'none'}"/>`:''}</g>`+mark;
-    }
-    B.vertices.forEach(({x,y,edges},i)=>{
-      if(V.buildings[i]||V.ck?.units[i])return;
-      const roads=edges.filter(e=>V.roads[e]!=null&&V.sea?.ships[e]==null);
-      if(!roads.length)return;
-      const owner=V.roads[roads[0]];
-      if(roads.some(e=>V.roads[e]!==owner))return;
-      h+=`<circle data-seat="${owner}" data-corner="${i}" cx="${x}" cy="${y}" r=".136" fill="${V.players[owner].color}" stroke="#241b19" stroke-width=".039" pointer-events="none"/>`;
-    });
+    h+=roadArt(false);
     // buildings
     for (const k in V.buildings) {
       const b = V.buildings[k], vx = B.vertices[k], col = V.players[b.owner].color;
