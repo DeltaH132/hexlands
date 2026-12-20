@@ -248,8 +248,6 @@ function select(owner){
   const tile=isTile(owner);
   if(tile||isTile(seat))lightTile(tile?owner:null);
   seat=owner;
-  svg.classList.toggle('revealSymbols',owner===all);
-  markOwner(owner);
   const group=tile?null:selection(owner);
   if(active)scene.highlight(group);
   else vectorFocus(group);
@@ -259,23 +257,11 @@ function clearPress(){
   press=null;
 }
 function resetFocus(){
-  markOwner(null);
   if(held.has('toggle'))setPinned(false);
   held.clear();
   eye.classList.remove('revealing');
   clearPress();
   select(null);
-}
-// Placement keeps the legal targets active and suppresses the dimming
-// effect. Still expose the hovered player's symbols in that mode.
-let markedOwner=null;
-function markOwner(owner){
-  const next=typeof owner==='number'?owner:null;
-  if(next===markedOwner)return;
-  markedOwner=next;
-  for(const mark of svg.querySelectorAll('[data-mark]')){
-    mark.classList.toggle('hoverMark',+mark.dataset.seat===next);
-  }
 }
 function hit(e){
   const token=e.target.closest('[data-token]');
@@ -294,10 +280,10 @@ function hover(owner){
 wrap.addEventListener('pointermove',e=>{
   if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>=6)resetFocus();
   if(e.pointerType==='touch'||!e.isPrimary||e.buttons||drag?.active())return;
-  if(svg.dataset.kind)return markOwner(hit(e));
+  if(svg.dataset.kind)return;
   hover(hit(e));
 });
-wrap.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch'){markOwner(null);hover(null)}});
+wrap.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hover(null);});
 document.addEventListener('pointerdown',e=>{
   clearPress();
   if(eye.contains(e.target)||seat===all)return;

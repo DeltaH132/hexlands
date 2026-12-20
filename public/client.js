@@ -892,6 +892,7 @@
     changes.forEach(({owner},i)=>{
       const line=document.createElement('div'),badge=document.createElement('b');
       badge.style.backgroundColor=V.players[owner].color;
+      badge.dataset.owner=owner;
       badge.textContent=symbols.prefix(owner).trim();
       line.append(badge,messages[i]);
       banner.append(line);
@@ -1598,7 +1599,7 @@
       }
       h += `<g data-seat="${V.roads[k]}" data-border="${k}" data-piece="e${k}" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${window.ShipArt.heading(a,b)})">
         <rect x="-.37" y="-.074" width=".74" height=".148" fill="${V.players[V.roads[k]].color}" stroke="#241b19" stroke-width=".039"/>
-        <path class="roadPattern" d="M-.34 0H.34" stroke="#fffaf0" stroke-width=".044" stroke-dasharray="${symbols.dash(owner).map(n=>n*.02).join(' ')||'none'}"/></g>`+mark;
+        ${symbols.enabled?`<path class="roadPattern" d="M-.34 0H.34" stroke="#fffaf0" stroke-width=".044" stroke-dasharray="${symbols.dash(owner).map(n=>n*.02).join(' ')||'none'}"/>`:''}</g>`+mark;
     }
     B.vertices.forEach(({x,y,edges},i)=>{
       if(V.buildings[i]||V.ck?.units[i])return;
@@ -2020,19 +2021,14 @@
     const near=V.board.hexes.map((o,i)=>({o,i})).filter(({o,i})=>i!==h&&o.res!=='sea'&&Math.hypot(o.x-hx.x,o.y-hx.y)<1.9);
     return near.length?'Neighbours: '+near.map(({o})=>LM.name(o.res)+(o.num?' '+o.num:'')).join(', ')+'.':'';
   }
-  function focusMark(id){
-    boardSvg.querySelector('.focusedMark')?.classList.remove('focusedMark');
-    if(id)boardSvg.querySelector(`[data-mark="${id}"]`)?.classList.add('focusedMark');
-  }
   boardSvg.addEventListener('focusin',e=>{
-    focusMark(e.target.matches?.(targetSel)?targetId(e.target):null);
     boardFocused=true;
     if(e.target.matches?.(targetSel)){ boardFocusId=targetId(e.target); boardSvg.focusPreview?.(boardFocusId); }
     placeHighlight();
   });
   document.addEventListener('focusin',e=>{ if(!boardSvg.contains(e.target)&&!e.target.closest?.('dialog')) boardFocused=false; });
   boardSvg.addEventListener('focusout',()=>requestAnimationFrame(()=>{
-    if(!boardSvg.contains(document.activeElement)){ focusMark(null); boardSvg.focusPreview?.(null); placeHighlight(); }
+    if(!boardSvg.contains(document.activeElement)){ boardSvg.focusPreview?.(null); placeHighlight(); }
   }));
   boardSvg.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||tv) return;
@@ -3673,12 +3669,23 @@
   }
 
   // Detailed descriptions and the keyboard layer.
-  const pieceSymbols=$('playerSymbols');
-  pieceSymbols.checked=symbols.piecesEnabled(store.get('hx-symbols'));
-  boardSvg.classList.toggle('showSymbols',pieceSymbols.checked);
-  pieceSymbols.onchange=()=>{
-    boardSvg.classList.toggle('showSymbols',pieceSymbols.checked);
-    store.set('hx-symbols',pieceSymbols.checked?'on':'off');
+  const playerSymbols=$('playerSymbols');
+  playerSymbols.checked=store.get('hx-symbols')==='on';
+  symbols.setEnabled(playerSymbols.checked);
+  playerSymbols.onchange=()=>{
+    symbols.setEnabled(playerSymbols.checked);
+    store.set('hx-symbols',symbols.enabled?'on':'off');
+    mapped=null; // Refresh the minimap even at the same game sequence.
+    for(const badge of document.querySelectorAll('.metroBanner b[data-owner]'))
+      badge.textContent=symbols.prefix(+badge.dataset.owner).trim();
+    if(!V)return;
+    if(tv){
+      $('tvSymbol').textContent=symbols.prefix(V.phase==='over'?V.winner:V.actor);
+      renderPlayers();
+      drawBoard(V);
+    }else{
+      render();
+    }
   };
   if($('detailDesc')){
     $('detailDesc').checked=detailed();

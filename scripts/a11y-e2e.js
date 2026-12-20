@@ -189,27 +189,30 @@ async function trade(page){
   const log=await page.evaluate(()=>document.getElementById('tableUpdates').textContent+' '+document.getElementById('log').textContent);
   assert.match(log,/accepted|declined/);
 }
-async function checkPieceSymbols(page){
+async function checkPlayerSymbols(page){
   const visible=async expected=>{
-    const states=await page.locator('#board > [data-mark]').evaluateAll(marks=>
-      marks.map(mark=>getComputedStyle(mark).display!=='none'));
-    assert.ok(states.length && states.every(state=>state===expected));
+    const marks=page.locator('#board > [data-mark]');
+    if(expected)assert.ok(await marks.first().isVisible());
+    else assert.equal(await page.locator('.seatMark').count(),0);
+    assert.equal(await page.locator('#board .roadPattern').count()>0,expected);
+    assert.equal(/[▲○■✚]/.test(await page.locator('#players').textContent()),expected);
   };
   await visible(false);
   await page.keyboard.press('f');
   assert.equal(await page.locator('#revealEye').getAttribute('aria-pressed'),'true');
-  await visible(true);
+  await visible(false);
   await page.keyboard.press('f');
   assert.equal(await page.locator('#revealEye').getAttribute('aria-pressed'),'false');
   await visible(false);
   await page.locator('[data-popup="tableMenu"]').focus();
   await page.keyboard.press('Enter');
   await page.locator('#accessTab').click();
-  const toggle=page.getByRole('checkbox',{name:'Player symbols on pieces'});
+  const toggle=page.getByRole('checkbox',{name:'Player symbols'});
   await toggle.check();
   await visible(true);
   assert.equal(await page.evaluate(()=>localStorage.getItem('hx-symbols')),'on');
   await toggle.uncheck();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('hx-symbols')),'off');
   await visible(false);
   await page.keyboard.press('Escape');
 }
@@ -277,7 +280,8 @@ async function skipAhead(page,srv,hand){
       if(view==='3D')await page.waitForSelector('.board-wrap.modelBoard',{timeout:30000});
       await placeOpening(page,{shot:'focus-setup-'+view.toLowerCase()});
       await waitKind(page,'setupSettlement');
-      await checkPieceSymbols(page);
+      await checkPlayerSymbols(page);
+      if(view==='3D')assert.ok(await page.locator('.board-wrap.modelBoard').isVisible());
       await placeOpening(page,{useList:true,shot:view==='2D'?'describe-board':null});
       const m=await mine(page);
       assert.equal(m.roads,2);
