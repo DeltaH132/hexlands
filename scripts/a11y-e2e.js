@@ -381,7 +381,7 @@ async function skipAhead(page,srv,hand){
     assert.equal(await page.locator('#buildConfirm[open]').count(),0);
     await page.context().close();
   });
-  await check('iPad portrait: five settings tabs fit and the Controls list scrolls',async()=>{
+  await check('iPad portrait: six settings tabs fit and the Controls list scrolls',async()=>{
     const ctx=await browser.newContext({viewport:{width:820,height:1180},hasTouch:true});
     const page=await ctx.newPage();current=page;
     await lobby(page,base,'2D');
@@ -522,8 +522,8 @@ async function skipAhead(page,srv,hand){
     // Detailed descriptions: the accessibility tree a screen reader gets.
     await page.evaluate(()=>{localStorage.setItem('hx-detail-desc','on');});
     await openControls(page);
-    await page.locator('#graphicsTab').click();
-    await axe(page,'settings-display');
+    await page.getByRole('tab',{name:'Graphics'}).click();
+    await axe(page,'settings-graphics');
     await page.locator('#controlsTab').click();
     await axe(page,'settings-controls');
     await page.keyboard.press('Escape');
