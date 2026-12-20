@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['island.js','wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','emoteLimit.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
+  const files=['wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','emoteLimit.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -111,20 +111,21 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <link rel="stylesheet" href="berry.css?v=build1">
 <link rel="stylesheet" href="idleWarning.css?v=build1">
 <link rel="stylesheet" href="a11y.css?v=build1">
+<link rel="stylesheet" href="home.css?v=build1">
 </head>
 <body>
-
-<div id="coast" aria-hidden="true"></div>
-<script src="island.js?v=build1"></script>
 <main>
 <div id="tableUpdates" class="visuallyHidden" role="status" aria-atomic="true"></div>
 <section id="lobby" class="screen">
+  <div class="homeTools">
+    <div id="account" class="account" hidden aria-live="polite"></div>
+    <button type="button" id="collection">Collection</button>
+    <button id="homeSettings" type="button" aria-haspopup="dialog">Settings</button>
+  </div>
   <header><div class="eyebrow"> &nbsp; Two players &nbsp; · &nbsp; First to 10 &nbsp; </div>
     <h1 class="logo" tabindex="-1"><span class="visuallyHidden" id="entryTitle"></span><span>Traders</span> <span class="amp">&amp;</span> <span>Traitors</span></h1><p>Settle the coast. Trade. Build your island.</p>
   </header>
   <div class="lobby-card">
-    <button type="button" id="collection" style="float:right;padding:6px 12px">Collection</button>
-    <div id="account" class="account" hidden aria-live="polite"></div>
     <h2>Start a game</h2>
     <nav id="modeTabs" class="segments" role="radiogroup" aria-label="Game mode"><button id="onlineTab" role="radio" aria-checked="true">Create</button><button id="joinTab" role="radio" aria-checked="false">Join</button><button id="localTab" role="radio" aria-checked="false">Pass &amp; play</button><button id="tvTab" role="radio" aria-checked="false">TV</button></nav>
     <p id="tvHint" hidden>Show the board on this screen. Players join on their phones with a code.</p>
@@ -179,6 +180,15 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     <p class="legal"><a href="/privacy" target="_blank" rel="noopener">Privacy</a> · <a href="/accessibility" target="_blank" rel="noopener">Accessibility</a></p>
     <p class="disclaimer">Traders &amp; Traitors is an independent game. It is not affiliated with, endorsed by or sponsored by any board game publisher, including Catan GmbH.</p>
 
+  </div>
+  <div class="homeMap" aria-hidden="true"><svg viewBox="0 0 500 500"><path d="M-70 375 Q-25 245 72 313 T204 183 T430 89 T575 4" fill="none" stroke="#954321" stroke-width="3" stroke-dasharray="9 7"/><g transform="translate(30 53)" fill="#864520"><circle r="26" fill="none" stroke="#864520"/><path d="M0-40 6-6 35 0 6 6 0 40-6 6-35 0-6-6Z"/><circle r="4" fill="ivory"/></g></svg>
+    <span class="homeTile" style="left:18%;top:1%;--step:0"><img src="art/home/tile-0.webp" width="416" height="456" decoding="async" fetchpriority="low" alt=""></span>
+    <span class="homeTile" style="left:50%;top:1%;--step:2"><img src="art/home/tile-1.webp" width="416" height="456" decoding="async" fetchpriority="low" alt=""></span>
+    <span class="homeTile" style="left:2%;top:26.8%;--step:0.5"><img src="art/home/tile-2.webp" width="416" height="456" decoding="async" fetchpriority="low" alt=""></span>
+    <span class="homeTile" style="left:34%;top:26.8%;--step:2.5"><img src="art/home/tile-3.webp" width="416" height="456" decoding="async" fetchpriority="low" alt=""></span>
+    <span class="homeTile" style="left:66%;top:26.8%;--step:4.5"><img src="art/home/tile-4.webp" width="416" height="456" decoding="async" fetchpriority="low" alt=""></span>
+    <span class="homeTile" style="left:18%;top:52.6%;--step:3"><img src="art/home/tile-5.webp" width="416" height="456" decoding="async" fetchpriority="low" alt=""></span>
+    <span class="homeTile" style="left:50%;top:52.6%;--step:5"><img src="art/home/tile-6.webp" width="416" height="456" decoding="async" fetchpriority="low" alt=""></span>
   </div>
 </section>
 

@@ -89,7 +89,7 @@
     // Leave native dialog dismissal and focus restoration to the browser.
     if(id==='settings'){
       if(e.repeat||document.querySelector('dialog[open]')||!$('modal').classList.contains('hidden'))return;
-      if(click('[data-popup="tableMenu"]'))e.preventDefault();
+      if(click('#homeSettings')||click('[data-popup="tableMenu"]'))e.preventDefault();
       return;
     }
     if($('game').classList.contains('hidden'))return;
@@ -195,7 +195,7 @@
     if(!d.open)d.showModal();
   }
   function openControls(){
-    document.querySelector('[data-popup="tableMenu"]')?.click();
+    if(!click('#homeSettings')) document.querySelector('[data-popup="tableMenu"]')?.click();
     const tab=$('controlsTab');
     if(tab){tab.click();tab.focus();}
   }
