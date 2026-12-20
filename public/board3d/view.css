@@ -215,9 +215,57 @@ html:has(#game:not(.hidden)),body:has(#game:not(.hidden)){overscroll-behavior:no
   #game #awards .award,#game #awards .award span{font-size:12px}
 }
 .cameraHint{display:none}
+@media(max-width:759px) and (min-height:521px){
+  /* Put camera controls inline on the bottom row to the right of Settings and Log. */
+  body:not(.tv) #game #tools{gap:4px}
+  body:not(.tv) #game #tools > button{width:44px;height:44px;min-height:44px;padding:0}
+  body:not(.tv) #game #tools #boardCamera{
+    position:static;translate:none;order:-1;
+    display:flex;flex-direction:row;align-items:center;gap:4px;
+    padding:0;background:none;border:0;box-shadow:none
+  }
+  body:not(.tv) #game #tools #boardCamera div:not([hidden]){display:flex;flex-direction:row;gap:4px}
+  body:not(.tv) #game #tools #boardCamera button{
+    width:44px;height:44px;min-height:44px;padding:0;font:bold 18px system-ui;
+    background:var(--peach);color:var(--plum);border:var(--seam);border-radius:7px;transform:none
+  }
+  body:not(.tv) #game #tools #boardCamera .switchView{font-size:13px}
+  body:not(.tv) #game #tools #boardCamera button:is(:hover,:active){filter:brightness(.94)}
+  /* When the right action dock is active, wrap camera controls directly above Settings/Log. */
+  body:not(.tv) #game:has(#dock > :is(#devBtn,#buildBtn):not([hidden]), #dock #tradeBox button, #dock #actions button) #tools #boardCamera{
+    position:absolute;left:0;bottom:calc(100% + 10px);
+    padding:3px;background:var(--jam);border:0;border-radius:9px;box-shadow:var(--lift)
+  }
+  body:not(.tv) #game:has(#dock > :is(#devBtn,#buildBtn):not([hidden]), #dock #tradeBox button, #dock #actions button) #tools #boardCamera button{
+    width:40px;height:40px;min-height:40px
+  }
+  body:not(.tv) #game:has(#dock > :is(#devBtn,#buildBtn):not([hidden]), #dock #tradeBox button, #dock #actions button) #hand{
+    bottom:calc(var(--edge) + 120px + env(safe-area-inset-bottom))
+  }
+  body:not(.tv) #game:has(#dock #dockStack.playing) #hand{
+    bottom:calc(var(--edge) + 78px + env(safe-area-inset-bottom) + var(--dock-space))
+  }
+  body:not(.tv) #game .board-wrap.modelBoard{padding-bottom:var(--foot)}
+}
+@media(max-height:540px){
+  /* In landscape drawer, match Berry button style and keep camera controls right of Settings/Log. */
+  body:not(.tv) #game #tableDrawer #tools{gap:4px}
+  body:not(.tv) #game #tableDrawer #tools > button{width:44px;height:44px;min-height:44px;padding:0}
+  body:not(.tv) #game #tableDrawer #tools #historyBtn{width:44px;padding:0}
+  body:not(.tv) #game #tableDrawer #tools #boardCamera{
+    position:static;translate:none;order:-1;
+    display:flex;flex-direction:row;align-items:center;gap:4px;
+    padding:0;background:none;border:0;box-shadow:none;width:auto
+  }
+  body:not(.tv) #game #tableDrawer #boardCamera div:not([hidden]){display:flex;flex-direction:row;gap:4px}
+  body:not(.tv) #game #tableDrawer #tools #boardCamera button{
+    width:44px;height:44px;min-height:44px;padding:0;font:bold 18px system-ui;
+    background:var(--peach);color:var(--plum);border:var(--seam);border-radius:7px;transform:none
+  }
+  body:not(.tv) #game #tableDrawer #tools #boardCamera .switchView{font-size:13px}
+}
 @media(pointer:coarse){
   .cameraHint:not([hidden]){display:block;margin:8px 0 14px;line-height:1.5}
-  @media(max-width:759px){ #game #tools #boardCamera button{width:38px;height:38px;min-height:38px}}
   #buildConfirm button{min-height:44px}
 }
 #game .board-wrap.modelBoard,#game .modelBoard #board{touch-action:none;overscroll-behavior:contain}
