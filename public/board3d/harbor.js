@@ -150,7 +150,7 @@ function mix(){
     retiring++;
   }
   for(const [name,{pan,gain}] of wanted){
-    if(!loops.has(name)&&loops.size+retiring>=3)continue;
+    if(!loops.has(name)&&loops.size+retiring>=Math.max(3,wanted.size))continue;
     if(!loops.has(name))startLoop(name);
     const voice=loops.get(name);
     voice.gain?.gain.setTargetAtTime(levels[name]*gain,now,.12);

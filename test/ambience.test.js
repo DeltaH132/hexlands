@@ -26,8 +26,9 @@ test('closest visible sources win, ore and gold share one slot, and zoom control
   assert.deepEqual(calls.map(p=>p.call),['strike','bird','strike']);
   frame.zoom=1;
   const far=ambience(frame,true);
-  assert.ok(far.wanted.get('mine').gain<wanted.get('mine').gain*.01);
-  assert.equal(far.calls.length,0);
+  assert.ok(Math.abs(far.wanted.get('mine').gain/wanted.get('mine').gain-.18)<1e-6);
+  assert.ok(far.wanted.has('surf'));
+  assert.ok(far.calls.some(p=>p.call==='bird'));
 });
 
 test('active forests, towers, homes, ship midpoints and ocean finish',async()=>{
@@ -45,4 +46,14 @@ test('active forests, towers, homes, ship midpoints and ocean finish',async()=>{
   const {wanted}=ambience(frame,true);
   assert.deepEqual([...wanted.keys()],['leaves','crowd','sails']);
   assert.ok(Math.abs(wanted.get('sails').pan-.3)<1e-6);
+});
+
+test('open ocean beyond the mapped tiles follows zoom and surface',async()=>{
+  const {ambience}=await moduleReady;
+  const frame=board([['wood',5]]);
+  const close=ambience(frame,true).wanted.get('surf');
+  assert.equal(close.pan,0);
+  frame.zoom=1;
+  assert.ok(Math.abs(ambience(frame,true).wanted.get('surf').gain/close.gain-.18)<1e-6);
+  assert.ok(!ambience(frame,false).wanted.has('surf'));
 });

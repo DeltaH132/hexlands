@@ -59,17 +59,33 @@
   enabled.onchange=()=>{
     try{localStorage.setItem('hx-ui-sounds',String(enabled.checked))}catch{}
   };
-  let clicks;
-  document.addEventListener('click',async event=>{
-    if(!active||!context||document.hidden||!enabled.checked||!event.target.closest?.('button,[role="button"]'))return;
-    const buffer=await sample(context,'click');
-    if(!buffer||!active||document.hidden||!enabled.checked)return;
-    clicks??=route(context,'Effects',.13);
-    const node=context.createBufferSource();
-    node.buffer=buffer;
-    node.connect(clicks);
-    node.start();
+  const hoverLabel=document.createElement('label');
+  hoverLabel.innerHTML='<input type="checkbox"> Hover sounds';
+  document.getElementById('volumes').append(hoverLabel);
+  const hover=hoverLabel.querySelector('input');
+  hover.checked=read('hx-hover')==='true';
+  hover.onchange=()=>{
+    try{localStorage.setItem('hx-hover',String(hover.checked))}catch{}
+  };
+  function ui(name){
+    if(enabled.checked&&output&&!document.hidden)
+      effect(name,name==='hover' ? .018 : .12,false,0,true);
+  }
+  document.addEventListener('click',event=>{
+    if(active&&event.target.closest?.('button,[role="button"]'))ui('click');
   },true);
+  let lastHover=0;
+  document.addEventListener('pointerover',event=>{
+    if(!active||!hover.checked||event.pointerType==='touch'||event.timeStamp-lastHover<120)return;
+    const item=event.target.closest?.('button:enabled,[role="button"],[data-tile]');
+    if(!item||item.contains(event.relatedTarget))return;
+    lastHover=event.timeStamp;
+    ui('hover');
+  });
+  if(window.MutationObserver)new MutationObserver(records=>{
+    for(const dialog of new Set(records.map(r=>r.target)))
+      if(active&&dialog.matches('dialog'))ui(dialog.open?'open':'close');
+  }).observe(document,{subtree:true,attributes:true,attributeFilter:['open']});
 
   // Only compare consecutive live snapshots. A new socket starts with no baseline.
   function cue(before,view){
@@ -118,9 +134,10 @@
         .then(data=>ctx.decodeAudioData(data)).then(buffer=>{clips[name]=buffer}).catch(()=>{});
     }
   }
-  async function effect(name,level,dark=false){
+  async function effect(name,level,dark=false,delay=0,isUI=false){
+    if(!output||document.hidden)return;
     const ctx=output.context,buffer=await sample(ctx,name);
-    if(!buffer||document.hidden||ctx.state!=='running')return;
+    if(!buffer||document.hidden||(isUI&&!enabled.checked)||ctx.state!=='running')return;
     const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=buffer;
     gain.gain.value=level;
@@ -132,12 +149,21 @@
       source.connect(filter).connect(gain);
     }else source.connect(gain);
     gain.connect(output);
-    source.start();
+    source.start(ctx.currentTime+delay);
   }
 
   // Compare live board states independently of animations and graphics quality.
   function boardEffects(before,view){
     if(!before||view.seq<=before.seq||before.phase==='over')return;
+    if(view.robber!=null&&view.robber!==before.robber)effect('robber',.27);
+    if(view.sea?.pirate!=null&&view.sea.pirate!==before.sea?.pirate){
+      effect('cannon',.25);
+      effect('splash',.07);
+    }
+    if(view.ck?.raids>before.ck?.raids)effect('alarm',.23);
+    if(before.phase==='main'&&before.current===before.me&&view.turnNo>before.turnNo)effect('end',.22);
+    const gained=view.players?.[view.me]?.resCount-before.players?.[view.me]?.resCount;
+    for(let i=0;i<Math.min(4,gained);i++)effect('card',.16,false,i*.115);
     for(const [id,b] of Object.entries(view.buildings)){
       const old=before.buildings[id];
       if(b.type==='city'&&old?.type!=='city')effect('stack',.15);
@@ -162,7 +188,20 @@
       effect('dice'+Math.floor(Math.random()*4),.26);
   }
 
-  function notify(before,view){
+  // Keep the turn alert independent of the suspended music and board buses.
+  let alertBus;
+  async function chime(){
+    if(!alertBus)return;
+    const ctx=alertBus.context,buffer=await sample(ctx,'turn');
+    if(!buffer)return;
+    const node=ctx.createBufferSource();
+    node.buffer=buffer;
+    node.connect(alertBus);
+    node.start();
+  }
+  function notify(before,view,listener=view.me){
+    if(Number.isInteger(listener)&&before&&view.seq>before.seq&&view.phase!=='over'&&
+       view.current===listener&&before.current!==view.current)chime();
     if(document.hidden||output?.context.state!=='running')return;
     boardEffects(before,view);
     const sound=cue(before,view);
@@ -239,12 +278,14 @@
       if(!context){
         context=new AudioContext();
         load().catch(()=>{});
+        alertBus=route(new AudioContext(),'Effects',.24);
       }
+      if(alertBus?.context.state==='suspended')alertBus.context.resume().catch(()=>{});
       if(context.state!=='running'&&(!source||active))context.resume().catch(()=>{});
     }catch{}
   }
   for(const event of ['pointerdown','touchend','click','keydown'])
     document.addEventListener(event,unlock,true);
   document.addEventListener('visibilitychange',sync);
-  window.GameAudio={sample,route,cue,notify,prepare,get unlocked(){return !!context},play(on){active=on;sync()}};
+  window.GameAudio={ui,victory:()=>effect('win',.35),sample,route,cue,notify,prepare,get unlocked(){return !!context},play(on){active=on;sync()}};
 })();

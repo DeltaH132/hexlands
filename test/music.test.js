@@ -155,4 +155,15 @@ test('live board effects distinguish builds, moves, promotions, lost metros and 
   assert.match(names.shift(),/^dice[0-3]$/);
   assert.deepEqual(names,['hammer','hammer','hammer','metro','promote','smash','splash','stack']);
   assert.equal(played.find(([name])=>name==='metro')[1],.76);
+
+  played.length=0;
+  const previous={...old,me:0,current:0,turnNo:2,players:[{resCount:1}],ck:{raids:0}};
+  const moved={...next,me:0,current:1,turnNo:3,players:[{resCount:10}],events:[],
+    robber:1,board:{hexes:[{edges:[]},{verts:[]}]},ck:{raids:1},sea:{pirate:0,ships:{}}};
+  audio.notify(previous,moved);
+  audio.notify(moved,moved);
+  audio.victory();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(played.map(([name])=>name).sort(),
+    ['alarm','cannon','card','card','card','card','end','robber','splash','win']);
 });
