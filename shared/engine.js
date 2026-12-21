@@ -24,12 +24,15 @@
     monopoly: 'Market Corner',
   };
   const COLORS = ['#d9473b', '#2f6fd6', '#e8a317', '#3c9a4b'];
-  const GRAND_COLORS = [...COLORS, '#a54100', '#fff9df'];
+  const GRAND_COLORS = [...COLORS, '#962fa4', '#fff9df'];
+
+  // Carry existing seat preferences and saved tables across the palette change.
+  const seatColor=color=>color==='#a54100'?GRAND_COLORS[4]:color;
 
   // Resolve conflicts in arrival order, using the original four defaults first.
   function seatColors(preferences) {
     const free = GRAND_COLORS.slice();
-    return preferences.map(color => free.splice(Math.max(0, free.indexOf(color)), 1)[0]);
+    return preferences.map(color => free.splice(Math.max(0, free.indexOf(seatColor(color))), 1)[0]);
   }
 
   const pileSize = s => s.grand ? 24 : 19;
@@ -357,7 +360,7 @@
   }
 
   function log(s, msg, only) {
-    s.log.push({msg,only,seq:s.seq+1,turn:s.turnNo});
+    s.log.push({msg,only,...(s.partner && {partner:true}),seq:s.seq+1,turn:s.turnNo});
     if (s.log.length > 200) s.log.splice(0, s.log.length - 200);
   }
 
@@ -1131,6 +1134,7 @@
   // State saved by an older version (rooms restored after a restart): fill in fields
   // that newer code expects. Safe to call on current state; returns s.
   function upgrade(s) {
+    for(const player of s.players)player.color=seatColor(player.color);
     s.friendlyRobber ??= false;
     // Duel Isle rooms saved before it dropped the bandit: take the piece off the board, and settle
     // a half-finished bandit move or steal the new way so the turn can carry on.
@@ -1231,7 +1235,7 @@
           events.push({seq,turn,steal:{from,to},msg:s.players[to].name+' stole a card from '+s.players[from].name+'.'});
         }
       }else if(!e.only){
-        const line={msg:e.msg,seq,turn};
+        const line={msg:e.msg,seq,turn,...(e.partner && {partner:true})};
         if(e.announce) line.announce=true;
         if(steal) line.steal={from:steal.from,to:steal.to};
         if(e.monopoly) line.monopoly=true;
@@ -1262,7 +1266,7 @@
     RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP, pirateStart
   });
   return {
-    RES, GOODS, ALL, COST, DEV_NAMES, COLORS, GRAND_COLORS, seatColors, pileSize,
+    RES, GOODS, ALL, COST, DEV_NAMES, COLORS, GRAND_COLORS, seatColor, seatColors, pileSize,
     createGame, act, view, spectate, actor, activeSeat, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,

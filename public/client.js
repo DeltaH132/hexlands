@@ -68,7 +68,28 @@
   let offerUntil=0, offerClock, partnerAlarm;
   const warning=$('partnerWarning');
   $('extendPartner').onclick=()=>send({type:'extendPartner',seq:V.seq});
+  const notice=$('pairNotice'), tip=$('pairTip');
+  let countdown;
+  tip.querySelector('button').onclick=()=>{tip.hidden=true;};
+  function showPairTip(){
+    if(!tip.hidden || store.get('hx-partner-tip'))return;
+    store.set('hx-partner-tip','seen');
+    tip.hidden=false;
+    announce.say(tip.firstChild.textContent);
+  }
+  function pairTitle(v){
+    const active=E.activeSeat(v), name=i=>v.players[i].name;
+    return v.partner ? (v.current===me?'Your partner turn':'Partner turn · '+name(v.current))
+      : name(active)+"’s turn · "+name((active+3)%v.players.length)+' partners';
+  }
   function partnerClock(ms) {
+    clearInterval(countdown);
+    if(!notice.hidden && V?.partner && V.current===me && ms!=null){
+      const until=Date.now()+ms;
+      const tick=()=>notice.firstElementChild.textContent=Math.max(0,Math.ceil((until-Date.now())/1000))+' s · Bank trades, building and cards';
+      tick();
+      countdown=setInterval(tick,500);
+    }
     clearTimeout(partnerAlarm);
     if(warning.open && ms!=null && ms<=20000 && V.current===me) return;
     if(warning.open) warning.close();
@@ -982,7 +1003,7 @@
   document.title=titles.lobby+' · Traders & Traitors';
   function show(id) {
     const changed=$(id).classList.contains('hidden');
-    if(id==='lobby') announce(null);
+    if(id==='lobby') {announce(null);tip.hidden=notice.hidden=true;}
     if(id!=='game'){window.GameAudio.play(false);wake?.release().catch(()=>{});wake=null;}
     ['lobby', 'waiting', 'game'].forEach((s) => $(s).classList.toggle('hidden', s !== id));
     if(changed){
@@ -1001,7 +1022,7 @@
     connect({ t: 'create', tv, ...settings(), name: myName(), color:$('seatColor').value });
   };
   const preferred=$('seatColor');
-  preferred.value=store.get('hx-color')||'';
+  preferred.value=E.seatColor(store.get('hx-color'))||'';
   if(!tv){
     const profile=preferred.cloneNode(true);
     profile.id='profileColor';
@@ -1181,9 +1202,46 @@
     ws = new WebSocket(wsURL());
     connection++;
     ws.onopen = () => { ws.send(JSON.stringify({...first,look:window.wardrobe?.current})); };
+    // Pace only the local presentation. Deadlines and mandatory decisions
+    // interrupt playback. A new roller waits at most the current caption.
+    const socket=ws, frames=[];
+    let pause, skipped, lastFrame;
+    function advance(){
+      pause=null;
+      if(socket!==ws || socket.readyState!==1 || !frames.length)return;
+      const m=frames.shift(), v=m.view;
+      const bot=v?.partner && v.phase==='main' && (m.players[v.current].bot || m.players[v.current].standIn);
+      const fresh=v && v.seq!==lastFrame;
+      const entering=bot && !V?.partner;
+      lastFrame=v?.seq;
+      receive(m);
+      if(bot && !entering && fresh && skipped!==v.turnNo && !document.hidden){
+        pause=setTimeout(advance,reducedMotion()?180:750);
+      }else if(frames.length)advance();
+    }
+    notice.querySelector('button').onclick=()=>{
+      skipped=V.turnNo;
+      notice.hidden=true;
+      clearTimeout(pause);
+      if(frames.length>1)frames.splice(0,frames.length-1);
+      advance();
+    };
     ws.onmessage = (ev) => {
       clearTimeout(probe);
-      const m = JSON.parse(ev.data);
+      const m=JSON.parse(ev.data), v=m.view;
+      if(m.t!=='room')return receive(m);
+      if(pause && v?.phase==='main' && !v.pending && !v.trade && !m.partnerMs &&
+          (v.partner && v.turnNo===V.turnNo || !v.partner && !v.rolled)){
+        if(!v.partner && v.current===m.you)frames.length=0;
+        frames.push(m);
+        return;
+      }
+      clearTimeout(pause);
+      frames.length=0;
+      frames.push(m);
+      advance();
+    };
+    function receive(m){
       if(m.t==='portrait'){
         extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
         if(tv){
@@ -1213,6 +1271,25 @@
         if(m.view&&!lastSoundView&&m.view.phase==='setup')window.GameAudio.ui('start');
         roomPlayers = m.players; roomTv = !!m.tv; chat = m.chat || []; me = m.you;
         announce(m.view,m.players);
+        const v=m.view, partner=v?.phase==='main' && v.partner;
+        const bot=partner && isBot(v.current), mine=partner && me===v.current;
+        notice.hidden=!(mine && m.partnerMs!=null || bot && skipped!==v.turnNo);
+        notice.querySelector('button').hidden=!bot;
+        if(!partner)skipped=null;
+        if(partner)showPairTip();
+        else if(!v?.grand || v.phase==='over')tip.hidden=true;
+        if(partner && (!V?.partner || V.turnNo!==v.turnNo)){
+          if(mine)window.GameAudio.ui('join');
+          if(tv)announce.say(pairTitle(v));
+          if(mine && m.partnerMs!=null)announce.say(Math.ceil(m.partnerMs/1000)+' seconds left.');
+        }
+        if(bot && !notice.hidden){
+          const name=v.players[v.current].name;
+          const action=v.events.find(e=>e.seq===v.seq && e.msg.startsWith(name+' '));
+          const caption=action?name+' (partner) '+action.msg.slice(name.length+1):'Bank trades, building and cards';
+          notice.firstElementChild.textContent=caption;
+          if(action && V?.seq!==v.seq)announce.say(caption);
+        }
         if(tv){
           const before=lastSoundView;
           lastSoundView=m.view;
@@ -1414,7 +1491,7 @@
   }
 
   function pulseBotMove(svg,prev) {
-    if (reducedMotion() || svg.closest('.modelBoard')) return;
+    if (!V.partner && (reducedMotion() || svg.closest('.modelBoard'))) return;
     const B=V.board;
     let point;
     if (prev.robber!==V.robber) {
@@ -1436,6 +1513,7 @@
     ring.setAttribute('r','.5');
     ring.setAttribute('class','botPulse');
     svg.append(ring);
+    if(V.partner)setTimeout(()=>ring.remove(),850);
     ring.addEventListener('animationend',()=>ring.remove(),{once:true});
   }
 
@@ -2268,7 +2346,9 @@
     $('game').classList.toggle('grand',!!V.grand);
     $('game').classList.toggle('placing',V.phase==='setup');
     const thinking=tv?V.actor:thinkingSeat();
+    const active=E.activeSeat(V);
     $('players').innerHTML = V.players.map((p, i) => {
+      const role=V.grand && V.phase==='main' && (i===active?'Turn':i===(active+3)%V.players.length?'Partner':'');
       const bot=isBot(i), standIn=bot && !roomPlayers[i].bot;
       const photo=bot && !standIn?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
       const portrait=photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`;
@@ -2279,8 +2359,8 @@
       const awards=(V.longestRoad===i?'<span role="img" aria-label="Longest Route" title="Longest Route">◆</span>':'')+
         (V.largestArmy===i?'<span role="img" aria-label="Strongest Guard" title="Strongest Guard">♞</span>':'');
       const tags=(i === me && !tv ? '<small>(you)</small> ' : '')+(standIn ? '<span class="standInTag" title="A bot is playing this seat until its player returns">Bot</span>' : online ? '' : '<span class="offline">offline</span>');
-      return `<div role="listitem" class="pcard ${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
-        ${V.current===i && V.phase!=='over'?'<span class="turnMark" role="img" aria-label="Current turn">▶</span>':''}
+      return `<div role="listitem" class="pcard ${role?'paired ':''}${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
+        ${role?`<span class="pairRole">${i===V.current?'▶ ':''}${role}</span>`:V.current===i && V.phase!=='over'?'<span class="turnMark" role="img" aria-label="Current turn">▶</span>':''}
         ${V.ck?`<div class="armyPortrait">${portrait}${knightBadge(p)}</div>`:portrait}
         <div class="pinfo" style="flex:1;min-width:0">
           <div class="pfan"><span data-fans="${i}"></span></div><div class="pname" title="${esc(p.name)}">${awards}<span class="pn">${standIn?'<span class="standInMark" aria-hidden="true">🤖</span>':''}${symbols.prefix(i)}${crown}${esc(p.name)}</span>${bot && i===thinking?'<span class="thinking" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>':''}${tags?` <span class="ptags">${tags}</span>`:''}</div>${control?`<div class="seatHost">${control}</div>`:''}
@@ -3287,7 +3367,7 @@
       // Gate lines are rebuilt from the structured data so the history explains the rule.
       const text=e.gate&&window.GateCards?.logLine?GateCards.logLine(e.gate,V.players):e.msg;
       if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${window.GateCards?.icon||''}</i>${banditText(text,e)}</div>`;
-      return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${banditText(e.msg,e)}</div>`;
+      return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${e.partner && !e.msg.startsWith('— Partner turn')?'<b>Partner · </b>':''}${banditText(e.msg,e)}</div>`;
     });
     el.innerHTML = lines.join('');
     if (atBottom || lines.length !== lastLogLen) el.scrollTop = el.scrollHeight;
@@ -3385,6 +3465,10 @@
   }
   function renderTable() {
     const prev=previousView;
+    if(mode==='local' && V.partner && !prev?.partner){
+      showPairTip();
+      window.GameAudio.ui('join');
+    }
     keepAwake();
     const mine=V.phase!=='over' && E.actor(V)===me;
     $('game').classList.toggle('yourMove',mine);
@@ -3482,7 +3566,7 @@
       $('toast').classList.add('hidden');
       $('stealNotice').innerHTML=(theft.at?.kind==='v'?bandit:'')+esc(window.StealAnim.caption(V,theft));
       if (!isBot(theft.to)) stealTimer=setTimeout(clearStealNotice,3000);
-    } else if (!swapped && prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
+    } else if (!(V.partner && isBot(V.current)) && !swapped && prev && prev!==V && V.seq>prev.seq && !V.trade && !prev.trade &&
         V.phase!=='over' && prev.me===me) {
       if (isBot(prev.current) && V.turnNo!==prev.turnNo && prev.phase==='main') {
         toast(prev.players[prev.current].name+' ends turn.');
@@ -3503,7 +3587,7 @@
     $('phase').textContent = V.phase==='setup' ? 'Setup · '+(V.setup.step+1)+' of '+V.setup.order.length : 'Turn '+V.turnNo+' · '+V.players[V.current].name;
     if(mine && (phone||mobile.matches)) $('phase').textContent='Your move · '+(V.phase==='setup'?'Setup':'Turn '+V.turnNo);
     const active=V.phase==='over'?V.winner:V.current;
-    if(V.partner) $('phase').textContent='Partner turn · '+V.players[V.current].name;
+    if(V.grand && V.phase==='main') $('phase').textContent=pairTitle(V);
     const spokenPhase=$('phase').textContent+symbols.label(V.players,active);
     $('phase').prepend(symbols.prefix(active));
     if(prev?.me!==me||prev?.turnNo!==V.turnNo)exitBuild();
@@ -3791,8 +3875,8 @@
       $('game').classList.toggle('expanded',!!V.ck);
       $('codeTag').textContent='Room '+m.code;
       $('goal').textContent='First to '+V.vpTarget+' points';
-      $('phase').textContent=V.partner && V.phase==='main'
-        ? 'Active · '+V.players[E.activeSeat(V)].name+(V.pending?' · Partner turn':'')
+      $('phase').textContent=V.grand && V.phase==='main'
+        ? pairTitle(V)
         : 'Room '+m.code+' · '+(V.ck?'Castles & Raiders':V.sea?'Tides & Sails':'Classic');
       $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+`<span id="tvSymbol">${symbols.prefix(V.phase==='over'?V.winner:V.actor)}</span>`+esc(turn);
       window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
@@ -3881,7 +3965,7 @@
       say:msg=>announce.say(msg),
       resources:()=>RES,
       hand:()=>V?myPl().res||{}:{},
-      status:()=>V?[$('phase').textContent+symbols.label(V.players,V.current),$('status').textContent,V.dice&&V.phase!=='setup'?'Last roll '+(V.dice[0]+V.dice[1]):'',
+      status:()=>V?[$('phase').textContent+symbols.label(V.players,V.current),notice.hidden?$('status').textContent:notice.firstElementChild.textContent,V.dice&&V.phase!=='setup'?'Last roll '+(V.dice[0]+V.dice[1]):'',
         $('safety').textContent].filter(Boolean).join('. ')+'.':'',
       focusBoard,openPanel,
       choose:chooseTarget,

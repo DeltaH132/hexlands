@@ -595,10 +595,10 @@ test('a partner can restart the idle timer just once, including after a move and
 });
 
 test('seat colours preserve earlier picks and exhaust the original defaults first',()=>{
-  const [red,blue,gold,green,orange,white]=E.GRAND_COLORS;
+  const [red,blue,gold,green,purple,white]=E.GRAND_COLORS;
   for(let size=2;size<=6;size++){
     assert.deepEqual(E.seatColors(Array(size).fill(null)),E.GRAND_COLORS.slice(0,size));
-    const prefs=[white,orange,white,undefined,'invalid',orange].slice(0,size);
-    assert.deepEqual(E.seatColors(prefs),[white,orange,red,blue,gold,green].slice(0,size));
+    const prefs=[white,purple,white,undefined,'invalid',purple].slice(0,size);
+    assert.deepEqual(E.seatColors(prefs),[white,purple,red,blue,gold,green].slice(0,size));
   }
 });

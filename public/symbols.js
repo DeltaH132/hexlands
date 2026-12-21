@@ -18,7 +18,7 @@ window.SeatSymbols=(()=>{
     setEnabled(value){enabled=value===true},
     label(players,i){
       if(!players[i])return '';
-      const colour=['Red','Blue','Gold','Green','Burnt orange','Ivory'][window.HexEngine.GRAND_COLORS.indexOf(players[i].color)];
+      const colour=['Red','Blue','Gold','Green','Purple','Ivory'][window.HexEngine.GRAND_COLORS.indexOf(players[i].color)];
       return ' '+(colour||'Seat '+(i+1))+(enabled?' ('+shapes[i]+')':'');
     },
     prefix:i=>enabled&&glyphs[i]?glyphs[i]+' ':'',

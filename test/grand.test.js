@@ -116,3 +116,22 @@ test('all Grand Isle seats have distinct symbols and road patterns',()=>{
     assert.equal(new Set(players.map((_,i)=>badge(i))).size,6);
   assert.match(symbols.label(players,5),/Ivory/);
 });
+
+test('partner action tags reach players and TV and stop at the turn boundary',()=>{
+  const s=main(6);
+  s.players[3].res.wood=4;
+  play(s,'endTurn');
+  play(s,'bankTrade',{give:'wood',get:'ore'});
+  play(s,'endTurn');
+  for(const view of [E.view(s,0),E.view(s,3),E.spectate(s)]){
+    assert.equal(view.events.at(-2).partner,true);
+    assert.equal(view.events.at(-1).partner,undefined);
+  }
+});
+
+test('saved fifth color and preferences migrate to purple',()=>{
+  const s=main(6);
+  s.players[4].color='#a54100';
+  assert.equal(E.upgrade(s).players[4].color,'#962fa4');
+  assert.deepEqual(E.seatColors(['#a54100','#962fa4']),['#962fa4',E.COLORS[0]]);
+});
