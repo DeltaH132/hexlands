@@ -324,7 +324,7 @@ body:has(#market[open]) #game #hud{visibility:hidden}
     padding-inline:6px;font-size:13px
   }
 }
-@media(max-width:365px){
+@media(max-width:430px){
   #game #dock #devBtn .dockLabel{display:none}
   #game #dock #devBtn svg.dockIcon{display:block;width:15px}
   #game #dock :is(#devBtn,#buildBtn,#tradeBox button,#actions button):not([hidden]){
@@ -505,4 +505,39 @@ body:has(#market[open]) #game #hud{visibility:hidden}
   #game.grand #players .paired :is(.avatar,.pdot){display:none}
   #game .pairRole{padding:1px 3px;font-size:10px}
   #pairNotice,#pairTip{font-size:13px}
+}
+
+/* Tools run right-to-left, with the trophy on the outer end. */
+#leaderboardBtn{display:none}
+body.phone #game #tools #leaderboardBtn{display:block;min-width:44px;min-height:44px}
+@media(max-width:820px),(max-height:520px){
+  body:not(.tv) #game #tools>button[data-popup]{min-width:44px;min-height:44px}
+  body:not(.tv) #game #tools #leaderboardBtn{display:block}
+}
+#leaderboard{width:min(94vw,420px);padding:12px;max-height:90dvh}
+#leaderboard[open]{display:flex;flex-direction:column}
+#leaderboard h2{margin:0}
+#leaderboard [data-close]{min-width:44px;min-height:44px}
+#leaderRows{list-style:none;overflow:auto;padding:0;margin:8px 0 0;font:14px/1.4 system-ui}
+#leaderRows li{padding:7px 9px;border-radius:10px;background:var(--cream);overflow-wrap:anywhere}
+#leaderRows li+li{margin-top:5px}
+#leaderRows [aria-current]{box-shadow:inset 4px 0 var(--berry)}
+#leaderRows li>div{display:flex;align-items:center;gap:6px;font-size:15px}
+#leaderRows :is(.avatar,.pdot){width:24px;height:24px;border-radius:50%;flex:none;object-fit:cover;border:3px solid var(--plum)}
+#leaderRows .pdot{border:1px solid var(--plum)}
+#leaderRows div b{margin-left:auto;white-space:nowrap;color:var(--berry);font-size:14px}
+#leaderRows li>:is(small,b,span,em){display:block}
+#leaderRows :is(small,em){color:var(--berry);font:700 13px/1.5 system-ui}
+/* Leave space for all seven touch targets, including the locked Build button. */
+@media(max-width:430px){
+  #game #dock #buildBtn:disabled:not([hidden]){width:44px;font-size:0;gap:0}
+  #game #dock #actions button:not([hidden]):is([data-a=endTurn],[data-a=roll],[data-popup=cards]){
+    width:clamp(48px,calc(100vw - 312px),78px);white-space:normal
+  }
+}
+@media(max-width:540px){
+  #game #dock #actions:has([data-a=backMenu]){max-width:calc(100vw - 166px)}
+  #game #dock #actions:has([data-a=backMenu]) button:not([hidden]){
+    flex:1;white-space:normal;overflow-wrap:anywhere;padding-inline:2px
+  }
 }

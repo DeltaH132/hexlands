@@ -8,7 +8,7 @@
 // Install before the first external script. Keep only known filenames, line
 // numbers and error classes. Messages, URLs and stacks may contain game data.
 (function () {
-  const files=['wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','emoteLimit.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','turnPic.js','client.js'];
+  const files=['wardrobe.js','account.js','cities.js','engine.js','cardFace.js','gates.js','plays.js','dice.js','rollPrompt.js','pick.js','emoteLimit.js','tableExtras.js','swap.js','route.js','ships.js','boardLand.js','steal.js','handFans.js','symbols.js','recap.js','music.js','announcements.js','idleWarning.js','moves.js','keybinds.js','boardNav.js','access.js','leaderboard.js','turnPic.js','client.js'];
   const build='build1';
   const $=id=>document.getElementById(id);
   const failed=new Set();
@@ -269,6 +269,11 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
     </div>
   </div>
   <div id="tools">
+    <button id="leaderboardBtn" data-popup="leaderboard" aria-label="Leaderboard" title="Leaderboard" aria-haspopup="dialog">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2v1a6 6 0 0 0 6 6m10-7h4v1a6 6 0 0 1-6 6m-4 2v4m-4 3 1-3h6l1 3Z"/>
+      </svg>
+    </button>
     <button data-popup="journal" id="historyBtn" aria-label="Chat &amp; Log" title="Chat &amp; Log">
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M7 3h10a5 5 0 0 1 5 5v6a5 5 0 0 1-5 5h-6l-6 3v-3.4A5 5 0 0 1 2 14V8a5 5 0 0 1 5-5Z"/>
@@ -349,6 +354,10 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <dialog id="scoreDetail" aria-labelledby="scoreTitle">
   <div class="row"><h2 class="grow" id="scoreTitle"></h2><button data-close aria-label="Close score breakdown">✕</button></div>
   <ul id="scoreItems"></ul><strong id="scoreTotal"></strong>
+</dialog>
+<dialog id="leaderboard" aria-labelledby="leaderboardTitle">
+  <div class="row"><h2 class="grow" id="leaderboardTitle">Leaderboard</h2><button data-close autofocus aria-label="Close leaderboard">✕</button></div>
+  <ol id="leaderRows" role="list" aria-label="Players in turn order"></ol>
 </dialog>
 <dialog id="journal" aria-label="Activity and chat">
   <div class="row"><h2 class="grow">Table activity</h2><button data-close aria-label="Close activity">✕</button></div>
@@ -491,6 +500,7 @@ if(location.pathname==='/tv') document.write('<script src="/qr.js"><\/script>');
 <script src="keybinds.js?v=build1"></script>
 <script src="boardNav.js?v=build1"></script>
 <script src="access.js?v=build1"></script>
+<script src="leaderboard.js?v=build1"></script>
 <script src="turnPic.js?v=build1"></script>
 <script src="client.js?v=build1"></script>
 </body>
