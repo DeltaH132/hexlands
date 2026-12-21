@@ -1393,6 +1393,7 @@
     if (localState.phase === 'over') { V = E.view(localState, a); $('pass').classList.add('hidden'); }
     else if (lastLocalActor !== null && a !== lastLocalActor) {
       market.close();
+      $('leaderboard').close();
       $('passTitle').textContent = 'Pass to ' + localState.players[a].name;
       $('game').inert=true;
       $('toast').classList.add('hidden');
@@ -2342,7 +2343,37 @@
     return `<span class="knightBadge" role="img" title="${label}" aria-label="${label}">⚔︎${p.knights}<b>♞︎${active}</b></span>`;
   }
 
+  function playerIdentity(i){
+    const p=V.players[i];
+    const bot=isBot(i), standIn=bot && !roomPlayers[i].bot;
+    const photo=bot && !standIn?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
+    const portrait=photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`;
+    const online = bot || mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
+    return {bot,standIn,portrait,online};
+  }
+
+  function renderLeaderboard(){
+    const active=E.activeSeat(V);
+    const paired=V.grand && V.phase==='main';
+    $('leaderRows').innerHTML=E.turnOrder(V).map(i=>{
+      const {bot,standIn,portrait,online}=playerIdentity(i);
+      const {publicVP,stats,awards,privateScore}=leaderboardStats(V,i,me);
+      const current=V.current===i && V.phase!=='over';
+      const tags=[i===me && 'You',standIn?'Bot sub':bot?'Bot':!online?'Offline':'',
+        current && 'Turn',paired && i===E.seatAfter(V,active,3) && 'Partner'].filter(Boolean);
+      return `<li${current?' aria-current="true"':''}>
+        <div>${portrait}<strong>${symbols.prefix(i)}${esc(V.players[i].name)}</strong>
+          <b>${publicVP} public VP</b></div>
+        ${tags.length?'<small>'+tags.join(' · ')+'</small>':''}
+        <span>${stats.join(' · ')}</span>
+        ${awards.length?'<b>'+esc(awards.join(' · '))+'</b>':''}
+        ${privateScore?'<em>'+privateScore+'</em>':''}
+      </li>`;
+    }).join('');
+  }
+
   function renderPlayers() {
+    if($('leaderboard').open) renderLeaderboard();
     $('game').classList.toggle('grand',!!V.grand);
     $('game').classList.toggle('placing',V.phase==='setup');
     const thinking=tv?V.actor:thinkingSeat();
@@ -2350,10 +2381,7 @@
     $('players').innerHTML = E.turnOrder(V).map(i => {
       const p=V.players[i];
       const role=V.grand && V.phase==='main' && (i===active?'Turn':i===E.seatAfter(V,active,3)?'Partner':'');
-      const bot=isBot(i), standIn=bot && !roomPlayers[i].bot;
-      const photo=bot && !standIn?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
-      const portrait=photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`;
-      const online = bot || mode !== 'online' || !roomPlayers[i] || roomPlayers[i].online;
+      const {bot,standIn,portrait,online}=playerIdentity(i);
       const control=standInControl(i);
       const hidden=p.totalVP!=null&&p.totalVP!==p.vp?`<small>${p.vp} public</small>`:'';
       const crown=p.vp>Math.max(...V.players.filter(q=>q!==p).map(q=>q.vp))?'<span class="leaderMark" title="Public points leader">♛</span> ':'';
@@ -2424,7 +2452,11 @@
     };
   });
 
-  const popups = ['scoreDetail','journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
+  $('leaderboard').addEventListener('close',()=>{
+    if(!$('leaderboard').open) $('leaderRows').replaceChildren();
+  });
+
+  const popups = ['scoreDetail','leaderboard','journal','workshop','cards','tableMenu','eventBox','tracks','cardGuide'].map($).filter(Boolean);
   function closePopups() { prices.hidePopover(); popups.forEach(dialog=>dialog.close()); }
   // A pick clears the tilted fan and its hand-limit badge. A castle off to
   // the side shouldn't push the pick up into the middle of the board.
@@ -2465,6 +2497,11 @@
       }
       if(building && trigger.id==='devBtn'){exitBuild();render();}
       const dialog=$(trigger.dataset.popup);
+      if(dialog===$('leaderboard')){
+        // Touch Safari doesn't focus tapped buttons. Give the dialog a return target.
+        trigger.focus({preventScroll:true});
+        renderLeaderboard();
+      }
       if(dialog===$('scoreDetail')) showScore(+trigger.dataset.seatIndex);
       if(dialog===$('eventBox')) dialog.dataset.shown=String(V.seq);
       closePopups();
