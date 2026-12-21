@@ -918,37 +918,68 @@
       case 'offerTrade': {
         need(!s.partner,'Partner turn allows bank and harbor trades only');
         const counter = a.type === 'counterTrade';
-        if (counter) need(s.trade?.pending.includes(p), 'No incoming offer');
+        if (counter) needIncoming(s, p);
         else freeToBuild();
         const give = cleanRes(a.give), get = cleanRes(a.get);
         need(sumRes(give) > 0 && sumRes(get) > 0, 'Offer something and ask for something');
         need(ALL.every((k) => !(give[k] && get[k])), "Don't give and ask for the same resource");
         need(hasRes(pl.res, give), "You don't have those cards");
-        const to=counter?s.trade.from:a.to;
-        const pending=s.players.map((_,i)=>seatAfter(s,p,i)).filter(i=>i!==p&&(to==null||i===to));
+        if (counter) {
+          const last = s.trade.replies[p];
+          need(last?.status!=='countered' || !ALL.every(k=>last.give[k]===give[k] && last.get[k]===get[k]), 'You already sent that counteroffer');
+          answerTrade(s, p, {status:'countered', give, get});
+          announce(s, `${pl.name} counters with ${fmtRes(give)} for ${fmtRes(get)} from ${s.players[s.trade.from].name}.`);
+          break;
+        }
+        const pending=s.players.map((_,i)=>seatAfter(s,p,i)).filter(i=>i!==p&&(a.to==null||i===a.to));
         need(pending.length,'Choose another player');
-        s.trade = { id:s.seq+1, from:p, give, get, counter, pending, declined:[] };
-        log(s, `${pl.name} ${counter ? 'counters with' : 'offers'} ${fmtRes(give)} for ${fmtRes(get)} from ${pending.map(i=>s.players[i].name).join(', ')}.`);
+        s.trade = { id:s.seq+1, from:p, give, get, pending, replies:{} };
+        log(s, `${pl.name} offers ${fmtRes(give)} for ${fmtRes(get)} from ${pending.map(i=>s.players[i].name).join(', ')}.`);
         break;
       }
       case 'respondTrade': {
         need(s.trade, 'No trade on the table');
+        need(typeof a.accept==='boolean', 'Accept or decline');
         const t = s.trade;
-        need(t.pending.includes(p),'You have no pending offer');
-        if (a.accept) {
-          need(hasRes(pl.res, t.get), "You don't have the cards they asked for");
-          const fp = s.players[t.from];
-          need(hasRes(fp.res, t.give), 'They no longer have those cards');
-          addRes(fp.res, t.give, -1); addRes(pl.res, t.give);
-          addRes(pl.res, t.get, -1); addRes(fp.res, t.get);
-          announce(s, `${pl.name} accepted ${fp.name}’s offer and traded ${fmtRes(t.get)} for ${fmtRes(t.give)}.`);
+        if (p === t.from) {
+          // The sender settles one player's answer. replyId ties the choice to the answer they saw.
+          const reply = Number.isInteger(a.seat) && t.replies[a.seat];
+          need(reply, 'Choose a player who answered');
+          need(reply.id === a.replyId, 'That answer has changed');
+          const other = s.players[a.seat];
+          if (a.accept) {
+            need(reply.status !== 'declined', 'That player declined');
+            const {give,get} = tradeTerms(t, a.seat);
+            need(hasRes(pl.res, give), "You don't have those cards");
+            // Never say why: the other hand is hidden.
+            need(hasRes(other.res, get), 'That trade is not available right now');
+            addRes(pl.res, give, -1); addRes(other.res, give);
+            addRes(other.res, get, -1); addRes(pl.res, get);
+            announce(s, reply.status==='countered'
+              ? `${pl.name} accepted ${other.name}’s offer and traded ${fmtRes(give)} for ${fmtRes(get)}.`
+              : `${pl.name} traded ${fmtRes(give)} with ${other.name} for ${fmtRes(get)}.`);
+            // Read by the match statistics and table talk, which still hold the closed offer.
+            t.partner = a.seat;
+            s.trade = null;
+            break;
+          }
+          need(reply.status === 'countered', 'There is no counteroffer to decline');
+          answerTrade(s, a.seat, {status:'declined'});
+          announce(s, `${pl.name} declined ${other.name}’s counteroffer.`);
         } else {
-          announce(s,`${pl.name} declined the trade.`);
-          t.pending=t.pending.filter(i=>i!==p);
-          t.declined.push(p);
-          if(t.pending.length)break;
+          need(a.seat == null, 'Only the player who made the offer can choose');
+          needIncoming(s, p);
+          const status = a.accept ? 'accepted' : 'declined';
+          need(t.replies[p]?.status !== status, `You already ${status} this offer`);
+          need(!a.accept || hasRes(pl.res, t.get), "You don't have the cards they asked for");
+          answerTrade(s, p, {status});
+          announce(s, a.accept ? `${pl.name} accepted ${s.players[t.from].name}’s trade offer.` : `${pl.name} declined the trade.`);
         }
-        s.trade = null;
+        const answers = tradeSeats(s);
+        if (answers.every(x=>x.status==='declined')) {
+          s.trade = null;
+          if (answers.length > 1) announce(s, 'Everyone declined, so the trade offer closed.');
+        }
         break;
       }
       case 'cancelTrade': {
@@ -1018,9 +1049,9 @@
       if(entry.seq===s.seq+1 && !entry.only && !entry.msg.startsWith('—') && events)
         events.push(entry.msg);
     }
-    if (a.type==='respondTrade' && a.accept && trade) {
-      const given=sumRes(trade.give),got=sumRes(trade.get);
-      for(const [seat,n,m] of [[trade.from,given,got],[p,got,given]]){
+    if (trade?.partner!=null) {
+      const {give,get}=tradeTerms(trade,trade.partner), given=sumRes(give), got=sumRes(get);
+      for(const [seat,n,m] of [[trade.from,given,got],[trade.partner,got,given]]){
         stats[seat].deals++;stats[seat].paid+=n;stats[seat].received+=m;
       }
     }
@@ -1096,7 +1127,64 @@
     return s.partner ? seatAfter(s,s.current,-3) : s.current;
   }
 
-  // Who must act right now (used for pass-and-play on one device).
+  // ---------- player trades ----------
+  // One offer at a time: {id, from, give, get, pending, replies}. Seats in `pending` have not
+  // answered. `replies` maps every other recipient to {id, status:'accepted'|'declined'|'countered'},
+  // where a counter also has give and get from the counterer's side. No cards move until the
+  // sender settles one of the replies.
+  function needIncoming(s, p) {
+    need(s.trade, 'No trade on the table');
+    need(s.trade.pending.includes(p) || s.trade.replies[p], 'This offer is not for you');
+  }
+  function answerTrade(s, seat, reply) {
+    s.trade.pending = s.trade.pending.filter(i=>i!==seat);
+    s.trade.replies[seat] = {...reply, id:s.seq+1};
+  }
+  // Every recipient clockwise from the sender, with their current answer.
+  function tradeSeats(s) {
+    const {from,pending,replies={}}=s.trade;
+    return s.players.map((_,i)=>seatAfter(s,from,i)).filter(i=>pending.includes(i)||replies[i])
+      .map(seat=>({status:'pending',...replies[seat],seat}));
+  }
+  // What the sender would give to and get from this recipient.
+  function tradeTerms(t, seat) {
+    const reply=t.replies[seat];
+    return reply?.status==='countered' ? {give:reply.get,get:reply.give} : {give:t.give,get:t.get};
+  }
+  // The sender can settle as soon as one player accepts or counters.
+  function tradeReady(s) {
+    return tradeSeats(s).some(x=>x.status==='accepted'||x.status==='countered');
+  }
+  // Before the sender chose a partner, the first acceptance traded at once and a counter replaced
+  // the offer. Saved offers keep their answers. A saved counter becomes the only answer to an offer
+  // on the same terms, so the current player can still accept or decline it.
+  function upgradeTrade(s) {
+    const t=s.trade;
+    if (!t || t.replies) return;
+    const seats=list=>(Array.isArray(list)?list:[]).filter(i=>s.players[i] && i!==t.from);
+    const id=Number.isInteger(t.id)?t.id:s.seq+1, give=cleanRes(t.give), get=cleanRes(t.get);
+    const pending=seats(t.pending), current=s.current;
+    s.trade=null;
+    if (s.phase!=='main' || !sumRes(give) || !sumRes(get) || !pending.length || !s.players[t.from]) return;
+    if (t.from===current) {
+      const declined=seats(t.declined).filter(i=>!pending.includes(i));
+      s.trade={id,from:current,give,get,pending,replies:Object.fromEntries(declined.map(i=>[i,{status:'declined',id}]))};
+    } else if (pending.includes(current)) {
+      s.trade={id,from:current,give:{...get},get:{...give},pending:[],replies:{[t.from]:{status:'countered',give,get,id}}};
+    }
+  }
+
+  // Every seat that can move the game on now. Discards and trade answers run in parallel.
+  function awaited(s) {
+    if (s.phase!=='setup' && s.pending?.type==='discard') {
+      const seats=Object.keys(s.pending.need).map(Number);
+      if (seats.length) return seats;
+    }
+    if (s.phase!=='setup' && s.trade) return [...s.trade.pending, ...(tradeReady(s)||!s.trade.pending.length ? [s.trade.from] : [])];
+    return [actor(s)];
+  }
+  // Who must act right now (used for pass-and-play on one device). An offer goes round every
+  // recipient first, then back to its sender to choose.
   function actor(s) {
     if (s.phase === 'setup') return s.setup.order[s.setup.step];
     if (s.pending && s.pending.type === 'discard') {
@@ -1104,7 +1192,7 @@
       if (k.length) return k.includes(s.current) ? s.current : k[0];
     }
     if (s.pending?.player!=null) return s.pending.player;
-    if (s.trade) return s.trade.pending[0];
+    if (s.trade) return s.trade.pending[0] ?? s.trade.from;
     return s.current;
   }
 
@@ -1161,6 +1249,7 @@
       }
     }
     diceStats(s);
+    upgradeTrade(s);
     // Saves from before the pirate started at sea (Island Chase kept it off the board until the
     // first raid): place it only while the game is still in setup; later it stays off until moved.
     if(s.sea && s.sea.pirate==null){
@@ -1265,7 +1354,9 @@
       board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,
       setup:{need:s.setup.need},
       pending:s.pending && {type:s.pending.type,need:s.pending.type==='discard'?s.pending.need:undefined},
-      trade:s.trade && {from:s.trade.from},
+      // Who answered what, never the terms: the public log already carries those.
+      trade:s.trade && {from:s.trade.from,pending:s.trade.pending,
+        replies:Object.fromEntries(Object.entries(s.trade.replies||{}).map(([i,{status}])=>[i,{status}]))},
       ck:ck && {ship:ck.ship,attack:Object.values(buildings).filter(b=>b?.type==='city').length,status:cities.status(s,-1),units:ck.units,merchant:ck.merchant,raids:ck.raids,event:ck.event},
       sea:sea && {map:sea.map,pirate:sea.pirate,ships:sea.ships},
       harvest:s.harvest && {turn:s.harvest.turn,sources:s.harvest.sources.map(({h,p,r})=>({h,p,r}))},
@@ -1278,7 +1369,7 @@
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS, GRAND_COLORS, seatColor, seatColors, pileSize,
-    createGame, act, view, spectate, actor, activeSeat, turnOrder, seatAfter, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
+    createGame, act, view, spectate, actor, awaited, tradeSeats, tradeTerms, tradeReady, activeSeat, turnOrder, seatAfter, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };

@@ -3,21 +3,25 @@ function tableAnnouncements(channel) {
   let sequence, roster;
   const pending=[];
   const doc=channel.ownerDocument;
-  let recent='';
+  let recent='', trading=false;
   function flush(){
-    // A modal trade dialog makes the rest of the document inert until it closes.
-    if(pending.length && !doc?.querySelector('dialog:modal')){
+    // A modal trade dialog makes the rest of the document inert until it closes. While its offer
+    // is open the answers are spoken through the dialog's own region instead of waiting.
+    const modal=doc?.querySelector('dialog:modal');
+    const region=modal ? trading && modal.querySelector?.('[data-announce]') : channel;
+    if(pending.length && region){
       // Keep messages from the same moment together so none is cut off.
       let text=(recent?recent+' ':'')+pending.splice(0).join(' ');
       // Repeat requests (such as reading the status twice) still change the region.
-      if(text===channel.textContent) text+='\u00a0';
-      channel.textContent=text;
+      if(text===region.textContent) text+='\u00a0';
+      region.textContent=text;
       if(!recent) Promise.resolve().then(()=>{recent='';});
       recent=text;
     }
   }
   doc?.addEventListener('close',flush,true);
   const announce=(view,players)=>{
+    trading=!!view?.trade;
     if(!view){
       sequence=undefined;
       pending.length=0;

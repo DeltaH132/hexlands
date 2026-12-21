@@ -613,3 +613,26 @@ test('seat colours preserve earlier picks and exhaust the original defaults firs
     assert.deepEqual(E.seatColors(prefs),[white,purple,red,blue,gold,green].slice(0,size));
   }
 });
+
+test('a room saved with an old-format counteroffer loads, and its phones can finish the trade',async t=>{
+  const file=tmpFile(), state=E.createGame(['Ann','Bo'],{first:0});
+  Object.assign(state,{phase:'main',turnNo:1,rolled:true,dice:[2,3]});
+  state.players[0].res.wood=2;state.players[1].res.ore=1;
+  // Before the sender chose a partner, a counter replaced the offer and went back to its sender.
+  state.trade={id:5,from:1,give:{ore:1},get:{wood:2},counter:true,pending:[0],declined:[]};
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,JSON.stringify({version:1,saved:Date.now(),rooms:[{code:'OLDT',tv:true,hostToken:'h',capacity:2,mode:'classic',map:'horizon',
+    timedOffers:true,players:[{name:'Ann',token:'a'},{name:'Bo',token:'b'}],state,chat:[],games:1,touched:Date.now(),active:Date.now()}]}));
+  const server=startServer(file);
+  await server.ready;
+  const phone=client(server.port,'/play/ws');
+  t.after(async()=>{phone.close();await server.stop();});
+  await phone.open;
+  phone.send({t:'join',code:'OLDT',token:'a',rejoinOnly:true});
+  const {view,offerMs}=await phone.wait(m=>m.view);
+  assert.ok(offerMs>0,'the sender has a fresh limit to choose');
+  assert.equal(view.trade.replies[1].status,'countered');
+  phone.send({t:'act',action:{type:'respondTrade',offerId:5,seat:1,replyId:view.trade.replies[1].id,accept:true}});
+  const done=await phone.wait(m=>m.view&&!m.view.trade);
+  assert.deepEqual([done.view.players[0].res.wood,done.view.players[0].res.ore],[0,1]);
+});

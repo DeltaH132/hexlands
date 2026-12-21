@@ -1245,7 +1245,7 @@
       if(m.t==='portrait'){
         extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
         if(tv){
-          if(V)renderPlayers();
+          if(V){renderPlayers();renderTvTrade();}
           const img=document.querySelector('[data-portrait="'+m.seat+'"]');
           if(img){
             img.hidden=!extras.remote[m.seat];
@@ -1253,7 +1253,10 @@
           }
           return;
         }
-        if(V){renderPlayers();window.TurnPic?.update($('turnPic'),V,extras.remote,true);}
+        if(V){
+          renderPlayers();window.TurnPic?.update($('turnPic'),V,extras.remote,true);
+          if(V.trade&&market.open)drawMarket();
+        }
       }else if(m.t==='emote'){
         if(V?.players[m.seat])extras.react(m.seat,m.key,V.players[m.seat].name);
       }else if (m.t === 'joined') {
@@ -1352,7 +1355,7 @@
         // A locked expansion: the server says so; the lobby offers sign-in.
         if (m.locked) window.account?.refused(m);
         if (m.fatal) { leave(); lobbyMsg(m.msg); }
-        else if (market.open) { submitting=false; drawMarket(); $('tradeError').textContent=m.msg; } else toast(m.msg);
+        else if (market.open) tradeFailed(m.msg); else { answering=null; toast(m.msg); }
       } else if (m.t === 'kicked') {
         // Another tab took this seat. Say so plainly instead of leaving a table that looks live.
         ws.onclose = null; lobbyMsg(m.msg);
@@ -1373,12 +1376,12 @@
     if (mode === 'local') {
       const p = E.actor(localState);
       const r = E.act(localState, p, action);
-      if (!r.ok) toast(r.error);
+      if (!r.ok) { answering=null; toast(r.error); }
       refreshLocal(r.ok?V:null);
     } else if (ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ t: 'act', action }));
     } else if (market.open) {
-      submitting=false; drawMarket(); $('tradeError').textContent='Reconnecting… Try again in a moment.';
+      tradeFailed('Reconnecting… Try again in a moment.');
     } else toast('Not connected');
   }
 
@@ -1486,9 +1489,7 @@
 
   function thinkingSeat() {
     if (V.phase==='over') return;
-    const seats=V.trade?.pending ?? (V.pending?.type==='discard'
-      ? Object.keys(V.pending.need).map(Number) : [E.actor(V)]);
-    return seats.find(isBot);
+    return E.awaited(V).find(isBot);
   }
 
   function pulseBotMove(svg,prev) {
@@ -2312,7 +2313,7 @@
       if (pd.type === 'roadBuilding' && mine && V.sea) return ['Free '+(routeChoice()?'road or ship':pd.piece==='ship'||seaShip?'ship':'road')+' · '+pd.left+' left',true];
       if (pd.type === 'roadBuilding') return mine ? [`Place ${pd.left} free road${pd.left > 1 ? 's' : ''}`, true] : [`${cur} is building roads…`, false];
     }
-    if (V.trade) return [offerStatus(V.trade),V.trade.from!==me];
+    if (V.trade) return [offerStatus(),E.awaited(V).includes(me)];
     if (mine) {
       if (!V.rolled) return ['Your turn — roll the dice', true];
       if (build) return [`Click where to build a ${build}`, true];
@@ -3169,8 +3170,39 @@
     $('devBox').innerHTML = h + '</div>';
   }
 
-  const seatNames=ids=>ids.map(i=>symbols.prefix(i)+V.players[i].name).join(', ');
-  const offerStatus=t=>symbols.prefix(t.from)+V.players[t.from].name+(t.counter?' countered':' offered')+' · Waiting for '+seatNames(t.pending);
+  const seatName=i=>symbols.prefix(i)+V.players[i].name;
+  // The state of the open offer for this seat. Other players' answers show as icons, not names.
+  function offerStatus() {
+    const from=seatName(V.trade.from);
+    if (V.trade.from===me) return E.tradeReady(V) ? 'Choose who to trade with' : 'Waiting for answers to your offer';
+    return {
+      pending:from+' offers you a trade',
+      accepted:'You accepted · '+from+' is choosing',
+      countered:'You sent a counteroffer · '+from+' is choosing',
+      declined:'You declined · '+from+' is choosing'
+    }[E.tradeSeats(V).find(x=>x.seat===me)?.status] || from+' is offering a trade';
+  }
+  const REPLY={
+    pending:['Pending','<circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/>'],
+    accepted:['Accepted','<path d="M5 12.5 10 17.5 19 7"/>'],
+    declined:['Declined','<path d="M6.5 6.5 17.5 17.5M17.5 6.5 6.5 17.5"/>'],
+    countered:['Countered','<path d="M4 8.5H19M15 4.5 19 8.5 15 12.5M20 15.5H5M9 11.5 5 15.5 9 19.5"/>']
+  };
+  // One player the offer went to: their picture or initial, ringed in their seat colour, and
+  // their answer as a mark and a word. The sender gets buttons that open an acceptance or counter.
+  function replyIcon({seat,status},choose=false) {
+    const player=V.players[seat], [word,mark]=REPLY[status];
+    const {html,color}=window.TurnPic.face(player,(mode==='online'?extras.remote:extras.local)[seat],seat);
+    // The initial is decoration, drawn by CSS so it is not mistaken for part of the label.
+    const face=html.startsWith('<img')?html:`<b data-initial="${esc(window.TurnPic.initial(player.name))}"></b>`;
+    const open=status==='accepted'?', review this trade':status==='countered'?', view the counteroffer':'';
+    const label=esc(player.name+symbols.label(V.players,seat)+(seat===me?' (you)':'')+': '+word+(choose?open:''));
+    const attrs=choose ? `type="button" data-a="openReply" data-seat="${seat}" data-key="reply${seat}" aria-disabled="${!open}"` : 'role="img"';
+    const tag=choose?'button':'span';
+    return `<${tag} ${attrs} class="reply ${status}" title="${label}" aria-label="${label}" style="--seat:${color}">
+      <span class="replyFace${['#e8a317','#fff9df'].includes(color)?' light':''}" aria-hidden="true">${face}<svg viewBox="0 0 24 24">${mark}</svg></span>
+      <span class="replyWord" aria-hidden="true">${symbols.prefix(seat)}${word}</span></${tag}>`;
+  }
   let recipient=null;
   $('market').addEventListener('change',e=>{
     if(e.target.id==='recipient'){recipient=e.target.value===''?null:Number(e.target.value);drawMarket();}
@@ -3182,6 +3214,19 @@
   }).observe(market);
   let countering = false, choosingRequest = false;
   let tab = 'player', previousDeal = '', submitting = false;
+  let settling=null;             // {seat,id} of the answer the sender has opened
+  let answering=null;            // V.seq when an answer was sent, so a double tap sends one
+  let allAnswered=false;
+  function tradeFailed(msg) {
+    submitting=false; answering=null;
+    drawMarket();
+    $('tradeError').textContent=msg;
+  }
+  function answer(action) {
+    if (answering===V.seq) return;
+    answering=V.seq;
+    send(action);
+  }
   function resetDraft() {
     ui.offer = {give:E.emptyRes(), get:E.emptyRes()};
     ui.bank = {give:{},get:{}};
@@ -3213,6 +3258,7 @@
   market.onclose = () => {
     if (market.open) return;
     countering=false;
+    settling=null;
     resetDraft();
     clearInterval(offerClock);
     handAnchor.replaceWith($('hand'));
@@ -3230,7 +3276,7 @@
     const changed = deal !== previousDeal;
     const resolved = changed && previousDeal && previousDeal !== 'null' && !V.trade;
     previousDeal = deal;
-    if (changed) choosingRequest = countering = false;
+    if (changed) { choosingRequest = countering = allAnswered = false; settling = answering = null; }
     if (resolved || submitting && V.seq !== submitting.seq) {
       market.close();
       resetDraft();
@@ -3239,8 +3285,14 @@
     }
     $('tradeBox').innerHTML = V.trade || (canBuildNow() && !build)
       ? `<button class="exchange" data-a="market">${dockIcon('market')}${V.trade ? 'View offer' : 'Trade'}</button>` : '';
-    if(V.trade && V.trade.from!==me&&!V.trade.pending.includes(me))market.close();
-    else if (V.trade && changed) { build=null; openMarket(); }
+    const sender=V.trade?.from===me, asked=V.trade?.pending.includes(me);
+    // Our own answer arrived. View offer opens the table again to change it.
+    const answered=answering!=null && V.trade?.replies[me]?.id>answering;
+    // Bring a closed offer back once, when only the sender's choice is left.
+    const choose=sender && !allAnswered && !V.trade.pending.length;
+    if (sender) allAnswered=!V.trade.pending.length;
+    if (answered) { answering=null; market.close(); }
+    else if (changed && (sender || asked) || choose && !market.open) { build=null; openMarket(); }
     else if (market.open) {
       if (!V.trade && !canBuildNow()) market.close();
       else drawMarket();
@@ -3271,17 +3323,26 @@
     }).join('');
   }
   function drawMarket() {
-    const focus = document.activeElement?.dataset.key;
+    let focus = document.activeElement?.dataset.key;
     const scroll = $('offers').scrollTop;
     const pl = myPl(), t = countering ? null : V.trade, mine = t?.from === me;
+    const replies = t ? E.tradeSeats(V) : [], own = replies.find(x=>x.seat===me);
+    // The answer on screen, as long as it is still the one the sender opened. If it changed, go
+    // back to the icons rather than swap the terms under their finger.
+    const opened = mine && settling;
+    const reply = opened && replies.find(x=>x.seat===opened.seat && x.id===opened.id);
+    if (opened && !reply) {
+      settling=null;
+      if (market.contains(document.activeElement)) focus='reply'+opened.seat;
+    }
     const bank = !t && (V.partner || tab === 'bank');
     const seats=V.players.map((_,i)=>i).filter(i=>i!==me);
     const target=countering?V.trade.from:recipient;
     const other=V.players[target??(seats.length===1?seats[0]:-1)]||
       {name:'Everyone',resCount:Math.max(...seats.map(i=>V.players[i].resCount))};
-    const spectator=t&&!mine&&!t.pending.includes(me);
+    const spectator=t&&!mine&&!own;
     // Incoming offers are stored from the sender's perspective.
-    let {give,get}=t||ui.offer;
+    let {give,get}=reply?E.tradeTerms(t,reply.seat):t||ui.offer;
     if (t && !mine && !spectator) [give,get]=[get,give];
     if (bank) ({give,get}=ui.bank);
     const picks=bank ? RES.reduce((n,k)=>n+(give[k]||0)/pl.ratios[k],0) : 0;
@@ -3296,19 +3357,27 @@
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
       <option value="">Everyone</option>
       ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${symbols.prefix(i)}${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select>`;
-    const status=t ? 'One offer at a time · '+esc(offerStatus(t))+(t.declined.length?' · Declined by '+esc(seatNames(t.declined)):'') :
-      countering?'Counter to '+symbols.prefix(target)+esc(other.name):'';
+    const status=reply ? replyIcon(reply)+'<b>'+esc(reply.status==='accepted' ? 'Trade with '+seatName(reply.seat)+'?' : seatName(reply.seat)+'’s counteroffer')+'</b>' :
+      t ? esc(offerStatus()) : countering?'Counter to '+esc(seatName(target)):'';
     const modes=$('tradeModes');
     modes.hidden=!!(V.partner||t||countering);
     if(!modes.hidden) selectSegment(modes.children[bank?1:0]);
     $('dealStatus').innerHTML=status?status+' <small id="offerClock"></small>':'';
-    $('tradeActions').innerHTML=t
-      ? mine?btn('cancelTrade','Withdraw offer'):spectator?'':btn('decline','Decline')+btn('counter','Counter')+btn('accept','Accept',!!missing,'primary')
+    $('replies').hidden=!t||!!reply;
+    $('replies').innerHTML=t&&!reply?replies.map(x=>replyIcon(x,mine)).join(''):'';
+    $('tradeActions').innerHTML=reply
+      ? btn('backReply','Back to your offer')+(reply.status==='countered'?btn('declineReply','Decline'):'')+
+        btn('takeReply',reply.status==='countered'?'Accept':'Confirm trade',!!missing,'primary')
+      : t ? mine?btn('cancelTrade','Withdraw offer'):spectator?'':btn('decline',own.status==='declined'?'Declined':'Decline',own.status==='declined')+
+        btn('counter',own.status==='countered'?'Change counter':'Counter')+
+        btn('accept',own.status==='accepted'?'Accepted':'Accept',!!missing||own.status==='accepted',own.status==='accepted'?'':'primary')
       : (countering?btn('backOffer','Back'):'')+btn('clearOffer','Reset')+(bank||countering?'':picker)+
         btn(bank?'bankTrade':'offer',bank?'Confirm trade':countering?'Send counter':'Send offer',!ready||submitting,'primary');
     $('tradeError').textContent=spectator?'':short?'Not enough '+short+' in the bank.':missing?'You need '+missing+' more.':excessive?'Recipient holds at most '+other.resCount+' cards.':'';
     const fmt=obj=>RES.filter(k=>obj[k]).map(k=>obj[k]+' '+k).join(', ')||'—';
-    $('receipt').textContent=(spectator?V.players[t.from].name+' gives ':'Give ')+fmt(give)+' → Get '+fmt(get);
+    const receipt=(spectator?V.players[t.from].name+' gives ':'Give ')+fmt(give)+' → Get '+fmt(get);
+    // A live region: leave it alone while other players answer.
+    if(bank || $('receipt').textContent!==receipt) $('receipt').textContent=receipt;
     if (bank) {
       const hints=[];
       for (const k of RES) {
@@ -3405,7 +3474,7 @@
       // Gate lines are rebuilt from the structured data so the history explains the rule.
       const text=e.gate&&window.GateCards?.logLine?GateCards.logLine(e.gate,V.players):e.msg;
       if(track) return header+`<div class="gateLog ${track}${e.gate?' head':''}"><i class="pc ${track}">${window.GateCards?.icon||''}</i>${banditText(text,e)}</div>`;
-      return header+`<div class="${/offers |counters with |trade/.test(e.msg)?'deal':''}">${e.partner && !e.msg.startsWith('— Partner turn')?'<b>Partner · </b>':''}${banditText(e.msg,e)}</div>`;
+      return header+`<div class="${/offers |counters with |counteroffer|trade/.test(e.msg)?'deal':''}">${e.partner && !e.msg.startsWith('— Partner turn')?'<b>Partner · </b>':''}${banditText(e.msg,e)}</div>`;
     });
     el.innerHTML = lines.join('');
     if (atBottom || lines.length !== lastLogLen) el.scrollTop = el.scrollHeight;
@@ -3508,9 +3577,10 @@
       window.GameAudio.ui('join');
     }
     keepAwake();
-    const mine=V.phase!=='over' && E.actor(V)===me;
+    const awaits=v=>v.trade?E.awaited(v).includes(me):E.actor(v)===me;
+    const mine=V.phase!=='over' && awaits(V);
     $('game').classList.toggle('yourMove',mine);
-    if(mine && prev && mode==='online' && (phone||mobile.matches) && (E.actor(prev)!==me || prev.turnNo!==V.turnNo))
+    if(mine && prev && mode==='online' && (phone||mobile.matches) && (!awaits(prev) || prev.turnNo!==V.turnNo))
       navigator.vibrate?.([70,50,70]);
     // Same-sequence broadcasts (including chat) must not interrupt the bot pause.
     if (stealSeq!=null && (V.seq!==stealSeq || prev?.me!==me)) clearStealNotice();
@@ -3767,16 +3837,38 @@
       case 'clearOffer': choosingRequest=false; resetDraft(); drawMarket(); break;
       case 'counter':
         countering=true; tab='player';
-        ui.offer={give:{...V.trade.get},get:{...V.trade.give}};
+        {
+          // Start from our earlier counter if there is one, or from the offer as it stands.
+          const sent=V.trade.replies[me]?.status==='countered' && V.trade.replies[me];
+          ui.offer={give:{...(sent?sent.give:V.trade.get)},get:{...(sent?sent.get:V.trade.give)}};
+        }
         drawMarket(); break;
       case 'backOffer': countering=false; drawMarket(); break;
       case 'offer':
         b.disabled=true;
-        send({type:countering?'counterTrade':'offerTrade',to:recipient,give:ui.offer.give,get:ui.offer.get});
+        if(countering) answer({type:'counterTrade',give:ui.offer.give,get:ui.offer.get});
+        else send({type:'offerTrade',to:recipient,give:ui.offer.give,get:ui.offer.get});
         break;
       case 'cancelTrade': send({ type: 'cancelTrade' }); break;
-      case 'accept': send({ type: 'respondTrade', accept: true }); break;
-      case 'decline': send({ type: 'respondTrade', accept: false }); break;
+      case 'accept': answer({ type: 'respondTrade', accept: true }); break;
+      case 'decline': answer({ type: 'respondTrade', accept: false }); break;
+      case 'openReply': {
+        const seat=+b.dataset.seat;
+        if(b.getAttribute('aria-disabled')==='true') break;
+        settling={seat,id:V.trade.replies[seat].id};
+        drawMarket();
+        $('dealStatus').focus();
+        break;
+      }
+      case 'backReply': {
+        const {seat}=settling;
+        settling=null;
+        drawMarket();
+        market.querySelector('[data-key="reply'+seat+'"]')?.focus();
+        break;
+      }
+      case 'takeReply': case 'declineReply':
+        answer({type:'respondTrade',seat:settling.seat,replyId:settling.id,accept:a==='takeReply'}); break;
       case 'showDiscard': renderDiscardModal(); break;
       case 'discard': {
         const res=E.emptyRes();
@@ -3869,6 +3961,12 @@
       {duration:Math.min(7500,3200+box.textContent.length*18),delay:roll?1350:0,fill:'both'});
     animation.onfinish=()=>box.remove();
   }
+  const tvActing=()=>V.phase==='over'?V.winner:V.trade?.from??V.actor;
+  function renderTvTrade() {
+    $('tvTrade').hidden=!V.trade;
+    $('tvTrade').innerHTML=V.trade?`<b>${esc(seatName(V.trade.from))} offers a trade</b>
+      <div class="replies">${E.tradeSeats(V).map(x=>replyIcon(x)).join('')}</div>`:'';
+  }
   function screenRoom(m,before) {
     const focused=document.activeElement;
     const focusSelector=focused?.dataset.standIn!=null?'[data-stand-in="'+focused.dataset.standIn+'"]':
@@ -3902,9 +4000,10 @@
     } else {
       if(!prev) $('roster').replaceChildren();
       const prompts={discard:'Discard cards',robber:V.pending?.only==='pirate'?'Move the pirate':V.sea&&!V.pending?.only?'Move the bandit or pirate':'Move the bandit',steal:'Choose a player',roadBuilding:'Place a route'};
-      const action=V.pending?prompts[V.pending.type]||V.pending.type:V.trade?'Trade':
+      const action=V.pending?prompts[V.pending.type]||V.pending.type:V.trade?'Trade offer':
         V.phase==='setup'?'Place '+V.setup.need:V.partner?'Partner turn':'Turn '+V.turnNo+(V.rolled?'':' · Roll dice');
-      const turn=V.phase==='over'?V.players[V.winner].name+' wins!':V.players[V.actor].name+' · '+action;
+      const acting=tvActing();
+      const turn=V.players[acting].name+(V.phase==='over'?' wins!':' · '+action);
       panel.innerHTML=invite(m.code)+seats+controls+
         (m.report?'<button id="tvReport">Match report</button>':'')+
         (V.phase==='over'?'<button id="tvAgain">Rematch</button>':'');
@@ -3922,11 +4021,11 @@
       $('phase').textContent=V.grand && V.phase==='main'
         ? pairTitle(V)
         : 'Room '+m.code+' · '+(V.ck?'Castles & Raiders':V.sea?'Tides & Sails':'Classic');
-      $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+`<span id="tvSymbol">${symbols.prefix(V.phase==='over'?V.winner:V.actor)}</span>`+esc(turn);
-      window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
+      $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+`<span id="tvSymbol">${symbols.prefix(acting)}</span>`+esc(turn);
+      window.TurnPic?.update($('turnPic'),{...V,current:acting},extras.remote,reducedMotion());
       renderDice();
       renderPlayers();
-
+      guard('trade',renderTvTrade);
       renderAwards();
       renderLog();
       $('tvTracks').hidden=!V.ck;
@@ -3943,6 +4042,8 @@
           const gain=p.vp-prev.players[i].vp;
           if(gain>0)lines.push(p.name+' +'+gain+' VP');
         });
+        // The icons show who answered. Only the outcome of an offer gets a caption.
+        if(prev.trade) lines.splice(0,V.trade?lines.length:lines.length-1);
         const roll=prev.phase==='main' && prev.turnNo===V.turnNo && !prev.rolled && V.rolled && V.dice;
         if(roll) TableDice.roll($('throw'),V.dice,V.ck?.event,null,null,V.players[V.current].name)
           .catch(error=>reportError('dice',error));
@@ -3968,7 +4069,7 @@
     document.querySelector('#lobby h2').textContent=tv?'Host on TV':'Join the TV game';
     if(tv){
       $('gamePanel').insertAdjacentHTML('beforeend','<section id="tvPanel"></section>');
-      $('game').insertAdjacentHTML('beforeend','<aside id="tvTracks" hidden></aside><div id="tvFeed" role="status"></div>');
+      $('game').insertAdjacentHTML('beforeend','<aside id="tvTracks" hidden></aside><section id="tvTrade" aria-label="Trade offer" hidden></section><div id="tvFeed" role="status"></div>');
       $('historyBtn').querySelector('span').textContent='Chronicle';
       $('chatForm').classList.add('hidden');
     } else {
@@ -3989,8 +4090,9 @@
       badge.textContent=symbols.prefix(+badge.dataset.owner).trim();
     if(!V)return;
     if(tv){
-      $('tvSymbol').textContent=symbols.prefix(V.phase==='over'?V.winner:V.actor);
+      $('tvSymbol').textContent=symbols.prefix(tvActing());
       renderPlayers();
+      renderTvTrade();
       drawBoard(V);
     }else{
       render();

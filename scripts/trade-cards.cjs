@@ -22,7 +22,7 @@ async function run(browser,width,height,mode){
   await p.addInitScript(mode=>{localStorage.setItem('hexlands-board-view',mode);localStorage.setItem('hexlands-detail','0');},mode);
   await p.route('**/client.js*',async route=>{
     const response=await route.fetch();
-    const body=(await response.text()).replace('localState = E.createGame(names,settings());','$&'+fixture);
+    const body=(await response.text()).replace('localState = E.createGame(names,{...settings(),shuffleTurns:true});','$&'+fixture);
     await route.fulfill({response,body});
   });
   await p.goto(process.env.BASE_URL||'http://localhost:3000');
@@ -103,8 +103,12 @@ async function run(browser,width,height,mode){
   assert.match(await p.innerText('#offerClock'),/expires in/);
   await shot('counter');
   await click('offer');await p.click('#passBtn');
+  assert.equal(await receipt(),'Give 2 brick → Get 1 ore');
+  await shot('answers');
+  await click('reply1');
   assert.equal(await receipt(),'Give 2 brick → Get 2 ore');
-  await click('accept');
+  await shot('counteroffer');
+  await click('takeReply');
   await p.waitForSelector('#market',{state:'hidden'});
   assert.equal(await p.locator('#hand .brick .n').innerText(),'0');
   assert.deepEqual(errors,[]);

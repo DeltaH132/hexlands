@@ -32,10 +32,10 @@ body :is(#lobby,#waiting,dialog,.modal-card) :is(input:not([type=range]),select)
   color:var(--plum);background:var(--cream);border:var(--seam);border-radius:7px
 }
 body :is(#lobby,#waiting,dialog,.modal-card) nav{background:#fffbef80;border-radius:8px}
-body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge){
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge,.reply){
   border-radius:7px;box-shadow:none;text-shadow:none
 }
-body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge,.buildCancel,.segments button,.primary,[aria-selected=true],[aria-pressed=true]){
+body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock) button:not(.tradeHit,.gsi,.avatar,#myTracks,.cardFace,.tradeBadge,.reply,.buildCancel,.segments button,.primary,[aria-selected=true],[aria-pressed=true]){
   background:var(--peach);color:var(--plum);border:var(--seam)
 }
 body :is(#lobby,#waiting,dialog,.modal-card,#oops,#tools,#dock,#rollPrompt) button:is(.primary,[aria-pressed=true]):where(:not(.buildCheck)),

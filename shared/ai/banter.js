@@ -27,8 +27,10 @@ function banter(room,type,actor,previous,accepted,now=Date.now(),random=Math.ran
   } else if (room.ping && room.players[actor]?.bot && now-room.ping<45000) {
     topic='reply';
   } else if (type==='respondTrade' && previous && !s.trade) {
-    if (room.players[previous.from].bot) seat=previous.from;
-    else if (!accepted) return;
+    // The bot in the deal speaks, or the bot whose offer everyone else turned down.
+    if (accepted) seat=[previous.from,previous.partner].find(i=>room.players[i]?.bot);
+    else if (actor===previous.from) return;
+    else seat=previous.from;
     topic=accepted?'yes':'no';
   } else if (type==='roll' && s.dice[0]+s.dice[1]===7) {
     topic='seven';

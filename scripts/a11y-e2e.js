@@ -203,7 +203,17 @@ async function trade(page){
   await page.setViewportSize(originalSize);
   await tabTo(page,()=>document.activeElement.dataset.a==='offer');
   await page.keyboard.press('Enter');
-  // The bot answers; either way the offer resolves and the market closes.
+  // A bot that accepts or counters waits for our choice. Once it declines, the market closes.
+  await page.waitForFunction(()=>!document.getElementById('market').open||document.querySelector('#replies [aria-disabled=false]'),null,{timeout:20000});
+  const reply=page.locator('#replies [aria-disabled=false]');
+  if(await reply.count()){
+    await axe(page,'trade-answers');
+    const accepted=/Accepted/.test(await reply.getAttribute('aria-label'));
+    await reply.press('Enter');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'dealStatus');
+    await tabTo(page,()=>document.activeElement.dataset.a==='backReply');
+    await page.locator('#market [data-a='+(accepted?'takeReply':'declineReply')+']').press('Enter');
+  }
   await page.waitForFunction(()=>!document.getElementById('market').open,null,{timeout:20000});
   const log=await page.evaluate(()=>document.getElementById('tableUpdates').textContent+' '+document.getElementById('log').textContent);
   assert.match(log,/accepted|declined/);

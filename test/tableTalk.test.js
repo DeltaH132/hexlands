@@ -65,7 +65,7 @@ test('chat does not renew an offer and a stale deadline cannot cancel another de
     }
     jobs.delete(job);
     job.fn();
-    assert.equal(s.trade?.from,counter?1:undefined);
+    assert.equal(s.trade?.replies[1].status,counter?'countered':undefined);
     assert.equal(jobs.size,1);
   }
 });

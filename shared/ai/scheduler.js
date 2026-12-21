@@ -10,9 +10,7 @@ const brain = p => p?.bot || p?.standIn;
 
 function nextBot({state:s,players}) {
   if (!s || s.phase === 'over') return;
-  const pending = s.trade?.pending ?? (s.pending?.type === 'discard'
-    ? Object.keys(s.pending.need).map(Number) : [E.actor(s)]);
-  return pending.find(i => brain(players[i]));
+  return E.awaited(s).find(i => brain(players[i]));
 }
 
 function delayFor(room, lastAction) {
@@ -34,21 +32,25 @@ function delayFor(room, lastAction) {
 function scheduler(rooms, broadcast, clock=globalThis) {
   return function schedule(room, lastAction) {
     // TV offers and bot-originated offers to humans expire. Rejoins and messages
-    // must not renew the deadline or cancel a replacement counteroffer.
+    // must not renew the deadline. The first acceptance or counter does, once, so the
+    // sender always gets time to choose. Later changes of mind do not.
     const t=room.state?.trade;
-    const timed=room.timedOffers!==false && t && (room.tv || brain(room.players[t.from])) && t.pending.some(i=>!brain(room.players[i]));
-    if (room.expiry && (!timed || room.expiry.trade!==t)) {
+    const timed=room.timedOffers!==false && t && (room.tv || brain(room.players[t.from])) &&
+      E.awaited(room.state).some(i=>!brain(room.players[i]));
+    const choosing=!!timed && (E.tradeReady(room.state) || room.expiry?.trade===t && room.expiry.choosing);
+    if (room.expiry && (!timed || room.expiry.trade!==t || room.expiry.choosing!==choosing)) {
       clock.clearTimeout(room.expiry.timer);
       room.expiry=null;
     }
     if (timed && !room.expiry) {
       const ms=25000;
-      room.expiry={trade:t,until:Date.now()+ms,timer:clock.setTimeout(()=>{
-        if (rooms.get(room.code)!==room || room.state?.trade!==t) return;
+      const expiry=room.expiry={trade:t,choosing,until:Date.now()+ms};
+      expiry.timer=clock.setTimeout(()=>{
+        if (rooms.get(room.code)!==room || room.state?.trade!==t || room.expiry!==expiry) return;
         room.expiry=null;
         if (E.act(room.state,t.from,{type:'cancelTrade',offerId:t.id}).ok)
           broadcast(room,'cancelTrade',{actor:t.from});
-      },ms)};
+      },ms);
     }
     // A human has 45 seconds between partner actions. Never end a
     // mandatory choice, and never reset the clock on chat or reconnect.

@@ -46,18 +46,33 @@ function propose(s,plans,production,mind,random) {
   return offer;
 }
 
+// Would this exchange complete a purchase that is worth making?
+const unlocks=(me,plans,paid,received)=>plans.some(x=>x.missing.length && x.value>3 &&
+  E.ALL.every(r=>me.res[r]+(received[r]||0)-(paid[r]||0)>=(x.cost[r]||0)));
+
+// Our own offer has answers. Take the first good one instead of waiting for the whole table.
+function settle(s, plans) {
+  const t=s.trade, me=s.players[s.me];
+  const answer=({seat,id},accept)=>({type:'respondTrade',offerId:t.id,seat,replyId:id,accept});
+  const answers=E.tradeSeats(s);
+  const yes=answers.filter(x=>x.status==='accepted' && !dangerous(s,s.players[x.seat]))
+    .sort((a,b)=>s.players[a.seat].vp-s.players[b.seat].vp)[0];
+  if (yes) return answer(yes,true);
+  const counter=answers.find(x=>x.status==='countered');
+  if (!counter) return {type:'cancelTrade',offerId:t.id};
+  // A counter must still unlock a purchase and beat the port.
+  const {give,get}=E.tradeTerms(t,counter.seat), paid=E.sumRes(give);
+  const rate=Math.min(...E.ALL.filter(r=>give[r]).map(r=>me.ratios[r]));
+  return answer(counter,!dangerous(s,s.players[counter.seat]) && E.hasRes(me.res,give) &&
+    unlocks(me,plans,give,get) && paid<=2 && paid<rate);
+}
+
 function respond(s, plans, cost, m, disrupt) {
   const t=s.trade, me=s.players[s.me], other=s.players[t.from];
   const decline={type:'respondTrade',offerId:t.id,accept:false};
   if (dangerous(s,other) || !E.hasRes(me.res,t.get)) return decline;
   const paid=E.sumRes(t.get), received=E.sumRes(t.give);
-  const completes=plans.some(x=>x.missing.length && x.value>3 &&
-    E.ALL.every(r=>me.res[r]+(t.give[r]||0)-(t.get[r]||0)>=(x.cost[r]||0)));
-  // A counter to our own offer must still unlock a purchase and beat the port.
-  if (t.counter && s.current===s.me) {
-    const rate=Math.min(...E.ALL.filter(r=>t.get[r]).map(r=>me.ratios[r]));
-    return {...decline,accept:!!completes && paid<=2 && paid<rate};
-  }
+  const completes=unlocks(me,plans,t.get,t.give);
   const worth=(bundle,receiving)=>E.ALL.reduce((sum,r)=>{
     const n=bundle[r]||0, need=(cost[r]||0)-me.res[r];
     return sum+n+1.5*Math.min(n,Math.max(0,need+(receiving?0:n)));
@@ -67,8 +82,8 @@ function respond(s, plans, cost, m, disrupt) {
   if (paid<=received && benefit+1.3*m+(completes ? .7 : 0)>=.25+risk)
     return {...decline,accept:true};
   const r=E.ALL.find(k=>t.give[k]);
-  if (!t.counter && benefit>=-1 && paid<=received+1 && received<other.resCount)
+  if (benefit>=-1 && paid<=received+1 && received<other.resCount)
     return {type:'counterTrade',offerId:t.id,give:t.get,get:{...t.give,[r]:t.give[r]+1}};
   return decline;
 }
-module.exports={propose,respond};
+module.exports={propose,respond,settle};

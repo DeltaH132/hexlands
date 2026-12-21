@@ -14,15 +14,17 @@ function table() {
 const offer = {type:'offerTrade',give:{wood:1},get:{ore:2}};
 const counter = {type:'counterTrade',give:{ore:1},get:{wood:2}};
 const accept = {type:'respondTrade', accept:true};
+// The sender's answer to one player: accept confirms an acceptance or takes a counter.
+const settle = (s,seat,yes=true) => ({type:'respondTrade',offerId:s.trade.id,seat,replyId:s.trade.replies[seat].id,accept:yes});
 
-test('a counter switches the responder but preserves the turn', () => {
+test('a counter hands the choice back to the sender and preserves the turn', () => {
   const s = table();
   assert.ok(E.act(s,0,offer).ok);
   assert.equal(E.actor(s),1);
   assert.ok(E.act(s,1,{...counter,offerId:s.trade.id}).ok);
   assert.equal(E.actor(s),0);
   assert.equal(E.view(s,0).players[1].res,null);
-  assert.ok(E.act(s,0,{...accept,offerId:s.trade.id}).ok);
+  assert.ok(E.act(s,0,settle(s,1)).ok);
   assert.equal(E.view(s,1).log.at(-1),"North accepted South’s offer and traded 2 wood for 1 ore.");
   assert.deepEqual(s.players.map(p=>[p.res.wood,p.res.ore]),[[3,1],[2,1]]);
   assert.equal(s.trade,null);

@@ -3,7 +3,7 @@ const {mindset} = require('./directives');
 const {evaluate,pips} = require('./evaluate');
 const {choose}=require('./council');
 const {reposition}=require('./navigation');
-const {propose,respond} = require('./trade');
+const {propose,respond,settle} = require('./trade');
 
 function best(items, score, noise=0, random=Math.random) {
   let top, max = -Infinity;
@@ -62,7 +62,7 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
     r=>10*((cost[r]||0)-me.res[r])-production[r])};
   if (pending==='choice')return choose(s,mind,cost,spot,random);
   if (pending==='discard') return discard(me,s.pending.need[p],cost);
-  if (s.trade) return respond(s,plans,cost,mind.m,w.disrupt);
+  if (s.trade) return s.trade.from===p ? settle(s,plans) : respond(s,plans,cost,mind.m,w.disrupt);
   const winning = plans.find(x=>x.winning);
   if (winning && s.rolled) return winning.next;
   // Victory point cards count automatically, including on the purchase turn.
@@ -106,7 +106,8 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
 
 function fallback(s) {
   const p = s.me;
-  if (s.trade) return {type:'respondTrade',offerId:s.trade.id,accept:false};
+  if (s.trade) return s.trade.from===p ? {type:'cancelTrade',offerId:s.trade.id} :
+    {type:'respondTrade',offerId:s.trade.id,accept:false};
   if (s.phase==='setup') return s.setup.need==='road' ?
     (E.legalRoads(s,p).length?{type:'setupRoad',e:E.legalRoads(s,p)[0]}:{type:'setupRoad',e:E.legalShips(s,p)[0],ship:true}) : {type:'setupSettlement',v:E.legalSettlements(s,p,true)[0]};
   switch (s.pending?.type) {

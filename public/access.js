@@ -108,7 +108,7 @@
   }
 
   // ---------- arrow keys in toolbars, hand and button rows ----------
-  const GROUPS='#tools,#dock,#actions,#buildPanel,#buildBox,#devBox,#modalCard .row,#discardPicker,.victoryActions,#tradeActions,#tradeBar,#routePick,.ck-actions,.respick,#reactionBar,#helpKeys .keyActions,#describeList .spots';
+  const GROUPS='#tools,#dock,#actions,#buildPanel,#buildBox,#devBox,#modalCard .row,#discardPicker,.victoryActions,#tradeActions,#replies,#tradeBar,#routePick,.ck-actions,.respick,#reactionBar,#helpKeys .keyActions,#describeList .spots';
   function arrows(e){
     if(!/^Arrow(Left|Right|Up|Down)$/.test(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;
     const t=e.target;

@@ -103,7 +103,7 @@ test('a counter asks the human for an additional card and resolves through act',
   const counter=step(s,1,{m:0},[],assert.fail);
   assert.equal(counter.type,'counterTrade');
   assert.equal(counter.get.brick,2);
-  assert.ok(E.act(s,0,{type:'respondTrade',offerId:s.trade.id,accept:true}).ok);
+  assert.ok(E.act(s,0,{type:'respondTrade',offerId:s.trade.id,seat:1,replyId:s.trade.replies[1].id,accept:true}).ok);
   assert.equal(s.players[1].res.brick,2);
 });
 
