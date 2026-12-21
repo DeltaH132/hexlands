@@ -489,3 +489,20 @@ body:has(#market[open]) #game #hud{visibility:hidden}
     min-width:0;padding-inline:4px;font-size:11px
   }
 }
+
+/* Grand Isle turn pair */
+#game.grand #hud #players .pcard.paired{display:flex;position:relative;outline:2px solid #92204d;outline-offset:-3px;box-shadow:0 0 0 2px #ffd08b}
+#game .pairRole{background:#56213e;color:#fff6dc;font:bold 11px/1.4 system-ui;padding:1px 5px;border-radius:6px;white-space:nowrap}
+#game .cur .pairRole{background:#94214d;color:white}
+#game.grand #hud .turn #phase{white-space:normal;letter-spacing:.4px;text-transform:none;font-size:14px;overflow-wrap:anywhere}
+#pairTip{position:fixed;z-index:35;left:50%;transform:translateX(-50%);width:max-content;max-width:min(92vw,440px);bottom:18%;background:#fff4de;color:#50203c;border:2px solid #ffd39e;border-radius:14px;padding:8px 12px;font:600 15px/1.4 system-ui;box-shadow:0 4px 15px #30132844;pointer-events:auto}
+#pairNotice{font:600 15px/1.3 system-ui;color:#fff6df;pointer-events:auto}
+#pairNotice:not([hidden]) + #status{display:none}
+.tv #game.grand #hud .turn #phase,.tv #game .pairRole,.tv #pairNotice{font-size:18px}
+#pairNotice button,#pairTip button{margin-left:6px;background:#ffe0a6;color:#492039;padding:6px 12px;min-height:32px}
+@media(max-width:759px),(max-height:600px){
+  #game.grand #tableDrawer #hud .turn #phase{display:block;font-size:11px}
+  #game.grand #players .paired :is(.avatar,.pdot){display:none}
+  #game .pairRole{padding:1px 3px;font-size:10px}
+  #pairNotice,#pairTip{font-size:13px}
+}
