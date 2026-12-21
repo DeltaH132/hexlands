@@ -5,7 +5,7 @@ Traders & Traitors (code name Hexlands) is a hex island trading and building gam
 Hexlands supports 2–4 players in Classic (10 VP), Castles & Raiders (13 VP), and Tides & Sails (12 or 13 VP depending on the map).
 Play online (share a 4-letter room code) or pass-and-play on one device.
 
-Choose the player count before creating a room. Online games start when at least two players are seated and every human is ready. Bots are always ready. Changing seats or settings clears all votes. Players can offer a trade to one person or the whole table. A group offer stays open until someone accepts, all recipients decline, someone counters, or the sender withdraws. A counteroffer goes to the previous sender.
+Choose the player count before creating a room. Online games start when at least two players are seated and every human is ready. Bots are always ready. Changing seats or settings clears all votes. Players can offer a trade to one person or the whole table. Recipients can accept, decline or counter independently and change their answers while the offer is open. Select an accepted player’s picture or initial to review and confirm the trade, or select a counter to accept or decline its terms. Only a confirmed trade exchanges cards. The offer closes after a trade, a withdrawal or when everyone declines.
 
 The optional dice stack starts with all 36 ordered pairs and reshuffles after 18 draws. Open Chat & dice to see roll totals and resets. Victory point cards are private until needed to win on your turn.
 

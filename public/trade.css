@@ -39,7 +39,7 @@ body dialog#market[open]{
 #market .tradeHit:hover:enabled{box-shadow:inset 0 0 0 3px var(--berry)}
 #copies .card:has(:disabled){filter:grayscale(1);opacity:.65}
 #market .tradeBadge{
-  position:absolute;right:-4px;bottom:20%;z-index:3;padding:0;width:30px;min-height:30px;
+  position:absolute;right:-4px;top:-4px;z-index:3;padding:0;width:30px;min-height:30px;
   background:var(--berry);color:white;border:1px solid white;font:bold 21px/1 system-ui;border-radius:6px
 }
 #receipt,#dealStatus:not(:empty),#tradeError:not(:empty){padding:7px;font:bold 14px/1.3 system-ui}
@@ -106,4 +106,50 @@ body dialog#market #tradeCosts :focus-visible{outline-offset:-3px;box-shadow:non
   #market #tradeCosts{grid-area:costs;overflow:auto}
   #market #tradeCosts:not([open]){align-self:start}
   #market #tradePrices{max-height:none}
+}
+
+/* Response labels stay readable independently of seat colour. */
+.tradeIcons{
+  display:flex;justify-content:center;gap:clamp(3px,1vw,12px);
+  flex-wrap:wrap;padding:6px 0 12px
+}
+.tradeIcons .tradeReply,#market #tradeReplies button.tradeReply{
+  display:grid;justify-items:center;gap:5px;align-items:center;
+  min-width:44px;padding:4px 2px;border-radius:9px;
+  color:#522039;font:700 clamp(11px,3vw,14px)/1.2 system-ui;
+  text-transform:capitalize;letter-spacing:0
+}
+#market #tradeReplies button.tradeReply{
+  border:1px solid #733052;background:#fff5df;box-shadow:0 3px #733052
+}
+#market #tradeReplies button.tradeReply:hover{background:#ffdf98}
+#market #tradeReplies button.tradeReply:focus-visible{
+  outline:3px solid #112c48;outline-offset:2px;box-shadow:0 0 0 2px white!important
+}
+.tradeFace{
+  display:grid;place-items:center;width:clamp(40px,12vw,56px);aspect-ratio:1;
+  border:4px solid var(--seat);border-radius:9px;background:var(--seat);
+  box-shadow:0 0 0 1px #522039;overflow:hidden
+}
+.tradeFace img{width:100%;height:100%;object-fit:cover}
+.tradeFace b{font:900 26px/1 Georgia;color:#170d16}
+.tradeFace.darkSeat b{color:white}
+#market #tradeActions:has([data-a=cancelTrade]){justify-content:center}
+#tvTrade:not(:empty){
+  position:absolute;bottom:14%;left:50%;transform:translateX(-50%);
+  background:#fff5df;border-radius:14px;padding:4px 14px;pointer-events:none;z-index:4
+}
+@media(max-width:380px){
+  #market .tradeIcons .tradeReply,#market #tradeReplies button.tradeReply{font-size:11px;letter-spacing:-.3px}
+}
+
+/* Leave room for the reply/withdraw controls above the fixed hand. */
+@media(max-height:620px){
+  body dialog#market[open]:has(.tradeReply){--card:48px}
+  #market:has(.tradeReply) :is(#dealStatus,#receipt){padding:2px}
+  #market .tradeIcons{padding:3px 0 6px;gap:4px}
+  #market .tradeFace{width:40px}
+  #market .tradeIcons .tradeReply,#market #tradeReplies button.tradeReply{
+    gap:3px;padding-block:2px;font-size:11px
+  }
 }

@@ -597,6 +597,25 @@
   }
 
   // ---------- actions ----------
+  // Revisions belong to individual seats. A simultaneous reply from a different
+  // player must never invalidate a decision about this one.
+  function response(t,seat,a) {
+    const r=Number.isInteger(seat) && t?.responses?.[seat];
+    need(r && (a.revision===undefined?0:a.revision)===r.revision,
+      'This response has changed');
+    return r;
+  }
+  function reply(s,seat,status,terms={}) {
+    const t=s.trade;
+    t.responses[seat]={status,revision:s.seq+1,...terms};
+    t.pending=t.pending.filter(i=>i!==seat);
+    if (Object.values(t.responses).every(r=>r.status==='declined')) s.trade=null;
+  }
+  function termsFor(t,seat) {
+    const r=t.responses[seat];
+    return r.status==='countered'?{give:r.get,get:r.give}:t;
+  }
+
   function doAct(s, p, a) {
     need(a && typeof a.type === 'string', 'Bad action');
     need(Number.isInteger(p) && p >= 0 && p < s.players.length, 'Unknown player');
@@ -609,6 +628,7 @@
     if (s.trade) {
       need(['counterTrade','respondTrade','cancelTrade'].includes(a.type), 'Resolve the trade first');
       need(a.offerId === s.trade.id, 'This offer has changed');
+      need(s.trade.from===s.current && s.phase==='main' && s.rolled && !s.pending && !s.partner,'Trade expired');
     }
     if (s.ck) {
       need(!['buyDev','playDev'].includes(a.type),'Use progress cards');
@@ -918,37 +938,60 @@
       case 'offerTrade': {
         need(!s.partner,'Partner turn allows bank and harbor trades only');
         const counter = a.type === 'counterTrade';
-        if (counter) need(s.trade?.pending.includes(p), 'No incoming offer');
-        else freeToBuild();
+        const prior=counter && response(s.trade,p,a);
+        if (!counter) {
+          freeToBuild();
+          need(a.seq===undefined || a.seq===s.seq,'Offer expired');
+        }
+        for (const bag of [a.give,a.get]) {
+          need(bag && typeof bag==='object' && !Array.isArray(bag) &&
+            Object.entries(bag).every(([k,n])=>ALL.includes(k) && Number.isSafeInteger(n) && n>=0),'Invalid cards');
+        }
         const give = cleanRes(a.give), get = cleanRes(a.get);
         need(sumRes(give) > 0 && sumRes(get) > 0, 'Offer something and ask for something');
         need(ALL.every((k) => !(give[k] && get[k])), "Don't give and ask for the same resource");
         need(hasRes(pl.res, give), "You don't have those cards");
-        const to=counter?s.trade.from:a.to;
-        const pending=s.players.map((_,i)=>seatAfter(s,p,i)).filter(i=>i!==p&&(to==null||i===to));
+        if (counter) {
+          need(prior.status!=='countered' || ALL.some(k=>prior.give[k]!==give[k] || prior.get[k]!==get[k]),'Already countered');
+          reply(s,p,'countered',{give,get});
+          log(s, `${pl.name} counters with ${fmtRes(give)} for ${fmtRes(get)}.`);
+          break;
+        }
+        const pending=s.players.map((_,i)=>seatAfter(s,p,i)).filter(i=>i!==p&&(a.to==null||i===a.to));
         need(pending.length,'Choose another player');
-        s.trade = { id:s.seq+1, from:p, give, get, counter, pending, declined:[] };
-        log(s, `${pl.name} ${counter ? 'counters with' : 'offers'} ${fmtRes(give)} for ${fmtRes(get)} from ${pending.map(i=>s.players[i].name).join(', ')}.`);
+        const responses=Object.fromEntries(pending.map(i=>[i,{status:'pending',revision:0}]));
+        s.trade = { id:s.seq+1, from:p, give, get, pending, responses };
+        log(s, `${pl.name} offers ${fmtRes(give)} for ${fmtRes(get)} from ${pending.map(i=>s.players[i].name).join(', ')}.`);
         break;
       }
       case 'respondTrade': {
-        need(s.trade, 'No trade on the table');
-        const t = s.trade;
-        need(t.pending.includes(p),'You have no pending offer');
-        if (a.accept) {
-          need(hasRes(pl.res, t.get), "You don't have the cards they asked for");
-          const fp = s.players[t.from];
-          need(hasRes(fp.res, t.give), 'They no longer have those cards');
-          addRes(fp.res, t.give, -1); addRes(pl.res, t.give);
-          addRes(pl.res, t.get, -1); addRes(fp.res, t.get);
-          announce(s, `${pl.name} accepted ${fp.name}’s offer and traded ${fmtRes(t.get)} for ${fmtRes(t.give)}.`);
-        } else {
-          announce(s,`${pl.name} declined the trade.`);
-          t.pending=t.pending.filter(i=>i!==p);
-          t.declined.push(p);
-          if(t.pending.length)break;
+        const t=s.trade;
+        need(t && typeof a.accept==='boolean','Invalid trade response');
+        if (p!==t.from) {
+          need(a.partner===undefined,'Only the offerer can choose a partner');
+          const prior=response(t,p,a), status=a.accept?'accepted':'declined';
+          need(prior.status!==status,'Already answered');
+          if (a.accept) need(hasRes(pl.res,t.get),"You don't have the cards they asked for");
+          reply(s,p,status);
+          if (!s.trade) announce(s,`${pl.name} declined the trade.`);
+          break;
         }
-        s.trade = null;
+        const r=response(t,a.partner,a);
+        need(r.status==='countered' || (r.status==='accepted' && a.accept),'Choose a valid response');
+        const other=s.players[a.partner];
+        if (!a.accept) {
+          reply(s,a.partner,'declined');
+          announce(s,`${pl.name} declined ${other.name}’s counteroffer.`);
+          break;
+        }
+        const {give,get}=termsFor(t,a.partner);
+        need(hasRes(pl.res,give) && hasRes(other.res,get),'This trade cannot be completed');
+        addRes(pl.res,give,-1); addRes(other.res,give);
+        addRes(other.res,get,-1); addRes(pl.res,get);
+        announce(s,r.status==='countered'
+          ? `${pl.name} accepted ${other.name}’s offer and traded ${fmtRes(give)} for ${fmtRes(get)}.`
+          : `${other.name} accepted ${pl.name}’s offer and traded ${fmtRes(get)} for ${fmtRes(give)}.`);
+        s.trade=null;
         break;
       }
       case 'cancelTrade': {
@@ -1018,9 +1061,10 @@
       if(entry.seq===s.seq+1 && !entry.only && !entry.msg.startsWith('—') && events)
         events.push(entry.msg);
     }
-    if (a.type==='respondTrade' && a.accept && trade) {
-      const given=sumRes(trade.give),got=sumRes(trade.get);
-      for(const [seat,n,m] of [[trade.from,given,got],[p,got,given]]){
+    if (a.type==='respondTrade' && a.accept && p===trade.from) {
+      const {give,get}=termsFor(trade,a.partner);
+      const given=sumRes(give),got=sumRes(get);
+      for(const [seat,n,m] of [[trade.from,given,got],[a.partner,got,given]]){
         stats[seat].deals++;stats[seat].paid+=n;stats[seat].received+=m;
       }
     }
@@ -1104,7 +1148,7 @@
       if (k.length) return k.includes(s.current) ? s.current : k[0];
     }
     if (s.pending?.player!=null) return s.pending.player;
-    if (s.trade) return s.trade.pending[0];
+    if (s.trade) return s.trade.pending[0] ?? s.trade.from;
     return s.current;
   }
 
@@ -1147,6 +1191,20 @@
   function upgrade(s) {
     for(const player of s.players)player.color=seatColor(player.color);
     s.friendlyRobber ??= false;
+    const t=s.trade;
+    if (t && !t.responses) {
+      // Legacy counters overwrote the original terms, so cannot be confirmed.
+      if (t.counter || t.from!==s.current || !t.pending?.length) {
+        s.trade=null;
+        log(s,'The previous trade expired during the update.');
+        s.seq++;
+      } else {
+        t.id ??= s.seq;
+        t.responses=Object.fromEntries([...t.pending,...(t.declined||[])].map(i=>
+          [i,{status:t.pending.includes(i)?'pending':'declined',revision:0}]));
+        delete t.declined;
+      }
+    }
     // Duel Isle rooms saved before it dropped the bandit: take the piece off the board, and settle
     // a half-finished bandit move or steal the new way so the turn can carry on.
     if (s.duel) {
@@ -1265,7 +1323,8 @@
       board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,
       setup:{need:s.setup.need},
       pending:s.pending && {type:s.pending.type,need:s.pending.type==='discard'?s.pending.need:undefined},
-      trade:s.trade && {from:s.trade.from},
+      trade:s.trade && {from:s.trade.from, responses:Object.fromEntries(
+        Object.entries(s.trade.responses||{}).map(([i,{status}])=>[i,{status}]))},
       ck:ck && {ship:ck.ship,attack:Object.values(buildings).filter(b=>b?.type==='city').length,status:cities.status(s,-1),units:ck.units,merchant:ck.merchant,raids:ck.raids,event:ck.event},
       sea:sea && {map:sea.map,pirate:sea.pirate,ships:sea.ships},
       harvest:s.harvest && {turn:s.harvest.turn,sources:s.harvest.sources.map(({h,p,r})=>({h,p,r}))},

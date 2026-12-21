@@ -106,6 +106,7 @@ function decide(s, config={}, random=Math.random, mind=mindset(s,config,random))
 
 function fallback(s) {
   const p = s.me;
+  if (s.trade?.from===p) return {type:'cancelTrade',offerId:s.trade.id};
   if (s.trade) return {type:'respondTrade',offerId:s.trade.id,accept:false};
   if (s.phase==='setup') return s.setup.need==='road' ?
     (E.legalRoads(s,p).length?{type:'setupRoad',e:E.legalRoads(s,p)[0]}:{type:'setupRoad',e:E.legalShips(s,p)[0],ship:true}) : {type:'setupSettlement',v:E.legalSettlements(s,p,true)[0]};

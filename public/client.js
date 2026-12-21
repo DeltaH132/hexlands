@@ -1244,6 +1244,10 @@
     function receive(m){
       if(m.t==='portrait'){
         extras.remote[m.seat]=extras.valid(m.data)?m.data:'';
+        if(V?.trade){
+          if(tv) drawReplies($('tvTrade'),V.trade);
+          else if(market.open) drawMarket();
+        }
         if(tv){
           if(V)renderPlayers();
           const img=document.querySelector('[data-portrait="'+m.seat+'"]');
@@ -1369,7 +1373,10 @@
   function send(action) {
     if(tv)return;
     if(action.type==='roll')window.HexAccessUI?.rolled();
-    if (V?.trade) action.offerId = V.trade.id;
+    if (V?.trade) {
+      action.offerId=V.trade.id;
+      if (V.trade.responses[me]) action.revision=V.trade.responses[me].revision;
+    }
     if (mode === 'local') {
       const p = E.actor(localState);
       const r = E.act(localState, p, action);
@@ -1486,7 +1493,7 @@
 
   function thinkingSeat() {
     if (V.phase==='over') return;
-    const seats=V.trade?.pending ?? (V.pending?.type==='discard'
+    const seats=V.trade?.pending.length ? V.trade.pending : (V.pending?.type==='discard'
       ? Object.keys(V.pending.need).map(Number) : [E.actor(V)]);
     return seats.find(isBot);
   }
@@ -2312,7 +2319,7 @@
       if (pd.type === 'roadBuilding' && mine && V.sea) return ['Free '+(routeChoice()?'road or ship':pd.piece==='ship'||seaShip?'ship':'road')+' · '+pd.left+' left',true];
       if (pd.type === 'roadBuilding') return mine ? [`Place ${pd.left} free road${pd.left > 1 ? 's' : ''}`, true] : [`${cur} is building roads…`, false];
     }
-    if (V.trade) return [offerStatus(V.trade),V.trade.from!==me];
+    if (V.trade) return [offerStatus(V.trade),E.actor(V)===me];
     if (mine) {
       if (!V.rolled) return ['Your turn — roll the dice', true];
       if (build) return [`Click where to build a ${build}`, true];
@@ -3169,8 +3176,49 @@
     $('devBox').innerHTML = h + '</div>';
   }
 
-  const seatNames=ids=>ids.map(i=>symbols.prefix(i)+V.players[i].name).join(', ');
-  const offerStatus=t=>symbols.prefix(t.from)+V.players[t.from].name+(t.counter?' countered':' offered')+' · Waiting for '+seatNames(t.pending);
+  function offerStatus(t) {
+    const choice=Object.values(t.responses).some(r=>['accepted','countered'].includes(r.status));
+    const who=t.from===me?'Your offer':symbols.prefix(t.from)+V.players[t.from].name+'’s offer';
+    return who+' · '+(choice && t.from===me?'Choose a partner':
+      t.pending.length?t.pending.length+' pending':'Waiting for a decision');
+  }
+  function drawReplies(container,t,interactive=false) {
+    if (!t) {
+      container.replaceChildren();
+      return;
+    }
+    if (!container.firstElementChild) container.innerHTML='<div class="tradeIcons"></div>';
+    const row=container.firstElementChild;
+    const photos=mode==='online'?extras.remote:extras.local;
+    const seats=E.turnOrder(V).filter(i=>t.responses[i]);
+    seats.forEach((i,index)=>{
+      const {status}=t.responses[i], player=V.players[i];
+      const face=TurnPic.face(player,photos[i],i);
+      const dark=face.color===E.GRAND_COLORS[1] || face.color===E.GRAND_COLORS[4];
+      const label=esc(symbols.prefix(i)+player.name+', '+status);
+      const choose=interactive && ['accepted','countered'].includes(status);
+      const tag=choose?'button':'span';
+      const attrs=choose?`data-a="reviewTrade" data-seat="${i}" data-key="review${i}"`:'role="img"';
+      const html=`<${tag} class="tradeReply" ${attrs} aria-label="${label}" title="${label}">
+        <span class="tradeFace${dark?' darkSeat':''}" style="--seat:${face.color}">${face.html}</span>
+        <span>${status}</span></${tag}>`;
+      // Keep other players' controls mounted between pointer down and click.
+      const old=row.children[index];
+      if (old?.lastMarkup===html) return;
+      if (old) old.outerHTML=html;
+      else row.insertAdjacentHTML('beforeend',html);
+      row.children[index].lastMarkup=html;
+    });
+    while(row.children.length>seats.length) row.lastElementChild.remove();
+  }
+  let review=null;
+  function reviewSeat(seat){
+    const back=review?.partner;
+    review=seat==null?null:{partner:seat,revision:V.trade.responses[seat].revision};
+    drawMarket();
+    $('offers').scrollTop=0;
+    market.querySelector('[data-key="'+(review?'backOffer':'review'+back)+'"]')?.focus();
+  }
   let recipient=null;
   $('market').addEventListener('change',e=>{
     if(e.target.id==='recipient'){recipient=e.target.value===''?null:Number(e.target.value);drawMarket();}
@@ -3190,6 +3238,7 @@
     if (!$('pass').classList.contains('hidden')) return;
     if(building) exitBuild();
     if (!market.open) {
+      review=null;
       choosingRequest = countering = false;
       if (!V.trade) {
         recipient=null;
@@ -3230,7 +3279,14 @@
     const changed = deal !== previousDeal;
     const resolved = changed && previousDeal && previousDeal !== 'null' && !V.trade;
     previousDeal = deal;
-    if (changed) choosingRequest = countering = false;
+    if (changed) {
+      choosingRequest=countering=false;
+      review=null;
+      $('tradeUpdates').textContent='';
+    }
+    if (review && V.trade.responses[review.partner]?.revision!==review.revision) review=null;
+    const own=V.trade?.responses[me];
+    if (countering && own?.revision!==countering.revision) countering=false;
     if (resolved || submitting && V.seq !== submitting.seq) {
       market.close();
       resetDraft();
@@ -3239,11 +3295,19 @@
     }
     $('tradeBox').innerHTML = V.trade || (canBuildNow() && !build)
       ? `<button class="exchange" data-a="market">${dockIcon('market')}${V.trade ? 'View offer' : 'Trade'}</button>` : '';
-    if(V.trade && V.trade.from!==me&&!V.trade.pending.includes(me))market.close();
+    if(V.trade && V.trade.from!==me && !own && changed)market.close();
     else if (V.trade && changed) { build=null; openMarket(); }
     else if (market.open) {
       if (!V.trade && !canBuildNow()) market.close();
       else drawMarket();
+    }
+    if (V.trade) {
+      const updates=Object.entries(V.trade.responses).filter(([,r])=>r.revision===V.seq && r.revision)
+        .map(([i,r])=>V.players[i].name+' '+r.status+'.').join(' ');
+      if (updates && $('tradeUpdates').textContent!==updates) {
+        $('tradeUpdates').textContent=updates;
+        if(!market.open) announce.say(updates);
+      }
     }
   }
 
@@ -3279,10 +3343,13 @@
     const target=countering?V.trade.from:recipient;
     const other=V.players[target??(seats.length===1?seats[0]:-1)]||
       {name:'Everyone',resCount:Math.max(...seats.map(i=>V.players[i].resCount))};
-    const spectator=t&&!mine&&!t.pending.includes(me);
+    const own=t?.responses[me], spectator=t&&!mine&&!own;
+    const selected=review && t?.responses[review.partner];
+    const counter=selected?.status==='countered';
     // Incoming offers are stored from the sender's perspective.
     let {give,get}=t||ui.offer;
     if (t && !mine && !spectator) [give,get]=[get,give];
+    if (counter) [give,get]=[selected.get,selected.give];
     if (bank) ({give,get}=ui.bank);
     const picks=bank ? RES.reduce((n,k)=>n+(give[k]||0)/pl.ratios[k],0) : 0;
     const remaining=picks-E.sumRes(get);
@@ -3296,16 +3363,32 @@
     const picker=`<select id="recipient" data-key="recipient" aria-label="Offer to">
       <option value="">Everyone</option>
       ${seats.map(i=>`<option value="${i}" ${i===recipient?'selected':''}>${symbols.prefix(i)}${esc(V.players[i].name)} · ${V.players[i].resCount} cards</option>`).join('')}</select>`;
-    const status=t ? 'One offer at a time · '+esc(offerStatus(t))+(t.declined.length?' · Declined by '+esc(seatNames(t.declined)):'') :
+    const status=selected?(counter?'Counter from ':'Confirm trade with ')+esc(V.players[review.partner].name):
+      t?esc(offerStatus(t)):
       countering?'Counter to '+symbols.prefix(target)+esc(other.name):'';
     const modes=$('tradeModes');
     modes.hidden=!!(V.partner||t||countering);
     if(!modes.hidden) selectSegment(modes.children[bank?1:0]);
     $('dealStatus').innerHTML=status?status+' <small id="offerClock"></small>':'';
-    $('tradeActions').innerHTML=t
-      ? mine?btn('cancelTrade','Withdraw offer'):spectator?'':btn('decline','Decline')+btn('counter','Counter')+btn('accept','Accept',!!missing,'primary')
-      : (countering?btn('backOffer','Back'):'')+btn('clearOffer','Reset')+(bank||countering?'':picker)+
+    drawReplies($('tradeReplies'),selected?null:t,mine);
+    let actions='';
+    if (selected) {
+      actions=btn('backOffer','Back to offer')+(counter?btn('rejectCounter','Decline'):'')+
+        btn('completeTrade',counter?'Accept counter':'Confirm trade',!!missing,'primary');
+    } else if (mine) {
+      actions=btn('cancelTrade','Withdraw offer');
+    } else if (own) {
+      actions=btn('decline','Decline',own.status==='declined')+btn('counter','Counter')+
+        btn('accept','Accept',!!missing||own.status==='accepted','primary');
+    } else if (!t) {
+      actions=(countering?btn('backOffer','Back'):'')+btn('clearOffer','Reset')+(bank||countering?'':picker)+
         btn(bank?'bankTrade':'offer',bank?'Confirm trade':countering?'Send counter':'Send offer',!ready||submitting,'primary');
+    }
+    const bar=$('tradeActions');
+    if (!t || bar.lastMarkup!==actions) {
+      bar.innerHTML=actions;
+      bar.lastMarkup=actions;
+    }
     $('tradeError').textContent=spectator?'':short?'Not enough '+short+' in the bank.':missing?'You need '+missing+' more.':excessive?'Recipient holds at most '+other.resCount+' cards.':'';
     const fmt=obj=>RES.filter(k=>obj[k]).map(k=>obj[k]+' '+k).join(', ')||'—';
     $('receipt').textContent=(spectator?V.players[t.from].name+' gives ':'Give ')+fmt(give)+' → Get '+fmt(get);
@@ -3765,14 +3848,19 @@
         break;
       }
       case 'clearOffer': choosingRequest=false; resetDraft(); drawMarket(); break;
+      case 'reviewTrade': reviewSeat(+b.dataset.seat); break;
+      case 'completeTrade':
+      case 'rejectCounter':
+        if(review) send({type:'respondTrade',...review,accept:a==='completeTrade'});
+        break;
       case 'counter':
-        countering=true; tab='player';
+        countering={revision:V.trade.responses[me].revision}; tab='player';
         ui.offer={give:{...V.trade.get},get:{...V.trade.give}};
         drawMarket(); break;
-      case 'backOffer': countering=false; drawMarket(); break;
+      case 'backOffer': if(review) reviewSeat(null); else {countering=false; drawMarket();} break;
       case 'offer':
         b.disabled=true;
-        send({type:countering?'counterTrade':'offerTrade',to:recipient,give:ui.offer.give,get:ui.offer.get});
+        send({type:countering?'counterTrade':'offerTrade',seq:V.seq,to:recipient,give:ui.offer.give,get:ui.offer.get});
         break;
       case 'cancelTrade': send({ type: 'cancelTrade' }); break;
       case 'accept': send({ type: 'respondTrade', accept: true }); break;
@@ -3924,6 +4012,7 @@
         : 'Room '+m.code+' · '+(V.ck?'Castles & Raiders':V.sea?'Tides & Sails':'Classic');
       $('status').innerHTML=(banditPrompt(V.pending)?bandit:'')+`<span id="tvSymbol">${symbols.prefix(V.phase==='over'?V.winner:V.actor)}</span>`+esc(turn);
       window.TurnPic?.update($('turnPic'),{...V,current:V.actor},extras.remote,reducedMotion());
+      drawReplies($('tvTrade'),V.trade);
       renderDice();
       renderPlayers();
 
@@ -3968,7 +4057,7 @@
     document.querySelector('#lobby h2').textContent=tv?'Host on TV':'Join the TV game';
     if(tv){
       $('gamePanel').insertAdjacentHTML('beforeend','<section id="tvPanel"></section>');
-      $('game').insertAdjacentHTML('beforeend','<aside id="tvTracks" hidden></aside><div id="tvFeed" role="status"></div>');
+      $('game').insertAdjacentHTML('beforeend','<aside id="tvTracks" hidden></aside><div id="tvTrade" role="status"></div><div id="tvFeed" role="status"></div>');
       $('historyBtn').querySelector('span').textContent='Chronicle';
       $('chatForm').classList.add('hidden');
     } else {
@@ -3989,6 +4078,7 @@
       badge.textContent=symbols.prefix(+badge.dataset.owner).trim();
     if(!V)return;
     if(tv){
+      drawReplies($('tvTrade'),V.trade);
       $('tvSymbol').textContent=symbols.prefix(V.phase==='over'?V.winner:V.actor);
       renderPlayers();
       drawBoard(V);

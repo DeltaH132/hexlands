@@ -47,14 +47,25 @@ function propose(s,plans,production,mind,random) {
 }
 
 function respond(s, plans, cost, m, disrupt) {
-  const t=s.trade, me=s.players[s.me], other=s.players[t.from];
-  const decline={type:'respondTrade',offerId:t.id,accept:false};
+  const offer=s.trade, me=s.players[s.me];
+  const decline={type:'respondTrade',offerId:offer.id,accept:false};
+  let t=offer;
+  if (offer.from===s.me) {
+    const seats=Object.keys(offer.responses).map(Number);
+    const accepted=seats.find(i=>offer.responses[i].status==='accepted');
+    const partner=accepted ?? seats.find(i=>offer.responses[i].status==='countered');
+    if (partner==null) return {type:'cancelTrade',offerId:offer.id};
+    t=offer.responses[partner];
+    Object.assign(decline,{partner,revision:t.revision});
+    if (accepted!=null) return {...decline,accept:true};
+  }
+  const other=s.players[decline.partner ?? offer.from];
   if (dangerous(s,other) || !E.hasRes(me.res,t.get)) return decline;
   const paid=E.sumRes(t.get), received=E.sumRes(t.give);
   const completes=plans.some(x=>x.missing.length && x.value>3 &&
     E.ALL.every(r=>me.res[r]+(t.give[r]||0)-(t.get[r]||0)>=(x.cost[r]||0)));
   // A counter to our own offer must still unlock a purchase and beat the port.
-  if (t.counter && s.current===s.me) {
+  if (offer.from===s.me) {
     const rate=Math.min(...E.ALL.filter(r=>t.get[r]).map(r=>me.ratios[r]));
     return {...decline,accept:!!completes && paid<=2 && paid<rate};
   }
@@ -67,7 +78,7 @@ function respond(s, plans, cost, m, disrupt) {
   if (paid<=received && benefit+1.3*m+(completes ? .7 : 0)>=.25+risk)
     return {...decline,accept:true};
   const r=E.ALL.find(k=>t.give[k]);
-  if (!t.counter && benefit>=-1 && paid<=received+1 && received<other.resCount)
+  if (benefit>=-1 && paid<=received+1 && received<other.resCount)
     return {type:'counterTrade',offerId:t.id,give:t.get,get:{...t.give,[r]:t.give[r]+1}};
   return decline;
 }

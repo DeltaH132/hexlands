@@ -65,7 +65,7 @@ test('chat does not renew an offer and a stale deadline cannot cancel another de
     }
     jobs.delete(job);
     job.fn();
-    assert.equal(s.trade?.from,counter?1:undefined);
+    assert.equal(s.trade?.from,counter?0:undefined);
     assert.equal(jobs.size,1);
   }
 });
@@ -96,4 +96,52 @@ test('untimed rooms leave TV and bot offers pending without expiry',()=>{
     assert.equal(room.expiry,undefined);
     assert.deepEqual(room.state.trade.pending,[1]);
   }
+});
+
+test('an accepted offer wakes a bot or stand-in exactly once, even after the last reply',()=>{
+  for(const holder of ['bot','standIn']) {
+    const room=table(), s=room.state, jobs=new Set(), moves=[];
+    const clock={setTimeout(fn,ms){const job={fn,ms};jobs.add(job);return job;},clearTimeout(job){jobs.delete(job);}};
+    const schedule=scheduler(new Map([[room.code,room]]),(_,type)=>moves.push(type),clock);
+    const bot=room.players[0].bot;
+    room.players[0]={[holder]:bot};
+    step(s,0,bot,room.memory=[],assert.fail);
+    schedule(room);
+    const [expiry]=jobs;
+    assert.equal(expiry.ms,25000);
+    assert.ok(E.act(s,1,{type:'respondTrade',offerId:s.trade.id,accept:true}).ok);
+    assert.equal(E.actor(s),0);
+    schedule(room);
+    schedule(room);
+    expiry.fn();
+    assert.ok(s.trade);
+    assert.equal(jobs.size,1);
+    const [job]=jobs;
+    job.fn();
+    assert.deepEqual(moves,['respondTrade']);
+    assert.equal(s.trade,null);
+    assert.equal(s.players[0].res.ore,3);
+  }
+});
+
+test('all-bot scheduler queues the responder and then the offerer without delays',()=>{
+  const room=table(), s=room.state, jobs=[];
+  room.players[1].bot=room.players[0].bot;
+  room.timedOffers=false;
+  const clock={setTimeout(fn,ms){const job={fn,ms};jobs.push(job);return job;},clearTimeout:assert.fail};
+  const schedule=scheduler(new Map([[room.code,room]]),r=>{if(s.trade)schedule(r)},clock);
+  // The responder gains a spare card for a resource it can pay.
+  s.players[1].res.ore=4;
+  s.bank.ore-=3;
+  assert.ok(E.act(s,0,{type:'offerTrade',give:{wood:2},get:{ore:1}}).ok);
+  schedule(room);
+  for (let i=0;i<2;i++){
+    assert.equal(jobs.length,1);
+    const job=jobs.shift();
+    assert.equal(job.ms,0);
+    job.fn();
+  }
+  assert.equal(s.trade,null);
+  assert.equal(s.players[0].res.ore,3);
+  assert.equal(s.players[1].res.wood,2);
 });

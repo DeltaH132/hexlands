@@ -51,6 +51,11 @@ test('public trade results name the actor and survive retransmission',()=>{
     const offerId=s.trade.id;
     assert.ok((outcome==='withdraw'?E.act(s,0,{type:'cancelTrade',offerId}):
       E.act(s,1,{type:'respondTrade',offerId,accept:outcome==='accept'})).ok);
+    if(outcome==='accept') {
+      update(E.spectate(s));
+      assert.equal(messages.length,0);
+      assert.ok(E.act(s,0,{type:'respondTrade',offerId,accept:true,partner:1,revision:s.seq}).ok);
+    }
     update(E.spectate(s));
     update(E.spectate(s));
     assert.equal(messages.length,1);

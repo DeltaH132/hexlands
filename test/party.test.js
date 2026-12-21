@@ -25,15 +25,17 @@ for(const n of [3,4])for(const mode of ['classic','sea','cities'])test(n+' seats
   }
   assert.equal(s.current,0);
 });
-test('a decline keeps remaining seats eligible and only one seat can accept',()=>{
+test('several seats may accept and only the chosen seat trades',()=>{
   const s=table();s.rolled=true;
   for(const pl of s.players)Object.assign(pl.res,{ore:2,wood:2});
   play(s,{type:'offerTrade',give:{ore:1},get:{wood:1}});
   const a={type:'respondTrade',offerId:s.trade.id,accept:true};
   play(s,{...a,accept:false},1);
   assert.deepEqual(s.trade.pending,[2,3]);
-  assert.equal(E.act(s,1,a).ok,false);
+  play(s,{...a,revision:s.seq},1);
   play(s,a,3);
+  assert.equal(s.players[0].res.wood,2);
+  play(s,{...a,partner:3,revision:s.seq},0);
   assert.equal(s.players[0].res.wood,3);
   assert.equal(s.players[3].res.ore,3);
   assert.equal(E.act(s,2,a).ok,false);
@@ -46,9 +48,10 @@ test('addressed trades, counteroffers and delayed responses',()=>{
   assert.equal(E.actor(s),3);
   assert.equal(E.act(s,2,a).ok,false);
   play(s,{type:'counterTrade',offerId:s.trade.id,give:{wood:2},get:{ore:1}});
-  assert.deepEqual(s.trade.pending,[0]);
+  assert.deepEqual(s.trade.pending,[]);
+  assert.equal(E.actor(s),0);
   assert.equal(E.act(s,0,a).ok,false);
-  play(s,{...a,offerId:s.trade.id});
+  play(s,{...a,partner:3,revision:s.seq});
   assert.equal(s.players[0].res.wood,4);
 });
 test('fresh point card wins immediately and hands stay private',()=>{

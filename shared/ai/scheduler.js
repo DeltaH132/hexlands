@@ -12,7 +12,11 @@ function nextBot({state:s,players}) {
   if (!s || s.phase === 'over') return;
   const pending = s.trade?.pending ?? (s.pending?.type === 'discard'
     ? Object.keys(s.pending.need).map(Number) : [E.actor(s)]);
-  return pending.find(i => brain(players[i]));
+  const responder=pending.find(i => brain(players[i]));
+  if (responder!=null) return responder;
+  const t=s.trade;
+  if (t && brain(players[t.from]) && Object.values(t.responses).some(r=>['accepted','countered'].includes(r.status)))
+    return t.from;
 }
 
 function delayFor(room, lastAction) {
@@ -34,7 +38,7 @@ function delayFor(room, lastAction) {
 function scheduler(rooms, broadcast, clock=globalThis) {
   return function schedule(room, lastAction) {
     // TV offers and bot-originated offers to humans expire. Rejoins and messages
-    // must not renew the deadline or cancel a replacement counteroffer.
+    // must not renew the deadline or cancel a deal after the last reply.
     const t=room.state?.trade;
     const timed=room.timedOffers!==false && t && (room.tv || brain(room.players[t.from])) && t.pending.some(i=>!brain(room.players[i]));
     if (room.expiry && (!timed || room.expiry.trade!==t)) {
@@ -43,12 +47,13 @@ function scheduler(rooms, broadcast, clock=globalThis) {
     }
     if (timed && !room.expiry) {
       const ms=25000;
-      room.expiry={trade:t,until:Date.now()+ms,timer:clock.setTimeout(()=>{
-        if (rooms.get(room.code)!==room || room.state?.trade!==t) return;
+      const timer=clock.setTimeout(()=>{
+        if (rooms.get(room.code)!==room || room.state?.trade!==t || room.expiry?.timer!==timer) return;
         room.expiry=null;
         if (E.act(room.state,t.from,{type:'cancelTrade',offerId:t.id}).ok)
           broadcast(room,'cancelTrade',{actor:t.from});
-      },ms)};
+      },ms);
+      room.expiry={trade:t,until:Date.now()+ms,timer};
     }
     // A human has 45 seconds between partner actions. Never end a
     // mandatory choice, and never reset the clock on chat or reconnect.

@@ -39,6 +39,8 @@ test('a deal counts once on both sides, rejected actions do not change totals',(
   assert.equal(E.act(s,1,{type:'respondTrade',accept:true,offerId:999}).ok,false);
   assert.equal(JSON.stringify(s.chronicle),before);
   play(s,1,'respondTrade',{offerId:s.trade.id,accept:true});
+  assert.deepEqual(s.chronicle.stats.map(r=>r.deals),[0,0]);
+  play(s,0,'respondTrade',{offerId:s.trade.id,partner:1,revision:s.seq,accept:true});
   assert.deepEqual(s.chronicle.stats.map(r=>[r.deals,r.received-r.paid]),[[1,-1],[1,1]]);
 });
 test('target and theft counts are deduplicated across private logs',()=>{

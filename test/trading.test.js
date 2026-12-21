@@ -22,7 +22,7 @@ test('a counter switches the responder but preserves the turn', () => {
   assert.ok(E.act(s,1,{...counter,offerId:s.trade.id}).ok);
   assert.equal(E.actor(s),0);
   assert.equal(E.view(s,0).players[1].res,null);
-  assert.ok(E.act(s,0,{...accept,offerId:s.trade.id}).ok);
+  assert.ok(E.act(s,0,{...accept,offerId:s.trade.id,partner:1,revision:s.seq}).ok);
   assert.equal(E.view(s,1).log.at(-1),"North accepted South’s offer and traded 2 wood for 1 ore.");
   assert.deepEqual(s.players.map(p=>[p.res.wood,p.res.ore]),[[3,1],[2,1]]);
   assert.equal(s.trade,null);
@@ -93,4 +93,124 @@ test('invalid batches leave all cards, events and statistics untouched',()=>{
     assert.equal(E.act(s,0,batch(give,get)).ok,false);
     assert.deepEqual(s,before);
   }
+});
+
+function negotiation() {
+  const s=E.createGame(['A','B','C','D','E','F'],{first:0});
+  Object.assign(s,{phase:'main',rolled:true,current:0});
+  for(const pl of s.players) Object.assign(pl.res,{wood:4,ore:2});
+  assert.ok(E.act(s,0,offer).ok);
+  const offerId=s.trade.id;
+  const answer=(seat,a,revision=s.trade.responses[seat].revision)=>
+    E.act(s,seat,{...a,offerId,revision});
+  const choose=(partner,accept=true)=>({type:'respondTrade',offerId,partner,accept,
+    revision:s.trade.responses[partner].revision});
+  return {s,answer,choose};
+}
+
+test('concurrent replies are independent and counters settle only their own terms',()=>{
+  const {s,answer,choose}=negotiation();
+  const original=structuredClone(s.trade);
+  assert.ok(answer(1,accept).ok);
+  assert.ok(answer(2,counter).ok);
+  const confirm=choose(2);
+  assert.ok(answer(3,{...counter,get:{wood:3}}).ok);
+  assert.ok(answer(4,{...accept,accept:false}).ok);
+  assert.deepEqual(Object.values(E.spectate(s).trade.responses).map(r=>r.status),
+    ['accepted','countered','countered','declined','pending']);
+  assert.equal(E.actor(s),5);
+  assert.ok(E.act(s,0,choose(3,false)).ok);
+  assert.equal(s.trade.responses[3].status,'declined');
+  assert.equal(s.trade.responses[1].status,'accepted');
+  for (const key of ['id','from','give','get']) assert.deepEqual(s.trade[key],original[key]);
+  assert.ok(E.act(s,0,confirm).ok);
+  assert.equal(s.trade,null);
+  assert.equal(E.act(s,0,confirm).ok,false);
+  assert.deepEqual(s.players.map(p=>[p.res.wood,p.res.ore]),[[2,3],[4,2],[6,1],[4,2],[4,2],[4,2]]);
+  assert.deepEqual(s.chronicle.stats.map(r=>[r.deals,r.paid,r.received]),
+    [[1,2,1],[0,0,0],[1,1,2],[0,0,0],[0,0,0],[0,0,0]]);
+});
+
+test('stale decisions, unauthorized partners, duplicates and changed turns are atomic',()=>{
+  const {s,answer,choose}=negotiation();
+  assert.ok(answer(1,accept).ok);
+  const old=choose(1);
+  assert.ok(answer(1,{...accept,accept:false}).ok);
+  assert.ok(answer(1,accept).ok);
+  assert.ok(answer(2,counter).ok);
+  const oldCounter=choose(2);
+  assert.ok(answer(2,{...counter,get:{wood:3}}).ok);
+  const before=structuredClone(s);
+  for (const [p,a] of [[0,old],[0,oldCounter],[0,{...oldCounter,accept:false}],
+      [0,choose(3)],[0,choose(1,false)],[3,choose(1)],[2,choose(2,false)],
+      [1,{type:'cancelTrade',offerId:s.trade.id}],[0,{...choose(1),partner:'1'}]]) {
+    assert.equal(E.act(s,p,a).ok,false);
+    assert.deepEqual(s,before);
+  }
+  assert.equal(answer(1,accept).ok,false);
+  assert.equal(answer(1,counter,0).ok,false);
+  assert.equal(answer(2,{...counter,get:{wood:3}}).ok,false);
+  assert.equal(answer(2,{...counter,get:{wood:-1}}).ok,false);
+  assert.deepEqual(s,before);
+  s.current=3;
+  assert.equal(E.act(s,0,choose(1)).ok,false);
+  assert.equal(answer(5,accept).ok,false);
+});
+
+test('both hands are rechecked privately and failed settlement leaves the offer usable',()=>{
+  for(const action of [accept,counter]) {
+    const {s,answer,choose}=negotiation();
+    s.players[1].res.ore=0;
+    const pending=structuredClone(s);
+    assert.equal(answer(1,action).ok,false);
+    assert.deepEqual(s,pending);
+    s.players[1].res.ore=2;
+    assert.ok(answer(1,action).ok);
+    const confirm=choose(1), errors=[];
+    for(const [i,k] of [[0,'wood'],[1,'ore']]) {
+      const n=s.players[i].res[k];
+      s.players[i].res[k]=0;
+      const before=structuredClone(s);
+      const result=E.act(s,0,confirm);
+      assert.equal(result.ok,false);
+      errors.push(result.error);
+      assert.deepEqual(s,before);
+      assert.equal(E.view(s,1-i).players[i].res,null);
+      s.players[i].res[k]=n;
+    }
+    assert.equal(errors[0],errors[1]);
+    assert.ok(E.act(s,0,confirm).ok);
+  }
+});
+
+test('declining the final counter closes the offer, withdrawal invalidates every reply',()=>{
+  for(const withdraw of [false,true]) {
+    const {s,answer,choose}=negotiation();
+    for(let i=1;i<5;i++) assert.ok(answer(i,{...accept,accept:false}).ok);
+    assert.ok(answer(5,counter).ok);
+    assert.equal(E.actor(s),0);
+    const confirm=choose(5);
+    assert.ok(E.act(s,0,withdraw?{type:'cancelTrade',offerId:s.trade.id}:choose(5,false)).ok);
+    assert.equal(s.trade,null);
+    assert.equal(E.act(s,0,confirm).ok,false);
+    assert.equal(E.actor(s),0);
+  }
+});
+
+test('upgrade restores legacy pending and declined seats, retiring overwritten counters',()=>{
+  const {s}=negotiation();
+  delete s.trade.responses;
+  s.trade.declined=[s.trade.pending.shift()];
+  E.upgrade(s);
+  assert.equal(s.trade.responses[1].status,'declined');
+  assert.equal(E.actor(s),2);
+  assert.ok(E.act(s,2,{...accept,offerId:s.trade.id}).ok);
+  const restored=E.upgrade(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(restored.trade,s.trade);
+  assert.ok(E.act(restored,0,{...accept,partner:2,offerId:s.trade.id,revision:s.seq}).ok);
+  s.trade={id:s.seq,from:2,counter:true,pending:[0],declined:[],give:counter.give,get:counter.get};
+  E.upgrade(s);
+  assert.equal(s.trade,null);
+  assert.equal(E.actor(s),0);
+  assert.ok(E.act(s,0,offer).ok);
 });
