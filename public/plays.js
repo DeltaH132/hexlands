@@ -74,7 +74,7 @@ window.ProgressPlays=(()=>{
     const point=({x,y})=>new DOMPoint(x,y).matrixTransform(matrix);
     const site=(id,kind=e.kind)=>point((kind==='h'?v.board.hexes:v.board.vertices)[id]);
     const seat=p=>{
-      const r=document.getElementById('players').children[p]?.getBoundingClientRect();
+      const r=document.getElementById('players').querySelector(`[data-player="${p}"]`)?.getBoundingClientRect();
       if(r?.width && r.bottom>0 && r.top<innerHeight) return {x:r.left+r.width/2,y:r.top+r.height/2};
       return {x:innerWidth*(p+.5)/v.players.length,y:40};
     };

@@ -15,7 +15,7 @@ let nextPort = 31700 + Math.floor(Math.random() * 500);
 function startServer(file, env = {}) {
   const port = nextPort++;
   const proc = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, ...env, PORT: String(port), HEXLANDS_ROOMS_FILE: file },
+    env: { ...process.env, HEXLANDS_TEST_NO_SHUFFLE:'1', ...env, PORT: String(port), HEXLANDS_ROOMS_FILE: file },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';
@@ -59,17 +59,25 @@ const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hx-rooms-
 
 test('rooms are saved on SIGTERM and restored with tokens, board, hands, turn and phase', async () => {
   const file = tmpFile();
-  const a = startServer(file);
+  const a = startServer(file,{HEXLANDS_TEST_NO_SHUFFLE:'0'});
   await a.ready;
   const p0 = client(a.port); await p0.open;
-  p0.send({ t: 'create', name: 'Ann', capacity: 2 });
+  p0.send({ t: 'create', name: 'Ann', color:E.GRAND_COLORS[2], capacity: 2 });
   const j0 = await p0.wait((m) => m.t === 'joined');
   const p1 = client(a.port); await p1.open;
-  p1.send({ t: 'join', code: j0.code, name: 'Bo' });
+  p1.send({ t: 'join', code: j0.code, name: 'Bo', color:E.GRAND_COLORS[2] });
   const j1 = await p1.wait((m) => m.t === 'joined');
+  const lobby = await p0.wait(m=>m.players?.length===2);
   for (const c of [p0,p1]) c.send({t:'ready',ready:true,revision:1});
   // first setup move so the state has something on the board
   const started = await p0.wait((m) => m.t === 'room' && m.view);
+  const order=E.turnOrder(started.view);
+  assert.deepEqual(order.slice().sort(),[0,1]);
+  assert.ok(started.view.log.includes('Turn order: '+order.map(i=>started.players[i].name).join(', ')));
+  const colors=lobby.players.map(p=>p.color);
+  assert.deepEqual(started.view.players.map(p=>p.color),colors);
+  assert.equal(colors[0],E.GRAND_COLORS[2]);
+  assert.notEqual(colors[1],colors[0]);
   const seat = started.view.current;
   const mover = seat === 0 ? p0 : p1;
   const v = E.legalSettlements(started.view, seat, true)[0];
@@ -99,6 +107,9 @@ test('rooms are saved on SIGTERM and restored with tokens, board, hands, turn an
   const room = await r1.wait((m) => m.t === 'room' && m.view);
   assert.equal(room.code, j0.code);
   assert.deepEqual(room.players.map((p) => p.name), ['Ann', 'Bo']);
+  assert.deepEqual(E.turnOrder(room.view),order);
+  assert.equal(room.view.me,1);
+  assert.deepEqual(room.view.players.map(p=>p.color),colors);
   assert.deepEqual(room.view.board, after.view.board);
   assert.deepEqual(room.view.buildings, after.view.buildings);
   assert.equal(room.view.current, after.view.current);

@@ -40,9 +40,9 @@
   class RuleError extends Error {}
   const need = (cond, msg) => { if (!cond) throw new RuleError(msg); };
 
-  function shuffle(a, rng = Math.random) {
+  function shuffle(a, rng = Math.random, randomInt = max => Math.floor(rng() * max)) {
     for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
+      const j = randomInt(i + 1);
       [a[i], a[j]] = [a[j], a[i]];
     }
     return a;
@@ -171,7 +171,7 @@
   }
   function goldChoice(s) {
     if(!s.sea) return;
-    const p=s.players.map((_,i)=>(s.current+i)%s.players.length).find(i=>s.sea.gold[i]);
+    const p=s.players.map((_,i)=>seatAfter(s,s.current,i)).find(i=>s.sea.gold[i]);
     s.pending=p!=null&&RES.some(r=>s.bank[r])?{type:'gold',player:p}:null;
     if(!s.pending) s.sea.gold.fill(0);
   }
@@ -317,6 +317,7 @@
     const board = buildBoard(rng,map && maps[map],duel,grand);
     const first = (opts.first || 0) % n;
     const fwd = []; for (let i = 0; i < n; i++) fwd.push((first + i) % n);
+    if (opts.shuffleTurns) shuffle(fwd, rng, opts.turnRandomInt);
     const order = [...fwd, ...fwd.slice().reverse()];
     const devDeck = shuffle([
       ...(grand ? [...Array(6).fill('knight'),'roadBuilding','yearOfPlenty','monopoly'] : []),
@@ -355,6 +356,7 @@
       s.vpTarget=maps[map].target;
       for(const pl of s.players){pl.pieces.ship=15;pl.landings=[];}
     }
+    if (opts.shuffleTurns) log(s, 'Turn order: '+fwd.map(i=>s.players[i].name).join(', '));
     log(s, `New game! ${s.players[order[0]].name} places first.`);
     return s;
   }
@@ -923,7 +925,7 @@
         need(ALL.every((k) => !(give[k] && get[k])), "Don't give and ask for the same resource");
         need(hasRes(pl.res, give), "You don't have those cards");
         const to=counter?s.trade.from:a.to;
-        const pending=s.players.map((_,i)=>(i+p)%s.players.length).filter(i=>i!==p&&(to==null||i===to));
+        const pending=s.players.map((_,i)=>seatAfter(s,p,i)).filter(i=>i!==p&&(to==null||i===to));
         need(pending.length,'Choose another player');
         s.trade = { id:s.seq+1, from:p, give, get, counter, pending, declined:[] };
         log(s, `${pl.name} ${counter ? 'counters with' : 'offers'} ${fmtRes(give)} for ${fmtRes(get)} from ${pending.map(i=>s.players[i].name).join(', ')}.`);
@@ -963,7 +965,7 @@
         // current seat alone owns permissions and can win in either part.
         if(s.grand && !s.partner) {
           s.partner=true;
-          s.current=(p+3)%s.players.length;
+          s.current=seatAfter(s,p,3);
           s.devPlayed=false;
           log(s, '— Partner turn · '+s.players[s.current].name+' —');
           break;
@@ -973,7 +975,7 @@
           s.partner=false;
           delete s.partnerExtended;
         }
-        s.current = (s.current + 1) % s.players.length;
+        s.current = seatAfter(s,s.current);
         s.rolled = false; s.devPlayed = false; s.trade = null; s.turnNo++;
         log(s, `— ${s.players[s.current].name}'s turn —`);
         break;
@@ -1080,9 +1082,18 @@
     catch (e) { if (e instanceof RuleError) return { ok: false, error: e.message }; throw e; }
   }
 
+  // Seats identify players for the whole room. The first half of the saved snake
+  // is the clockwise order, including for games restored from older saves.
+  function turnOrder(s) {
+    return s.turnOrder || s.setup?.order?.slice(0,s.players.length) || s.players.map((_,i)=>i);
+  }
+  function seatAfter(s, seat, steps=1) {
+    const order=turnOrder(s);
+    return order[(order.indexOf(seat)+steps+order.length)%order.length];
+  }
   // The partner is three seats ahead of the player who rolled.
   function activeSeat(s) {
-    return s.partner ? (s.current+s.players.length-3)%s.players.length : s.current;
+    return s.partner ? seatAfter(s,s.current,-3) : s.current;
   }
 
   // Who must act right now (used for pass-and-play on one device).
@@ -1250,7 +1261,7 @@
     return JSON.parse(JSON.stringify({
       vpTarget:s.vpTarget,rolled:s.rolled,longestRoad:s.longestRoad,largestArmy:s.largestArmy,stats:statsView(s),stackLeft:s.stack?.length,
       ...(s.grand && {grand:true,partner:s.partner}),
-      spectator:true, me:-1, actor:actor(s), players,
+      spectator:true, turnOrder:turnOrder(s), me:-1, actor:actor(s), players,
       board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,
       setup:{need:s.setup.need},
       pending:s.pending && {type:s.pending.type,need:s.pending.type==='discard'?s.pending.need:undefined},
@@ -1263,11 +1274,11 @@
   }
 
   const cities = (typeof module==='object' && module.exports ? require('../public/cities.js') : window.createCities)({
-    RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP, pirateStart
+    seatAfter, RES, GOODS, ALL, dicePair, shuffle, log, need, produce, pay, hasRes, sumRes, legalRoads, legalShips, canRoute, strandsKnight, legalCities, publicVP, pirateStart
   });
   return {
     RES, GOODS, ALL, COST, DEV_NAMES, COLORS, GRAND_COLORS, seatColor, seatColors, pileSize,
-    createGame, act, view, spectate, actor, activeSeat, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
+    createGame, act, view, spectate, actor, activeSeat, turnOrder, seatAfter, rollOnly, handWarning, handStatus, upgrade, maps, lobbyMaps, legalShips, movable, robberHexes, pirateStart,
     legalSettlements, legalRoads, legalCities, tradeRatio,
     publicVP, totalVP, roadLength, sumRes, hasRes, emptyRes,
   };
