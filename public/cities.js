@@ -1,5 +1,5 @@
 // Castles & Raiders (internal mode 'cities') for two to four seats. Engine hooks are shared by Node and pass-and-play.
-function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalShips,canRoute,strandsKnight,legalCities,publicVP,pirateStart}) {
+function createCities({seatAfter,RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRes,sumRes,legalRoads,legalShips,canRoute,strandsKnight,legalCities,publicVP,pirateStart}) {
   const product={wood:'paper',sheep:'cloth',ore:'coin'};
   const R=createCities.rules, tracks=R.tracks;
   const lists={
@@ -10,7 +10,7 @@ function createCities({RES,GOODS,ALL,dicePair,shuffle,log,need,produce,pay,hasRe
   const fields=Object.keys(tracks);
   const fieldOf=card=>fields.find(k=>lists[k][card]);
   const keys=o=>Object.keys(o).map(Number);
-  const seats=s=>s.players.map((_,i)=>(i+s.current)%s.players.length);
+  const seats=s=>s.players.map((_,i)=>seatAfter(s,s.current,i));
   const cities=(s,p)=>keys(s.buildings).filter(v=>s.buildings[v].type==='city' && (p==null || s.buildings[v].owner===p));
   const army=(s,p)=>keys(s.ck.units).filter(v=>s.ck.units[v].owner===p);
   const power=(s,p)=>army(s,p).reduce((n,v)=>n+(s.ck.units[v].active?s.ck.units[v].rank:0),0);

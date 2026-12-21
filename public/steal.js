@@ -74,7 +74,7 @@
     }
     const matrix = ui.board.getScreenCTM(), spot = source(v, steal);
     // A player card's hand fan (handFans.js) when it is drawn, else the whole card.
-    const seat = (p) => root.HandFans?.anchor(p) || ui.players.children[p];
+    const seat = (p) => root.HandFans?.anchor(p) || ui.players.querySelector(`[data-player="${p}"]`);
     // No bandit on the board (Duel Isle): the card leaves the victim's player card instead.
     const from = spot ? matrix && new DOMPoint(spot.x, spot.y).matrixTransform(matrix) : center(seat(steal.from));
     if (!from) return;

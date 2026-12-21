@@ -216,7 +216,8 @@ function removeLobbySeat(room, i) {
 
 function startGame(room) {
   for (const p of room.players) delete p.ready;
-  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode, first: room.games % room.players.length });
+  room.state = E.createGame(room.players.map((p) => p.name), { mode:room.mode,map:room.map,friendlyRobber:room.friendlyRobber,diceMode:room.diceMode,
+    shuffleTurns: process.env.HEXLANDS_TEST_NO_SHUFFLE !== '1', turnRandomInt:crypto.randomInt });
   seatColors(room).forEach((color,i)=>room.state.players[i].color=color);
   room.memory = {};
   room.talk=room.ping=null;

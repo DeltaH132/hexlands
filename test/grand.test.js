@@ -135,3 +135,30 @@ test('saved fifth color and preferences migrate to purple',()=>{
   assert.equal(E.upgrade(s).players[4].color,'#962fa4');
   assert.deepEqual(E.seatColors(['#a54100','#962fa4']),['#962fa4',E.COLORS[0]]);
 });
+
+for(const n of [5,6]) {
+  test('shuffled setup, partners and turn rotation for '+n,()=>{
+    const draws=[];
+    const s=game(n,{shuffleTurns:true,turnRandomInt:max=>{
+      draws.push(max);
+      return max===n ? 1 : max-1;
+    }});
+    const seats=s.players.map((_,i)=>i);
+    const order=seats.slice();
+    [order[1],order[n-1]]=[order[n-1],order[1]];
+    assert.deepEqual(draws,seats.slice(1).reverse().map(i=>i+1));
+    assert.deepEqual(s.setup.order,[...order,...order.slice().reverse()]);
+    assert.deepEqual(E.turnOrder(E.spectate(s)),order);
+    assert.ok(E.spectate(s).log.includes('Turn order: '+order.map(i=>'Seat '+i).join(', ')));
+    Object.assign(s,{phase:'main',turnNo:1});
+    for(let i=0;i<n;i++){
+      assert.equal(s.current,order[i]);
+      s.rolled=true;
+      play(s,'endTurn');
+      assert.equal(s.current,order[(i+3)%n]);
+      assert.equal(E.activeSeat(E.spectate(s)),order[i]);
+      play(s,'endTurn');
+    }
+    assert.equal(s.current,order[0]);
+  });
+}

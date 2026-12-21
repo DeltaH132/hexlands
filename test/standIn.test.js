@@ -16,7 +16,7 @@ let nextPort = 32300 + Math.floor(Math.random() * 500);
 function startServer(file, env = {}) {
   const port = nextPort++;
   const proc = spawn(process.execPath, [SERVER], {
-    env: { ...process.env, ...env, PORT: String(port), HEXLANDS_ROOMS_FILE: file },
+    env: { ...process.env, HEXLANDS_TEST_NO_SHUFFLE:'1', ...env, PORT: String(port), HEXLANDS_ROOMS_FILE: file },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = '';

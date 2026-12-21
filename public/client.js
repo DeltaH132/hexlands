@@ -80,7 +80,7 @@
   function pairTitle(v){
     const active=E.activeSeat(v), name=i=>v.players[i].name;
     return v.partner ? (v.current===me?'Your partner turn':'Partner turn · '+name(v.current))
-      : name(active)+"’s turn · "+name((active+3)%v.players.length)+' partners';
+      : name(active)+"’s turn · "+name(E.seatAfter(v,active,3))+' partners';
   }
   function partnerClock(ms) {
     clearInterval(countdown);
@@ -1081,7 +1081,7 @@
     const names=Array.from({length:settings().capacity},(_,i)=>i?$('p'+(i+1)+'Input').value.trim()||'Player '+(i+1):myName());
     if (ws) { ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); ws = null; }
     mode = 'local';
-    localState = E.createGame(names,settings());
+    localState = E.createGame(names,{...settings(),shuffleTurns:true});
     const colors=E.seatColors(names.map((_,i)=>i?$('color'+(i+1)).value:preferred.value));
     localState.players.forEach((p,i)=>p.color=colors[i]);
     lastLocalActor = null;
@@ -2347,8 +2347,9 @@
     $('game').classList.toggle('placing',V.phase==='setup');
     const thinking=tv?V.actor:thinkingSeat();
     const active=E.activeSeat(V);
-    $('players').innerHTML = V.players.map((p, i) => {
-      const role=V.grand && V.phase==='main' && (i===active?'Turn':i===(active+3)%V.players.length?'Partner':'');
+    $('players').innerHTML = E.turnOrder(V).map(i => {
+      const p=V.players[i];
+      const role=V.grand && V.phase==='main' && (i===active?'Turn':i===E.seatAfter(V,active,3)?'Partner':'');
       const bot=isBot(i), standIn=bot && !roomPlayers[i].bot;
       const photo=bot && !standIn?'art/robot.svg':(mode==='online'?extras.remote:extras.local)[i];
       const portrait=photo?`<img src="${photo}" alt="${bot?'Computer player':''}" class="avatar" style="border-color:${p.color}">`:`<span class="pdot" style="background:${p.color}"></span>`;
@@ -2359,7 +2360,7 @@
       const awards=(V.longestRoad===i?'<span role="img" aria-label="Longest Route" title="Longest Route">◆</span>':'')+
         (V.largestArmy===i?'<span role="img" aria-label="Strongest Guard" title="Strongest Guard">♞</span>':'');
       const tags=(i === me && !tv ? '<small>(you)</small> ' : '')+(standIn ? '<span class="standInTag" title="A bot is playing this seat until its player returns">Bot</span>' : online ? '' : '<span class="offline">offline</span>');
-      return `<div role="listitem" class="pcard ${role?'paired ':''}${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
+      return `<div role="listitem" data-player="${i}" class="pcard ${role?'paired ':''}${V.current === i && V.phase !== 'over' ? 'cur' : ''}${online ? '' : ' off'}${standIn ? ' standIn' : ''}">
         ${role?`<span class="pairRole">${i===V.current?'▶ ':''}${role}</span>`:V.current===i && V.phase!=='over'?'<span class="turnMark" role="img" aria-label="Current turn">▶</span>':''}
         ${V.ck?`<div class="armyPortrait">${portrait}${knightBadge(p)}</div>`:portrait}
         <div class="pinfo" style="flex:1;min-width:0">
@@ -3087,7 +3088,7 @@
     for(const {h,p,r} of harvest.sources){
         const tile=snapshot.board.hexes[h];
         const start=new DOMPoint(tile.x,tile.y).matrixTransform(matrix);
-        const dest=(p===me?$('hand').querySelector('.'+r):$('players').children[p])?.getBoundingClientRect();
+        const dest=(p===me?$('hand').querySelector('.'+r):$('players').querySelector(`[data-player="${p}"]`))?.getBoundingClientRect();
         if(!dest) continue;
         const flying=document.createElement('div');
         flying.className='haul';flying.innerHTML=icon(r)+' +1';
@@ -3446,7 +3447,7 @@
   // Compare successive public views, so chat and reconnects don't replay a throw.
   let previousView=null, rolling=null, finishBotRoll=null;
   // Progress-card flights go to the Progress button, or to the player's card when it is hidden.
-  const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').children[seat],
+  const gateUI={board:$('board'),game:$('game'),dest:seat=>seat===me&&!$('devBtn').hidden?$('devBtn'):$('players').querySelector(`[data-player="${seat}"]`),
     photo:seat=>(mode==='online'?extras.remote:extras.local)?.[seat]};
   $('cards').addEventListener('close',()=>{ if(V?.ck && window.GateCards?.freshFor(me).length){ GateCards.clear(me); renderActions(); } });
   function showPlays() {
@@ -3753,8 +3754,9 @@
       case 'newLocal': {
         closeModal(); modalKind = null;
         const names = localState.players.map((p) => p.name);
-        const first = (localState.setup.order[0] + 1) % names.length;
-        localState = E.createGame(names, { first, mode:V.sea?'sea':V.ck?'cities':'classic',map:V.duel?'duel':V.sea?.map,friendlyRobber:V.friendlyRobber,diceMode:V.stackLeft!=null?'stack':'random' });
+        const colors = localState.players.map(p=>p.color);
+        localState = E.createGame(names, { shuffleTurns:true, mode:V.sea?'sea':V.ck?'cities':'classic',map:V.duel?'duel':V.sea?.map,friendlyRobber:V.friendlyRobber,diceMode:V.stackLeft!=null?'stack':'random' });
+        localState.players.forEach((p,i)=>p.color=colors[i]);
         lastLocalActor = null; render.shownWin = null;
         window.GameAudio.ui('start');
         refreshLocal();
@@ -3840,7 +3842,8 @@
     if(V)guard('metropolis',()=>celebrateMetro(before));
     show(V?'game':'waiting');
     const panel=$('tvPanel');
-    const seats=m.players.map((p,i)=> {
+    const seats=E.turnOrder(V||m).map(i=> {
+      const p=m.players[i];
       const pl=V?.players[i];
       const stand=!V || p.bot || p.open ? '' : p.standIn ? `<button data-stand-in="${i}" data-on="">Return seat</button>` :
         !p.online && V.phase!=='over' ? `<button data-stand-in="${i}" data-on="1">Replace with bot</button>` : '';
@@ -3870,7 +3873,11 @@
         (V.phase==='over'?'<button id="tvAgain">Rematch</button>':'');
       $('tvReport')?.addEventListener('click',()=>window.MatchRecap?.open({...V,...m.report},esc));
       $('tvAgain')?.addEventListener('click',()=>emitTV({t:'rematch'}));
-      if(!prev || V.seq<prev.seq)$('tvFeed').replaceChildren();
+      if(!prev || V.seq<prev.seq){
+        $('tvFeed').replaceChildren();
+        const order=V.log.find(line=>line.startsWith('Turn order: '));
+        if(V.phase==='setup' && order)tvPopup([order]);
+      }
       $('game').classList.toggle('party',V.players.length>2);
       $('game').classList.toggle('expanded',!!V.ck);
       $('codeTag').textContent='Room '+m.code;
