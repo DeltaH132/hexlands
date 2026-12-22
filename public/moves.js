@@ -80,7 +80,7 @@
     const coast=land>0&&land<3&&!port?' on the coast':'';
     const b=V.buildings[v];
     const unit=V.ck?.units?.[v];
-    let state=b?owner(V,b.owner,opts.me)+' '+(b.metro?'metropolis':b.type)+(b.wall?' with wall':''):'free';
+    let state=b?owner(V,b.owner,opts.me)+' '+(b.metro?'Kingdom':b.type)+(b.wall?' with wall':''):'free';
     if(unit)state+=', '+owner(V,unit.owner,opts.me)+' '+(unit.active?'active':'inactive')+' knight rank '+(unit.rank||1);
     return 'Corner C'+(+v+1)+' — '+(tiles.length>1?'between ':'by ')+list(tiles)+coast+', '+state;
   }

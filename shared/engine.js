@@ -1233,6 +1233,11 @@
   // State saved by an older version (rooms restored after a restart): fill in fields
   // that newer code expects. Safe to call on current state; returns s.
   function upgrade(s) {
+    // Only rewrite the old award wording, leaving names and event metadata intact.
+    const awardText=msg=>msg.replace(/((?:builds|takes) the (?:Trade|Science|Politics)) metropolis(?= from | \(\+2 VP\))/,'$1 Kingdom');
+    for(const entry of s.log||[]) entry.msg=awardText(entry.msg);
+    for(const frame of s.chronicle?.frames||[]) if(frame.events) frame.events=frame.events.map(awardText);
+
     for(const player of s.players)player.color=seatColor(player.color);
     s.friendlyRobber ??= false;
     // Duel Isle rooms saved before it dropped the bandit: take the piece off the board, and settle

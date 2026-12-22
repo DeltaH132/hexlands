@@ -136,7 +136,7 @@
   const cityHelp=`<li>First to <b>13 points</b> on your turn wins. Start with a settlement, then a city. Each gets one road. Take one basic resource per tile around your starting city.</li>
     <li>Roll the event die first. Ships advance toward a raid. A colored gate draws a matching progress card if your track covers the red die.</li>
     <li>Cities on forest, pasture and mountain tiles produce one basic card plus paper, cloth or coin. Fields and hills give two basic cards. Trade all eight types.</li>
-    <li>Spend commodities on improvements. At level 4, claim a metropolis worth 2 extra points. Level 5 can take it from a rival.</li>
+    <li>Spend commodities on improvements. At level 4, claim a Kingdom worth 2 extra points. Level 5 can take it from a rival.</li>
     <li>${bandit}Recruit knights with sheep and ore. Activate with wheat. Only active knights defend. A knight can move or chase the bandit starting on your next turn.</li>
     <li>Every seventh ship brings a raid. Match the number of cities to defend the island. The strongest defender earns a point. Tied defenders choose a progress deck. If defense fails, the weakest vulnerable players lose a city each.</li>
     <li>${bandit}The bandit starts on the desert. On a 7, discard half if over your limit of 7 plus 2 per wall. Move the bandit only after the first raid.</li>
@@ -162,7 +162,7 @@
     <li><b>Island Chase · Castles &amp; Raiders + Tides &amp; Sails</b> · First to ${m.target} VP on your turn. Start with a settlement, then a city on the mainland. Place a road or coastal ship with each.</li>
     <li>Each player earns +${m.bonus} VP once per outer island, on their first settlement there. Flags mark landings. Ember Isle and Sunspire have gold. Choose one basic resource per settlement or two per city, never commodities.</li>
     <li>A ship costs wood and sheep. Join roads to ships at your own building. Move one older open ship per turn without stranding a knight. The longest route of at least five earns 2 VP.</li>
-    <li>Use the event die, commodities, improvements, walls, metropolises and progress cards. Every seventh barbarian step attacks all islands together. All cities count and all active knights defend, even at sea.</li>
+    <li>Use the event die, commodities, improvements, walls, Kingdoms and progress cards. Every seventh barbarian step attacks all islands together. All cities count and all active knights defend, even at sea.</li>
     <li>${bandit}The bandit starts on the desert and the pirate at sea; neither moves until the first raid. On a seven, discard half above your limit (7 plus 2 per wall). After the first raid, move the bandit on land or the pirate at sea and steal from a neighbouring building or ship. Nobody can build or move a ship on the pirate's edges.</li>
     <li>${bandit}Knights travel along ships and can chase the adjacent pirate or bandit. Bounty moves only the bandit. Road Crew allows ships. Border Dispute replaces like with like. Traders cannot occupy gold.</li>`:`<li>Start on the mainland. At a coast you can choose a ship instead of a road.</li>
     <li>Ships cost one wood and one sheep. Connect roads to ships through your own settlement or city. The longest route of five or more earns 2 VP.</li>
@@ -244,10 +244,10 @@
       `<p class="disclaimer">Traders &amp; Traitors is an independent game. It is not affiliated with, endorsed by or sponsored by any board game publisher, including Catan GmbH.</p>`;
   }
   const bookLevel=(k,n)=>CR.book.find(t=>t.track===k).levels[n-1];
-  const metroText={claim:'Claims the metropolis.',take:'Takes the metropolis from its holder.',keep:'You keep your metropolis.',
-    held:'The metropolis stays with its holder, who is level with or ahead of you.',tied:'A rival is already at this level, so no metropolis yet.'};
-  const blockText={city:'Build a city first.',metroCity:'Needs a city without a metropolis.'};
-  const badges=t=>[t.perk&&CR.perks[t.track].name,t.metropolis&&'Metropolis'].filter(Boolean);
+  const metroText={claim:'Claims the Kingdom.',take:'Takes the Kingdom from its holder.',keep:'You keep your Kingdom.',
+    held:'The Kingdom stays with its holder, who is level with or ahead of you.',tied:'A rival is already at this level, so no Kingdom yet.'};
+  const blockText={city:'Build a city first.',metroCity:'Needs a city without a Kingdom.'};
+  const badges=t=>[t.perk&&CR.perks[t.track].name,t.metropolis&&'Kingdom'].filter(Boolean);
   const tier=n=>n>=CR.MAX?' top':n>=CR.PERK?' perk':'';
   // Upgrade orders the engine offers right now for track k (paid, or with a Crane card).
   const upgrades=k=>V.ck.choices.filter(o=>(o.group==='Cities'||o.card==='Crane')&&o.label.startsWith(k+' ·'));
@@ -386,15 +386,15 @@
       const nx=t.next,orders=upgrades(t.track),can=orders.length>0,d=districts[i];
       ready=ready||can;
       const tag=nx.level==null?'All unlocked':
-        ['held','tied'].includes(nx.metropolis)?'No metropolis yet':
-        nx.metropolis==='take'?'Take metropolis':bookLevel(t.track,nx.level).tag;
+        ['held','tied'].includes(nx.metropolis)?'No Kingdom yet':
+        nx.metropolis==='take'?'Take Kingdom':bookLevel(t.track,nx.level).tag;
       d.className=`mt ${t.track}${tier(t.level)}${can?' ready':''}`;
       d.querySelectorAll('[data-stage]').forEach(g=>g.classList.toggle('built',t.level>=Number(g.dataset.stage)));
       d.querySelector('.diadem').classList.toggle('held',!!t.metropolis);
       d.querySelector('.mtLvl').textContent=t.level;
       d.querySelector('.mtNext').innerHTML=(nx.level==null?'':`<span>${icon(t.good)}${upgradePrice(t,orders.some(o=>o.card==='Crane'))}</span>`)+esc(tag);
     });
-    $('tracksHint').textContent='Open city improvements and rulebook. '+st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', metropolis':''}`).join('. ');
+    $('tracksHint').textContent='Open city improvements and rulebook. '+st.levels.map(t=>`${t.track} level ${t.level}${t.metropolis?', Kingdom':''}`).join('. ');
     box.classList.toggle('ready',ready);
   }
   function upgradePrice(t,crane) {
@@ -923,7 +923,7 @@
     if(!before||V.seq<before.seq)endCelebration?.();
     if(!changes.length)return;
     const messages=changes.map(({owner,track,old})=>{
-      const title=track+' Metropolis';
+      const title=track+' Kingdom';
       return V.players[owner].name+(old?' takes the '+title+' from '+V.players[old.owner].name:' raises a '+title)+'!';
     });
     announce.say(messages.join(' '));

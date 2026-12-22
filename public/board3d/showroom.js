@@ -106,7 +106,7 @@ export function openCollection(){
     <nav class="hxTiers segments" role="radiogroup" aria-label="Building preview">
       <button role="radio" value="settlement" aria-checked="false">Settlement</button>
       <button role="radio" value="city" aria-checked="true">City</button>
-      <button role="radio" value="metro" aria-checked="false">Metropolis</button>
+      <button role="radio" value="metro" aria-checked="false">Kingdom</button>
     </nav>
     <div class="hxChoices"><label>Full set<select name="pack"><option value="" disabled>Custom mix</option>${options}</select></label>
     ${Object.keys(current).map(key=>`<label>${key[0].toUpperCase()+key.slice(1)}<select name="${key}">${options}</select></label>`).join('')}</div>

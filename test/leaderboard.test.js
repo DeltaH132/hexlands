@@ -25,7 +25,7 @@ test('mode awards use public counters and never name cards',()=>{
   const view=E.view(cities,0);
   view.players[1].metro=['Trade'];
   const row=stats(view,1,0);
-  assert.deepEqual(row.awards,['Defender × 2','Trader','Trade metropolis']);
+  assert.deepEqual(row.awards,['Defender × 2','Trader','Trade Kingdom']);
   assert.ok(row.stats.includes('Progress 0'));
   assert.ok(row.stats.includes('Strength 0'));
 

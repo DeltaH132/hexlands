@@ -31,7 +31,7 @@ test('rulebook data lists five levels per track with costs, draws and unlocks',(
     assert.deepEqual(t.levels.map(l=>l.cost),[1,2,3,4,5]);
     assert.deepEqual(t.levels.map(l=>l.drawUpTo),[2,3,4,5,6]);
     assert.equal(t.levels[2].tag,t.perk.name);
-    assert.equal(t.levels[3].tag,'Metropolis');
+    assert.equal(t.levels[3].tag,'Kingdom');
     assert.deepEqual(t.levels.map(l=>l.unlocks.length),[0,0,1,1,1]);
   }
   assert.equal(R.perks.Trade.name,'Commodities 2:1');

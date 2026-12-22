@@ -35,7 +35,7 @@ test('first to level 4 picks which of their cities gets the metropolis',()=>{
   assert.equal(picks.length,2);
   for(const c of picks) {
     assert.equal(c.metro,'Science');
-    assert.equal(c.prompt,'Pick a city for your Science metropolis');
+    assert.equal(c.prompt,'Pick a city for your Science Kingdom');
     assert.match(c.detail,/pick a city/);
   }
   const vp=E.view(s,0).players[0].vp;
@@ -43,7 +43,7 @@ test('first to level 4 picks which of their cities gets the metropolis',()=>{
   assert.deepEqual(metroAt(s,'Science'),[extra]);
   assert.equal(E.view(s,0).players[0].vp,vp+2);
   const line=s.log.at(-1);
-  assert.equal(line.msg,'Red builds the Science metropolis (+2 VP).');
+  assert.equal(line.msg,'Red builds the Science Kingdom (+2 VP).');
   assert.equal(line.only,undefined,'everyone sees it');
   assert.deepEqual(line.metro,{p:0,track:'Science',v:extra,from:null,auto:false});
   // Everyone's view carries the line and the board marker.
@@ -62,7 +62,7 @@ test('a single free city is used without asking and the log says so',()=>{
   assert.match(picks[0].detail,/only free city/);
   play(s,{type:'cities',seq:s.seq,id:picks[0].id});
   assert.equal(s.buildings[only].metro,'Trade');
-  assert.equal(s.log.at(-1).msg,'Red builds the Trade metropolis (+2 VP) on their only free city.');
+  assert.equal(s.log.at(-1).msg,'Red builds the Trade Kingdom (+2 VP) on their only free city.');
   assert.equal(s.log.at(-1).metro.auto,true);
 });
 
@@ -90,11 +90,11 @@ test('reaching level 5 first takes the metropolis and the taker picks their city
   blue.levels.Politics=4;blue.res.coin=5;
   const picks=orders(s,'Politics · level 5');
   assert.equal(picks.length,2);
-  assert.ok(picks.every(c=>c.from===0&&c.prompt==='Pick a city for your Politics metropolis'));
+  assert.ok(picks.every(c=>c.from===0&&c.prompt==='Pick a city for your Politics Kingdom'));
   play(s,{type:'cities',seq:s.seq,id:picks.find(c=>c.target===second).id});
   assert.equal(s.buildings[held].metro,undefined);
   assert.deepEqual(metroAt(s,'Politics'),[second]);
-  assert.equal(s.log.at(-1).msg,'Blue takes the Politics metropolis from Red (+2 VP).');
+  assert.equal(s.log.at(-1).msg,'Blue takes the Politics Kingdom from Red (+2 VP).');
   assert.deepEqual(s.log.at(-1).metro,{p:1,track:'Politics',v:second,from:0,auto:false});
   assert.ok(lastLines(s).includes('Blue · Politics · level 5'));
 });
@@ -148,4 +148,20 @@ test('public metropolis changes distinguish gains and transfers without replay',
   assert.deepEqual(detect(view,false),[]);
   assert.deepEqual(detect(view,true),[]);
   assert.deepEqual(require('../public/announcements').metropolisChanges()(view,false),[]);
+});
+
+test('saved awards use Kingdom in player, TV and replay text while preserving names',()=>{
+  const s=game();
+  s.log=[
+    {msg:'Red builds the Trade metropolis (+2 VP) on their only free city.'},
+    {msg:'Blue takes the Trade metropolis from Red (+2 VP).'},
+    {msg:'Metropolis rolled 7.'}
+  ];
+  s.chronicle={frames:[{events:s.log.map(e=>e.msg)}]};
+  E.upgrade(s);
+  const expected=['Red builds the Trade Kingdom (+2 VP) on their only free city.',
+    'Blue takes the Trade Kingdom from Red (+2 VP).','Metropolis rolled 7.'];
+  assert.deepEqual(E.view(s,0).log,expected);
+  assert.deepEqual(E.spectate(s).log,expected);
+  assert.deepEqual(s.chronicle.frames[0].events,expected);
 });

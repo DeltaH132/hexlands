@@ -132,7 +132,7 @@ window.TableExtras=(()=>{
   function metropolis(x,y,ownerColor,track,v){
     const roof={Science:'#25b986',Politics:'#4488df',Trade:'#e99735'}[track];
     return `<g transform="translate(${x} ${y}) scale(.0105)"><g data-piece="metro${v}${track}" filter="url(#sh)" stroke="#3f2b20" stroke-width="2.6" stroke-linejoin="round">
-      <title>${track} metropolis</title>
+      <title>${track} Kingdom</title>
       <path fill="${ownerColor}" d="M-30 18V-10H-13V-29H13V-10H30V18Z"/>
       <path fill="${roof}" stroke="#ffe5a2" d="M-16 -28L0 -46L16 -28ZM-33 -10L-22 -24L-11 -10ZM11 -10L22 -24L33 -10Z"/>
       <path fill="#213e4b" stroke="#ffd572" d="M-7 18V7a7 7 0 0 1 14 0V18Z"/>

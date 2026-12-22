@@ -7,7 +7,7 @@ function leaderboardStats(view, seat, viewer) {
   if(view.ck){
     if(p.defender) awards.push('Defender × '+p.defender);
     if(view.ck.merchant?.p===seat) awards.push('Trader');
-    for(const track of p.metro) awards.push(track+' metropolis');
+    for(const track of p.metro) awards.push(track+' Kingdom');
   }
   if(view.sea && p.landings.length) awards.push('Island landings × '+p.landings.length);
   const stats=['Hand '+p.resCount,(view.ck?'Progress ':'Dev ')+p.devCount,

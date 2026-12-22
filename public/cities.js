@@ -180,7 +180,7 @@ function createCities({seatAfter,RES,GOODS,ALL,dicePair,shuffle,log,need,produce
     if(old!=null) delete s.buildings[old].metro;
     s.buildings[v].metro=k;
     const who=i=>s.players[i].name;
-    log(s,who(p)+(from!=null&&from!==p?' takes the '+k+' metropolis from '+who(from):' builds the '+k+' metropolis')+
+    log(s,who(p)+(from!=null&&from!==p?' takes the '+k+' Kingdom from '+who(from):' builds the '+k+' Kingdom')+
       ' (+'+R.METRO_VP+' VP)'+(choices===1?' on their only free city':'')+'.');
     tag(s,{metro:{p,track:k,v,from,auto:choices===1}});
   }
@@ -294,13 +294,13 @@ function createCities({seatAfter,RES,GOODS,ALL,dicePair,shuffle,log,need,produce
         const {n,r,old,vacant,gain,blocked}=nextLevel(s,p,k),cost=R.cost(n,crane);
         if(blocked || own[r]<cost) continue;
         const from=old!=null?s.buildings[old].owner:null;
-        const detail=(cost?cost+' '+r:'Free')+(!gain?'':vacant.length>1?' · then pick a city for the metropolis':' · metropolis goes on your only free city');
+        const detail=(cost?cost+' '+r:'Free')+(!gain?'':vacant.length>1?' · then pick a city for the Kingdom':' · Kingdom goes on your only free city');
         for(const v of gain?vacant:[null]) {
           add(k+' · level '+n,()=>{
             pay(s,p,{[r]:cost});pl.levels[k]=n;
             if(gain) placeMetro(s,p,k,v,old,from,vacant.length);
           },v,'v',detail);
-          if(gain) Object.assign(choices.at(-1),{metro:k,prompt:'Pick a city for your '+k+' metropolis',...(from!=null&&{from})});
+          if(gain) Object.assign(choices.at(-1),{metro:k,prompt:'Pick a city for your '+k+' Kingdom',...(from!=null&&{from})});
         }
       }
     }
@@ -486,7 +486,7 @@ function createCities({seatAfter,RES,GOODS,ALL,dicePair,shuffle,log,need,produce
     }
     switch(name) {
       case 'Alchemy': return say(label+' = '+(s.dice[0]+s.dice[1]),{dice:s.dice});
-      case 'Crane': return say(label+' for one commodity less'+(t!=null?' · metropolis claimed':''),site);
+      case 'Crane': return say(label+' for one commodity less'+(t!=null?' · Kingdom claimed':''),site);
       case 'Engineering': return say('Built a free wall (+2 safe cards)',site);
       case 'Invention': return say('Choosing a number to swap with '+s.board.hexes[t].num,{number:s.board.hexes[t].num});
       case 'Irrigation': case 'Mining': {
@@ -586,11 +586,11 @@ createCities.rules=(()=>{
     Politics:{name:'Fortress',text:'Promote strong knights to mighty knights (rank 3).'}
   };
   const unlocks=(k,n)=>n===PERK?[perks[k].name+': '+perks[k].text]:
-    n===METRO?['Metropolis (+'+METRO_VP+' VP) on one of your cities if no rival is at level '+METRO+' or higher. Raids cannot downgrade it.']:
-    n===MAX?['Take the metropolis from a rival at level '+METRO+'. Nobody can pass you, so you keep it.']:[];
+    n===METRO?['Kingdom (+'+METRO_VP+' VP) on one of your cities if no rival is at level '+METRO+' or higher. Raids cannot downgrade it.']:
+    n===MAX?['Take the Kingdom from a rival at level '+METRO+'. Nobody can pass you, so you keep it.']:[];
   const book=Object.keys(tracks).map(track=>({track,good:tracks[track],perk:perks[track],
     levels:Array.from({length:MAX},(_,i)=>({level:i+1,cost:cost(i+1),drawUpTo:drawUpTo(i+1),unlocks:unlocks(track,i+1),
-      tag:i+1===PERK?perks[track].name:i+1===METRO?'Metropolis':i+1===MAX?'Top level':'Red 1–'+drawUpTo(i+1)}))}));
+      tag:i+1===PERK?perks[track].name:i+1===METRO?'Kingdom':i+1===MAX?'Top level':'Red 1–'+drawUpTo(i+1)}))}));
   return {tracks,MAX,PERK,METRO,METRO_VP,progressLimit,cost,drawUpTo,perks,book,commodityRates};
 })();
 // Player-facing progress card names. Engine keys (hands, decks, saved rooms, queue kinds) keep
