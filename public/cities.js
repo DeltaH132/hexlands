@@ -553,20 +553,23 @@ function createCities({seatAfter,RES,GOODS,ALL,dicePair,shuffle,log,need,produce
     v.ck.attack=cities(s).length;
     v.ck.sizes=fields.map(k=>s.ck.decks[k].length);
     v.ck.status=status(s,p);
-    v.players.forEach((pl,i)=>{
-      pl.knights=power(s,i);pl.safe=handLimit(s,i);
-      // Every knight on the board, strongest and ready first, so cards can show which ones are idle.
-      pl.army=army(s,i).map(v=>({v,rank:s.ck.units[v].rank,active:!!s.ck.units[v].active}))
-        .sort((a,b)=>b.active-a.active||b.rank-a.rank);
-      pl.idle=pl.army.filter(k=>!k.active).length;
-      pl.cities=cities(s,i).length;
-      pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
-      // Progress cards held per track: public like the coloured card backs, never the card names.
-      pl.progress=Object.fromEntries(fields.map(k=>[k,0]));
-      for(const c of [...s.players[i].dev,...(s.players[i].newDev||[])]) if(fieldOf(c)) pl.progress[fieldOf(c)]++;
-    });
+    v.players.forEach((pl,i)=>Object.assign(pl,publicPlayer(s,i)));
   }
-  return {advance,announce,init,product,discount,bonus,choose,decorate,roll,options,handLimit,status,power,rules:R};
+  function publicPlayer(s,i) {
+    const pl={defender:s.players[i].defender};
+    pl.knights=power(s,i);pl.safe=handLimit(s,i);
+    // Every knight on the board, strongest and ready first, so cards can show which ones are idle.
+    pl.army=army(s,i).map(v=>({v,rank:s.ck.units[v].rank,active:!!s.ck.units[v].active}))
+      .sort((a,b)=>b.active-a.active||b.rank-a.rank);
+    pl.idle=pl.army.filter(k=>!k.active).length;
+    pl.cities=cities(s,i).length;
+    pl.metro=cities(s,i).map(x=>s.buildings[x].metro).filter(Boolean);
+    // Progress cards held per track: public like the coloured card backs, never the card names.
+    pl.progress=Object.fromEntries(fields.map(k=>[k,0]));
+    for(const c of [...s.players[i].dev,...(s.players[i].newDev||[])]) if(fieldOf(c)) pl.progress[fieldOf(c)]++;
+    return pl;
+  }
+  return {advance,announce,init,product,discount,bonus,choose,decorate,publicPlayer,roll,options,handLimit,status,power,rules:R};
 }
 // City improvement rules. The engine reads its numbers from here, and the rulebook panel shows the same data.
 createCities.rules=(()=>{

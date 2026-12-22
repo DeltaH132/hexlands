@@ -2325,10 +2325,12 @@
 
   // The phone header grows when either disclosure opens. Keep the board,
   // controller and prompts below the actual rows, including wrapped text.
-  const hudObserver=new ResizeObserver(entries=>{
+  const sizeHud=entries=>{
     for(const {target,contentRect} of entries)
       $('game').style.setProperty(target.id==='hud'?'--hud-height':'--banner-height',contentRect.height+'px');
-  });
+  };
+  // On TV the banner height resizes the observed board. Defer that write to avoid a WebKit observer loop.
+  const hudObserver=new ResizeObserver(entries=>tv?requestAnimationFrame(()=>sizeHud(entries)):sizeHud(entries));
   hudObserver.observe($('hud'));
   hudObserver.observe($('hud').querySelector('.turn'));
   const seatToggle=$('seatToggle');

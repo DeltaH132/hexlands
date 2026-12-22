@@ -1316,7 +1316,7 @@
   function spectate(s) {
     const {board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,ck,sea}=s;
     const players=s.players.map((pl,i)=>({
-      knights:ck?cities.power(s,i):pl.knights, roadLen:pl.roadLen,
+      ...(ck?cities.publicPlayer(s,i):{knights:pl.knights}), roadLen:pl.roadLen, revealedVP:pl.revealedVP,
       name:pl.name, color:pl.color, landings:pl.landings, vp:publicVP(s,i),
       resCount:sumRes(pl.res), devCount:pl.dev.length+pl.newDev.length
     }));
@@ -1325,6 +1325,7 @@
     const events=[];
     for(const e of s.log){
       const {seq,turn,steal}=e;
+      const theft=steal && {from:steal.from,to:steal.to,at:steal.at && {kind:steal.at.kind,id:steal.at.id}};
       if(e.only && e.play?.item && e.play.from!=null){
         const {name,p,from,to}=e.play;
         const msg=s.players[p].name+' · '+name+' · '+s.players[from].name+(to==null?' discarded a card.':' gave a card to '+s.players[to].name+'.');
@@ -1332,12 +1333,12 @@
       }else if(steal?.item){
         if(!events.at(-1)?.steal || events.at(-1).seq!==seq){
           const {from,to}=steal;
-          events.push({seq,turn,steal:{from,to},msg:s.players[to].name+' stole a card from '+s.players[from].name+'.'});
+          events.push({seq,turn,steal:theft,msg:s.players[to].name+' stole a card from '+s.players[from].name+'.'});
         }
       }else if(!e.only){
         const line={msg:e.msg,seq,turn,...(e.partner && {partner:true})};
         if(e.announce) line.announce=true;
-        if(steal) line.steal={from:steal.from,to:steal.to};
+        if(steal) line.steal=theft;
         if(e.monopoly) line.monopoly=true;
         if(e.play){
           const {name,p,peer,peers,from,gifts}=e.play;
@@ -1353,7 +1354,8 @@
       spectator:true, turnOrder:turnOrder(s), me:-1, actor:actor(s), players,
       board,robber,buildings,roads,phase,duel,current,dice,winner,turnNo,seq,
       setup:{need:s.setup.need},
-      pending:s.pending && {type:s.pending.type,need:s.pending.type==='discard'?s.pending.need:undefined},
+      pending:s.pending && {type:s.pending.type,only:s.pending.only,pirate:s.pending.pirate,
+        need:s.pending.type==='discard'?s.pending.need:undefined},
       // Who answered what, never the terms: the public log already carries those.
       trade:s.trade && {from:s.trade.from,pending:s.trade.pending,
         replies:Object.fromEntries(Object.entries(s.trade.replies||{}).map(([i,{status}])=>[i,{status}]))},
