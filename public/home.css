@@ -27,7 +27,6 @@
 #lobby header { grid-area: title; height: auto; margin: 0 0 18px; align-self: end; }
 #lobby header h1.logo { font-size: clamp(42px,4.2vw,58px); }
 #lobby header .logo span { display: inline; }
-#lobby header p { font-size: 15px; }
 #lobby .lobby-card { grid-area: form; width: 100%; min-width: 0; padding: 18px 22px; margin: 0; }
 #lobby h2 { font-size: 25px; }
 #lobby nav { margin: 12px 0; }
@@ -58,7 +57,6 @@
   .homeMap { width: min(67vw,23svh); margin: 6px 0 12px; }
   #lobby header { margin-bottom: 12px; }
   #lobby header h1.logo { font-size: clamp(28px,10vw,46px); }
-  #lobby header p { font-size: 13px; }
   #lobby .lobby-card { padding: 14px; max-width: 100%; }
   #lobby input,#lobby select { font-size: 16px; }
   #lobby .edition { grid-template-columns: auto minmax(0,1fr); }
