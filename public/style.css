@@ -110,7 +110,6 @@ input{padding:13px;font-size:16px;min-width:0}
 #lobby{display:grid;grid-template-columns:55% 45%;padding:0}
 header{text-align:center;align-self:start;margin-top:clamp(22px,calc(28vh - 5vw - 76px),17vh);color:#0a3d46}
 header h1{font:900 clamp(68px,9.25vw,180px)/1 Georgia,serif;margin:8px 0 12px;letter-spacing:-.068em;text-shadow:0 3px #ffefc8}
-header p{margin:0;font-size:clamp(15px,1.35vw,26px);font-weight:600}
 /* Stacked logo: Traders / & / Traitors keeps the width of one long word. */
 header h1.logo{font-size:clamp(52px,4.7vw,104px);line-height:.92}
 .logo span{display:block}
@@ -189,7 +188,6 @@ footer button:last-child{flex:1}
   header{align-self:center;margin:26px 0 0}
   header h1{font-size:clamp(58px,15vw,84px);margin:6px 0}
   header h1.logo{font-size:clamp(46px,12.5vw,62px)}
-  header p{font-size:14px}
   .lobby-card{padding:22px}
   #waiting .lobby-card{margin:auto}
 }
@@ -214,13 +212,12 @@ footer button:last-child{flex:1}
 .dice b{margin:0 6px;font-size:18px}
 @media(max-width:385px){dialog footer button{padding:10px 7px;font-size:14px}}
 @media(min-width:821px) and (max-aspect-ratio:4/3){header{margin-top:13vh}}
-@media(min-width:821px) and (min-aspect-ratio:2/1){header h1{font-size:17vh}header h1.logo{font-size:8vh}header p{font-size:2.7vh}}
+@media(min-width:821px) and (min-aspect-ratio:2/1){header h1{font-size:17vh}header h1.logo{font-size:8vh}}
 
 @media(max-width:820px){
   #lobby h1.logo{font-size:clamp(28px,8.4vw,39px);margin:5px 0}
   #lobby .logo span{display:inline}
   #lobby .logo .amp{font-size:.78em;line-height:1;margin:0 .04em}
-  #lobby header p{font-size:13px}
   #lobby .lobby-card{margin:0;padding:16px 20px}
   #lobby h2{font-size:25px}
   #lobby nav,#lobby .divider{margin:10px 0}
